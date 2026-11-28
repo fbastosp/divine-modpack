@@ -5,9 +5,12 @@
   Every download is checksum-verified.
 .PARAMETER WithPackwiz
   Also build packwiz (pack-as-code CLI) from its official source with a portable Go toolchain.
-  Opt-in: needs the owner's approval (see docs/decisions.md D-003).
+  Opt-in: the auto-mode safety check needs the owner's approval for the build (D-003).
+.PARAMETER WithClient
+  Also install the Forge client into the official Minecraft Launcher and create the "Divine (Dev)" profile
+  (D-017). This writes outside the repo (%APPDATA%\.minecraft); launcher_profiles.json is backed up first.
 #>
-param([switch]$WithPackwiz)
+param([switch]$WithPackwiz, [switch]$WithClient)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -17,6 +20,7 @@ $VineflowerVersion = '1.11.2'
 $McpConfigVersion  = '1.20.1-20230612.114412'
 $GoVersion         = '1.26.11'
 $GoSha256          = '71ae086f0137e665f855a811cc119152b6a783e0bbc1b906e709f46d80141eb0'
+$GhVersion         = '2.104.0'                 # GitHub CLI (D-018)
 
 $ws = Split-Path -Parent $PSScriptRoot
 $tc = Join-Path $ws '.cache\toolchain'
@@ -62,6 +66,15 @@ foreach ($repo in 'packwiz/packwiz-installer', 'packwiz/packwiz-installer-bootst
   }
 }
 
+# ---- GitHub CLI, portable (the GitHub remote, D-018) --------------------------------------------
+$ghBase = "https://github.com/cli/cli/releases/download/v$GhVersion"
+$ghSums = Get-Text "$ghBase/gh_${GhVersion}_checksums.txt"
+$ghSha  = ((($ghSums -split "`n") | Where-Object { $_ -match "gh_${GhVersion}_windows_amd64\.zip\s*$" }) -split '\s+')[0]
+$ghZip  = Join-Path $dl "gh\gh_${GhVersion}_windows_amd64.zip"
+Save-Verified "$ghBase/gh_${GhVersion}_windows_amd64.zip" $ghZip SHA256 $ghSha
+if (-not (Test-Path -LiteralPath (Join-Path $tc 'gh\bin\gh.exe'))) { Expand-Archive -LiteralPath $ghZip -DestinationPath (Join-Path $tc 'gh') -Force }
+Write-Host "ok  gh $GhVersion"
+
 # ---- Forge dedicated server base (test harness) -------------------------------------------------
 $fUrl = "https://maven.minecraftforge.net/net/minecraftforge/forge/$ForgeVersion/forge-$ForgeVersion-installer.jar"
 $fJar = Join-Path $dl "forge\forge-$ForgeVersion-installer.jar"
@@ -74,6 +87,21 @@ if (-not (Test-Path -LiteralPath (Join-Path $base 'libraries\net\minecraftforge\
   if ($LASTEXITCODE -ne 0) { throw "Forge server install failed - see .cache\servers\forge-install.log" }
 }
 Write-Host "ok  Forge server base $ForgeVersion"
+
+# ---- Forge client in the official Minecraft Launcher + "Divine (Dev)" profile (opt-in) -----------
+if ($WithClient) {
+  $mc = Join-Path $env:APPDATA '.minecraft'
+  $versionId = $ForgeVersion -replace '^(\d+\.\d+(?:\.\d+)?)-', '$1-forge-'
+  if (-not (Test-Path -LiteralPath (Join-Path $mc "versions\$versionId"))) {
+    $bk = Join-Path $ws '.cache\backups'; New-Item -ItemType Directory -Force -Path $bk | Out-Null
+    Copy-Item -LiteralPath (Join-Path $mc 'launcher_profiles.json') -Destination (Join-Path $bk ("launcher_profiles.{0}.json" -f (Get-Date -Format 'yyyyMMdd-HHmmss')))
+    Push-Location (Split-Path -Parent $fJar)
+    try { & java -jar $fJar --installClient $mc *> (Join-Path $ws '.cache\downloads\forge\client-install.log') } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { throw "Forge client install failed - see .cache\downloads\forge\client-install.log" }
+  }
+  & (Join-Path $PSScriptRoot 'sync-client.ps1') -ProfileOnly
+  Write-Host "ok  Forge client $versionId + launcher profile"
+}
 
 # ---- packwiz (opt-in) ---------------------------------------------------------------------------
 if ($WithPackwiz) {

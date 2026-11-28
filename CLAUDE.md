@@ -10,7 +10,7 @@ Read `docs/vision.md` before any design-related task.
 ## Hard rules
 1. **`pack/` is the only source of truth for what ships.** Game instances and servers are disposable outputs built from it.
 2. **The owner's originals are read-only:** `../Eyes of Divine (Copy)/`, `../Plans and Documents/`, `../Divine Planning/`, `../*.txt`. Reference copies live in `docs/reference/`.
-3. Write only inside this folder, plus the dev instance(s) the tools sync to.
+3. Write only inside this folder, plus: the dev game folder `../Divine Dev/` (via `tools\sync-client.ps1`), and in `%APPDATA%\.minecraft` only the Forge client install and the "Divine (Dev)" launcher profile (back up `launcher_profiles.json` first; never touch other profiles).
 4. **Design belongs to the owner.** Progression, theme and mod choices come from the owner (Miro board + docs). Propose with trade-offs; never settle a design question silently. Record decisions in `docs/decisions.md`.
 5. **Every mod earns its place.** No mod enters `pack/` without a row in `docs/modlist.md` (purpose, principle it serves, side, notes).
 6. **Verify before saying "done"** (see Definition of Done). Never report untested work as working.
@@ -21,7 +21,8 @@ Read `docs/vision.md` before any design-related task.
 11. Commit and push freely (D-009), one logical change per commit, and end each message with the Co-Authored-By line.
 
 ## Platform
-Minecraft 1.20.1 · Forge 47.4.28 (Forge "recommended", D-001) · Java 17 (Temurin 17.0.18, on PATH) · CurseForge app for playing.
+Minecraft 1.20.1 · Forge 47.4.28 (Forge "recommended", D-001) · Java 17 (Temurin 17.0.18, on PATH).
+Dev playtests: official Minecraft Launcher profile **"Divine (Dev)"**, game folder `../Divine Dev/` (D-017). Distribution: CurseForge zips exported by packwiz.
 
 ## Layout
 | Path | What |
@@ -44,7 +45,8 @@ Minecraft 1.20.1 · Forge 47.4.28 (Forge "recommended", D-001) · Java 17 (Temur
 | `tools\pw.ps1 [-Pack <dir>] <packwiz args>` | **every** pack operation (add/remove/update/refresh/export); cache stays in `.cache\packwiz\`. Prefer links/slugs over search terms |
 | `tools\server.ps1 [-Pack <dir> \| -ModsFrom <dir>] [-Commands ...] [-KeepRunning] [-Rcon <cmd>] [-Stop] [-Name <id>]` | headless Forge test server synced from a pack with packwiz-installer (server side, incremental, stray jars removed); boot, RCON commands, stop, report (exit 0 = PASS). Fixed seed `divine`; ports 25566 / RCON 25576 |
 | `tools\intake.ps1 <link\|cf:slug\|mr:slug>... [-Batch <name>] [-Commands ...]` | mod intake (`docs/mod-intake.md`): fetch with dependencies into a scratch pack, atlas, decompile, boot test, report skeleton in `docs\mods\<slug>.md` |
-| pending | `tools\sync-client.ps1` (dev instance, waiting on the CurseForge profile) |
+| `tools\sync-client.ps1 [-Pack <dir>] [-ProfileOnly]` | sync the pack (client side, incremental) into the owner's dev client; creates or repairs the launcher profile. Refuses while the game is running |
+| `.cache\toolchain\gh\bin\gh.exe` | GitHub CLI (portable). Remote `origin` = public repo `divine-modpack` (D-018) |
 
 Key docs beyond the basics: `docs/progression-tech.md` (which tool owns which job), `docs/mod-intake.md` (how mods get evaluated), `docs/progression/` (the design).
 
@@ -62,4 +64,10 @@ Java tools print status to stdout and errors to stderr (PowerShell 5.1 treats re
 - KubeJS: one concern per file, `kubejs/server_scripts/<area>/<topic>.js`, with a header comment stating the intent and the decision id.
 - Our mod ids: `divine_<name>` (e.g. `divine_core`).
 - Dates are ISO (YYYY-MM-DD). Decision ids are `D-###`.
-- The owner writes in English and Portuguese (pt-PT); reply in the language they use.
+
+## Working with the owner
+- He writes in English and Portuguese (pt-PT); reply in the language he uses. He isn't a programmer: give exact steps whenever something needs him.
+- **Do it yourself whenever possible.** Only sign-ins, approvals and design decisions need him.
+- Sessions run in auto mode. If the safety check blocks an action, **don't retry blindly** (3 blocks in a row pause auto mode). Tell him: `/permissions` → **Recently blocked** → approve, then retry the exact same command.
+- Don't suggest `--dangerously-skip-permissions` on this PC: the project constantly reads third-party mod text and code, a prompt-injection surface.
+- At the start of a session, check `docs/backlog.md` for "next session first" items.

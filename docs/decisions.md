@@ -20,6 +20,9 @@ Format: **id · date · decision.** Why. (Alternatives.)
 
 - **D-016 · 2026-11-28 · Pack initialised with packwiz:** name Divine, version 0.0.1, Minecraft 1.20.1, Forge 47.4.28. The pack accepts files tagged "1.20" as well as "1.20.1", because many 1.20.1 mods on CurseForge are tagged only "1.20" (e.g. Paxi, NetherPortalFix).
 
+- **D-014 · 2026-11-28 · Progression design format (approved by the owner).** `docs/progression/progression.yaml` is the spec, `map.md` is a Mermaid map generated from it, and the same spec generates the pack's gating files. Miro is not used for design anymore.
+- **D-017 · 2026-11-28 · The dev client is an official Minecraft Launcher profile, "Divine (Dev)",** with game folder `Documents/Minecraft Project/Divine Dev/`, synced by `tools\sync-client.ps1`. **Supersedes D-008's CurseForge profile:** CurseForge has no command line, while the official launcher's profile file and the Forge client installer can be scripted. The owner asked Claude to set the profile up himself, so this needs no clicks from him. CurseForge remains the distribution format (exported zips).
+- **D-018 · 2026-11-28 · GitHub through the official GitHub CLI** (portable, in `.cache\toolchain\gh\`). Public repo `divine-modpack`. Claude creates and pushes it after the owner's one-time `gh auth login`.
+
 ## Proposed, waiting on the owner
-- **D-014 · Progression design format.** See `docs/progression/README.md`.
-- **D-015 · Progression tech stack.** See `docs/progression-tech.md`.
+- **D-015 · Progression tech stack.** The owner is reviewing all the options in `docs/progression-tech.md`. History Stages is the current pick, AStages the main alternative. Proposed next step: a bake-off between the two on the test server.

@@ -1,35 +1,90 @@
-# Progression tech stack (proposal, D-015)
+# Progression tech: all the options (D-015, open: the owner is reviewing)
 
-Goal: one consistent toolset with one owner per job, everything data-driven and versioned in `pack/`.
-Researched 2026-11-28 on Modrinth and GitHub. Versions are the latest Forge 1.20.1 builds.
+Researched 2026-11-28 on Modrinth, CurseForge and GitHub, for Forge 1.20.1 only.
+Goal: one consistent toolset with one owner per job, data-driven and versioned in `pack/`.
 
-## The stack
-| Job | Tool | 1.20.1 Forge version | Why this one |
-|---|---|---|---|
-| **Stages and gating.** The single source of truth for "what is unlocked". It locks items, recipes, dimensions, structures, **world generation**, biomes, mobs and spawns, loot, trades and enchantments | **History Stages** | 6.2.0 (2026-11-22) | Data-driven JSON, so it's versioned in git and Claude can generate it. Stages can be server-wide, per player, or per FTB team. Unlocks come from boss kills, advancements, FTB Quests or KubeJS. It keeps locked structures out of world generation, which covers the roadmap's "structure generation progression" idea. 75 of 75 issues closed, and the license allows modpack use. Requires Lootr. |
-| **Scripting glue:** recipes, events, custom unlock logic, boss hooks | **KubeJS 6** | 2001.6.5-build.26 (2026-05) | The standard. History Stages exposes 4 KubeJS events and stage checks |
-| Loot edits | LootJS | 2.13.1 (2026-01) | A KubeJS addon in the same language |
-| Custom mob behaviour (only if needed) | EntityJS | 0.7.5 (2026-09) | A KubeJS addon |
-| Extra events: villager trades, enchanting, brewing (only if needed) | MoreJS | 0.10.1 (2025-05) | A KubeJS addon |
-| **Player guidance:** quest book and milestones | **FTB Quests + FTB Teams** | CurseForge | Native History Stages task and reward types; team progress |
-| **Natural spawn shaping:** rarity, distance, height, biome and time rules | **In Control!** | 9.5.1 (2026-10) | JSON rules. History Stages owns *whether* a mob is unlocked; In Control owns *how often and where* it spawns |
-| Structure rarity and spacing | Structurify | config | Already part of your toolkit |
-| Dev only: the exact KubeJS API, so scripts are written correctly | ProbeJS or KubeJS Offline | 7.0.0 / 5.2.0 | Never shipped to players |
-| Anything nothing else covers | our own `divine_core` mod | n/a | Only on demand |
+## The jobs a progression system has to do
+1. **Track stages:** what has the server, a team or a player unlocked?
+2. **Gate content:** items and recipes, dimensions, structures (entry, and ideally *world generation*), mob spawns, loot, trades and enchantments, ores
+3. **Trigger unlocks:** boss kill, advancement, entering a place, quest completion
+4. **Guide the player:** quest book, a progression map
+5. **Shape spawns:** rarity and where things spawn (separate from "is it unlocked")
+6. **Scale difficulty** across the acts
+7. **Glue:** recipes, events and custom logic between mods
 
-## Rules that keep it consistent
-1. **One stage system: History Stages.** No KubeJS stages, Game Stages, FTB Quests stages, or a second difficulty-stage system.
-2. **One scripting language: KubeJS (JavaScript).** No CraftTweaker.
-3. Every gate is a History Stages entry, so the in-game editor, the JEI/EMI lock icons and the Stage Graph always show the truth.
-4. KubeJS decides only **when** something unlocks (complex triggers) and **how it feels** (messages, effects, recipe changes), never **what** is locked.
-5. Stage files are generated from the progression spec wherever possible (see `docs/progression/`), so design and implementation can't drift apart.
+Jobs 1 to 3 are the core, and the options below differ mainly there. Jobs 4 to 7 use the same tools whichever core we pick.
 
-## Open questions
-- **Difficulty scaling** (mobs getting stronger across the acts): In Control! rules plus a small KubeJS hook that reads the current act, or a dedicated scaling mod. Decide in M2.
-- **History Stages is young** (first release Feb 2026, one developer). Before M2 it goes through the mod intake pipeline as its first case: source review, boot test, and a test of each lock type we need.
+## The core options
 
-## Rejected
-- **Game Stages + Item/Recipe Stages:** the API dates from 2024, the addons are fragmented, and there's no dimension, structure or worldgen gating on 1.20.1.
-- **Decursio Stages:** closed source, two releases, very little adoption. You tried it in 2025.
-- **KubeJS-only gating:** everything hand-written, no worldgen gating, and a performance cost on hot paths such as spawn checks.
-- **A custom gating mod from scratch:** months of work to rebuild what History Stages already does.
+### A. History Stages: data-driven, everything built in (Claude's current pick)
+One mod covers every gate type, **including keeping locked structures out of world generation**, the roadmap's "structure generation progression mod". Stages can be server-wide, per player or per FTB team, and many unlock triggers are built in (kill, advancement, entering a biome/dimension/structure, statistics...). It has an in-game editor over plain JSON files, native FTB Quests tasks and rewards, KubeJS events, JEI/EMI lock icons, and a player-facing Stage Graph.
+**Risks:** young (first release Feb 2026), one developer, requires Lootr.
+
+### B. AStages: lightweight, script- and command-driven
+Also covers most gate types: items, recipes, dimensions (including visit caps and timers), mob spawns, ores, loot, enchantments, effects, crops, pets, regions, screens. Stages are per player or server-wide, and can be temporary. It's configured through commands or KubeJS presets, integrates with JEI/EMI, In Control! and Jade, and has an FTB Quests addon. No extra dependencies.
+**Gaps:** structures can only be fenced off after they generate (a collision boundary), not kept out of world generation. No in-game editor, no team stages, and unlock triggers must come from scripts or quests.
+
+### C. KubeJS only (+ FTB Quests)
+KubeJS's built-in player stages, with every lock hand-written in scripts: item and recipe events, dimension-travel cancelling, spawn-check cancelling, JEI hiding.
+**Gaps:** everything is custom code, and world generation can't be gated at all. Hot-path scripts (spawn checks, ticks) cost performance, which was a real issue in the old `gated_nether.js`.
+
+### D. The Game Stages family
+Darkhax's Game Stages API plus add-ons: Item Stages, Recipe Stages, Ore Stages Reborn, Loot Stages, the unofficial Re-Dimension Stages, and SDM Mob Stages.
+**Gaps:** fragmented across 6+ mods, most last updated in 2024, no structure or worldgen gating, and no single place to see what's locked.
+
+### E. Decursio Stages
+JSON or KubeJS gating of items, blocks, mobs, structures, dimensions and containers.
+**Gaps:** closed source, two releases, about 2,000 downloads, and you tried it in 2025. Unverified details are marked "?" below.
+
+### F. Our own `divine_core` mod
+Full control and it fits exactly, but it takes months to rebuild what A or B already do. Better kept for the gaps the chosen core leaves.
+
+## Comparison
+| | A. History Stages | B. AStages | C. KubeJS only | D. Game Stages family | E. Decursio |
+|---|---|---|---|---|---|
+| Items & recipes | ✅ | ✅ | ✅ scripted | ✅ (2 add-ons) | ✅ |
+| Dimensions | ✅ | ✅ + visit caps/timers | ✅ scripted | ⚠️ unofficial port (2024) | ✅ |
+| Structures: entry | ✅ force-field zones | ✅ collision boundary | ⚠️ scripted | ❌ | ✅ |
+| **Structures: world generation** | **✅ kept out until unlocked, or capped** | ❌ | ❌ | ❌ | ? |
+| Mob spawns | ✅ with conditions | ✅ | ✅ scripted | ⚠️ SDM Mob Stages (2024) | ✅ |
+| Loot | ✅ (needs Lootr) | ✅ | ✅ LootJS | ⚠️ Loot Stages (2024) | ? |
+| Ores hidden until unlocked | ✅ disguises | ✅ | ⚠️ | ⚠️ Ore Stages Reborn (2024) | ? |
+| Trades / enchantments | ✅ / ✅ | ❌ / ✅ | ⚠️ MoreJS | ❌ | ? |
+| Scope | server, player, FTB team | server, player | anything (scripted) | player | ? |
+| Built-in unlock triggers | many | via commands, KubeJS, quests | scripted | via scripts and quests | JSON / KubeJS |
+| How you set it up | in-game editor + JSON | commands + KubeJS | JavaScript | several configs + scripts | JSON / KubeJS |
+| FTB Quests | native | add-on | via FTB XMod Compat | via FTB XMod Compat | ? |
+| JEI/EMI shows locks | ✅ | ✅ | manual hiding | ✅ (items) | ? |
+| Player-facing progression map | ✅ Stage Graph | ❌ | ❌ | ❌ | ❌ |
+| Extra dependencies | Lootr | none | none | API + add-ons | ? |
+| Latest 1.20.1 build | 6.2.0 (2026-11-22) | 2.5.3 (2026-09-09) | KubeJS build.26 (2026-05) | 2024 | 0.1.1b (2025-10) |
+| Modrinth downloads | 6.7k | 28.6k | 23M (KubeJS) | 1.5M (API) | 2k |
+| Source | public; ARR, modpacks allowed | public; ARR | LGPL | LGPL | closed; ARR |
+
+## Same in every option (jobs 4 to 7)
+| Job | Tool | Notes |
+|---|---|---|
+| Glue and custom logic | **KubeJS 6** (2001.6.5-build.26) + LootJS / MoreJS / EntityJS as needed | one scripting language; no CraftTweaker |
+| Player guidance | **FTB Quests + FTB Teams** | |
+| Spawn rarity and placement | **In Control!** 9.5.1 (2026-10) | the core decides *whether* a mob is unlocked; In Control decides *how often and where* |
+| Structure rarity | Structurify | already in your toolkit |
+| Difficulty scaling | to decide in M2 | candidates: **L2Hostility** (adaptive enemy levels and traits; 3M downloads, updated 2026-03), **Majrusz's Progressive Difficulty** (in your old pack), or In Control! rules plus a small KubeJS hook |
+| Dev only: exact KubeJS API | ProbeJS 7.0.0 or KubeJS Offline 5.2.0 | never shipped to players |
+
+Single-purpose tools also exist (Restricted Portals for dimensions, 2023; Item Restrictions for items; Easy Mob Spawn Control). They're only worth it if the chosen core leaves a gap.
+
+## Rules that keep it consistent (whatever we pick)
+1. **One stage system.** Every gate lives in the chosen core; no second stage mod.
+2. **One scripting language:** KubeJS.
+3. KubeJS decides only **when** something unlocks and **how it feels**, never **what** is locked.
+4. Stage files are generated from `docs/progression/progression.yaml` wherever possible (D-014).
+
+## How we decide: a bake-off
+Put **A** and **B** through mod intake, then build the same small test stage in each on the test server: lock the Nether, one structure (including world generation), one mob and one item, and unlock it all with one boss kill. Compare how it behaves, the setup effort, the error logs and the performance. About one session of work. Then you pick.
+
+## Sources
+- History Stages: [Modrinth](https://modrinth.com/mod/history-stages) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/history-stages) · [GitHub](https://github.com/Flix100000/History-Stages/blob/forge-1.20.X/README.md) · [wiki](https://historystages.github.io/)
+- AStages: [Modrinth](https://modrinth.com/mod/astages) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/astages) · [GitHub](https://github.com/Alessandro-Casale/AStages)
+- Decursio Stages: [CurseForge](https://www.curseforge.com/minecraft/mc-mods/decursio-stages)
+- Game Stages family: [Game Stages 1.20.1](https://www.curseforge.com/minecraft/mc-mods/game-stages/files/4648424) · [Item Stages](https://www.curseforge.com/minecraft/mc-mods/item-stages/files/all) · [Re-Dimension Stages](https://www.curseforge.com/minecraft/mc-mods/re-dimension-stages/files/all) · [SDM Mob Stages](https://www.curseforge.com/minecraft/mc-mods/sdm-mob-stages/files/all)
+- Others: [In Control!](https://modrinth.com/mod/in-control) · [L2Hostility](https://modrinth.com/mod/l2hostility) · [KubeJS](https://modrinth.com/mod/kubejs) · [LootJS](https://modrinth.com/mod/lootjs) · [EntityJS](https://modrinth.com/mod/entityjs)

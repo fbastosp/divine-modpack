@@ -23,7 +23,7 @@
 3. **Decide.** You pick. I log it in `decisions.md`.
 4. **Build.** I change `pack/` or `mods-src/` in small steps.
 5. **Verify.** Automated server boot test, plus targeted checks (`/locate`, spawning the boss, data dumps).
-6. **Playtest.** I sync the dev instance; you press Play in CurseForge and try it.
+6. **Playtest.** I sync the dev client; you open the Minecraft Launcher, pick **Divine (Dev)** and press Play.
 7. **Feedback.** Tell me in chat (or on Miro). I turn it into backlog items.
 8. **Snapshot.** A git commit with a clear message; milestones get a tag.
 
@@ -56,8 +56,8 @@
 | Mod downloads (Modrinth, CurseForge) | packwiz, via `tools\pw.ps1` | ready (D-003) |
 | Headless test server | `tools\server.ps1`, synced from the pack | ready (D-007) |
 | Mod evaluation | `tools\intake.ps1` (`docs/mod-intake.md`) | ready |
-| Dev client instance | CurseForge profile "Divine (Dev)" synced by tools | waiting on the profile (D-008) |
+| Dev client | Minecraft Launcher profile "Divine (Dev)", synced by `tools\sync-client.ps1` | ready (D-017) |
 | Miro board | Miro connector, for a one-time import | loads on the next Claude Code start, then retired (D-012) |
 | Notion | n/a | retired (D-011) |
 | Claude.ai project chats | not reachable from here | paste or export what matters into `docs/reference/` |
-| Backup and remote | GitHub (may be public) | waiting on the repo (D-010) |
+| Backup and remote | GitHub CLI, public repo `divine-modpack` | waiting on your one-time sign-in (D-018) |
