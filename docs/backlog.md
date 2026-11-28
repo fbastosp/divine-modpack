@@ -10,9 +10,11 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 - [x] `tools\server.ps1` headless test server (assemble → boot → RCON commands → stop → report). Verified 2026-11-28: bare Forge passes (36 s); Mowzie's Mobs without GeckoLib fails with "1 mandatory missing"; Mowzie's Mobs with GeckoLib passes (39 s)
 - [x] Decisions D-003 and D-007 to D-013 recorded; Notion and Miro retired
 - [x] Proposals written: progression format (D-014), tech stack (D-015), mod intake pipeline (`docs/mod-intake.md`)
-- [ ] **(you)** Run the one-time packwiz build (the safety check blocks Claude from compiling): `! powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\kico1\Documents\Minecraft Project\Divine\tools\setup.ps1" -WithPackwiz`
-- [ ] `packwiz init` on `pack/` (Minecraft 1.20.1, Forge 47.4.28); wire `server.ps1` to install from the pack with packwiz-installer
-- [ ] `tools\intake.ps1`: mod intake steps 1 to 6 in one command
+- [x] packwiz built from source (owner approved the build via `/permissions`); `tools\pw.ps1` wrapper
+- [x] `pack/` initialised: Divine 0.0.1, Minecraft 1.20.1, Forge 47.4.28; also accepts files tagged "1.20" (D-016)
+- [x] `server.ps1` syncs from the pack (packwiz-installer, server side, incremental, stray jars removed). Verified: Mowzie's Mobs 1.8.2 fetched from CurseForge with GeckoLib auto-added; boot passed; `/summon` + `/data get` read the Wroughtnaut's health (40)
+- [x] `tools\intake.ps1`: mod intake steps 1 to 6 in one command. First run: History Stages + Lootr, 67 s, boot passed with 0 errors
+- [ ] History Stages code review: fill in `docs/mods/history-stages.md` (worldgen-lock mixins, KubeJS events, real command syntax, the 371 warnings)
 - [ ] **(you)** Create a CurseForge custom profile "Divine (Dev)" (Minecraft 1.20.1, Forge 47.4.28). Then I write `tools\sync-client.ps1`
 - [ ] **(you)** Create an empty GitHub repo (it can be public) and send me its URL. Then I add the remote and push
 - [ ] Next session: import the old Miro board into `docs/progression/previous-board.md` (the connector loads on restart)

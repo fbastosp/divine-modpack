@@ -18,6 +18,8 @@ Format: **id · date · decision.** Why. (Alternatives.)
 - **D-012 · 2026-11-28 · Miro is retired after a one-time import** of the previous progression board into `docs/progression/`. The import needs the Miro connector, which loads on the next Claude Code start.
 - **D-013 · 2026-11-28 · Claude shares creative-direction work.** Claude analyses proposed mods (content, code, bugs) and proposes how they fit the progression; the owner decides.
 
+- **D-016 · 2026-11-28 · Pack initialised with packwiz:** name Divine, version 0.0.1, Minecraft 1.20.1, Forge 47.4.28. The pack accepts files tagged "1.20" as well as "1.20.1", because many 1.20.1 mods on CurseForge are tagged only "1.20" (e.g. Paxi, NetherPortalFix).
+
 ## Proposed, waiting on the owner
 - **D-014 · Progression design format.** See `docs/progression/README.md`.
 - **D-015 · Progression tech stack.** See `docs/progression-tech.md`.

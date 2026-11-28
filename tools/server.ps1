@@ -1,14 +1,16 @@
 <#
 .SYNOPSIS
-  Headless Forge test server: assemble from the base install + content, boot, run commands, stop, report.
+  Headless Forge test server: assemble from the base install + the pack, boot, run commands, stop, report.
 .DESCRIPTION
-  Builds .cache\servers\<Name>\ from the Forge base install, fills it with mods and pack content, boots it
-  without a window, waits for "Done", optionally runs console commands over RCON, stops it, and prints a
-  short report (pass/fail, boot time, error summary). The full report is saved under <server>\reports\.
+  Builds .cache\servers\<Name>\ from the Forge base install and syncs it from a packwiz pack with
+  packwiz-installer (server-side files only; incremental, so only changed mods are downloaded). Then it boots
+  the server without a window, waits for "Done", optionally runs console commands over RCON, stops it, and
+  prints a short report (pass/fail, boot time, error summary). The full report is saved under <server>\reports\.
   Exit code 0 = booted cleanly, 1 = failed.
 .EXAMPLE
-  tools\server.ps1                                     # boot test (fresh world), then stop
-  tools\server.ps1 -ModsFrom .cache\eval\batch1\mods   # use jars from a folder (mod intake)
+  tools\server.ps1                                     # boot test of pack\ (fresh world), then stop
+  tools\server.ps1 -Pack .cache\eval\batch1\pack       # boot test of another pack (mod intake)
+  tools\server.ps1 -ModsFrom <dir>                     # raw jars instead of a pack (no configs)
   tools\server.ps1 -Commands 'forge tps','locate structure minecraft:village_plains'
   tools\server.ps1 -KeepRunning                        # leave it up; then use -Rcon / -Stop
   tools\server.ps1 -Rcon 'list'                        # command against the running server
@@ -16,6 +18,7 @@
 #>
 param(
   [string]$Name = 'test',
+  [string]$Pack,
   [string]$ModsFrom,
   [string[]]$Commands = @(),
   [switch]$KeepWorld,
@@ -28,11 +31,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $ForgeVersion = '1.20.1-47.4.28'
 $ws   = Split-Path -Parent $PSScriptRoot
+$tc   = Join-Path $ws '.cache\toolchain'
 $base = Join-Path $ws ".cache\servers\base-forge-$ForgeVersion"
 $dir  = Join-Path $ws ".cache\servers\$Name"
 $pidFile  = Join-Path $dir 'server.pid'
 $rconFile = Join-Path $dir 'rcon.secret'
 $RconPort = 25576
+$utf8 = New-Object Text.UTF8Encoding($false)
 
 # ---------------------------------------------------------------- RCON client
 function Invoke-Rcon([string]$Command) {
@@ -88,6 +93,13 @@ function Read-Shared([string]$path) {
   try { (New-Object IO.StreamReader($fs)).ReadToEnd() } finally { $fs.Close() }
 }
 
+function Remove-Dirs([string[]]$names) {
+  foreach ($d in $names) {
+    $p = Join-Path $dir $d
+    if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
+  }
+}
+
 # ---------------------------------------------------------------- ad-hoc actions
 if ($Stop) { Stop-TestServer; Write-Host "stopped $Name"; exit 0 }
 if ($Rcon) {
@@ -102,26 +114,52 @@ if (-not (Test-Path -LiteralPath (Join-Path $dir 'libraries'))) {
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   & robocopy $base $dir /E /NFL /NDL /NJH /NJS /NP | Out-Null
 }
-foreach ($d in 'mods', 'config', 'kubejs', 'defaultconfigs', 'crash-reports') {
-  $p = Join-Path $dir $d
-  if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
-}
-if (-not $KeepWorld -and (Test-Path -LiteralPath (Join-Path $dir 'world'))) { Remove-Item -LiteralPath (Join-Path $dir 'world') -Recurse -Force }
-New-Item -ItemType Directory -Force -Path (Join-Path $dir 'mods'), (Join-Path $dir 'reports') | Out-Null
+Remove-Dirs @('crash-reports')
+if (-not $KeepWorld) { Remove-Dirs @('world') }
+New-Item -ItemType Directory -Force -Path (Join-Path $dir 'reports') | Out-Null
 
-$modCount = 0
 if ($ModsFrom) {
+  # explicit jar set: clean slate, no pack sync
+  Remove-Dirs @('mods', 'config', 'kubejs', 'defaultconfigs')
+  Remove-Item -LiteralPath (Join-Path $dir 'packwiz.json') -ErrorAction SilentlyContinue
+  New-Item -ItemType Directory -Force -Path (Join-Path $dir 'mods') | Out-Null
   foreach ($j in Get-ChildItem -LiteralPath (Resolve-Path -LiteralPath $ModsFrom).Path -Filter *.jar -File) {
-    Copy-Item -LiteralPath $j.FullName -Destination (Join-Path $dir 'mods'); $modCount++
+    Copy-Item -LiteralPath $j.FullName -Destination (Join-Path $dir 'mods')
   }
-}
-# TODO (D-003): when pack/pack.toml exists, install server-side mods with packwiz-installer (-s server).
-foreach ($d in 'config', 'defaultconfigs', 'kubejs') {
-  $src = Join-Path $ws "pack\$d"
-  if (Test-Path -LiteralPath $src) { & robocopy $src (Join-Path $dir $d) /E /NFL /NDL /NJH /NJS /NP | Out-Null }
+  $source = "jars from $ModsFrom"
+  Set-Content -LiteralPath (Join-Path $dir 'source.txt') -Value "jars:$ModsFrom"
+} else {
+  # sync from a packwiz pack: server-side files only, incremental while the source stays the same
+  if (-not $Pack) { $Pack = Join-Path $ws 'pack' }
+  $packToml = Join-Path (Resolve-Path -LiteralPath $Pack).Path 'pack.toml'
+  if (-not (Test-Path -LiteralPath $packToml)) { throw "no pack.toml in $Pack" }
+  $marker = Join-Path $dir 'source.txt'
+  $prev = if (Test-Path -LiteralPath $marker) { (Get-Content -LiteralPath $marker -Raw).Trim() } else { '' }
+  if ($prev -ne "pack:$packToml") {
+    # different source than last run: start clean so nothing stale survives
+    Remove-Dirs @('mods', 'config', 'kubejs', 'defaultconfigs')
+    Remove-Item -LiteralPath (Join-Path $dir 'packwiz.json') -ErrorAction SilentlyContinue
+  }
+  $out = Join-Path $dir 'packwiz-install.out.log'; $err = Join-Path $dir 'packwiz-install.err.log'
+  $piArgs = @('-jar', "`"$(Join-Path $tc 'packwiz-installer-bootstrap.jar')`"", '--bootstrap-no-update',
+              '--bootstrap-main-jar', "`"$(Join-Path $tc 'packwiz-installer.jar')`"", '-g', '-s', 'server', ([Uri]$packToml).AbsoluteUri)
+  $pi = Start-Process -FilePath 'java' -ArgumentList $piArgs -WorkingDirectory $dir -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow -Wait -PassThru
+  if ($pi.ExitCode -ne 0) { throw "packwiz-installer failed (exit $($pi.ExitCode)) - see $out" }
+  # drop any jar the installer does not own (stray files would make the test untrustworthy)
+  $owned = @()
+  $manifestFile = Join-Path $dir 'packwiz.json'
+  if (Test-Path -LiteralPath $manifestFile) {
+    $manifest = Get-Content -LiteralPath $manifestFile -Raw | ConvertFrom-Json
+    $owned = @($manifest.cachedFiles.PSObject.Properties | ForEach-Object { $_.Value.cachedLocation -replace '/', '\' })
+  }
+  New-Item -ItemType Directory -Force -Path (Join-Path $dir 'mods') | Out-Null
+  foreach ($jar in Get-ChildItem -LiteralPath (Join-Path $dir 'mods') -Filter *.jar -File) {
+    if ($owned -notcontains "mods\$($jar.Name)") { Remove-Item -LiteralPath $jar.FullName; Write-Host "removed stray jar: $($jar.Name)" }
+  }
+  Set-Content -LiteralPath $marker -Value "pack:$packToml"
+  $source = "pack $Pack"
 }
 
-$utf8 = New-Object Text.UTF8Encoding($false)
 [IO.File]::WriteAllText((Join-Path $dir 'eula.txt'), "# Minecraft EULA accepted by the owner on 2026-11-28 (docs/decisions.md D-007)`neula=true`n", $utf8)
 $secret = -join ((48..57) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
 [IO.File]::WriteAllText($rconFile, $secret, $utf8)
@@ -136,11 +174,12 @@ $props = [ordered]@{
 # ---------------------------------------------------------------- boot
 $stdout = Join-Path $dir 'stdout.log'; $stderr = Join-Path $dir 'stderr.log'
 Remove-Item -LiteralPath $stdout, $stderr -ErrorAction SilentlyContinue
+$jarsBefore = @(Get-ChildItem -LiteralPath (Join-Path $dir 'mods') -Filter *.jar -File -ErrorAction SilentlyContinue).Count
 $argsLine = @("-Xms1G", "-Xmx$Memory", "@libraries/net/minecraftforge/forge/$ForgeVersion/win_args.txt", 'nogui')
 $sw = [Diagnostics.Stopwatch]::StartNew()
 $proc = Start-Process -FilePath 'java' -ArgumentList $argsLine -WorkingDirectory $dir -RedirectStandardOutput $stdout -RedirectStandardError $stderr -NoNewWindow -PassThru
 Set-Content -LiteralPath $pidFile -Value $proc.Id
-Write-Host "booting '$Name' (pid $($proc.Id), $modCount jars)..."
+Write-Host "booting '$Name' (pid $($proc.Id); $source; $jarsBefore jars)..."
 
 $state = 'timeout'
 while ($sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
@@ -166,13 +205,12 @@ $errors = $lines | Where-Object { $_ -match '/(ERROR|FATAL)\]' }
 $groups = $errors | ForEach-Object { ($_ -replace '^\[[^\]]*\] ', '' -replace '\d+', '#') } | Group-Object | Sort-Object Count -Descending
 $crash = Get-ChildItem -LiteralPath (Join-Path $dir 'crash-reports') -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 $debugLog = Read-Shared (Join-Path $dir 'logs\debug.log')
-$jarCount = @(Get-ChildItem -LiteralPath (Join-Path $dir 'mods') -Filter *.jar -File -ErrorAction SilentlyContinue).Count
 $missing = if ($debugLog -match 'Found (\d+) mod requirements missing \((\d+) mandatory, (\d+) optional\)') { "$($Matches[2]) mandatory / $($Matches[3]) optional missing" } else { 'n/a' }
 $doneTime = if ($log -match 'Done \((\d+[\.,]\d+)s\)!') { $Matches[1] + 's (server-reported)' } else { '-' }
 
 $report = New-Object Collections.Generic.List[string]
 $report.Add("RESULT: $(if ($state -eq 'done' -and -not $crash) { 'PASS' } else { 'FAIL' }) ($state)")
-$report.Add("server: $Name | jars in mods/: $jarCount | dependencies: $missing | wall time to Done: ${bootSec}s | Done: $doneTime")
+$report.Add("server: $Name | source: $source | jars in mods/: $jarsBefore | dependencies: $missing | wall time to Done: ${bootSec}s | Done: $doneTime")
 $report.Add("ERROR/FATAL lines: $($errors.Count) | WARN lines: $(($lines | Where-Object { $_ -match '/WARN\]' }).Count)")
 if ($crash) { $report.Add("crash report: $($crash.FullName)") }
 if ($groups) { $report.Add('top error patterns:'); $groups | Select-Object -First 15 | ForEach-Object { $report.Add(('  {0,4}x {1}' -f $_.Count, ($_.Name.Substring(0, [Math]::Min(180, $_.Name.Length))))) } }

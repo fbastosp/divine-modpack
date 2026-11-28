@@ -53,9 +53,9 @@
 | This folder (docs, pack, tools) | direct | ready |
 | Mod jars: content, data, code | `tools\scan.ps1`, `tools\decompile.ps1`, public repos | ready |
 | Old notes, Notion export, old instance | `docs/reference/`, `../Eyes of Divine (Copy)` (read-only) | ready |
-| Mod downloads (Modrinth, CurseForge) | packwiz | waiting on the owner's one-time build (D-003) |
-| Headless test server | `tools\server.ps1` | ready (D-007) |
-| Mod evaluation | `docs/mod-intake.md` pipeline | steps 2 to 6 ready; step 1 needs packwiz |
+| Mod downloads (Modrinth, CurseForge) | packwiz, via `tools\pw.ps1` | ready (D-003) |
+| Headless test server | `tools\server.ps1`, synced from the pack | ready (D-007) |
+| Mod evaluation | `tools\intake.ps1` (`docs/mod-intake.md`) | ready |
 | Dev client instance | CurseForge profile "Divine (Dev)" synced by tools | waiting on the profile (D-008) |
 | Miro board | Miro connector, for a one-time import | loads on the next Claude Code start, then retired (D-012) |
 | Notion | n/a | retired (D-011) |

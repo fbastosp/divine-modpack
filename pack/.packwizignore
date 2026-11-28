@@ -1,0 +1,3 @@
+# Files in pack/ that must not ship to players
+README.md
+*.md

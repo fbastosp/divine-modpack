@@ -248,6 +248,8 @@ public class ModScan {
             m.put("description", d);
             m.put("requires", deps.getOrDefault(id, new ArrayList<>()));
             m.put("loader", "forge");
+            m.put("issueTracker", tomlVal(t, "issueTrackerURL"));
+            m.put("homepage", tomlVal(s, "displayURL"));
             mi.mods.add(m);
         }
     }

@@ -2,10 +2,13 @@
 
 You name a mod (a CurseForge or Modrinth link, or just its name). I run it through this pipeline and come back with a report and a proposal for where it fits. Nothing enters `pack/` until you approve it.
 
+**One command runs steps 1 to 6 and writes the report skeleton:** `tools\intake.ps1 <link | cf:slug | mr:slug> ... [-Batch <name>] [-Commands '<console command>', ...]`.
+The first run, on 2026-11-28, was History Stages plus its dependency Lootr: fetch, atlas, decompile and a passing boot test in 67 s.
+
 ## Pipeline
 | Step | What happens | Tool | Status |
 |---|---|---|---|
-| 1. Fetch | Resolve the 1.20.1 Forge file and its required dependencies from CurseForge or Modrinth into a scratch copy of the pack | packwiz | waiting on the packwiz build |
+| 1. Fetch | Resolve the 1.20.1 Forge file and its required dependencies from CurseForge or Modrinth into a scratch copy of the pack | packwiz (`tools\pw.ps1`) | ready |
 | 2. Inspect | Content atlas: bosses, mobs, dimensions, structures and their spacing, gear, advancements, license, dependencies | `tools\scan.ps1` | ready |
 | 3. Read the code | The source repo if public, otherwise decompiled with official names. Review the mixins (what vanilla it changes), the configs, and risky patterns | `tools\decompile.ps1` | ready |
 | 4. Known bugs | The mod's issue tracker: open crashes, compatibility reports, maintenance activity | GitHub / Modrinth APIs | ready |

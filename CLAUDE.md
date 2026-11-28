@@ -41,8 +41,10 @@ Minecraft 1.20.1 · Forge 47.4.28 (Forge "recommended", D-001) · Java 17 (Temur
 | `tools\scan.ps1 -Mods <dir> [-Out <dir>]` | static content atlas of a mods folder (bosses, mobs, dimensions, structures + spacing, gear, licenses) |
 | `tools\decompile.ps1 <jar>` | decompile a mod with readable Mojang names into `.cache\src\decompiled\<jar>\` |
 | `tools\Deobf.java` | SRG → official name table (`build-map`) and source rewriting (`apply`) |
-| `tools\server.ps1 [-ModsFrom <dir>] [-Commands ...] [-KeepRunning] [-Rcon <cmd>] [-Stop]` | headless Forge test server: assemble, boot, RCON commands, stop, report (exit 0 = PASS). Fixed seed `divine`; ports 25566 / RCON 25576 |
-| pending | packwiz (D-003), `tools\intake.ps1` (mod intake, `docs/mod-intake.md`), `tools\sync-client.ps1` (dev instance) |
+| `tools\pw.ps1 [-Pack <dir>] <packwiz args>` | **every** pack operation (add/remove/update/refresh/export); cache stays in `.cache\packwiz\`. Prefer links/slugs over search terms |
+| `tools\server.ps1 [-Pack <dir> \| -ModsFrom <dir>] [-Commands ...] [-KeepRunning] [-Rcon <cmd>] [-Stop] [-Name <id>]` | headless Forge test server synced from a pack with packwiz-installer (server side, incremental, stray jars removed); boot, RCON commands, stop, report (exit 0 = PASS). Fixed seed `divine`; ports 25566 / RCON 25576 |
+| `tools\intake.ps1 <link\|cf:slug\|mr:slug>... [-Batch <name>] [-Commands ...]` | mod intake (`docs/mod-intake.md`): fetch with dependencies into a scratch pack, atlas, decompile, boot test, report skeleton in `docs\mods\<slug>.md` |
+| pending | `tools\sync-client.ps1` (dev instance, waiting on the CurseForge profile) |
 
 Key docs beyond the basics: `docs/progression-tech.md` (which tool owns which job), `docs/mod-intake.md` (how mods get evaluated), `docs/progression/` (the design).
 
