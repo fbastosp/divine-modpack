@@ -1,0 +1,166 @@
+Eyes of Divine
+
+Performance:
+
+-Alltheleaks
+-BadOptimizations
+-FerriteCore
+-fixGPU memory leak
+-Immediately Fast
+-Krypton Reforged
+-Load My F Tags
+-Modern Fix
+-Noisium
+-Packet Fixer
+-Radium Reforged
+-Recipe Essentials
+-Redirected
+-Sodium/Embbendium Dynamic Lights
+-Sodium/Embbendium Options API
+-Spark
+-Xenon
+
+
+Utility, Enhancements:
+
+-AmbientSounds6
+-AttributeFix
+-Boat Item View
+-Better Advancements
+-Charm of Undying
+-Cut Through
+-Clumps
+-Controlling
+-Configured
+-Cosmetic Armor Reworked
+-Distraction Free Recipes
+-Easy Magic
+-Easy Anvills
+-Enchantement Descriptions
+-Elytra Slot
+-FallingTree
+-Immersive UI
+-Jade
+-JEI, JEP, JER, JEBr
+-Mouse Tweaks
+-NetherPortalFix
+-Not Enough Animations
+-Not Enough Recipe Book
+-Particular
+-Paxi
+-Pet Cemetery
+-Polymorph
+-Quark
+-Quest Kill Tasks
+-Synitra,ConnectorExtras
+-Sounds Physics Remastered
+-Soul Bound Enchantment
+-Too Fast
+-Vein Mining
+-Visuality Reforged
+-Visual Workbench
+-Void Totem
+-What are they up to
+-Waystones
+-XP Tome
+-Yeetus Experimentus
+
+
+Configuration & Progression:
+
+
+-Infernal mobs
+-Brutal Bosses
+-Dusk
+-Majrusz progressive difficulty
+-Savage Ender Dragon
+-Natures Compass
+-End Remastered (give eye progression)
+-Explorers Compass (For unfindable and needed structures)
+-CraftTweaker (to create recipes and remove items/eyes)
+-Decursio Stages (to block some mods before achievements)
+-FTB teams, quests (define stages and give guidance)
+-In Control! (control spawnrates and day progression)
+-JEITweaker (hide items and recipes)
+-SparseStructures (balance structures and progression)
+
+What I actually need:
+
+KubeJS (edit recipes, edit mob spawners based on events, gate dimensions, items, buff entities etc)
+MoreJS (gate structures behind progression)
+ProbeJS (help me code in minecraft)
+Structurify (remove some structures, adjust structure rate)
+FTB Quest/Teams (visualization of the bosses in progression)
+
+Not sure yet: item obliterator
+
+
+
+First Added (Early Game):
+
+-Ancient Aether
+-Aether
+-Aether Lost Content
+-Alex Mobs
+-Blue Skies
+-Beneath the Wetlands
+-BrassAmber Battletowers
+-Born in Chaos
+-Deep Aether
+-Dungeons Now Loading
+-Frostiful
+-Galosphere
+-Ice and Fire
+-Legendary Monsters
+-L Ender Cataclysm
+-Mowzies
+-Prehistoric Fauna
+-Rediscovered
+-Stalwart Dungeons
+-Twilight Forest
+-The Conjurer
+-Unhearted Journey
+-Undergarden
+-Ultris Boss Expansion
+
+
+
+Structures,Terrain,Mobs:
+
+-Atmospheric
+-Better End
+-Better Nether
+-Biome Makeover
+-Caverns & Chasms
+-Creeper Overhaul
+-Critters and Companions
+-Dungeons Plus
+-Enderman Overhaul
+-Environmental
+-Incendium
+-Nullscape
+-Ohthebiomes
+-Quark
+-Ribbits
+-Species
+-Tectonic
+-Terralith
+-Towns and Towers
+-Unusual Fish
+-Upgrade Aquatic
+-WhenDungeonsArise
+-WhenDungeonsSevenSeas
+-Yungs Better Desert Temples
+-Yungs Better Dungeons
+-Yungs Better End Island
+-Yungs Better Jungle Temples
+-Yungs Better Mineshafts
+-Yungs Better Nether Fortresses
+-Yungs Better Ocean Monument
+-Yungs Better Strongholds
+-Yungs Better Witch Huts
+
+
+
+
+

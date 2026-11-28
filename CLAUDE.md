@@ -1,0 +1,60 @@
+# Divine — Minecraft modpack project
+
+> Codename **Divine**; the final name is open ("Eyes of Divine", "Divine", "Fantasia", ...).
+> A Forge **1.20.1** adventure-RPG modpack. Owner and creative director: Francisco ("Kico").
+> Claude is the lead developer: research, implementation, testing, documentation.
+
+Before starting work, read `docs/workflow.md` (how we work) and `docs/backlog.md` (what's next).
+Read `docs/vision.md` before any design-related task.
+
+## Hard rules
+1. **`pack/` is the only source of truth for what ships.** Game instances and servers are disposable outputs built from it.
+2. **The owner's originals are read-only:** `../Eyes of Divine (Copy)/`, `../Plans and Documents/`, `../Divine Planning/`, `../*.txt`. Reference copies live in `docs/reference/`.
+3. Write only inside this folder, plus the dev instance(s) the tools sync to.
+4. **Design belongs to the owner.** Progression, theme and mod choices come from the owner (Miro board + docs). Propose with trade-offs; never settle a design question silently. Record decisions in `docs/decisions.md`.
+5. **Every mod earns its place.** No mod enters `pack/` without a row in `docs/modlist.md` (purpose, principle it serves, side, notes).
+6. **Verify before saying "done"** (see Definition of Done). Never report untested work as working.
+7. Small, atomic changes. Content mods arrive in batches of at most 10, each boot-tested.
+8. Least code first: config → datapack → KubeJS → custom Java mod, unless performance or capability demands otherwise.
+9. The existing "Eyes of Divine" instance is a reference, not the plan (D-006). Don't over-invest in analysing it.
+10. **The repo may be public (D-010): never commit mod jars, decompiled code, secrets, tokens or invite links.** Most mods are All Rights Reserved; decompiled code stays in `.cache/` for local reading only.
+11. Commit and push freely (D-009), one logical change per commit, and end each message with the Co-Authored-By line.
+
+## Platform
+Minecraft 1.20.1 · Forge 47.4.28 (Forge "recommended", D-001) · Java 17 (Temurin 17.0.18, on PATH) · CurseForge app for playing.
+
+## Layout
+| Path | What |
+|---|---|
+| `pack/` | the modpack (packwiz format, pending D-003): `pack.toml`, `mods/*.pw.toml`, `config/`, `kubejs/`, `defaultconfigs/` |
+| `mods-src/` | our own Forge mods (MDK / Gradle projects) |
+| `docs/` | `vision`, `workflow`, `decisions`, `modlist`, `backlog`, `progression/`, `reference/` |
+| `tools/` | scripts, see below |
+| `analysis/` | generated reports (regenerable) |
+| `.cache/` | gitignored: toolchain, downloads, servers, decompiled sources |
+| `.secrets/` | gitignored: API tokens (never print them) |
+
+## Tools
+| Command | Does |
+|---|---|
+| `tools\setup.ps1 [-WithPackwiz]` | (re)build the toolchain in `.cache\`; idempotent, checksum-verified |
+| `tools\scan.ps1 -Mods <dir> [-Out <dir>]` | static content atlas of a mods folder (bosses, mobs, dimensions, structures + spacing, gear, licenses) |
+| `tools\decompile.ps1 <jar>` | decompile a mod with readable Mojang names into `.cache\src\decompiled\<jar>\` |
+| `tools\Deobf.java` | SRG → official name table (`build-map`) and source rewriting (`apply`) |
+| pending | `tools\server.ps1` (headless boot test), `tools\sync-client.ps1` (dev instance), packwiz |
+
+Reading a mod's code: prefer its public repo (clone into `.cache\src\repos\`), otherwise `tools\decompile.ps1`.
+Java tools print status to stdout and errors to stderr (PowerShell 5.1 treats redirected stderr as errors).
+
+## Definition of Done
+- The change lives in `pack/` or `mods-src/`, never only in an instance.
+- Server boot test passes: reaches "Done", with no new ERROR lines attributable to the change.
+- Client-affecting changes are verified by the owner in the dev instance (or by a headless client test once one exists).
+- Docs are updated (`modlist` / `decisions` / `backlog`).
+- The report says what changed, how it was verified, and what the owner should playtest.
+
+## Conventions
+- KubeJS: one concern per file, `kubejs/server_scripts/<area>/<topic>.js`, with a header comment stating the intent and the decision id.
+- Our mod ids: `divine_<name>` (e.g. `divine_core`).
+- Dates are ISO (YYYY-MM-DD). Decision ids are `D-###`.
+- The owner writes in English and Portuguese (pt-PT); reply in the language they use.

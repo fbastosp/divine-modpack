@@ -1,0 +1,39 @@
+New Utility possible mods:
+
+-true ending (savage enderdragon)
+-toofast (server side)
+-trade cycling?
+-subtle effects?
+-smarter farmers
+-strucutify (spread structures)
+-soul bound enchantement
+-soul fired
+-storage drawers
+-backpacks
+-second chance?
+-particular
+-subtle effects
+
+World Generation
+
+-Tax Tree Giants
+
+Content
+
+-Relics?
+-Artifacts?
+-Simply swords?
+-Enchanting infuser (config balance)
+-Mod that adds pedestal
+-Mod that adds zzzz villagers
+-Mod that adds spawnable waves
+-Mod that adds Endersent
+-Ender dragon loot?
+-Domesticated
+-Mimic BD lategame- celestynth + voidscape
+-Progressive Difficulty: Chaos Integration
+-Mimic BD boss configurations
+-MoreJS
+-Mimic BD armor progression (with create)?
+-What about the disenchantment table (what mod)?
+-Rediscovered dimension

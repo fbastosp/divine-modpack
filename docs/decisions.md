@@ -1,0 +1,23 @@
+# Decision log
+
+Append-only. Ids are stable; decided entries are never rewritten, only superseded by new entries.
+Format: **id · date · decision.** Why. (Alternatives.)
+
+## Decided
+- **D-001 · 2026-11-28 · Platform: Minecraft 1.20.1, Forge 47.4.28, Java 17.** Forge marks 47.4.28 "recommended" for 1.20.1, and 1.20.1 Forge is where nearly all the adventure mods live. The old instance ran 47.4.0. (Alternatives: 47.4.29 is newest but only 20 days old; NeoForge and newer Minecraft versions lack the mod ecosystem.)
+- **D-002 · 2026-11-28 · Workspace: `Documents/Minecraft Project/Divine/`, a git repo; codename "Divine".** The final pack name stays open.
+- **D-003 · 2026-11-28 · Pack-as-code with packwiz (approved by the owner).** Every mod becomes a small text file pinning its exact version, hash and source (CurseForge or Modrinth). Configs and scripts are plain files beside them, and git versions all of it. packwiz exports CurseForge and Modrinth packs and syncs servers and instances. It is built from official source with a portable Go inside `.cache/`. The auto-mode safety check blocks Claude from compiling it, so the owner runs the one-time build: `tools\setup.ps1 -WithPackwiz`.
+- **D-004 · 2026-11-28 · Foundation first.** M1 holds only performance, fixes, utility, libraries and tooling. Content mods come only once M1 is stable.
+- **D-005 · 2026-11-28 · The owner's originals are read-only.** Reference copies live in `docs/reference/`.
+- **D-006 · 2026-11-28 · The "Eyes of Divine" instance is a reference, not the plan.** The owner says the final pack will change a lot. `analysis/` holds a snapshot of it.
+- **D-007 · 2026-11-28 · Local headless test server: the owner accepted the Minecraft EULA** for automated boot tests and data dumps.
+- **D-008 · 2026-11-28 · Playtesting happens on this PC,** in a CurseForge custom profile "Divine (Dev)" whose files Claude syncs from `pack/`. Don't update or modify mods from inside that profile; changes go through `pack/`.
+- **D-009 · 2026-11-28 · Claude may commit and push whenever useful** (owner's standing permission).
+- **D-010 · 2026-11-28 · Remote: GitHub; it doesn't need to be private.** Because the repo may be public: never commit mod jars, decompiled code, secrets or invite links. Commits use a neutral author email (`kico@divine.local`). Waiting on the owner to create the repo.
+- **D-011 · 2026-11-28 · Notion is retired.** Its export lives in `docs/reference/notion-export/`; the repo docs replace it.
+- **D-012 · 2026-11-28 · Miro is retired after a one-time import** of the previous progression board into `docs/progression/`. The import needs the Miro connector, which loads on the next Claude Code start.
+- **D-013 · 2026-11-28 · Claude shares creative-direction work.** Claude analyses proposed mods (content, code, bugs) and proposes how they fit the progression; the owner decides.
+
+## Proposed, waiting on the owner
+- **D-014 · Progression design format.** See `docs/progression/README.md`.
+- **D-015 · Progression tech stack.** See `docs/progression-tech.md`.

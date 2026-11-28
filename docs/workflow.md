@@ -1,0 +1,61 @@
+# How we work
+
+## Roles
+- **Francisco (owner, creative director):** vision, progression design, the feel of the game, final say on every decision, playtesting.
+- **Claude (lead developer, plus some creative direction):** research (mod code, data, configs), implementation (pack, configs, KubeJS, custom mods), automated testing, documentation. Claude also analyses each proposed mod (what it adds, code quality, bugs) and proposes where and how it fits the progression. The owner decides (D-013).
+
+## Where each thing lives (one source of truth each)
+| Thing | Lives in | Notes |
+|---|---|---|
+| What ships: mods, versions, configs, scripts | `pack/` | instances and servers are built from it |
+| Our own mods | `mods-src/` | Forge MDK projects |
+| Vision and principles | `docs/vision.md` | the yardstick for every choice |
+| Decisions | `docs/decisions.md` | append-only log |
+| Mod list, and why each mod earns its place | `docs/modlist.md` | |
+| Progression design (the spec) | `docs/progression/` | sketched in Miro, written here once decided |
+| Work queue | `docs/backlog.md` | |
+| Sketchpad | Miro board | Claude reads it through the Miro connector |
+
+## The loop (every piece of work)
+1. **Brief.** You say what you want, in chat, on Miro, or as a backlog line. Vague is fine.
+2. **Research.** I read the relevant mods' code, data and configs and come back with what's possible and the options.
+3. **Decide.** You pick. I log it in `decisions.md`.
+4. **Build.** I change `pack/` or `mods-src/` in small steps.
+5. **Verify.** Automated server boot test, plus targeted checks (`/locate`, spawning the boss, data dumps).
+6. **Playtest.** I sync the dev instance; you press Play in CurseForge and try it.
+7. **Feedback.** Tell me in chat (or on Miro). I turn it into backlog items.
+8. **Snapshot.** A git commit with a clear message; milestones get a tag.
+
+## Milestones
+- **M0: Workspace and toolchain** (in progress).
+- **M1: Foundation.** Performance, fixes, utility, libraries and dev tooling, with no content mods. Stable on server and client, with a measured FPS/RAM baseline. Tagged `v0.1.0-foundation`.
+- **M2: Progression framework.** Import the Miro design; build the gating primitives (stages; dimension, structure, spawn and item gates; quest skeleton) and test them with placeholder content.
+- **M3: Act I content.** The first content batch, integrated.
+- **M4 onward:** Acts II and III, custom mods (structure progression, alternate dimension), ports, balancing, polish, release.
+
+## Rules of thumb
+- Foundation first; content only goes on a stable base.
+- Add mods in batches of at most 10, boot-test each batch, one batch per commit.
+- Least code first: config → datapack → KubeJS → custom mod.
+- Every mod justifies itself against `vision.md`, or it goes.
+- I propose; you decide. Design questions are never settled silently.
+
+## Sessions
+- Start Claude Code **inside this folder** so it loads `CLAUDE.md` automatically:
+  `cd "$HOME\Documents\Minecraft Project\Divine"` then `claude`.
+- Say "continue" and I pick up from `docs/backlog.md`, or give the goal for the session.
+- At the end I report what changed, how it was verified, and what to playtest.
+
+## Access map (what Claude can reach)
+| Source | How | Status |
+|---|---|---|
+| This folder (docs, pack, tools) | direct | ready |
+| Mod jars: content, data, code | `tools\scan.ps1`, `tools\decompile.ps1`, public repos | ready |
+| Old notes, Notion export, old instance | `docs/reference/`, `../Eyes of Divine (Copy)` (read-only) | ready |
+| Mod downloads (Modrinth, CurseForge) | packwiz | waiting on D-003 |
+| Headless test server | `.cache\servers\` + `tools\server.ps1` | waiting on D-007 (EULA) |
+| Dev client instance | CurseForge profile synced by tools | waiting on D-008 |
+| Miro board | Miro connector (claude.ai) or the Claude Code plugin | waiting: you connect it |
+| Notion | Notion connector | optional (D-011) |
+| Claude.ai project chats | not reachable from here | paste or export what matters into `docs/reference/` |
+| Backup and remote | private GitHub repo | optional (D-010) |

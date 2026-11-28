@@ -1,0 +1,140 @@
+# Fantasia Foundations
+
+## Performance & Fixes
+
+- all the leaks
+- **AsyncParticles(Archived)**
+- bad optimizations
+- **Bocchium**
+- calm the leaks
+- chloride
+- connectivity
+- despawntweaker
+- embeddium
+- fast paiting
+- ferritecore
+- fixgpumemoryleak
+- flerovium
+- immediatlyfast
+- immersive optimization
+- krypton reforged
+- modernfix
+- packetfixer
+- radium reforged
+- **Sodium/Embeddium Dynamic Lights**
+- **Structure Essentials[Forge/Fabric]**
+- **TerraBlenderFix**
+
+## Utility
+
+- Angels weather
+- Auto HUD
+- Backpacked
+- Bee Fix
+- Better Advancements
+- Better Clouds
+- Better Respawn
+- Blinking Ender Eyes
+- Break My Fall
+- Carry on
+- Catalogue
+- Callable horses
+- Charm of undying
+- Chalk
+- Chests Reimaniged
+- chunks fade in
+- Comfortable campfires
+- Configured
+- Controlling
+- Cool Rain Reforged
+- Corpse
+- Curious Lanterns
+- Cursor Extended
+- Delayed Thunder
+- Distraction Free Recipes
+- **Durability Visibility Options**
+- **Dynamic Surroundings: Fabric Edition**
+- Easy Anvills
+- Easy Shulker Boxes
+- **Easel Does It!**
+- Every Compat (wood and stones)
+- EMI
+- EMI++
+- Enchantment Descriptions
+- **Explosive Enhancement: Reforged**
+- **Fishing Rod Fix**
+- Glow
+- **Hide Key Binding**
+- **Hellion's Sniffer+**
+- Horseman
+- **Immersive Horse Riding**
+- **Improved Grindstone [Forge]**
+- **Improved Village Placement**
+- **Item Split Bug Fix**
+- **L_Ender 's Cataclysm Reimagined**
+- Leaves Be Gone
+- Loot Journal
+- **Model Gap Fix**
+- Mouse tweaks
+- Multi Mine
+- **Not Enough Animations**
+- **Not Enough Recipe Book [NERB]**
+- **Overflowing Bars**
+- **Panda's Falling Trees**
+- **Particular ✨ Reforged**
+- **Perception**
+- **Personality**
+- **Polytone**
+- Quark
+- Quark Oddities
+- **Questlog**
+- **Radiant Gear (Fabric/Forge/Quilt)**
+- **Rebind Narrator**
+- **Reliable Backpacks**
+- **Resource Pack Overrides**
+- **Shoulder Surfing Reloaded**
+- **Stellar View**
+- **Soul Bound Enchantment**
+- Sit
+- **Sneaky NameTag**
+- **Storage Labels**
+- **Sword Blocking Mechanics**
+- **Toast Control**
+- **ToolTipFix**
+- **TooManyRecipeViewers (TMRV)**
+- **Traversable Leaves [FORGE]**
+- **Two Players One Horse**
+- Unified Combat
+- Unlit campfire
+- **Useful Spyglass**
+- V Tweaks
+- **Visual Workbench**
+- **World Play Time**
+
+## World Gen
+
+- Arboria
+- **Astrological (End Terrain & Biomes)**
+- nebulus trees
+- **Stony Cliffs Are Cool**
+
+## Progression
+
+- **Attribute Setter**
+- EntityJS
+- **In Control!**
+- LootJS
+- Map Atlases
+- **Mobs Properties Randomness**
+- **Mod Whitelist**
+- **Simply Stacked Dimensions**
+- **Potion Replacer**
+- wither reincarnated
+- **Pillager Caravans**
+- **Reliable Recipes**
+- **Reliable Remover**
+- **Reliable Replacer**
+- **Siege Stopper**
+- Synitra Connector
+- Structurify
+- **VillagerConfig**

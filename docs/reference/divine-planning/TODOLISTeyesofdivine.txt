@@ -1,0 +1,27 @@
+
+Coordinates, Spyglass, Maps --------------------------------------------------
+
+preferencia ze - remover coordenadas, mapas (tudo) exceto waystones
+
+preferencia objetiva abençoada - manter atlas, coordenadas só com compass
+
+Configuração atlas: manter pins, remover canto superior direito, efeito com inventario
+
+-------------------------------------------------------------------------------
+
+
+Upgrade Aquatic: Reduzir beachgrass e drifwood log (kubejs)
+(Done) Prehistoric Fauna: Reduzir Nelumbo (nenufar), extant species config?
+Frostifull: Checkar diferença de mecanica freeze, reduzir icicle e lichen
+
+Before launch:
+-Tweak Jade
+-Remove Wits (maybe)
+-Remove Neruina
+-Remove Xenon stuff top screen
+
+Maybe add:
+-Callable Horses
+-Moyai
+-Mystical oak tree
+-Weed mod

@@ -1,0 +1,19 @@
+﻿# --- never commit: caches, toolchains, servers, decompiled code, secrets ---
+.cache/
+.secrets/
+*.log
+logs/
+crash-reports/
+
+# --- IDE / OS noise ---
+.idea/
+*.iml
+.vscode/
+Thumbs.db
+desktop.ini
+
+# --- Gradle (custom mods) ---
+mods-src/**/build/
+mods-src/**/.gradle/
+mods-src/**/run/
+mods-src/**/out/

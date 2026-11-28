@@ -1,0 +1,146 @@
+
+Performcande mods:
+
+-AllTheLeaks (s)
+-Alternate Current
+-BadOptimizations (s)
+-Cerulean
+-Chunk Sending
+-Client Crafting
+-Connectivity
+-Crash Assistant
+-Despawn Tweaks
+-DEUF
+-Dimensional Sync Fixes
+-Distraction free recipes (s)
+-Does it Tick?
+-Farsight
+-Fast Async world save
+-Fast IP Ping
+-Fast Item Frames
+-Fast Paintings
+-Faster Random
+-Feature Recycler
+-FerriteCore (s)
+-fix GPU memory leak (s)
+-ImmediatelyFast (s)
+-Krypton Reforged (s)
+-Load my f tags (s)
+-Log Begone
+-Long NBT Killer
+-MixinTrace
+-Memory Setting
+-ModernFix (s)
+-NaNny
+-nightconfigfixes
+-Noisium (s)
+-Pack analytics
+-Packet Fixer (s)
+-Particle Core
+-Radium Reforged (s)
+-Redirected
+-Recipe Essentials
+-Server Performance
+-Sodium/Embeddium Dynamic Lights (s)
+-Sodium/Embeddium Options API (s)
+-Sodium/Embeddium Options Mod Compat
+-Spark (s)
+-Structure Essentials
+-TerraBlenderFix
+-Xenon (s)
+
+
+
+Utility/Enchancement:
+
+-amendments
+-armor trim compat
+-backpacked with reciep fix
+-bartering station (n)
+-better mods button
+-better compatibility checker
+-biome music (n)
+-betterend crashed ships
+-boat break fix
+-boat item view (s)
+-boatload (n)
+-charm of undying
+-chat heads (n)
+-cherished worlds (n)
+-client sort (n)
+-clumps (s)
+-controlling (s)
+-configured defaults
+-corpse (n)
+-crawl on demand (n)
+-cut thorugh (s)
+-distraction free recipe (s)
+-delete worlds to trash (n)
+-easy anvill
+-easy magic (s)
+-elytra slot
+-enchantment description with compat
+-enchantment trasnfer (n)
+-every compat (wood good)
+-extra compat (n)
+-falling leaves (n)
+-fallingtree (s)
+-forge config screens (n)
+-ftbxmodcompat
+-fzzy config
+-gallery
+-immersive armor hud
+-immersive messages api
+-immersive tips
+-item higlhighter
+-jade
+-JEI, JEBr, JER, JEP
+-kleeslabls
+-leaves be gone
+-libertys villagers
+-longer chat history 
+-loot integrations
+-magnum torch
+-mining speed tooltips
+-misc tweaks
+-modpack update checker (n)
+-mouse tweaks (s)
+-nether chested (n)
+-no chat reports (n)
+-not enough animations (s)
+-overflowing bars
+-particle effects
+-pet cemetery
+-pick up notifier (n)
+-ping wheel (n)
+-polymorph (s)
+-quark (s)
+-swamill
+-revamped wolf (n)
+-stone works
+-stay clear (n)
+-sound physics (s)
+-snow under trees
+-smarter farmers
+-simple storage network (n)
+-simple snowy fix
+-stylish effects (n)
+-supplementaries (n)
+-tonis immersive lanterns
+-too fast (s)
+-trading post (n)
+-transparent (n)
+-vein mining (s)
+-villager names (n)
+-villager plus (n)
+-visual workbench (s)
+-void totem (s)
+-visuality reforged (s)
+-waystones (s)
+-what are they up to (s)
+-wither spwan fix (n)
+-xp tome (s)
+-ypu shall not spawn (n)
+
+
+
