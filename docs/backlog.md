@@ -3,9 +3,9 @@
 Items marked **(you)** are the owner's; everything else is Claude's.
 
 ## Next session first
-1. `gh auth status`. If signed in: `gh repo create divine-modpack --public --source . --remote origin --push`, then confirm the push (D-018).
-2. Import the old Miro board (the connector loads at session start) into `docs/progression/previous-board.md`; Miro is retired afterwards (D-012).
-3. Start `docs/progression/progression.yaml` and the map generator from that import (D-014).
+1. [x] GitHub repo created and pushed: https://github.com/fbastosp/divine-modpack (2026-11-28)
+2. [x] Miro board imported into `docs/progression/previous-board.md` (597 items); Miro retired (D-012)
+3. Owner reviews the transcription (sticky-colour legend? row alignments read correctly?), then start `docs/progression/progression.yaml` and the map generator from that import (D-014).
 
 ## Now: M0, workspace and toolchain (nearly done)
 - [x] Workspace, git repo, docs, reference copies of all notes
