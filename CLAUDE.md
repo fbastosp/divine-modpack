@@ -18,7 +18,7 @@ Read `docs/vision.md` before any design-related task.
 8. Least code first: config → datapack → KubeJS → custom Java mod, unless performance or capability demands otherwise.
 9. The existing "Eyes of Divine" instance is a reference, not the plan (D-006). Don't over-invest in analysing it.
 10. **The repo may be public (D-010): never commit mod jars, decompiled code, secrets, tokens or invite links.** Most mods are All Rights Reserved; decompiled code stays in `.cache/` for local reading only.
-11. Commit and push freely (D-009), one logical change per commit, and end each message with the Co-Authored-By line.
+11. Commit and push freely (D-009), one logical change per commit, and end each message with the Co-Authored-By line. Write the message to `.cache\commit-msg.txt` and use `git commit -F`: PowerShell 5.1 mangles double quotes inside `-m` arguments.
 
 ## Platform
 Minecraft 1.20.1 · Forge 47.4.28 (Forge "recommended", D-001) · Java 17 (Temurin 17.0.18, on PATH).
