@@ -41,7 +41,10 @@ Minecraft 1.20.1 · Forge 47.4.28 (Forge "recommended", D-001) · Java 17 (Temur
 | `tools\scan.ps1 -Mods <dir> [-Out <dir>]` | static content atlas of a mods folder (bosses, mobs, dimensions, structures + spacing, gear, licenses) |
 | `tools\decompile.ps1 <jar>` | decompile a mod with readable Mojang names into `.cache\src\decompiled\<jar>\` |
 | `tools\Deobf.java` | SRG → official name table (`build-map`) and source rewriting (`apply`) |
-| pending | `tools\server.ps1` (headless boot test), `tools\sync-client.ps1` (dev instance), packwiz |
+| `tools\server.ps1 [-ModsFrom <dir>] [-Commands ...] [-KeepRunning] [-Rcon <cmd>] [-Stop]` | headless Forge test server: assemble, boot, RCON commands, stop, report (exit 0 = PASS). Fixed seed `divine`; ports 25566 / RCON 25576 |
+| pending | packwiz (D-003), `tools\intake.ps1` (mod intake, `docs/mod-intake.md`), `tools\sync-client.ps1` (dev instance) |
+
+Key docs beyond the basics: `docs/progression-tech.md` (which tool owns which job), `docs/mod-intake.md` (how mods get evaluated), `docs/progression/` (the design).
 
 Reading a mod's code: prefer its public repo (clone into `.cache\src\repos\`), otherwise `tools\decompile.ps1`.
 Java tools print status to stdout and errors to stderr (PowerShell 5.1 treats redirected stderr as errors).

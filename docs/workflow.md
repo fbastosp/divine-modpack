@@ -12,9 +12,10 @@
 | Vision and principles | `docs/vision.md` | the yardstick for every choice |
 | Decisions | `docs/decisions.md` | append-only log |
 | Mod list, and why each mod earns its place | `docs/modlist.md` | |
-| Progression design (the spec) | `docs/progression/` | sketched in Miro, written here once decided |
+| Progression design (the spec) | `docs/progression/` | `progression.yaml` plus a generated map (D-014) |
+| Which tool owns which job | `docs/progression-tech.md` | (D-015) |
+| How a new mod gets evaluated | `docs/mod-intake.md` | reports go in `docs/mods/` |
 | Work queue | `docs/backlog.md` | |
-| Sketchpad | Miro board | Claude reads it through the Miro connector |
 
 ## The loop (every piece of work)
 1. **Brief.** You say what you want, in chat, on Miro, or as a backlog line. Vague is fine.
@@ -52,10 +53,11 @@
 | This folder (docs, pack, tools) | direct | ready |
 | Mod jars: content, data, code | `tools\scan.ps1`, `tools\decompile.ps1`, public repos | ready |
 | Old notes, Notion export, old instance | `docs/reference/`, `../Eyes of Divine (Copy)` (read-only) | ready |
-| Mod downloads (Modrinth, CurseForge) | packwiz | waiting on D-003 |
-| Headless test server | `.cache\servers\` + `tools\server.ps1` | waiting on D-007 (EULA) |
-| Dev client instance | CurseForge profile synced by tools | waiting on D-008 |
-| Miro board | Miro connector (claude.ai) or the Claude Code plugin | waiting: you connect it |
-| Notion | Notion connector | optional (D-011) |
+| Mod downloads (Modrinth, CurseForge) | packwiz | waiting on the owner's one-time build (D-003) |
+| Headless test server | `tools\server.ps1` | ready (D-007) |
+| Mod evaluation | `docs/mod-intake.md` pipeline | steps 2 to 6 ready; step 1 needs packwiz |
+| Dev client instance | CurseForge profile "Divine (Dev)" synced by tools | waiting on the profile (D-008) |
+| Miro board | Miro connector, for a one-time import | loads on the next Claude Code start, then retired (D-012) |
+| Notion | n/a | retired (D-011) |
 | Claude.ai project chats | not reachable from here | paste or export what matters into `docs/reference/` |
-| Backup and remote | private GitHub repo | optional (D-010) |
+| Backup and remote | GitHub (may be public) | waiting on the repo (D-010) |

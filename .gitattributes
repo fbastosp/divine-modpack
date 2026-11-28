@@ -1,0 +1,10 @@
+# Keep bytes identical across machines: packwiz stores a hash of every file in pack/.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.jar binary
+*.zip binary
+*.png binary
+*.nbt binary
+*.ogg binary
