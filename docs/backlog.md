@@ -8,6 +8,8 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 3. [x] Owner confirmed the transcription. The progression stays open (D-019)
 4. Progression revision sessions with the owner: draft `docs/progression/progression.yaml` + map from the board, then iterate together. Claude brings alternative ideas (D-013, D-019)
 
+5. **Next:** the owner presents 2 custom-mod ideas that touch the progression system; they may change the D-015 choice. First custom mod work: set up the MDK workspace in `mods-src/`.
+
 ## Now: M0, workspace and toolchain (nearly done)
 - [x] Workspace, git repo, docs, reference copies of all notes
 - [x] Content scanner `tools\scan.ps1`; snapshot of the old instance in `analysis/`
