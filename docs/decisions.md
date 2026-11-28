@@ -24,5 +24,7 @@ Format: **id · date · decision.** Why. (Alternatives.)
 - **D-017 · 2026-11-28 · The dev client is an official Minecraft Launcher profile, "Divine (Dev)",** with game folder `Documents/Minecraft Project/Divine Dev/`, synced by `tools\sync-client.ps1`. **Supersedes D-008's CurseForge profile:** CurseForge has no command line, while the official launcher's profile file and the Forge client installer can be scripted. The owner asked Claude to set the profile up himself, so this needs no clicks from him. CurseForge remains the distribution format (exported zips).
 - **D-018 · 2026-11-28 · GitHub through the official GitHub CLI** (portable, in `.cache\toolchain\gh\`). Public repo `divine-modpack`. Claude creates and pushes it after the owner's one-time `gh auth login`.
 
+- **D-019 · 2026-11-28 · The previous Miro progression is a starting point, not the plan.** The owner confirmed the transcription. The progression stays open, to be revised together, and Claude should propose better ideas where they exist.
+
 ## Proposed, waiting on the owner
 - **D-015 · Progression tech stack.** The owner is reviewing all the options in `docs/progression-tech.md`. History Stages is the current pick, AStages the main alternative. Proposed next step: a bake-off between the two on the test server.

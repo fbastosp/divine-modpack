@@ -5,7 +5,8 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 ## Next session first
 1. [x] GitHub repo created and pushed: https://github.com/fbastosp/divine-modpack (2026-11-28)
 2. [x] Miro board imported into `docs/progression/previous-board.md` (597 items); Miro retired (D-012)
-3. Owner reviews the transcription (sticky-colour legend? row alignments read correctly?), then start `docs/progression/progression.yaml` and the map generator from that import (D-014).
+3. [x] Owner confirmed the transcription. The progression stays open (D-019)
+4. Progression revision sessions with the owner: draft `docs/progression/progression.yaml` + map from the board, then iterate together. Claude brings alternative ideas (D-013, D-019)
 
 ## Now: M0, workspace and toolchain (nearly done)
 - [x] Workspace, git repo, docs, reference copies of all notes

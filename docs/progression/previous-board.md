@@ -1,7 +1,9 @@
 # Previous progression board (Miro import)
 
 One-time transcription of the owner's Miro board `uXjVMkIzrEY=` (597 items: 403 stickies, 166 arrows, 25 shapes, 3 titles), imported 2026-11-28. Miro is retired after this (D-012).
-`A → B` means an arrow on the board ("A leads to / unlocks B"). `[group]` means stickies boxed together; an arrow from a box applies to the whole group. Sticky colours are recorded because they seemed to mean something; their legend wasn't on the board, so it needs confirming with the owner.
+`A → B` means an arrow on the board ("A leads to / unlocks B"). `[group]` means stickies boxed together; an arrow from a box applies to the whole group. Sticky colours are recorded as found (no legend on the board). The owner confirmed this reading on 2026-11-28, including the Mid Game row alignment.
+
+> **Status: input, not a decision.** This is the previous version of the progression. The owner and Claude will revise it together, and better progression ideas are welcome (D-019).
 
 ## Candidate mods strip (above the board)
 Separate from the progression, probably a "mods to consider" list:
