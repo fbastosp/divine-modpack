@@ -1,0 +1,8 @@
+# Curated side overrides for tools/Sides.java (strongest evidence, applied before Modrinth and heuristics).
+# Format: <mod id or jar-name glob>  <client|server|both>  # reason
+# Add a line only when the automatic evidence is missing or wrong, and say why.
+searchables               client  # Searchables: client-side search library (GUI only); this file isn't matched on Modrinth
+sound_physics_remastered  client  # Sound Physics Remastered: client audio only
+gpumemleakfix             client  # GPU memory leak fix: client rendering only
+probejs                   client  # ProbeJS: dev tool that writes KubeJS typings from the client
+enchdesc                  client  # Enchantment Descriptions: tooltip text only

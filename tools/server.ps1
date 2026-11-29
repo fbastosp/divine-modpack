@@ -11,6 +11,10 @@
   tools\server.ps1                                     # boot test of pack\ (fresh world), then stop
   tools\server.ps1 -Pack .cache\eval\batch1\pack       # boot test of another pack (mod intake)
   tools\server.ps1 -ModsFrom <dir>                     # raw jars instead of a pack (no configs)
+  tools\server.ps1 -ModsFrom <dir> -ExcludeJars a.jar,b.jar # ...minus some of them (e.g. client-only)
+  tools\server.ps1 -ModsFrom <dir> -ConfigFrom <instance>   # ...plus that instance's config, defaultconfigs, kubejs
+                                                       #    and its newest world's serverconfig (as defaultconfigs)
+  tools\server.ps1 -ExtraMods .cache\mods-build\divine_probe-1.0.0.jar   # dev-only jars on top of the set
   tools\server.ps1 -Commands 'forge tps','locate structure minecraft:village_plains'
   tools\server.ps1 -KeepRunning                        # leave it up; then use -Rcon / -Stop
   tools\server.ps1 -Rcon 'list'                        # command against the running server
@@ -20,13 +24,17 @@ param(
   [string]$Name = 'test',
   [string]$Pack,
   [string]$ModsFrom,
+  [string[]]$ExcludeJars = @(),
+  [string]$ConfigFrom,
+  [string[]]$ExtraMods = @(),
   [string[]]$Commands = @(),
   [switch]$KeepWorld,
   [switch]$KeepRunning,
   [string]$Rcon,
   [switch]$Stop,
   [int]$TimeoutSec = 900,
-  [string]$Memory = '6G'
+  [string]$Memory = '6G',
+  [ValidateSet('peaceful', 'easy', 'normal', 'hard')][string]$Difficulty = 'normal'
 )
 $ErrorActionPreference = 'Stop'
 $ForgeVersion = '1.20.1-47.4.28'
@@ -119,12 +127,23 @@ if (-not $KeepWorld) { Remove-Dirs @('world') }
 New-Item -ItemType Directory -Force -Path (Join-Path $dir 'reports') | Out-Null
 
 if ($ModsFrom) {
-  # explicit jar set: clean slate, no pack sync
-  Remove-Dirs @('mods', 'config', 'kubejs', 'defaultconfigs')
+  # explicit jar set, no pack sync: mirror exactly that folder's jars (incremental, so mod caches such as
+  # Sinytra Connector's mods\.connector survive), and start configs from a clean slate
+  Remove-Dirs @('config', 'kubejs', 'defaultconfigs')
   Remove-Item -LiteralPath (Join-Path $dir 'packwiz.json') -ErrorAction SilentlyContinue
-  New-Item -ItemType Directory -Force -Path (Join-Path $dir 'mods') | Out-Null
+  $modsDir = Join-Path $dir 'mods'
+  New-Item -ItemType Directory -Force -Path $modsDir | Out-Null
+  $want = @{}
   foreach ($j in Get-ChildItem -LiteralPath (Resolve-Path -LiteralPath $ModsFrom).Path -Filter *.jar -File) {
-    Copy-Item -LiteralPath $j.FullName -Destination (Join-Path $dir 'mods')
+    if ($ExcludeJars -notcontains $j.Name) { $want[$j.Name] = $j }   # e.g. client-only jars (tools\balance.ps1)
+  }
+  foreach ($have in Get-ChildItem -LiteralPath $modsDir -Filter *.jar -File) {
+    $src = $want[$have.Name]
+    if (-not $src -or $src.Length -ne $have.Length) { Remove-Item -LiteralPath $have.FullName }
+  }
+  foreach ($j in $want.Values) {
+    $dst = Join-Path $modsDir $j.Name
+    if (-not (Test-Path -LiteralPath $dst)) { Copy-Item -LiteralPath $j.FullName -Destination $dst }
   }
   $source = "jars from $ModsFrom"
   Set-Content -LiteralPath (Join-Path $dir 'source.txt') -Value "jars:$ModsFrom"
@@ -160,13 +179,41 @@ if ($ModsFrom) {
   $source = "pack $Pack"
 }
 
+if ($ConfigFrom) {
+  # configs from an instance folder: config\, defaultconfigs\, the server half of kubejs\, and the newest
+  # world's serverconfig\ (copied into defaultconfigs\ so Forge applies it to the fresh test world)
+  $inst = (Resolve-Path -LiteralPath $ConfigFrom).Path
+  foreach ($d in 'config', 'defaultconfigs') {
+    if (Test-Path -LiteralPath (Join-Path $inst $d)) { & robocopy (Join-Path $inst $d) (Join-Path $dir $d) /E /NFL /NDL /NJH /NJS /NP | Out-Null }
+  }
+  foreach ($d in 'server_scripts', 'startup_scripts', 'data', 'config') {
+    if (Test-Path -LiteralPath (Join-Path $inst "kubejs\$d")) { & robocopy (Join-Path $inst "kubejs\$d") (Join-Path $dir "kubejs\$d") /E /NFL /NDL /NJH /NJS /NP | Out-Null }
+  }
+  $world = Get-ChildItem -LiteralPath (Join-Path $inst 'saves') -Directory -ErrorAction SilentlyContinue |
+    Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'serverconfig') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if ($world) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $dir 'defaultconfigs') | Out-Null
+    foreach ($f in Get-ChildItem -LiteralPath (Join-Path $world.FullName 'serverconfig') -Filter *.toml -File) {
+      $dst = Join-Path $dir "defaultconfigs\$($f.Name)"
+      if (-not (Test-Path -LiteralPath $dst)) { Copy-Item -LiteralPath $f.FullName -Destination $dst }
+    }
+  }
+  $source += " + configs from $ConfigFrom$(if ($world) { " (serverconfig of world '$($world.Name)')" })"
+}
+
+foreach ($x in $ExtraMods) {
+  # dev-only jars (e.g. the balance probe): added after the sync, never part of the pack
+  Copy-Item -LiteralPath (Resolve-Path -LiteralPath $x).Path -Destination (Join-Path $dir 'mods') -Force
+  $source += " + $(Split-Path -Leaf $x)"
+}
+
 [IO.File]::WriteAllText((Join-Path $dir 'eula.txt'), "# Minecraft EULA accepted by the owner on 2026-11-28 (docs/decisions.md D-007)`neula=true`n", $utf8)
 $secret = -join ((48..57) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
 [IO.File]::WriteAllText($rconFile, $secret, $utf8)
 $props = [ordered]@{
   'motd' = 'Divine test server'; 'server-port' = '25566'; 'online-mode' = 'true'
   'enable-rcon' = 'true'; 'rcon.port' = "$RconPort"; 'rcon.password' = $secret; 'broadcast-rcon-to-ops' = 'false'
-  'level-seed' = 'divine'; 'view-distance' = '6'; 'simulation-distance' = '4'; 'spawn-protection' = '0'
+  'level-seed' = 'divine'; 'difficulty' = $Difficulty; 'view-distance' = '6'; 'simulation-distance' = '4'; 'spawn-protection' = '0'
   'max-tick-time' = '-1'; 'sync-chunk-writes' = 'false'; 'allow-flight' = 'true'; 'enable-command-block' = 'true'
 }
 [IO.File]::WriteAllText((Join-Path $dir 'server.properties'), (($props.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join "`n") + "`n", $utf8)

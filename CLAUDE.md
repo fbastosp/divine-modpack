@@ -28,7 +28,7 @@ Dev playtests: official Minecraft Launcher profile **"Divine (Dev)"**, game fold
 | Path | What |
 |---|---|
 | `pack/` | the modpack (packwiz format, pending D-003): `pack.toml`, `mods/*.pw.toml`, `config/`, `kubejs/`, `defaultconfigs/` |
-| `mods-src/` | our own Forge mods (MDK / Gradle projects) |
+| `mods-src/` | our own Forge mods (MDK / Gradle projects); `divine_probe` is a dev-only data probe for the test server, never shipped |
 | `docs/` | `vision`, `workflow`, `decisions`, `modlist`, `backlog`, `progression/`, `reference/` |
 | `tools/` | scripts, see below |
 | `analysis/` | generated reports (regenerable) |
@@ -43,12 +43,16 @@ Dev playtests: official Minecraft Launcher profile **"Divine (Dev)"**, game fold
 | `tools\decompile.ps1 <jar>` | decompile a mod with readable Mojang names into `.cache\src\decompiled\<jar>\` |
 | `tools\Deobf.java` | SRG → official name table (`build-map`) and source rewriting (`apply`) |
 | `tools\pw.ps1 [-Pack <dir>] <packwiz args>` | **every** pack operation (add/remove/update/refresh/export); cache stays in `.cache\packwiz\`. Prefer links/slugs over search terms |
-| `tools\server.ps1 [-Pack <dir> \| -ModsFrom <dir>] [-Commands ...] [-KeepRunning] [-Rcon <cmd>] [-Stop] [-Name <id>]` | headless Forge test server synced from a pack with packwiz-installer (server side, incremental, stray jars removed); boot, RCON commands, stop, report (exit 0 = PASS). Fixed seed `divine`; ports 25566 / RCON 25576 |
+| `tools\server.ps1 [-Pack <dir> \| -ModsFrom <dir> [-ExcludeJars ...]] [-ConfigFrom <instance>] [-ExtraMods <jar>...] [-Commands ...] [-KeepRunning] [-Rcon <cmd>] [-Stop] [-Name <id>] [-Difficulty normal]` | headless Forge test server synced from a pack with packwiz-installer (server side, incremental, stray jars removed), or from a raw jar folder plus an instance's configs (config, defaultconfigs, server half of kubejs, its world's serverconfig); dev-only jars on top; boot, RCON commands, stop, report (exit 0 = PASS). Fixed seed `divine`; ports 25566 / RCON 25576 |
+| `tools\balance.ps1 -Name <id> [-Instance <dir> \| -Pack <dir>] [-Stages <yaml>] [-AnalyzeOnly] [-Resume] [-Skip <ids>]` | **balance toolkit** (`docs/balance-toolkit.md`): leaves client-only mods out, boots with the configs and the probe mod, dumps every mob's and item's stats, loot (simulated and real boss kills), recipes, spawns and arena-measured boss hits, then writes `analysis\balance\<id>\` (stats, boss loot and what it crafts into, difficulty curve). Survives mod crashes and server hangs (skips the culprit, resumes; `-Skip <ids>` up front). Raw dump in `.cache\balance\` |
+| `java tools/Sides.java <modsDir> <outDir>` | which jars are client-only: curated `tools\sides-rules.txt`, Fabric metadata, Modrinth side flags by hash, class heuristic |
+| `tools\build-mod.ps1 <project>` | build a Forge mod in `mods-src\` with the portable Gradle 8.8; every Gradle cache stays in `.cache\gradle-home`. First build of a fresh cache ~4 min (ForgeGradle sets up Minecraft), later builds seconds |
 | `tools\intake.ps1 <link\|cf:slug\|mr:slug>... [-Batch <name>] [-Commands ...]` | mod intake (`docs/mod-intake.md`): fetch with dependencies into a scratch pack, atlas, decompile, boot test, report skeleton in `docs\mods\<slug>.md` |
 | `tools\sync-client.ps1 [-Pack <dir>] [-ProfileOnly]` | sync the pack (client side, incremental) into the owner's dev client; creates or repairs the launcher profile. Refuses while the game is running |
 | `.cache\toolchain\gh\bin\gh.exe` | GitHub CLI (portable). Remote `origin` = public repo `divine-modpack` (D-018) |
 
-Key docs beyond the basics: `docs/progression-tech.md` (which tool owns which job), `docs/mod-intake.md` (how mods get evaluated), `docs/progression/` (the design).
+Key docs beyond the basics: `docs/progression-tech.md` (which tool owns which job), `docs/mod-intake.md` (how mods get evaluated), `docs/progression/` (the design), `docs/balance-toolkit.md` (balance data: how it's measured, the stage file format, limits).
+Java single-file tools run on Java 17, which reads source as Windows-1252: keep them pure ASCII (escape anything else as `\uXXXX`).
 
 Reading a mod's code: prefer its public repo (clone into `.cache\src\repos\`), otherwise `tools\decompile.ps1`.
 Java tools print status to stdout and errors to stderr (PowerShell 5.1 treats redirected stderr as errors).

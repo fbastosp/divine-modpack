@@ -21,6 +21,7 @@ $McpConfigVersion  = '1.20.1-20230612.114412'
 $GoVersion         = '1.26.11'
 $GoSha256          = '71ae086f0137e665f855a811cc119152b6a783e0bbc1b906e709f46d80141eb0'
 $GhVersion         = '2.104.0'                 # GitHub CLI (D-018)
+$GradleVersion     = '8.8'                     # what the Forge 47.4.28 MDK's wrapper pins (custom mods in mods-src\)
 
 $ws = Split-Path -Parent $PSScriptRoot
 $tc = Join-Path $ws '.cache\toolchain'
@@ -74,6 +75,13 @@ $ghZip  = Join-Path $dl "gh\gh_${GhVersion}_windows_amd64.zip"
 Save-Verified "$ghBase/gh_${GhVersion}_windows_amd64.zip" $ghZip SHA256 $ghSha
 if (-not (Test-Path -LiteralPath (Join-Path $tc 'gh\bin\gh.exe'))) { Expand-Archive -LiteralPath $ghZip -DestinationPath (Join-Path $tc 'gh') -Force }
 Write-Host "ok  gh $GhVersion"
+
+# ---- Gradle, portable (builds our Forge mods in mods-src\ via tools\build-mod.ps1) --------------
+$gUrl = "https://services.gradle.org/distributions/gradle-$GradleVersion-bin.zip"
+$gZip = Join-Path $dl "gradle\gradle-$GradleVersion-bin.zip"
+Save-Verified $gUrl $gZip SHA256 (Get-Text "$gUrl.sha256")
+if (-not (Test-Path -LiteralPath (Join-Path $tc "gradle-$GradleVersion\bin\gradle.bat"))) { Expand-Archive -LiteralPath $gZip -DestinationPath $tc -Force }
+Write-Host "ok  gradle $GradleVersion"
 
 # ---- Forge dedicated server base (test harness) -------------------------------------------------
 $fUrl = "https://maven.minecraftforge.net/net/minecraftforge/forge/$ForgeVersion/forge-$ForgeVersion-installer.jar"

@@ -26,5 +26,8 @@ Format: **id · date · decision.** Why. (Alternatives.)
 
 - **D-019 · 2026-11-28 · The previous Miro progression is a starting point, not the plan.** The owner confirmed the transcription. The progression stays open, to be revised together, and Claude should propose better ideas where they exist.
 
+- **D-020 · 2026-11-29 · Balance data comes from a dev-only probe mod on the test server** (`mods-src/divine_probe`, never in `pack/`), driven by `tools\balance.ps1` and analysed offline by `tools/Balance.java` (`docs/balance-toolkit.md`). A Java mod rather than KubeJS scripts: it works on any mod set, KubeJS or not, survives mod crashes per entity, and can spawn, fight and kill bosses to measure real damage and drops. Raw dumps stay in `.cache\` (they contain mods' data files); only derived tables and reports are committed. (Alternatives: KubeJS dump scripts, which tie the tool to the pack's KubeJS version and its class filter; static jar reading, which misses configs, code-driven stats and drops.)
+- **D-021 · 2026-11-29 · Our Forge mods build with a portable Gradle 8.8 and ForgeGradle 6** (the Forge 47.4.28 MDK's versions) through `tools\build-mod.ps1`, with every cache in `.cache\gradle-home`, never `%USERPROFILE%\.gradle`. Gradle comes checksum-verified from `tools\setup.ps1`; no wrapper jar is committed. One Gradle project per mod in `mods-src/`.
+
 ## Proposed, waiting on the owner
 - **D-015 · Progression tech stack.** The owner is reviewing all the options in `docs/progression-tech.md`. History Stages is the current pick, AStages the main alternative. Proposed next step: a bake-off between the two on the test server.
