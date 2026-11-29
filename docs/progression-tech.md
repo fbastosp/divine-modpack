@@ -3,6 +3,20 @@
 Researched 2026-11-28 on Modrinth, CurseForge and GitHub, for Forge 1.20.1 only.
 Goal: one consistent toolset with one owner per job, data-driven and versioned in `pack/`.
 
+## Update 2026-11-29: world generation moved to our own mod
+`divine_worldgen` (D-022) now keeps locked structures, ores, features and mobs out of world generation, which is more than any option below does. That was History Stages' main advantage, so the choice is reopened (the owner asked: "aren't there lighter options, or could we build it ourselves?").
+
+**Do we still need a stage system?** Yes, exactly one: something has to remember what's unlocked (world-wide, the owner's choice) and decide when it unlocks, and every gate (items, recipes, dimensions, loot, trades, and our world generation) must read that same list. What we don't need any more from it: structure or ore gating at generation.
+
+**Lighter options found in a new search:**
+- **AStages** (option B): already the light option; server-wide stages; latest 1.20.1 build 2.5.3.
+- **NoreStages:** datapack-driven, global or team stages, gates recipes, item use, block breaking, dimensions, mob stats and spawns; FTB Quests and JEI support. A 1.20.1 Forge build isn't confirmed.
+- **OtherStages:** Forge 1.20.1; locks items and tags, dimensions, structures and mobs per stage, with JSON per stage, advancement unlocks and JEI/REI hiding. Appears to be per player, which doesn't fit world-wide unlocks.
+
+**Building our own is now realistic.** `divine_worldgen` already holds world-wide stages (a stand-in) and the generation gates. World-wide stages also make the remaining gates simpler than in a per-player mod: a locked recipe can simply be off for the whole server, machines included, with no player to check. What's left to build: unlock triggers (advancement, boss kill, entering a place, quest reward), item use, recipes (with JEI hiding), dimension entry, loot and trades. Roughly a few sessions plus maintenance, against a mod that does exactly what we need with nothing extra running.
+
+**Proposed decision method (replaces the A-vs-B bake-off below):** build the same small test stage three ways (History Stages, AStages, and a minimal own core on top of `divine_worldgen`), then compare setup effort, what each covers, boot time, memory and tick cost. The owner picks with the numbers in hand.
+
 ## The jobs a progression system has to do
 1. **Track stages:** what has the server, a team or a player unlocked?
 2. **Gate content:** items and recipes, dimensions, structures (entry, and ideally *world generation*), mob spawns, loot, trades and enchantments, ores
