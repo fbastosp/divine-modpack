@@ -1,0 +1,41 @@
+package divine.worldgen.mixin;
+
+import divine.worldgen.Rules;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.List;
+
+/**
+ * Features: ores, trees, plants and mod decorations (including MCreator mods that build structures as features)
+ * all go through ConfiguredFeature.place. Only world generation is gated (a WorldGenRegion): saplings, bonemeal
+ * and mod code placing features at runtime are left alone. Inline sub-features have no id and follow their parent.
+ */
+@Mixin(ConfiguredFeature.class)
+public abstract class ConfiguredFeatureMixin {
+    @Unique private ResourceLocation divine$id;
+    @Unique private boolean divine$resolved;
+
+    @Inject(method = "place", at = @At("HEAD"), cancellable = true)
+    private void divine$gateFeature(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        if (!Rules.active() || !(level instanceof WorldGenRegion region)) return;
+        if (!divine$resolved) { // features are registry singletons: resolve the id once
+            divine$id = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).getKey((ConfiguredFeature<?, ?>) (Object) this);
+            divine$resolved = true;
+        }
+        if (divine$id != null && Rules.blocked(Rules.Kind.FEATURE, region.getLevel().dimension(), divine$id, List::of)) {
+            cir.setReturnValue(false);
+        }
+    }
+}

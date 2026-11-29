@@ -1,0 +1,124 @@
+package divine.worldgen;
+
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.logging.LogUtils;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.MobSpawnEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerStartingEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.slf4j.Logger;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Divine Worldgen (D-022, prototype): structures, features and natural spawns gated by stage and dimension at
+ * generation time. Rules: config/divine_worldgen.json. Commands (op level 2): /divineworldgen reload | status |
+ * stage list | stage unlock NAME | stage lock NAME | survey NAME X Z RADIUS.
+ */
+@Mod(DivineWorldgen.MOD_ID)
+public final class DivineWorldgen {
+    public static final String MOD_ID = "divine_worldgen";
+    static final Logger LOG = LogUtils.getLogger();
+    private static final List<Survey> SURVEYS = new ArrayList<>();
+
+    public DivineWorldgen() {
+        MinecraftForge.EVENT_BUS.register(this);
+    }
+
+    static Path configFile() { return FMLPaths.CONFIGDIR.get().resolve("divine_worldgen.json"); }
+
+    @SubscribeEvent
+    public void onServerStarting(ServerStartingEvent e) {
+        LOG.info("divine_worldgen: {}", Rules.load(configFile()));
+        Rules.setUnlocked(StageStore.get(e.getServer()).unlocked());
+    }
+
+    @SubscribeEvent
+    public void onLevelLoad(LevelEvent.Load e) { if (e.getLevel() instanceof ServerLevel l) Dimensions.register(l); }
+
+    @SubscribeEvent
+    public void onLevelUnload(LevelEvent.Unload e) { if (e.getLevel() instanceof ServerLevel l) Dimensions.unregister(l); }
+
+    /** Natural spawns (and mobs placed with new land); spawners, summons, eggs and scripts are not touched. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public void onSpawnCheck(MobSpawnEvent.SpawnPlacementCheck e) {
+        if (!Rules.active()) return;
+        MobSpawnType t = e.getSpawnType();
+        if (t != MobSpawnType.NATURAL && t != MobSpawnType.CHUNK_GENERATION) return;
+        EntityType<?> type = e.getEntityType();
+        ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(type);
+        @SuppressWarnings("deprecation")
+        var holder = type.builtInRegistryHolder();
+        if (Rules.blocked(Rules.Kind.SPAWN, e.getLevel().getLevel().dimension(), id,
+                () -> holder.tags().map(tag -> tag.location().toString()).toList())) {
+            e.setResult(Event.Result.DENY);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onJoin(EntityJoinLevelEvent e) {
+        if (!SURVEYS.isEmpty() && !e.loadedFromDisk()) SURVEYS.get(0).onJoin(e.getEntity());
+    }
+
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || SURVEYS.isEmpty()) return;
+        Survey s = SURVEYS.get(0);
+        s.tick();
+        if (s.done) SURVEYS.remove(0);
+    }
+
+    // ------------------------------------------------------------------ commands
+    @SubscribeEvent
+    public void onCommands(RegisterCommandsEvent e) {
+        e.getDispatcher().register(Commands.literal("divineworldgen").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("reload").executes(c -> say(c, "rules: " + Rules.load(configFile()))))
+                .then(Commands.literal("status").executes(c -> say(c, "unlocked stages: " + Rules.unlocked()
+                        + "; surveys queued: " + SURVEYS.size() + (SURVEYS.isEmpty() ? "" : " (" + SURVEYS.get(0).progress() + ")"))))
+                .then(Commands.literal("stage")
+                        .then(Commands.literal("list").executes(c -> say(c, "unlocked: " + StageStore.get(c.getSource().getServer()).unlocked())))
+                        .then(Commands.literal("unlock").then(Commands.argument("name", StringArgumentType.word()).executes(c -> stage(c, true))))
+                        .then(Commands.literal("lock").then(Commands.argument("name", StringArgumentType.word()).executes(c -> stage(c, false)))))
+                .then(Commands.literal("survey").then(Commands.argument("name", StringArgumentType.word())
+                        .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
+                                .then(Commands.argument("radius", IntegerArgumentType.integer(0, 64)).executes(c -> {
+                                    ServerLevel level = c.getSource().getLevel();
+                                    Survey s = new Survey(StringArgumentType.getString(c, "name"), level, IntegerArgumentType.getInteger(c, "x"),
+                                            IntegerArgumentType.getInteger(c, "z"), IntegerArgumentType.getInteger(c, "radius"));
+                                    SURVEYS.add(s);
+                                    return say(c, "survey queued: " + s.progress() + " in " + level.dimension().location());
+                                })))))));
+    }
+
+    private static int stage(CommandContext<CommandSourceStack> c, boolean open) {
+        String name = StringArgumentType.getString(c, "name");
+        boolean changed = StageStore.get(c.getSource().getServer()).set(name, open);
+        return say(c, (open ? "unlocked " : "locked ") + name + (changed ? "" : " (no change)") + "; unlocked now: " + Rules.unlocked());
+    }
+
+    private static int say(CommandContext<CommandSourceStack> c, String msg) {
+        c.getSource().sendSuccess(() -> Component.literal("divine_worldgen: " + msg), true);
+        return Command.SINGLE_SUCCESS;
+    }
+}

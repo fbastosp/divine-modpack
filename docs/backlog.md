@@ -9,7 +9,13 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 4. Progression revision sessions with the owner: draft `docs/progression/progression.yaml` + map from the board, then iterate together. Claude brings alternative ideas (D-013, D-019)
 
 5. [x] Balance toolkit (`tools\balance.ps1`, `docs/balance-toolkit.md`, D-020) and the first report on the previous board: `analysis/balance/previous-board-report.md` (2026-11-29)
-6. **Next:** the owner presents 2 custom-mod ideas that touch the progression system; they may change the D-015 choice. The MDK workspace is ready (`mods-src/`, `tools\build-mod.ps1`, D-021).
+6. [x] The owner's 2 mod ideas (progressive generation, vanilla overworld copies): research and proposal `docs/proposals/divine-worldgen.md` (D-022). The prototype is built and passes (`analysis/worldgen/wgtest.md`, 2026-11-29)
+7. **Next, `divine_worldgen`:**
+   - prove a locked structure appears after its unlock (`/locate`);
+   - then the overworld copies (frozen vanilla dimension, per-dimension seed, whitelist). Look for open-source code to reuse first: Seeded Dimensions and PandaPerWorldSeed for the seed, small Forge dimension mods for the copy;
+   - then chunk eras and the player hint (**(you)** pick: an F3 line, an action-bar note, or an item);
+   - then wire in the core's stages after the D-015 bake-off;
+   - portal brainstorm **(you)**.
 
 ## Now: M0, workspace and toolchain (nearly done)
 - [x] Workspace, git repo, docs, reference copies of all notes

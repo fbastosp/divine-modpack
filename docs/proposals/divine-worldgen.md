@@ -1,6 +1,6 @@
 # Proposal: `divine_worldgen`, progressive generation and overworld copies
 
-> Status: **proposed, waiting on the owner** (D-022). No code until approved. Researched 2026-11-29.
+> Status: **prototype approved and built** (2026-11-29); the full mod is still D-022, proposed. Researched 2026-11-29.
 
 The owner's two ideas, which match two roadmap items in `vision.md` ("structure/mod generation progression mod", "alternate dimension mod"):
 1. **Progressive generation:** structures, ores and mobs from a mod (or specific ones) appear only after a stage unlocks, configurable by mod or by id.
@@ -54,8 +54,26 @@ Config and KubeJS can't gate generation, so a custom mod is justified (CLAUDE.md
 - **One owner per job:** if History Stages is picked, its structure and spawn rules stay unused, so generation isn't gated in two places.
 - **Recommendation:** keep History Stages as the current pick. Narrow the bake-off to dimensions, items, mobs and API integration with a `divine_worldgen` prototype.
 
+## Prototype results (step 1, 2026-11-29)
+`mods-src/divine_worldgen` with two mixins (structure starts, feature placement during generation only) and the Forge spawn-placement event. Rules come from `config/divine_worldgen.json`; `/divineworldgen stage` stands in for the core.
+
+The test (`tools\worldgen-test.ps1`, summary in `analysis/worldgen/wgtest.md`) ran on the old instance's 150 server mods, 625 fresh chunks per survey. Eight mods were locked, and three surveys compared them:
+
+| Survey | What happened |
+|---|---|
+| **A, locked** | None of the 8 mods generated anything: **0 structures, 0 blocks, 0 mobs.** Refused: 14 structure kinds, 21 feature kinds, 2 mob kinds |
+| **B, after the unlock, in new land** | The mods are back: Ice and Fire 14,829 blocks, Born in Chaos 37,391, Galosphere 32,768, Caverns & Chasms 901,823, and 25 Alex's Mobs animals. Nothing refused |
+| **C, no rules** | Matches B, so unlocked means "as if the mod weren't there" |
+
+What the refusals confirm:
+- **MCreator mods are covered.** Born in Chaos' structures (graves, Firewell, observation tower) go through the structure hook, and its ores through the feature hook.
+- **Ice and Fire's dragon caves and siren islands are features,** as predicted, and are caught.
+- **Some mods spawn mobs from features.** Ice and Fire does this for sea serpents and hippocampi, so locking a mod's features also locks those mobs. That's consistent, but worth knowing when writing rules.
+- **Speed:** the checks took 93 to 186 ms per survey, **about 0.05% of generation time**. Generation itself costs 270 to 470 ms per chunk with these mods on this PC; that's the mods, not the gate.
+- **Not yet shown:** a locked mod's *structure* appearing after its unlock. B's land happened to hold no structures from those mods; the gate refused nothing in B. A targeted test (`/locate` after the unlock) will cover it.
+
 ## Steps, after approval
-1. **Prototype** (one session): the rule engine and the four hooks, with a test command standing in for stages. Test on the server with the old instance's mods: generate land with mods locked, unlock them, and confirm that new land has them and old land doesn't. Measure chunk generation time with and without the mod.
+1. ~~**Prototype:** the rule engine and the hooks, with a test command standing in for stages.~~ Done 2026-11-29 (above). One gap left: show a structure appearing after the unlock with `/locate`.
 2. **Copies:** config → frozen vanilla dimension, per-dimension seed, whitelist. Test with an "Ice and Fire + vanilla" copy.
 3. **Chunk eras** and the player hint.
 4. **Wire in the core's stages** after D-015.

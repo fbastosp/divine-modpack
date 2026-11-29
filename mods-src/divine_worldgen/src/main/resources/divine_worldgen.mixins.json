@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "divine.worldgen.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "divine_worldgen.refmap.json",
+  "mixins": [
+    "ChunkGeneratorMixin",
+    "ConfiguredFeatureMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
