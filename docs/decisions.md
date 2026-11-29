@@ -30,4 +30,5 @@ Format: **id · date · decision.** Why. (Alternatives.)
 - **D-021 · 2026-11-29 · Our Forge mods build with a portable Gradle 8.8 and ForgeGradle 6** (the Forge 47.4.28 MDK's versions) through `tools\build-mod.ps1`, with every cache in `.cache\gradle-home`, never `%USERPROFILE%\.gradle`. Gradle comes checksum-verified from `tools\setup.ps1`; no wrapper jar is committed. One Gradle project per mod in `mods-src/`.
 
 ## Proposed, waiting on the owner
+- **D-022 · `divine_worldgen`: one custom mod for progressive generation and overworld copies** (`docs/proposals/divine-worldgen.md`). Structures, features and natural spawns are gated by dimension and stage at generation time, configurable by mod, id or tag. Stages are read from the chosen core. It also adds vanilla overworld copies with their own seeds and whitelists, plus chunk eras for a player hint. Generation leaves the D-015 comparison; History Stages stays the current pick.
 - **D-015 · Progression tech stack.** The owner is reviewing all the options in `docs/progression-tech.md`. History Stages is the current pick, AStages the main alternative. Proposed next step: a bake-off between the two on the test server.
