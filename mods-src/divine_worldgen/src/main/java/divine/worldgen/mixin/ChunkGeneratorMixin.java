@@ -5,12 +5,14 @@ import divine.worldgen.Rules;
 import divine.worldgen.SpawnFilter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.random.WeightedRandomList;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.MobSpawnSettings;
@@ -23,8 +25,11 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -45,6 +50,27 @@ public abstract class ChunkGeneratorMixin {
                 () -> holder.tags().map(t -> t.location().toString()).toList())) {
             cir.setReturnValue(false);
         }
+    }
+
+    /**
+     * /locate, explorer maps, eyes of ender and dolphins all search through here. To answer, Minecraft generates each
+     * candidate chunk's structure starts, so a search for a locked structure would decide every spot it looks at as
+     * "no structure", for good, and point nowhere. Locked structures are left out of the search instead (History
+     * Stages does the same); after the unlock they're found again, in land not yet decided.
+     */
+    @ModifyVariable(method = "findNearestMapStructure", at = @At("HEAD"), argsOnly = true)
+    private HolderSet<Structure> divine$hideLocked(HolderSet<Structure> requested) {
+        if (requested == null || !Rules.active()) return requested;
+        ResourceKey<Level> dim = Dimensions.of((ChunkGenerator) (Object) this);
+        List<Holder<Structure>> allowed = new ArrayList<>();
+        boolean removed = false;
+        for (Holder<Structure> h : requested) {
+            Optional<ResourceKey<Structure>> key = h.unwrapKey();
+            if (key.isPresent() && Rules.blocked(Rules.Kind.STRUCTURE, dim, key.get().location(),
+                    () -> h.tags().map(t -> t.location().toString()).toList(), false)) removed = true;
+            else allowed.add(h);
+        }
+        return removed ? HolderSet.direct(allowed) : requested;
     }
 
     /**

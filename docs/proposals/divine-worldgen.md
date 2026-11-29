@@ -70,7 +70,7 @@ What the refusals confirm:
 - **Ice and Fire's dragon caves and siren islands are features,** as predicted, and are caught.
 - **Some mods spawn mobs from features.** Ice and Fire does this for sea serpents and hippocampi, so locking a mod's features also locks those mobs. That's consistent, but worth knowing when writing rules.
 - **Speed:** the checks took 93 to 186 ms per survey, **about 0.05% of generation time**. Generation itself costs 270 to 470 ms per chunk with these mods on this PC; that's the mods, not the gate.
-- **Not yet shown:** a locked mod's *structure* appearing after its unlock. B's land happened to hold no structures from those mods; the gate refused nothing in B. A targeted test (`/locate` after the unlock) will cover it.
+- **Not shown by this test:** a locked mod's *structure* appearing after its unlock (B's land held none of them). Shown on 2026-11-29 by a targeted test, below.
 
 ## Spawn design: fill the gap, don't refuse (fixed 2026-11-29)
 The owner spotted the flaw in the first version. The game picks a mob from the biome's weighted list *first*, so refusing a locked mob after the pick wastes the pick. Vanilla mobs share that list with the modded ones, so a world with locked mods would feel empty. Measured on identical forest land (same seed, the same 625 chunks, `analysis/worldgen/wgforest-spawn-compare.md`), with Alex's Mobs, Naturalist and Critters & Companions locked:
@@ -98,8 +98,21 @@ Minecraft generates the land around the world spawn while the server starts. The
 
 Test (`tools\worldgen-test.ps1 -SpawnArea`, `analysis/worldgen/wgtest-spawn-area.md`): two brand-new worlds with the same seed. With eight mods locked from the first boot, the 289 chunks around the spawn hold nothing of them. Without rules, the same land holds 372,871 of their blocks and 11 of their animals.
 
+## Structures: hidden from searches while locked, found after the unlock (2026-11-29)
+To answer `/locate`, explorer maps, eyes of ender and dolphins, Minecraft generates the structure starts of every candidate spot it checks. With a structure locked, each spot checked would be decided "no structure" for good, so one search would erase that structure's future spots in a wide area, and point nowhere. Locked structures are now left out of those searches (`ChunkGenerator.findNearestMapStructure`, as History Stages does).
+
+Test (`tools\worldgen-test.ps1 -Structures`, `analysis/worldgen/wgtest-structures.md`): two fresh worlds with the same seed; one without rules shows where each structure is. In the other, with them locked from the first boot:
+
+| Structure | While locked: `/locate` | Its spot, generated while locked | After the unlock: `/locate` | The new spot |
+|---|---|---|---|---|
+| Galosphere pink salt shrine | nothing | absent, refused | 4,016 blocks further | present |
+| Born in Chaos firewell (MCreator) | nothing | absent, refused | 2,462 blocks further | present |
+| Ice and Fire gorgon temple | nothing | absent, refused | 1,524 blocks further | present |
+
+Why "further": land within about 8 chunks of anything generated while locked already has its structures decided, so unlocked structures start beyond it, and they are never cut in half at that edge.
+
 ## Steps, after approval
-1. ~~**Prototype:** the rule engine and the hooks, with a test command standing in for stages.~~ Done 2026-11-29 (above), spawn design fixed the same day. One gap left: show a structure appearing after the unlock with `/locate`.
+1. ~~**Prototype:** the rule engine and the hooks, with a test command standing in for stages.~~ Done 2026-11-29 (above): spawn design fixed, rules in place before the spawn area, structures shown appearing after the unlock and hidden from searches while locked.
 2. **Copies:** config → frozen vanilla dimension, per-dimension seed, whitelist. Test with an "Ice and Fire + vanilla" copy.
 3. **Chunk eras** and the player hint.
 4. **Wire in the core's stages** after D-015.

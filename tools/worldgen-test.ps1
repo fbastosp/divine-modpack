@@ -18,6 +18,11 @@
   -SpawnArea tests a brand-new world's spawn area, which Minecraft generates while the server starts: two fresh
   worlds with the same seed, the locks in place from the very first boot vs no rules. Pass = nothing of the
   locked mods around the spawn with the rules, something without. Summary: analysis\worldgen\<Name>-spawn-area.md.
+
+  -Structures <ids> tests structures after the unlock: a world without rules finds each one with /locate; in a
+  world with them locked from the first boot, /locate must find nothing, their spot must refuse them, and after
+  the unlock /locate must find them again in new land, where they must generate.
+  Summary: analysis\worldgen\<Name>-structures.md.
 .EXAMPLE
   tools\worldgen-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Lock iceandfire,born_in_chaos_v1,cataclysm
 .EXAMPLE
@@ -34,7 +39,8 @@ param(
   [switch]$Compare,  # same land, fresh worlds: no rules / locked, check after the pick / locked, filter before the pick / mods not installed
   [string]$Biome,    # -Compare: survey around the nearest such biome to (Distance, Distance), e.g. minecraft:forest
   [switch]$Fresh,    # -Compare: redo every world instead of reusing the ones saved by an earlier run with the same settings
-  [switch]$SpawnArea # a brand-new world's spawn area (generated while the server starts): locks in place from the first boot vs no rules
+  [switch]$SpawnArea, # a brand-new world's spawn area (generated while the server starts): locks in place from the first boot vs no rules
+  [string[]]$Structures # structure ids: hidden from /locate while locked, refused at their spot, found and generated after the unlock
 )
 $ErrorActionPreference = 'Stop'
 $ws = Split-Path -Parent $PSScriptRoot
@@ -132,6 +138,99 @@ if ($SpawnArea) {
   [IO.File]::WriteAllText((Join-Path $out "$Name-spawn-area.md"), ($L -join "`n") + "`n", $utf8)
   $L | ForEach-Object { Write-Output $_ }
   exit $(if ($pass) { 0 } else { 1 })
+}
+
+if ($Structures) {
+  # Locked structures appear after the unlock, in new land. Two fresh worlds with the same seed:
+  #   probe  (no rules): where /locate finds each structure, seen from (Distance, Distance);
+  #   locked (these structures locked from the first boot): /locate must find nothing (a search would otherwise
+  #          decide every spot it checks as empty), generating the land at the probe's spot must refuse the
+  #          structure there; then the stage unlocks, /locate finds it again further out, and it is there.
+  $saveDir = Join-Path $ws ".cache\worldgen\$Name\structures"
+  New-Item -ItemType Directory -Force -Path $saveDir | Out-Null
+  $rulesFile = Join-Path $saveDir 'divine_worldgen.json'
+  [IO.File]::WriteAllText($rulesFile, (([ordered]@{ locks = @([ordered]@{ stage = 'test'; match = $Structures; kinds = @('structure') }); dimensions = @{} }) | ConvertTo-Json -Depth 5), $utf8)
+  function Get-Locate([string]$at, [string]$id) {
+    $o = Send "execute positioned $at run locate structure $id"
+    if ($o -match '\[(-?\d+), [^,]+, (-?\d+)\]') { return [pscustomobject]@{ Found = $true; X = [int]$Matches[1]; Z = [int]$Matches[2]; Text = $o } }
+    [pscustomobject]@{ Found = $false; Text = $o }
+  }
+  $rows = [ordered]@{}
+  foreach ($s in $Structures) { $rows[$s] = [ordered]@{ probe = $null; lockedLocate = $null; lockedAtSpot = $null; openLocate = $null; openAtSpot = $null } }
+
+  Write-Output "== world 'probe': boot, fresh world, no rules"
+  $r = Invoke-Native { & $server @srvArgs }
+  if ($r.Code -ne 0) { throw 'server did not boot (probe)' }
+  try {
+    foreach ($s in $Structures) { $rows[$s].probe = Get-Locate "$Distance 64 $Distance" $s; Write-Output "   $s : $($rows[$s].probe.Text)" }
+  } finally { & $server -Name $Name -Stop | Out-Null }
+
+  Write-Output "== world 'locked': boot, fresh world, the structures locked from the first boot"
+  $worldArgs = $srvArgs.Clone(); $worldArgs.ExtraConfig = @($rulesFile)
+  $r = Invoke-Native { & $server @worldArgs }
+  if ($r.Code -ne 0) { throw 'server did not boot (locked)' }
+  Remove-Item -LiteralPath (Join-Path $srvDir 'divine_worldgen') -Recurse -Force -ErrorAction SilentlyContinue
+  try {
+    $i = 0
+    foreach ($s in $Structures) {
+      $i++; $row = $rows[$s]
+      $row.lockedLocate = Get-Locate "$Distance 64 $Distance" $s
+      Write-Output "   locked, locate $s : $($row.lockedLocate.Text)"
+      if ($row.probe.Found) {
+        Send "divineworldgen survey lock$i $($row.probe.X) $($row.probe.Z) 2" | Out-Null
+        $row.lockedAtSpot = Wait-Survey "lock$i"
+      }
+    }
+    Write-Output "   $(Send 'divineworldgen stage unlock test')"
+    $i = 0
+    foreach ($s in $Structures) {
+      $i++; $row = $rows[$s]
+      if (-not $row.probe.Found) { continue }
+      $row.openLocate = Get-Locate "$($row.probe.X) 64 $($row.probe.Z)" $s
+      Write-Output "   unlocked, locate $s : $($row.openLocate.Text)"
+      if ($row.openLocate.Found) {
+        Send "divineworldgen survey open$i $($row.openLocate.X) $($row.openLocate.Z) 2" | Out-Null
+        $row.openAtSpot = Wait-Survey "open$i"
+      }
+    }
+    Copy-Item -Path (Join-Path $srvDir 'divine_worldgen\survey-*.json') -Destination $saveDir -Force
+  } finally { & $server -Name $Name -Stop | Out-Null }
+
+  $L = New-Object Collections.Generic.List[string]
+  $tick = [char]96
+  $L.Add("# Structures after the unlock: $Name"); $L.Add('')
+  $L.Add("Generated by ${tick}tools\worldgen-test.ps1 -Structures${tick} on $(Get-Date -Format 'yyyy-MM-dd HH:mm'). Two fresh worlds with the same seed: ${tick}probe${tick}, without rules, shows where each structure is; ${tick}locked${tick} has them locked from the first boot (structures only), generates the land at that spot (5x5 chunks), then unlocks the stage and looks again from there.")
+  $L.Add('')
+  $L.Add("| Structure | No rules: /locate from ($Distance, $Distance) | Locked: /locate | Locked: that spot generated | Unlocked: /locate from that spot | Unlocked: the new spot generated | Pass |")
+  $L.Add('|---|---|---|---|---|---|---|')
+  $allPass = $true
+  foreach ($s in $Structures) {
+    $row = $rows[$s]; $p = $row.probe
+    if (-not $p.Found) { $L.Add("| $tick$s$tick | not found | | | | | - |"); $allPass = $false; continue }
+    $ll = $(if ($row.lockedLocate.Found) { "**found** at $($row.lockedLocate.X), $($row.lockedLocate.Z)" } else { 'nothing (hidden)' })
+    $ls = $row.lockedAtSpot
+    $lsPresent = @($ls.structures.PSObject.Properties.Name) -contains $s
+    $lsRefused = [int]$ls.refused.structure.$s
+    $ns = $s.Split(':')[0]
+    $instead = @($ls.structures.PSObject.Properties.Name | Where-Object { $_ -like "${ns}:*" -and $_ -ne $s })
+    $lsText = $(if ($lsPresent) { '**present**' } else { "absent, refused $lsRefused x" }) + $(if ($instead.Count) { "; instead: $($instead -join ', ')" } else { '' })
+    $ol = $row.openLocate
+    $olText = '**not found**'
+    if ($ol -and $ol.Found) { $d = [math]::Round([math]::Sqrt([math]::Pow($ol.X - $p.X, 2) + [math]::Pow($ol.Z - $p.Z, 2))); $olText = "$($ol.X), $($ol.Z): $d blocks away" }
+    $os = $row.openAtSpot
+    $osPresent = [bool]($os -and (@($os.structures.PSObject.Properties.Name) -contains $s))
+    $osText = $(if ($osPresent) { 'present' } elseif ($os) { '**absent**' } else { '-' })
+    $pass = (-not $row.lockedLocate.Found) -and (-not $lsPresent) -and ($lsRefused -gt 0) -and $ol -and $ol.Found -and $osPresent
+    if (-not $pass) { $allPass = $false }
+    $L.Add("| $tick$s$tick | $($p.X), $($p.Z) | $ll | $lsText | $olText | $osText | $(if ($pass) { 'yes' } else { '**no**' }) |")
+  }
+  $L.Add('')
+  $L.Add("Result: **$(if ($allPass) { 'PASS' } else { 'FAIL' })**.")
+  $out = Join-Path $ws 'analysis\worldgen'
+  New-Item -ItemType Directory -Force -Path $out | Out-Null
+  [IO.File]::WriteAllText((Join-Path $out "$Name-structures.md"), ($L -join "`n") + "`n", $utf8)
+  $L | ForEach-Object { Write-Output $_ }
+  exit $(if ($allPass) { 0 } else { 1 })
 }
 
 function Write-CompareSummary([switch]$Print) {
