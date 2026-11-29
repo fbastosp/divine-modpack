@@ -55,14 +55,30 @@ public final class Rules {
 
     record DimFilter(boolean whitelist, List<Matcher> match, Set<Kind> kinds) { }
 
-    record Config(List<Lock> locks, Map<String, DimFilter> dimensions) {
+    /**
+     * filterSpawns (default): locked mobs are taken out of a biome's spawn list before the game picks one, so the
+     * remaining mobs share the whole weight and the world stays as full as without the mod. false = the old way,
+     * refusing after the pick (the picks are wasted; kept only so the two can be compared).
+     */
+    record Config(List<Lock> locks, Map<String, DimFilter> dimensions, boolean filterSpawns) {
         boolean empty() { return locks.isEmpty() && dimensions.isEmpty(); }
     }
 
-    private static volatile Config config = new Config(List.of(), Map.of());
+    private static volatile Config config = new Config(List.of(), Map.of(), true);
+
+    public static boolean filterSpawns() { return config.filterSpawns(); }
     private static volatile Set<String> unlocked = Set.of();
+    /**
+     * kind -> dimension (its ResourceKey, or NO_DIMENSION) -> id -> blocked; keyed by objects so a lookup allocates
+     * nothing. Replaced, not cleared, when the rules or stages change (see clearCache).
+     */
+    private static volatile Map<Object, Map<ResourceLocation, Boolean>>[] cache = newCache();
+    static final Object NO_DIMENSION = new Object();
+
     @SuppressWarnings("unchecked")
-    private static final Map<String, Map<ResourceLocation, Boolean>>[] CACHE = new Map[]{new ConcurrentHashMap<>(), new ConcurrentHashMap<>(), new ConcurrentHashMap<>()};
+    private static Map<Object, Map<ResourceLocation, Boolean>>[] newCache() {
+        return new Map[]{new ConcurrentHashMap<>(), new ConcurrentHashMap<>(), new ConcurrentHashMap<>()};
+    }
 
     // statistics, for the survey's overhead measurement
     static final LongAdder[] CHECKS = {new LongAdder(), new LongAdder(), new LongAdder()};
@@ -75,19 +91,29 @@ public final class Rules {
 
     /** True when this thing must not generate or spawn. {@code dim} may be null when unknown (then only stage locks apply). */
     public static boolean blocked(Kind kind, ResourceKey<Level> dim, ResourceLocation id, Supplier<Collection<String>> tags) {
+        return blocked(kind, dim, id, tags, true);
+    }
+
+    /**
+     * {@code countRefusal}: false when the answer only trims a list (spawn filtering), so the survey's "refused"
+     * numbers mean real refusals: a structure, feature or picked mob turned away.
+     */
+    public static boolean blocked(Kind kind, ResourceKey<Level> dim, ResourceLocation id, Supplier<Collection<String>> tags, boolean countRefusal) {
+        var c = cache; // read before the rules: if this is the new map, the new rules are visible too
         Config cfg = config;
         if (cfg.empty() || id == null) return false;
         long t0 = System.nanoTime();
-        String dimKey = dim == null ? "" : dim.location().toString();
-        Map<ResourceLocation, Boolean> cache = CACHE[kind.ordinal()].computeIfAbsent(dimKey, k -> new ConcurrentHashMap<>());
-        Boolean b = cache.get(id);
+        Object dimKey = dim == null ? NO_DIMENSION : dim;
+        Map<ResourceLocation, Boolean> answers = c[kind.ordinal()].get(dimKey);
+        if (answers == null) answers = c[kind.ordinal()].computeIfAbsent(dimKey, k -> new ConcurrentHashMap<>());
+        Boolean b = answers.get(id);
         if (b == null) {
-            b = compute(cfg, unlocked, kind, dimKey, id, tags);
-            cache.put(id, b);
+            b = compute(cfg, unlocked, kind, dim == null ? "" : dim.location().toString(), id, tags);
+            answers.put(id, b);
         }
         NANOS.add(System.nanoTime() - t0);
         CHECKS[kind.ordinal()].increment();
-        if (b) {
+        if (b && countRefusal) {
             BLOCKED[kind.ordinal()].increment();
             BLOCKED_IDS[kind.ordinal()].computeIfAbsent(id, k -> new LongAdder()).increment();
         }
@@ -123,7 +149,14 @@ public final class Rules {
 
     public static Set<String> unlocked() { return unlocked; }
 
-    static void clearCache() { for (Map<String, Map<ResourceLocation, Boolean>> m : CACHE) m.clear(); }
+    /**
+     * Called after the rules or stages change. The maps are replaced rather than cleared: a generation thread still
+     * finishing an answer under the old rules writes it into the discarded map, never into the new one.
+     */
+    static void clearCache() {
+        cache = newCache();
+        SpawnFilter.clear();
+    }
 
     /** Loads the config file, creating a commented default when missing. Returns a one-line summary. */
     public static String load(Path file) {
@@ -145,9 +178,10 @@ public final class Rules {
                 boolean white = o.has("mode") && o.get("mode").getAsString().equalsIgnoreCase("whitelist");
                 dims.put(e.getKey(), new DimFilter(white, matchers(o.getAsJsonArray("match")), kinds(o)));
             }
-            config = new Config(List.copyOf(locks), Map.copyOf(dims));
+            boolean filter = !root.has("spawnMode") || !root.get("spawnMode").getAsString().equalsIgnoreCase("check");
+            config = new Config(List.copyOf(locks), Map.copyOf(dims), filter);
             clearCache();
-            return locks.size() + " lock(s), " + dims.size() + " dimension filter(s)";
+            return locks.size() + " lock(s), " + dims.size() + " dimension filter(s), spawns " + (filter ? "filtered before the pick" : "checked after the pick");
         } catch (Exception ex) {
             DivineWorldgen.LOG.error("divine_worldgen: could not read {}; keeping the previous rules", file, ex);
             return "error: " + ex.getMessage() + " (previous rules kept)";

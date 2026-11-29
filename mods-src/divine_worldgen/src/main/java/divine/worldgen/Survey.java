@@ -2,12 +2,18 @@ package divine.worldgen;
 
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -35,7 +41,10 @@ final class Survey {
     private final long[] checks0 = new long[3], blocked0 = new long[3];
     private final long nanos0;
     private final Map<String, Integer> structures = new TreeMap<>(), blocks = new TreeMap<>(), mobs = new TreeMap<>();
-    private final Map<String, Integer> structureIds = new TreeMap<>();
+    private final Map<String, Integer> structureIds = new TreeMap<>(), mobIds = new TreeMap<>(), biomeChunks = new TreeMap<>();
+    /** biome -> the creature list animals placed with new land were picked from there (id -> weight) */
+    private final Map<String, Map<String, Integer>> biomeLists = new TreeMap<>();
+    private JsonObject centreLists;
     boolean done;
 
     Survey(String name, ServerLevel level, int blockX, int blockZ, int radius) {
@@ -47,8 +56,12 @@ final class Survey {
         this.total = (2 * radius + 1) * (2 * radius + 1);
         for (int k = 0; k < 3; k++) { checks0[k] = Rules.CHECKS[k].sum(); blocked0[k] = Rules.BLOCKED[k].sum(); }
         nanos0 = Rules.NANOS.sum();
+        changed0 = SpawnFilter.CHANGED.sum();
+        restored0 = SpawnFilter.RESTORED.sum();
         Rules.resetBlockedIds(); // surveys run one at a time
     }
+
+    private final long changed0, restored0;
 
     String progress() { return name + ": " + index + "/" + total + " chunks"; }
 
@@ -68,6 +81,12 @@ final class Survey {
     }
 
     private void count(LevelChunk chunk) {
+        // the biome Minecraft reads for this chunk's animals (top of the world at the chunk's corner), and its list
+        Holder<Biome> biome = level.getBiome(chunk.getPos().getWorldPosition().atY(level.getMaxBuildHeight() - 1));
+        String bid = biome.unwrapKey().map(k -> k.location().toString()).orElse("?");
+        biomeChunks.merge(bid, 1, Integer::sum);
+        biomeLists.computeIfAbsent(bid, k -> weights(SpawnFilter.biomeList(biome, MobCategory.CREATURE, level.dimension())));
+        if (chunk.getPos().x == cx0 && chunk.getPos().z == cz0) centreLists = listsAt(chunk); // while it's loaded
         var reg = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
         for (Map.Entry<Structure, StructureStart> e : chunk.getAllStarts().entrySet()) {
             if (!e.getValue().isValid()) continue;
@@ -95,7 +114,9 @@ final class Survey {
         int cx = en.blockPosition().getX() >> 4, cz = en.blockPosition().getZ() >> 4;
         if (Math.abs(cx - cx0) > radius || Math.abs(cz - cz0) > radius) return;
         ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(en.getType());
-        if (id != null) mobs.merge(id.getNamespace(), 1, Integer::sum);
+        if (id == null) return;
+        mobs.merge(id.getNamespace(), 1, Integer::sum);
+        mobIds.merge(id.toString(), 1, Integer::sum);
     }
 
     private void write() {
@@ -119,6 +140,18 @@ final class Survey {
             checks.add(kinds[k], c);
         }
         o.add("checks", checks);
+        o.addProperty("spawnListsChanged", SpawnFilter.CHANGED.sum() - changed0);
+        o.addProperty("spawnListsRestored", SpawnFilter.RESTORED.sum() - restored0);
+        o.add("spawnListAtCentre", centreLists != null ? centreLists : new JsonObject());
+        JsonObject byBiome = new JsonObject();
+        biomeLists.forEach((b, w) -> {
+            JsonObject e = new JsonObject();
+            e.addProperty("chunks", biomeChunks.get(b));
+            e.add("creature", map(w));
+            byBiome.add(b, e);
+        });
+        o.add("spawnListsByBiome", byBiome);
+        o.add("entities", map(mobIds));
         JsonObject refused = new JsonObject();
         for (int k = 0; k < 3; k++) {
             JsonObject ids = new JsonObject();
@@ -140,6 +173,29 @@ final class Survey {
             DivineWorldgen.LOG.error("divine_worldgen: could not write survey {}", name, e);
         }
         DivineWorldgen.LOG.info("divine_worldgen: survey {} done: {} chunks, {} ms/chunk, rule checks {} ms", name, total, String.format("%.1f", genNanos / 1e6 / total), String.format("%.1f", checkMs));
+    }
+
+    /**
+     * What ordinary spawning would pick from on the surface in the middle of this chunk, by mob id and total weight:
+     * the exact lists, free of the luck that makes mob counts noisy. Worlds can be compared entry by entry. Read from
+     * the chunk itself while it's loaded (the level answers "bottom of the world" for an unloaded chunk's height).
+     */
+    private JsonObject listsAt(LevelChunk chunk) {
+        BlockPos pos = new BlockPos(chunk.getPos().getMiddleBlockX(), chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 8, 8) + 1,
+                chunk.getPos().getMiddleBlockZ());
+        JsonObject o = new JsonObject();
+        o.addProperty("at", pos.toShortString());
+        o.addProperty("biome", level.getBiome(pos).unwrapKey().map(k -> k.location().toString()).orElse("?"));
+        for (MobCategory cat : new MobCategory[]{MobCategory.CREATURE, MobCategory.MONSTER})
+            o.add(cat.getName(), map(weights(SpawnFilter.effectiveAt(level, pos, cat))));
+        return o;
+    }
+
+    private static Map<String, Integer> weights(net.minecraft.util.random.WeightedRandomList<MobSpawnSettings.SpawnerData> list) {
+        Map<String, Integer> w = new TreeMap<>();
+        for (MobSpawnSettings.SpawnerData d : list.unwrap())
+            w.merge(String.valueOf(ForgeRegistries.ENTITY_TYPES.getKey(d.type)), d.getWeight().asInt(), Integer::sum);
+        return w;
     }
 
     private static JsonObject map(Map<String, Integer> m) {

@@ -55,7 +55,7 @@ Config and KubeJS can't gate generation, so a custom mod is justified (CLAUDE.md
 - **Recommendation:** keep History Stages as the current pick. Narrow the bake-off to dimensions, items, mobs and API integration with a `divine_worldgen` prototype.
 
 ## Prototype results (step 1, 2026-11-29)
-`mods-src/divine_worldgen` with two mixins (structure starts, feature placement during generation only) and the Forge spawn-placement event. Rules come from `config/divine_worldgen.json`; `/divineworldgen stage` stands in for the core.
+`mods-src/divine_worldgen` with two mixins (structure starts, feature placement during generation only) and the Forge spawn-placement event. Spawns were redesigned after this test (next section). Rules come from `config/divine_worldgen.json`; `/divineworldgen stage` stands in for the core.
 
 The test (`tools\worldgen-test.ps1`, summary in `analysis/worldgen/wgtest.md`) ran on the old instance's 150 server mods, 625 fresh chunks per survey. Eight mods were locked, and three surveys compared them:
 
@@ -72,8 +72,29 @@ What the refusals confirm:
 - **Speed:** the checks took 93 to 186 ms per survey, **about 0.05% of generation time**. Generation itself costs 270 to 470 ms per chunk with these mods on this PC; that's the mods, not the gate.
 - **Not yet shown:** a locked mod's *structure* appearing after its unlock. B's land happened to hold no structures from those mods; the gate refused nothing in B. A targeted test (`/locate` after the unlock) will cover it.
 
+## Spawn design: fill the gap, don't refuse (fixed 2026-11-29)
+The owner spotted the flaw in the first version. The game picks a mob from the biome's weighted list *first*, so refusing a locked mob after the pick wastes the pick. Vanilla mobs share that list with the modded ones, so a world with locked mods would feel empty. Measured on identical forest land (same seed, the same 625 chunks, `analysis/worldgen/wgforest-spawn-compare.md`), with Alex's Mobs, Naturalist and Critters & Companions locked:
+
+| World | Mobs placed with the land | Vanilla among them |
+|---|---:|---:|
+| no locks | 212 | 9 |
+| old way: refuse after the pick | 70 (644 picks wasted) | 8 |
+| new way: filter before the pick | 172 (0 wasted) | 65 |
+| the 3 mods uninstalled (the yardstick) | 170 | 62 |
+
+The exact proof is the spawn lists themselves, which involve no luck: in all 10 biomes of the area, the list the filter world picked from equals the uninstalled world's, entry for entry. The species counts agree almost mob for mob (sheep 26 and 26, cows 16 and 16, pigs 4 and 4).
+
+How it works now (`SpawnFilter`):
+1. **While a whole mod is locked, each biome's spawn lists are rebuilt the way Forge built them at startup, skipping that mod's biome rules.** The mod's additions and its removals disappear together, whatever kind of rule it used. This matters because mods also edit vanilla mobs: Naturalist removes pigs from forests and farm animals from savannas and swamps, and adds foxes and rabbits to forests with a rule written in its own code. Meanwhile Environmental, still installed, keeps pigs and chickens out of most biomes with its own rule type, so they must stay out. A first attempt that patched the lists afterwards got both of those wrong; replaying Forge's own steps gets them right by construction.
+2. **Locked mobs then leave the list before the pick** (whole mods, single ids, globs or tags), so the remaining mobs share all the weight. Two hooks: `ChunkGenerator.getMobsAt` for ordinary spawning (the list the game picks from, and later checks the picked mob against), and `NaturalSpawner.spawnMobsForChunkGeneration` for animals placed with new land, which has no Forge event.
+3. **A safety net** still refuses a locked mob that reaches the spawn check some other way, such as another mod's spawn event or a mod's own spawner. In the test it refused nothing.
+4. **Cost:** each list is worked out once per rule or stage change and then reused, so the spawn loop pays two map lookups. The first version re-checked every entry of every list on every spawn attempt. The rebuild replays the 444 biome modifiers of the test's mod set once per biome; the replay isn't timed separately yet.
+5. **`/divineworldgen spawns <category>`** shows what can spawn where you stand (`creature`, `monster`, ...), marking the mobs given back.
+
+Why not edit the biome lists themselves: a biome's list is shared by every dimension that uses the biome, and it's fixed when the server starts. Edited lists couldn't differ between the main overworld and a copy, or change when a stage unlocks without a restart. Filtering at the pick does both.
+
 ## Steps, after approval
-1. ~~**Prototype:** the rule engine and the hooks, with a test command standing in for stages.~~ Done 2026-11-29 (above). One gap left: show a structure appearing after the unlock with `/locate`.
+1. ~~**Prototype:** the rule engine and the hooks, with a test command standing in for stages.~~ Done 2026-11-29 (above), spawn design fixed the same day. One gap left: show a structure appearing after the unlock with `/locate`.
 2. **Copies:** config → frozen vanilla dimension, per-dimension seed, whitelist. Test with an "Ice and Fire + vanilla" copy.
 3. **Chunk eras** and the player hint.
 4. **Wire in the core's stages** after D-015.

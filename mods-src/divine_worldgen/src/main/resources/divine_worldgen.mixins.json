@@ -6,7 +6,8 @@
   "refmap": "divine_worldgen.refmap.json",
   "mixins": [
     "ChunkGeneratorMixin",
-    "ConfiguredFeatureMixin"
+    "ConfiguredFeatureMixin",
+    "NaturalSpawnerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
