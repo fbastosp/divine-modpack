@@ -1,0 +1,162 @@
+# Balance stages for the PREVIOUS progression board (previous-board.md), checked against the old
+# "Eyes of Divine" instance's mods (tools\balance.ps1 -Stages docs\progression\previous-board-stages.yaml).
+# Input for the difficulty curve only, not a design decision (D-019). Bosses from mods that the old instance
+# didn't have (BOMD, JITL, DivineRPG, ...) can't be measured and are left out; the report lists them.
+#
+# Format (read by tools/Balance.java; a subset of YAML):
+#   loadouts:  named gear sets (weapon + armor pieces, optional sharpness level / protection EPF)
+#   stages:    in order. Each stage: bosses, which loadouts to compare, which one judges the verdict,
+#              "after" (bosses of those stages count as beaten, so their drops and what they craft into are
+#              available), "gear" (item globs the "best" loadout may use), "locked" (items not reachable yet,
+#              e.g. Nether materials before the Nether opens; anything crafted from them is locked too),
+#              "locked_dimensions" (mobs that only spawn there don't drop anything for you yet), "locked_mobs",
+#              "locked_loot" (loot table globs: chests of structures you can't reach yet).
+#   bosses:    entity ids; or {id, note}; or {id, note, name, hp, hit, armor} to override what the probe measured
+#              (or just the display name; datapack bosses are named after their summon command).
+difficulty: normal            # the old world's difficulty (level.dat)
+player: { health: 20 }
+thresholds: { wall_hits_to_die: 2, hard_hits_to_die: 4, wall_hits_to_kill: 150, hard_hits_to_kill: 80, easy_hits_to_kill: 10, spike_ratio: 2.0 }
+
+loadouts:
+  iron:      { weapon: minecraft:iron_sword, armor: [minecraft:iron_helmet, minecraft:iron_chestplate, minecraft:iron_leggings, minecraft:iron_boots] }
+  diamond:   { weapon: minecraft:diamond_sword, armor: [minecraft:diamond_helmet, minecraft:diamond_chestplate, minecraft:diamond_leggings, minecraft:diamond_boots] }
+  netherite: { weapon: minecraft:netherite_sword, armor: [minecraft:netherite_helmet, minecraft:netherite_chestplate, minecraft:netherite_leggings, minecraft:netherite_boots] }
+
+stages:
+  - id: early
+    name: "Early Game (before the Nether)"
+    judge: iron
+    loadouts: [iron, diamond, best]
+    gear: ["*"]
+    # the board gates the Nether behind the Forgotten Guardian, and the End behind the mid game
+    locked: ["minecraft:netherite_*", "minecraft:ancient_debris", "minecraft:blaze_*", "minecraft:ghast_tear", "minecraft:magma_cream",
+             "minecraft:nether_wart", "minecraft:quartz", "minecraft:glowstone*", "minecraft:nether_star", "minecraft:wither_skeleton_skull",
+             "minecraft:crimson_*", "minecraft:warped_*", "minecraft:soul_*", "minecraft:shulker_shell", "minecraft:elytra", "minecraft:chorus_*",
+             "minecraft:dragon_*", "minecraft:end_*", "minecraft:popped_chorus_fruit", "betternether:*", "betterend:*",
+             # Ice and Fire dragons are Mid Game bosses on the board; their blood is bottled from the corpse, not dropped
+             "iceandfire:*dragon_blood", "iceandfire:dragonsteel_*", "iceandfire:dragonbone*", "iceandfire:dragonscales_*", "iceandfire:*_dragon_heart"]
+    locked_dimensions: [minecraft:the_nether, minecraft:the_end]
+    locked_loot: ["*nether*", "*bastion*", "*fortress*", "*end_city*", "*the_end*", "betterend:*", "betternether:*", "betterfortresses:*", "betterendisland:*", "incendium:*"]
+    bosses:
+      - { id: blue_skies:summoner, note: "Blue Skies group, to the Forgotten Guardian" }
+      - { id: blue_skies:alchemist, note: "Blue Skies group" }
+      - { id: blue_skies:starlit_crusher, note: "Blue Skies group" }
+      - { id: blue_skies:arachnarch, note: "Blue Skies group" }
+      - { id: undergarden:forgotten_guardian, note: "opens the Nether" }
+      - { id: aether:slider, note: "Aether group, to Explorer's Compass" }
+      - { id: aether:valkyrie_queen, note: "Aether group" }
+      - { id: aether:sun_spirit, note: "Aether group" }
+      - { id: lost_aether_content:aerwhale_king, note: "Aether group" }
+      - { id: ancient_aether:mutated_aechor_plant, note: "Aether group" }
+      - { id: deep_aether:eots_controller, note: "Aether group" }
+      - { id: twilightforest:naga, note: "Twilight group, to Frost Eye" }
+      - { id: twilightforest:lich, note: "Twilight group" }
+      - { id: twilightforest:minoshroom, note: "Twilight group" }
+      - { id: twilightforest:hydra, note: "Twilight group" }
+      - { id: twilightforest:knight_phantom, note: "Twilight group (fought as a group of phantoms)" }
+      - { id: twilightforest:ur_ghast, note: "Twilight group" }
+      - { id: twilightforest:alpha_yeti, note: "Twilight group" }
+      - { id: twilightforest:snow_queen, note: "Twilight group" }
+      - { id: galosphere:berserker, note: "to Wroughtnaut Eye" }
+      - { id: conjurer_illager:conjurer, note: "to Sunbird Eye" }
+      - { id: wetlands:elder_gear_golem, note: "to Sculptor Eye" }
+      - { id: frostiful:frostologer, note: "to Frostbitten Eye" }
+      - { id: ba_bt:land_golem, note: "the board's Stone Golem; to Cloud Golem Eye" }
+      - { id: ba_bt:ocean_golem, note: "to Cloud Golem Eye" }
+      - { id: dungeonnowloading:chaos_spawner, note: "to Possessed Paladin Eye" }
+      - { id: "datapack:1_splatus:ultris/sanctum/sanctum_keeper/setup", note: "Ultris; to Possessed Paladin Eye" }
+      - { id: "datapack:1_splatus:ultris/corrupted_ender/summon", note: "Ultris; to Possessed Paladin Eye" }
+      - { id: iceandfire:gorgon, note: "to Dune Warden Eye" }
+      - { id: iceandfire:cyclops, note: "to Dune Warden Eye" }
+      - { id: "datapack:1_splatus:ultris/giant/events/main", name: "Giant (Ultris)", note: "100 health + 300 absorption; to Overgrown Colossus Eye" }
+      - { id: iceandfire:hydra, note: "to Overgrown Colossus Eye" }
+      - { id: biomemakeover:adjudicator, note: "to Ancient Guardian Eye" }
+      - { id: illagerinvasion:invoker, note: "to Ancient Guardian Eye" }
+      - { id: born_in_chaos_v1:supreme_bonescaller, note: "to Lava Eater Eye" }
+      - { id: prehistoricfauna:henos, note: "to Rediscovered Eye" }
+      - { id: prehistoricfauna:corrupted_theropod, note: "to Rediscovered Eye" }
+      - { id: unearthed_journey:methuselah_boss, note: "to Rediscovered Eye" }
+      - { id: cataclysm:amethyst_crab, note: "to Nature's Compass" }
+      - { id: iceandfire:myrmex_queen, note: "to Nature's Compass" }
+      - { id: iceandfire:sea_serpent, note: "to Nature's Compass (size varies; as spawned)" }
+      - { id: "datapack:1_splatus:ultris/illusioner/pig/poof", name: "Illusioner (Ultris)", note: "no arrows on the board" }
+      - { id: born_in_chaos_v1:sir_pumpkinhead, note: "no arrows on the board" }
+      - { id: born_in_chaos_v1:krampus, note: "no arrows on the board" }
+      - { id: born_in_chaos_v1:lifestealer, note: "no arrows on the board" }
+      - { id: born_in_chaos_v1:missioner, note: "no arrows on the board" }
+      - { id: dungeonnowloading:fairkeeper_ouros, note: "the board's Fairkeeper (no arrows)" }
+
+  - id: early-nether
+    name: "Early Game, Nether bosses (after the Forgotten Guardian)"
+    after: [early]
+    judge: best
+    loadouts: [iron, diamond, best]
+    gear: ["*"]
+    locked: ["minecraft:shulker_shell", "minecraft:elytra", "minecraft:chorus_*", "minecraft:dragon_*", "minecraft:end_*", "minecraft:popped_chorus_fruit", "betterend:*",
+             "iceandfire:*dragon_blood", "iceandfire:dragonsteel_*", "iceandfire:dragonbone*", "iceandfire:dragonscales_*", "iceandfire:*_dragon_heart"]
+    locked_dimensions: [minecraft:the_end]
+    locked_loot: ["*end_city*", "*the_end*", "betterend:*", "betterendisland:*"]
+    bosses:
+      - { id: "datapack:1_splatus:ultris/kingblaze/summon", note: "Ultris Blaze King, to the Nether Keeper" }
+      - { id: stalwart_dungeons:nether_keeper, note: "to Skeletosaurus Eye" }
+      - { id: alexsmobs:warped_mosco, note: "to the Awful Ghast" }
+      - { id: stalwart_dungeons:awful_ghast, note: "to Withered Abomination Eye" }
+
+  - id: mid
+    name: "Mid Game (End Remastered and Cataclysm eyes)"
+    after: [early-nether]
+    judge: best
+    loadouts: [diamond, netherite, best]
+    gear: ["*"]
+    locked: ["minecraft:shulker_shell", "minecraft:elytra", "minecraft:chorus_*", "minecraft:dragon_*", "minecraft:popped_chorus_fruit", "betterend:*"]
+    locked_dimensions: [minecraft:the_end]
+    locked_loot: ["*end_city*", "*the_end*", "betterend:*", "betterendisland:*"]
+    bosses:
+      - { id: mowziesmobs:umvuthi, note: "the board's Sunbird; Old Eye" }
+      - { id: legendary_monsters:dune_sentinel, note: "the board's Dune Warden; Old Eye" }
+      - { id: legendary_monsters:ancient_guardian, note: "Corrupted Eye" }
+      - { id: legendary_monsters:lava_eater, note: "Nether Eye" }
+      - { id: legendary_monsters:cloud_golem, note: "Wither Eye" }
+      - { id: legendary_monsters:withered_abomination, note: "Wither Eye" }
+      - { id: legendary_monsters:skeletosaurus, note: "Corrupted Eye" }
+      - { id: born_in_chaos_v1:lord_pumpkinhead, note: "Undead Eye" }
+      - { id: mowziesmobs:sculptor, note: "Lost Eye" }
+      - { id: mowziesmobs:ferrous_wroughtnaut, note: "Lost Eye (only vulnerable from behind)" }
+      - { id: legendary_monsters:posessed_paladin, note: "Lost Eye" }
+      - { id: legendary_monsters:frostbitten_golem, note: "Cold Eye" }
+      - { id: mowziesmobs:frostmaw, note: "Cold Eye" }
+      - { id: legendary_monsters:overgrown_colossus, note: "Rogue Eye" }
+      - { id: iceandfire:fire_dragon, note: "Netherite Monstrosity Eye (as spawned: a young dragon)" }
+      - { id: rediscovered:red_dragon, note: "Ancient Remnant Eye" }
+      - { id: iceandfire:lightning_dragon, note: "Harbinger Eye (as spawned: a young dragon)" }
+      - { id: minecraft:warden, note: "Leviathan Eye" }
+      - { id: minecraft:wither, note: "Ignis Eye" }
+      - { id: "datapack:incendium:hovering_inferno/summon", name: "Hovering Inferno (Incendium)", note: "a datapack boss; Ignis Eye" }
+      - { id: legendary_monsters:endersent, note: "Ender Guardian Eye" }
+      - { id: legendary_monsters:shulker_mimic, note: "Ender Guardian Eye" }
+      - { id: iceandfire:ice_dragon, note: "Maledictus Eye (as spawned: a young dragon)" }
+      - { id: "datapack:1_splatus:ultris/shulker_stone/setup", note: "Ultris Shulker Stone" }
+      - { id: stalwart_dungeons:shelterer, note: "Legendary Monsters End eyes cluster" }
+      - { id: alexsmobs:void_worm, note: "Legendary Monsters End eyes cluster" }
+
+  - id: late
+    name: "Late Game (the Cataclysm gate)"
+    after: [mid]
+    judge: best
+    loadouts: [diamond, netherite, best]
+    gear: ["*"]
+    bosses:
+      - cataclysm:ender_golem
+      - cataclysm:ender_guardian
+      - cataclysm:netherite_monstrosity
+      - cataclysm:the_harbinger
+      - cataclysm:ignited_revenant
+      - cataclysm:ignis
+      - cataclysm:coralssus
+      - cataclysm:the_leviathan
+      - cataclysm:wadjet
+      - cataclysm:ancient_remnant
+      - cataclysm:kobolediator
+      - cataclysm:aptrgangr
+      - cataclysm:maledictus
+      - cataclysm:scylla

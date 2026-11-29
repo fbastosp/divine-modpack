@@ -8,7 +8,8 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 3. [x] Owner confirmed the transcription. The progression stays open (D-019)
 4. Progression revision sessions with the owner: draft `docs/progression/progression.yaml` + map from the board, then iterate together. Claude brings alternative ideas (D-013, D-019)
 
-5. **Next:** the owner presents 2 custom-mod ideas that touch the progression system; they may change the D-015 choice. First custom mod work: set up the MDK workspace in `mods-src/`.
+5. [x] Balance toolkit (`tools\balance.ps1`, `docs/balance-toolkit.md`, D-020) and the first report on the previous board: `analysis/balance/previous-board-report.md` (2026-11-29)
+6. **Next:** the owner presents 2 custom-mod ideas that touch the progression system; they may change the D-015 choice. The MDK workspace is ready (`mods-src/`, `tools\build-mod.ps1`, D-021).
 
 ## Now: M0, workspace and toolchain (nearly done)
 - [x] Workspace, git repo, docs, reference copies of all notes
@@ -19,6 +20,8 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 - [x] `tools\intake.ps1` one-command mod intake. First run: History Stages + Lootr, 67 s, boot passed with 0 errors
 - [x] Dev client: Minecraft Launcher profile "Divine (Dev)" + `tools\sync-client.ps1` (D-017)
 - [x] GitHub CLI 2.104.0 ready (portable)
+- [x] Balance toolkit: client-only detection (`tools/Sides.java`), probe mod `divine_probe` (stats, loot, recipes, spawns, boss arena and kill trials, datapack bosses), analyzer `tools/Balance.java`, stage files. First run on the old instance: 150 server jars, 1,049 living entities, 143 boss trials, 0 crashes
+- [x] MDK workspace: portable Gradle 8.8 + ForgeGradle 6, `tools\build-mod.ps1`, caches in `.cache\gradle-home` (D-021)
 - [x] Progression design format approved (D-014); all tech options surveyed in `docs/progression-tech.md`
 - [ ] **(you)** Sign in to GitHub once: `gh auth login` (the steps are in the session handoff)
 - [ ] **(you)** Pick the progression core (D-015), optionally after the bake-off below
@@ -35,9 +38,9 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 ## Later
 - M2 progression framework: `progression.yaml` → generator → stage files for the chosen core; stage-gating tests
 - Difficulty scaling choice: L2Hostility vs Majrusz's Progressive Difficulty vs In Control! + KubeJS
-- MDK workspace for custom mods in `mods-src/` (also provides decompiled Minecraft and Forge sources)
 - Headless client boot test (HeadlessMC) to catch client-only crashes without you launching
 - KubeJS API docs/typings (ProbeJS or KubeJS Offline)
-- Data dump of every entity's and item's stats for balancing
+- Balance toolkit v2: a player-like arena target (a fake player in the world) so bosses that only attack players get measured; hit distributions, not just median and max; chest loot tied to structures and their dimensions; damage caps and immunity phases read from configs; run it on `pack/` once content lands, and diff runs to see what a config change did
 - Config round-trip: detect configs changed in-game in the dev client and fold intentional changes back into `pack/`
 - Mod evaluations of the owner's list of less-known mods (when that phase starts)
+- If Biome Makeover is considered: its Adjudicator hung the test server once (endless loop in `MimicPhase.onEnterPhase`, fought outside its mansion room, 2026-11-29). Check whether it can happen in its real arena
