@@ -41,7 +41,7 @@ final class Survey {
     private final long[] checks0 = new long[3], blocked0 = new long[3];
     private final long nanos0;
     private final Map<String, Integer> structures = new TreeMap<>(), blocks = new TreeMap<>(), mobs = new TreeMap<>();
-    private final Map<String, Integer> structureIds = new TreeMap<>(), mobIds = new TreeMap<>(), biomeChunks = new TreeMap<>();
+    private final Map<String, Integer> structureIds = new TreeMap<>(), mobIds = new TreeMap<>(), biomeChunks = new TreeMap<>(), eraChunks = new TreeMap<>();
     /** biome -> the creature list animals placed with new land were picked from there (id -> weight) */
     private final Map<String, Map<String, Integer>> biomeLists = new TreeMap<>();
     private JsonObject centreLists;
@@ -98,6 +98,7 @@ final class Survey {
         Holder<Biome> biome = level.getBiome(chunk.getPos().getWorldPosition().atY(level.getMaxBuildHeight() - 1));
         String bid = biome.unwrapKey().map(k -> k.location().toString()).orElse("?");
         biomeChunks.merge(bid, 1, Integer::sum);
+        eraChunks.merge(Eras.describe(Eras.at(level.dimension(), chunk.getPos())), 1, Integer::sum);
         biomeLists.computeIfAbsent(bid, k -> weights(SpawnFilter.biomeList(biome, MobCategory.CREATURE, level.dimension())));
         if (chunk.getPos().x == cx0 && chunk.getPos().z == cz0) centreLists = listsAt(chunk); // while it's loaded
         var reg = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
@@ -164,6 +165,7 @@ final class Survey {
         o.add("spawnListsByBiome", byBiome);
         o.add("entities", map(mobIds));
         o.add("presentByMod", map(present));
+        o.add("erasByChunk", map(eraChunks));
         // since the server started (rebuilds happen once per biome, often before a survey begins)
         o.addProperty("spawnRebuilds", BiomeRebuild.REBUILDS.sum());
         o.addProperty("spawnRebuildMs", BiomeRebuild.NANOS.sum() / 1e6);

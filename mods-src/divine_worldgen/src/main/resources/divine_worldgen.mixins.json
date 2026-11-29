@@ -7,9 +7,13 @@
   "mixins": [
     "ChunkGeneratorAccessor",
     "ChunkGeneratorMixin",
+    "ChunkGeneratorStructureStateMixin",
     "ConfiguredFeatureMixin",
     "NaturalSpawnerMixin",
-    "ServerLevelMixin"
+    "ServerLevelMixin",
+    "StructureCheckMixin",
+    "TerraBlenderLevelUtilsMixin",
+    "TerraBlenderRegionsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

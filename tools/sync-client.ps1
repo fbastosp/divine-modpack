@@ -10,11 +10,14 @@
 .EXAMPLE
   tools\sync-client.ps1                 # sync pack\ into the dev client
   tools\sync-client.ps1 -ProfileOnly    # only (re)create the launcher profile
+  tools\sync-client.ps1 -ExtraMods .cache\mods-build\divine_worldgen-1.0.0.jar   # plus dev-only jars (prototypes)
 #>
 param(
   [string]$Pack,
   [switch]$ProfileOnly,
-  [string]$Memory = '8G'
+  [string]$Memory = '8G',
+  [string[]]$ExtraMods = @(),   # dev-only jars on top of the pack; the next sync without them removes them again
+  [string[]]$ExtraConfig = @()  # dev-only config files into the game folder's config\ (kept until replaced)
 )
 $ErrorActionPreference = 'Stop'
 $ForgeVersionId = '1.20.1-forge-47.4.28'
@@ -77,6 +80,15 @@ New-Item -ItemType Directory -Force -Path $modsDir | Out-Null
 $removed = 0
 foreach ($jar in Get-ChildItem -LiteralPath $modsDir -Filter *.jar -File) {
   if ($owned -notcontains "mods\$($jar.Name)") { Remove-Item -LiteralPath $jar.FullName; $removed++; Write-Output "removed stray jar: $($jar.Name)" }
+}
+foreach ($x in $ExtraMods) {
+  Copy-Item -LiteralPath (Resolve-Path -LiteralPath $x).Path -Destination $modsDir -Force
+  Write-Output "dev-only jar added: $(Split-Path -Leaf $x)"
+}
+foreach ($x in $ExtraConfig) {
+  New-Item -ItemType Directory -Force -Path (Join-Path $gameDir 'config') | Out-Null
+  Copy-Item -LiteralPath (Resolve-Path -LiteralPath $x).Path -Destination (Join-Path $gameDir 'config') -Force
+  Write-Output "dev-only config added: config\$(Split-Path -Leaf $x)"
 }
 $jars = @(Get-ChildItem -LiteralPath $modsDir -Filter *.jar -File).Count
 Write-Output "dev client synced: $jars mod jars, $($owned.Count) pack files, $removed stray removed -> $gameDir"

@@ -63,9 +63,24 @@ import java.util.stream.Stream;
  * Copies are added or removed at restart (dimensions load with the world); their allow lists reload with the rules.
  */
 public final class Copies {
-    public record Copy(String id, List<String> allow, Long seed) {
+    /** {@code portal}: null when the copy has none (then it's reached only by command). */
+    public record Copy(String id, List<String> allow, Long seed, Portal portal) {
         public ResourceKey<Level> key() { return Copies.key(id); }
     }
+
+    /**
+     * A copy's portal, built like a nether portal: a frame of this block, lit with this item, lightable only in the
+     * overworld (the owner's choice, 2026-11-29), tinted this colour (light brown unless set).
+     */
+    public record Portal(ResourceLocation frame, ResourceLocation igniter, int color) { }
+
+    static final int DEFAULT_PORTAL_COLOR = 0xC4A484; // light brown
+
+    /** The configured copies (as read at startup). */
+    public static List<Copy> all() { return List.copyOf(byKey.values()); }
+
+    /** The copies listed in the config file now (for startup work that runs before the server reads the rules). */
+    public static List<Copy> fromConfigFile() { return readConfig(); }
 
     private static final Pattern ID = Pattern.compile("[a-z0-9_]{1,40}");
     private static final String NS = DivineWorldgen.MOD_ID;
@@ -81,6 +96,27 @@ public final class Copies {
     public static List<String> ids() { return byKey.values().stream().map(Copy::id).sorted().toList(); }
 
     public static boolean isCopy(ResourceKey<Level> dim) { return dim != null && byKey.containsKey(dim); }
+
+    /** The namespaces a copy allows (from its allow list; tags don't count), or null for a dimension that isn't a copy. */
+    public static Set<String> allowedNamespaces(ResourceKey<Level> dim) {
+        Copy c = dim == null ? null : byKey.get(dim);
+        if (c == null) return null;
+        Set<String> out = new java.util.TreeSet<>();
+        for (String a : c.allow()) { String ns = namespaceOf(a); if (!ns.isEmpty()) out.add(ns); }
+        return Set.copyOf(out);
+    }
+
+    /**
+     * The copy a chunk generator belongs to, from its noise settings (each copy has its own, divine_worldgen:vanilla/ID);
+     * null for any other generator. Works before the level exists, unlike Dimensions.
+     */
+    public static ResourceKey<Level> copyOf(ChunkGenerator generator) {
+        if (!(generator instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator n)) return null;
+        var key = n.generatorSettings().unwrapKey();
+        if (key.isEmpty() || !NS.equals(key.get().location().getNamespace()) || !key.get().location().getPath().startsWith("vanilla/")) return null;
+        ResourceKey<Level> dim = key(key.get().location().getPath().substring("vanilla/".length()));
+        return isCopy(dim) ? dim : null;
+    }
 
     static void set(List<Copy> list) {
         Map<ResourceKey<Level>, Copy> m = new LinkedHashMap<>();
@@ -119,14 +155,39 @@ public final class Copies {
         for (JsonElement e : root.getAsJsonArray("copies")) {
             JsonObject o = e.getAsJsonObject();
             String id = o.has("id") ? o.get("id").getAsString() : "";
-            if (!ID.matcher(id).matches()) { DivineWorldgen.LOG.error("divine_worldgen: copy id '{}' must be 1-40 of a-z, 0-9 and _; skipped", id); continue; }
+            if (!ID.matcher(id).matches() || id.equals("overworld")) { DivineWorldgen.LOG.error("divine_worldgen: copy id '{}' must be 1-40 of a-z, 0-9 and _ (not \"overworld\"); skipped", id); continue; }
             if (out.stream().anyMatch(c -> c.id().equals(id))) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}' listed twice; the second is skipped", id); continue; }
             List<String> allow = new ArrayList<>();
             if (o.has("allow")) for (JsonElement a : o.getAsJsonArray("allow")) allow.add(a.getAsString());
             Long seed = o.has("seed") ? o.get("seed").getAsLong() : null;
-            out.add(new Copy(id, List.copyOf(allow), seed));
+            out.add(new Copy(id, List.copyOf(allow), seed, portal(id, o, out)));
         }
         return List.copyOf(out);
+    }
+
+    /** The copy's "portal" entry: frame and igniter required, color optional; each copy needs its own frame block. */
+    private static Portal portal(String id, JsonObject o, List<Copy> earlier) {
+        if (!o.has("portal")) return null;
+        JsonObject p = o.getAsJsonObject("portal");
+        ResourceLocation frame = p.has("frame") ? ResourceLocation.tryParse(p.get("frame").getAsString()) : null;
+        ResourceLocation igniter = p.has("igniter") ? ResourceLocation.tryParse(p.get("igniter").getAsString()) : null;
+        if (frame == null || igniter == null) {
+            DivineWorldgen.LOG.error("divine_worldgen: copy '{}': a portal needs \"frame\" (a block) and \"igniter\" (an item); no portal", id);
+            return null;
+        }
+        for (Copy c : earlier) {
+            if (c.portal() != null && c.portal().frame().equals(frame)) {
+                DivineWorldgen.LOG.error("divine_worldgen: copy '{}': frame block {} is already copy '{}''s; each copy needs its own; no portal", id, frame, c.id());
+                return null;
+            }
+        }
+        int color = DEFAULT_PORTAL_COLOR;
+        if (p.has("color")) {
+            String s = p.get("color").getAsString().replace("#", "");
+            try { color = Integer.parseInt(s, 16) & 0xFFFFFF; }
+            catch (NumberFormatException ex) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}': portal color '{}' isn't a hex colour like #C4A484; using light brown", id, s); }
+        }
+        return new Portal(frame, igniter, color);
     }
 
     private static List<Copy> readConfig() {
@@ -217,22 +278,40 @@ public final class Copies {
             deleteTree(root);
             if (list.isEmpty()) return null;
             Path data = root.resolve("data").resolve(NS);
+            Set<String> terraBlender = terraBlenderBiomeMods();
+            List<String> withTerraBlender = new ArrayList<>();
             try (VanillaPackResources vanilla = ServerPacksSource.createVanillaPackSource()) {
-                write(data.resolve("dimension_type/vanilla_overworld.json"), read(vanilla, "dimension_type/overworld.json"));
+                JsonElement type = read(vanilla, "dimension_type/overworld.json");
                 Terrain t = new Terrain(vanilla);
                 JsonElement settings = t.rename(read(vanilla, "worldgen/noise_settings/overworld.json"), null);
-                write(data.resolve("worldgen/noise_settings/vanilla/overworld.json"), settings);
                 for (Map.Entry<String, JsonElement> e : t.densityFunctions.entrySet())
                     write(data.resolve("worldgen/density_function/vanilla/" + e.getKey() + ".json"), e.getValue());
                 for (Map.Entry<String, JsonElement> e : t.noises.entrySet())
                     write(data.resolve("worldgen/noise/vanilla/" + e.getKey() + ".json"), e.getValue());
                 JsonObject params = new JsonObject();
                 params.addProperty("preset", "minecraft:overworld"); // vanilla's built-in biome layout, by name
-                write(data.resolve("worldgen/multi_noise_biome_source_parameter_list/vanilla/overworld.json"), params);
+                // each copy gets its own type, settings and biome layout: TerraBlender edits those objects in place,
+                // so a copy that allows a TerraBlender biome mod must not share them with the others
+                for (Copy c : list) {
+                    write(data.resolve("dimension_type/" + c.id() + ".json"), type);
+                    write(data.resolve("worldgen/noise_settings/vanilla/" + c.id() + ".json"), settings);
+                    write(data.resolve("worldgen/multi_noise_biome_source_parameter_list/vanilla/" + c.id() + ".json"), params);
+                    write(data.resolve("dimension/" + c.id() + ".json"), dimension(c.id()));
+                    if (c.allow().stream().map(Copies::namespaceOf).anyMatch(terraBlender::contains)) withTerraBlender.add(NS + ":" + c.id());
+                }
                 DivineWorldgen.LOG.info("divine_worldgen: {} overworld cop{} ({}); vanilla terrain frozen: {} density functions, {} noises",
                         list.size(), list.size() == 1 ? "y" : "ies", list.stream().map(Copy::id).toList(), t.densityFunctions.size(), t.noises.size());
             }
-            for (Copy c : list) write(data.resolve("dimension/" + c.id() + ".json"), dimension());
+            if (!withTerraBlender.isEmpty()) {
+                // TerraBlender adds its mods' biomes to the dimension types in this tag (minecraft:overworld by default)
+                JsonObject tag = new JsonObject();
+                tag.addProperty("replace", false);
+                JsonArray values = new JsonArray();
+                withTerraBlender.forEach(values::add);
+                tag.add("values", values);
+                write(root.resolve("data/terrablender/tags/dimension_type/overworld_regions.json"), tag);
+                DivineWorldgen.LOG.info("divine_worldgen: TerraBlender biome mods {}; their biomes go to the copies {}", terraBlender, withTerraBlender);
+            }
             JsonObject meta = new JsonObject(), pack = new JsonObject();
             pack.addProperty("pack_format", 15);
             pack.addProperty("description", "Divine Worldgen: overworld copies (generated from config/divine_worldgen.json)");
@@ -245,18 +324,49 @@ public final class Copies {
         }
     }
 
-    private static JsonObject dimension() {
+    private static JsonObject dimension(String id) {
         JsonObject biomes = new JsonObject();
         biomes.addProperty("type", "minecraft:multi_noise");
-        biomes.addProperty("preset", NS + ":vanilla/overworld");
+        biomes.addProperty("preset", NS + ":vanilla/" + id);
         JsonObject gen = new JsonObject();
         gen.addProperty("type", "minecraft:noise");
         gen.add("biome_source", biomes);
-        gen.addProperty("settings", NS + ":vanilla/overworld");
+        gen.addProperty("settings", NS + ":vanilla/" + id);
         JsonObject dim = new JsonObject();
-        dim.addProperty("type", NS + ":vanilla_overworld");
+        dim.addProperty("type", NS + ":" + id);
         dim.add("generator", gen);
         return dim;
+    }
+
+    /** "biomeswevegone" from "biomeswevegone", "biomeswevegone:*" or "biomeswevegone:some_id"; "" for a tag. */
+    private static String namespaceOf(String match) {
+        if (match.startsWith("#")) return "";
+        int i = match.indexOf(':');
+        return i < 0 ? match : match.substring(0, i);
+    }
+
+    /**
+     * The mods that add overworld biomes through TerraBlender (BWG, for one), read from TerraBlender itself when it's
+     * installed. Reflection keeps TerraBlender optional for this mod.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Set<String> terraBlenderBiomeMods() {
+        try {
+            Class<?> regions = Class.forName("terrablender.api.Regions");
+            Class<? extends Enum> regionType = (Class<? extends Enum>) Class.forName("terrablender.api.RegionType");
+            Object overworld = Enum.valueOf(regionType, "OVERWORLD");
+            Set<String> out = new java.util.TreeSet<>();
+            for (Object region : (Iterable<?>) regions.getMethod("get", regionType).invoke(null, overworld)) {
+                ResourceLocation name = (ResourceLocation) region.getClass().getMethod("getName").invoke(region);
+                if (!"minecraft".equals(name.getNamespace())) out.add(name.getNamespace()); // not TerraBlender's vanilla region
+            }
+            return Set.copyOf(out);
+        } catch (ClassNotFoundException absent) {
+            return Set.of();
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            DivineWorldgen.LOG.warn("divine_worldgen: could not ask TerraBlender for its biome mods; copies get none of their biomes", ex);
+            return Set.of();
+        }
     }
 
     /**

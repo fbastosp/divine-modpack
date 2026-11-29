@@ -116,7 +116,8 @@ Config, in `config/divine_worldgen.json`: `"copies": [{"id": "dragon_lands", "al
 
 What a copy must be protected from, measured on the test mod set, and how:
 - **Terrain mods overwrite vanilla's own files.** Terralith replaces 26 of vanilla's terrain functions, 16 noises, 35 vanilla biomes and 18 vanilla features. So at startup the mod writes a small datapack holding vanilla's overworld dimension type and terrain (noise settings, 19 density functions, 42 noises) in our namespace, copied from the pristine vanilla data in the game jar (generated, not shipped: they're Mojang's files), plus one dimension per copy.
-- **Biome mods inject biomes into the overworld.** TerraBlender (used by BWG) only touches dimension types in its `overworld_regions` tag, and a copy has its own type, so it gets vanilla's built-in biome layout. Whitelisting a TerraBlender mod into a copy would mean adding the copy's type to that tag, which brings every TerraBlender mod's biomes; not done yet.
+- **Biome mods inject biomes into the overworld.** TerraBlender (used by BWG, and by Quark for one underground biome) only touches dimension types in its `overworld_regions` tag. Each copy has its own dimension type, noise settings and biome layout, so by default it gets vanilla's built-in layout. **A copy that allows a TerraBlender biome mod** is added to that tag, and while TerraBlender sets the copy up, its region list is narrowed to the allowed mods (a soft hook into TerraBlender: if TerraBlender changes, the copy simply gets every region). Tested: a copy allowing BWG has BWG's biomes (51 of 289 chunks surveyed; `/locate biome` finds one), the vanilla copy has none, and Quark's biome stays out of the BWG copy.
+- **Terrain mods that rewrite vanilla's files (Terralith, Tectonic)** merge into the same files, so they can't be allowed one by one; a copy could take "the modded overworld terrain" as a whole. Not built; on request.
 - **Mods also rewrite vanilla's biomes and features** (Caverns & Chasms rewrites vanilla's azalea tree with its own blocks; Terralith rewrites 35 vanilla biomes). A copy's generator therefore takes each biome's features, carvers and spawns from Minecraft's own definitions, built from its code where no file edit reaches, plus the biome rules of its allowed mods only. Biome ids stay vanilla, so allowed mods find their biomes through the usual tags. The first test, before this step, found 50 Caverns & Chasms blocks in a copy; with it, none.
 - **Own seed:** derived from the world seed and the copy's id, or set in config, and fixed for the server's run. Terrain, structure placement and `/locate`'s prediction all read it.
 - **The rules apply as everywhere:** the allow list is a dimension whitelist for structures, features and mobs, and stage locks apply in copies too.
@@ -132,15 +133,25 @@ Test (`tools\worldgen-test.ps1 -Copies`, `analysis/worldgen/wgtest-copies.md`): 
 
 The two copies' biome maps differ (own seeds). Building the pristine vanilla definitions took 170 ms, once per run.
 
+- **Where vanilla structures may go, as mods leave it:** Biome Makeover empties vanilla's mansion biome tag (BWG and Terralith then add their own forests), Towns and Towers rewrites the villages' tags, and Structurify replaces every structure's biome tag with a fixed list at startup. A copy would get no mansions at all. So in a copy, a vanilla structure takes its biomes from vanilla's own definition of it (mansion: dark forest; plains village: plains and meadow), each vanilla tag meaning vanilla's own list plus what the copy's allowed mods add in their own files. This applies where the world decides which structures it can have, where they may go, where they generate, and in `/locate`'s prediction. An allowed mod's own structures keep their biomes as loaded. Tested: vanilla villages and mansions generate in a copy; Ice and Fire's gorgon temple is hidden in a copy that doesn't allow it and generates in one that does.
+- **Mobs placed by structures:** Illager Invasion rewrites 13 of vanilla's mansion rooms, which then placed 20 of its illagers in a copy's mansion. Every entity a freshly generated chunk brings into the world now passes the rules on the way in (`ServerLevel.addWorldGenChunkEntities`): its animals, mobs its structures spawned, and whatever a structure's saved pieces hold. A locked or not-allowed mod's entities stay out, in every dimension, whichever way they were placed. Tested: the copy's mansion keeps its vanilla allays, evokers and vindicators; all 20 illagers were refused.
+
+`/divineworldgen structure <id>` explains, for the dimension it runs in, why a structure does or doesn't appear: its biomes as loaded, the biomes seen there, how many of those the world can have, and its placements.
+
 Known limits:
 - Sky, water and grass colours come from the biomes as loaded, so a mod that recolours vanilla biomes recolours them in copies too.
-- Mods that rewrite vanilla's structure pieces (village houses, for example) would still show in copies' vanilla structures; not checked yet. Vanilla structures in copies weren't in the surveyed area either: to check with `/locate`.
+- Blocks in vanilla structure pieces that a mod rewrote (its rooms, houses) still show in copies; Illager Invasion's mansion rooms use vanilla blocks, so the test shows none. Fixing that would mean renaming those pieces per copy; on request.
 - An allowed mod that *removes* vanilla features does so only in the main overworld (its rule targets the loaded features).
 - A mod that generates only in `minecraft:overworld` by name, in its own code or config, won't appear in a copy even when allowed. Ice and Fire does generate in copies.
 
 ## Steps, after approval
 1. ~~**Prototype:** the rule engine and the hooks, with a test command standing in for stages.~~ Done 2026-11-29 (above): spawn design fixed, rules in place before the spawn area, structures shown appearing after the unlock and hidden from searches while locked.
 2. ~~**Copies:** config → frozen vanilla dimension, per-dimension seed, whitelist. Test with an "Ice and Fire + vanilla" copy.~~ Prototype done 2026-11-29 (above). Left: vanilla structures in copies, a copy whitelisting a TerraBlender biome mod.
-3. **Chunk eras** and the player hint.
+3. ~~**Chunk eras** and the player hint.~~ Done 2026-11-29, below; the F3 line is for the owner to see in the dev client.
 4. **Wire in the core's stages** after D-015.
-5. **Portals:** brainstorm with the owner.
+5. **Portals:** designed with the owner (D-023): one nether-style portal per copy, frame block and igniter item set per copy, lit only in the overworld, colour configurable (light brown by default). Next to build, on Custom Portal API Reforged.
+
+## Chunk eras on F3 (2026-11-29)
+The owner picked an F3 line (D-024). Each chunk records the stages unlocked when its land was decorated (its ores, plants and structure pieces placed), saved per dimension with the world. The client shows `Divine era: first era (before any unlock)` or `Divine era: after nether` on F3, updated when the player crosses into land of another era. The network channel is optional: a client without the mod still joins, just without the line. `/divineworldgen era` gives the same answer where it's run.
+
+Test (`analysis/worldgen/wgtest-eras.md`): land generated while locked reads "first era" in all 81 chunks surveyed; land generated after the unlock reads "after test" in all 81.

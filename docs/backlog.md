@@ -15,10 +15,11 @@ Items marked **(you)** are the owner's; everything else is Claude's.
    - [x] bug fixed: the rules loaded after Minecraft generated a new world's spawn area, so the land where players start ignored every lock. They now load at "server about to start", and the stages when the overworld loads; tested on a fresh world's spawn area (`analysis/worldgen/wgtest-spawn-area.md`, 2026-11-29). The spawn-list rebuild costs about 1.4 ms per biome;
    - performance phase note: with the old instance's mods, a new world's spawn area takes 69 s to generate on this PC;
    - [x] a locked structure appears after its unlock, in new land; locked structures are hidden from `/locate`, maps and eyes of ender, whose searches would otherwise erase their future spots (`analysis/worldgen/wgtest-structures.md`, 2026-11-29);
-   - [x] overworld copies, prototype: from config, frozen vanilla terrain, own seed, whitelist, decorations and spawns from pristine vanilla plus the allowed mods; `/divineworldgen tp <copy>` for testing (`analysis/worldgen/wgtest-copies.md`, 2026-11-29). Left: check vanilla structures in copies (`/locate`), mods that rewrite vanilla structure pieces, a copy whitelisting a TerraBlender biome mod;
-   - then chunk eras and the player hint (**(you)** pick: an F3 line, an action-bar note, or an item);
-   - then wire in the core's stages after the D-015 bake-off;
-   - portal brainstorm **(you)**.
+   - [x] overworld copies, prototype: from config, frozen vanilla terrain, own seed, whitelist, decorations and spawns from pristine vanilla plus the allowed mods; `/divineworldgen tp <copy>` for testing (`analysis/worldgen/wgtest-copies.md`, 2026-11-29);
+   - [x] copies, the rest: whitelisting a TerraBlender biome mod per mod (BWG without Quark), vanilla structures with vanilla's own biome rules (mansions, villages), mobs that generation brings in filtered in every dimension; `/divineworldgen structure <id>` explains a structure's presence (2026-11-29). Known limit: blocks in vanilla structure pieces a mod rewrote;
+   - [x] chunk eras (D-024): recorded per chunk, shown on F3; server side tested (`analysis/worldgen/wgtest-eras.md`). **(you)** check the F3 line in the dev client;
+   - **next:** portals (D-023) on Custom Portal API Reforged: mod intake, then build and test. The config already reads each copy's `portal` (frame, igniter, color);
+   - then wire in the core's stages after D-015 (now a three-way bake-off: History Stages, AStages, our own core; `docs/progression-tech.md`).
 
 ## Now: M0, workspace and toolchain (nearly done)
 - [x] Workspace, git repo, docs, reference copies of all notes

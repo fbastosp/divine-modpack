@@ -19,5 +19,9 @@ public final class Dimensions {
 
     static void unregister(ServerLevel level) { BY_GENERATOR.remove(level.getChunkSource().getGenerator()); }
 
-    public static ResourceKey<Level> of(ChunkGenerator generator) { return BY_GENERATOR.get(generator); }
+    /** The generator's dimension; before its level has loaded, a copy is still recognised by its own settings. */
+    public static ResourceKey<Level> of(ChunkGenerator generator) {
+        ResourceKey<Level> d = BY_GENERATOR.get(generator);
+        return d != null ? d : Copies.copyOf(generator);
+    }
 }

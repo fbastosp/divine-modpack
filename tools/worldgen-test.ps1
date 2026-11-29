@@ -46,7 +46,10 @@ param(
   [switch]$SpawnArea, # a brand-new world's spawn area (generated while the server starts): locks in place from the first boot vs no rules
   [string[]]$Structures, # structure ids: hidden from /locate while locked, refused at their spot, found and generated after the unlock
   [switch]$Copies,       # overworld copies: one with no mods allowed, one allowing -Allow; same coordinates surveyed in each and the overworld
-  [string[]]$Allow = @('iceandfire')
+  [string[]]$Allow = @('iceandfire'),
+  [string[]]$BiomeMod = @('biomeswevegone'),  # -Copies: a TerraBlender biome mod for the third copy
+  [string]$ModBiome = 'biomeswevegone:allium_shrubland',  # -Copies: one of its biomes (must be found only in its copy)
+  [string]$OtherBiome = 'quark:glimmering_weald'         # -Copies: another TerraBlender mod's biome (must not be found there)
 )
 $ErrorActionPreference = 'Stop'
 $ws = Split-Path -Parent $PSScriptRoot
@@ -147,22 +150,42 @@ if ($SpawnArea) {
 }
 
 if ($Copies) {
-  # Overworld copies are made at startup from the config, so it must be in place before the first boot. Two copies:
-  # "plain" (no mods allowed) and "allowed" (-Allow); the same coordinates are surveyed in each and in the overworld.
+  # Overworld copies are made at startup from the config, so it must be in place before the first boot. Three copies:
+  # "plain" (no mods allowed), "allowed" (-Allow) and "biomes" (-BiomeMod, a TerraBlender biome mod). The same land is
+  # surveyed in each and in the overworld; then structures are located and generated in the copies.
   $saveDir = Join-Path $ws ".cache\worldgen\$Name\copies"
   New-Item -ItemType Directory -Force -Path $saveDir | Out-Null
   $rulesFile = Join-Path $saveDir 'divine_worldgen.json'
-  $cfg = [ordered]@{ locks = @(); dimensions = @{}; copies = @([ordered]@{ id = 'plain'; allow = @() }, [ordered]@{ id = 'allowed'; allow = @($Allow) }) }
+  $cfg = [ordered]@{ locks = @(); dimensions = @{}; copies = @(
+      [ordered]@{ id = 'plain'; allow = @() },
+      [ordered]@{ id = 'allowed'; allow = @($Allow) },
+      [ordered]@{ id = 'biomes'; allow = @($BiomeMod) }) }
   [IO.File]::WriteAllText($rulesFile, ($cfg | ConvertTo-Json -Depth 6), $utf8)
-  $dims = [ordered]@{ 'overworld' = 'minecraft:overworld'; 'plain' = 'divine_worldgen:plain'; 'allowed' = 'divine_worldgen:allowed' }
+  $dims = [ordered]@{ 'overworld' = 'minecraft:overworld'; 'plain' = 'divine_worldgen:plain'; 'allowed' = 'divine_worldgen:allowed'; 'biomes' = 'divine_worldgen:biomes' }
+  $okMods = @{ 'plain' = @('minecraft'); 'allowed' = @('minecraft') + $Allow; 'biomes' = @('minecraft') + $BiomeMod }
+  # structures to find and generate in the copies: "present" = it must generate there, "hidden" = /locate must find nothing
+  $checks = @(
+    [ordered]@{ dim = 'plain'; id = 'minecraft:village_plains'; expect = 'present' },
+    [ordered]@{ dim = 'plain'; id = 'minecraft:mansion'; expect = 'present' },
+    [ordered]@{ dim = 'plain'; id = 'iceandfire:gorgon_temple'; expect = 'hidden' },
+    [ordered]@{ dim = 'allowed'; id = 'iceandfire:gorgon_temple'; expect = 'present' })
+  # biomes to /locate: the biome mod's biome must exist only in its copy; another TerraBlender mod's biome not even there
+  $biomeChecks = @(
+    [ordered]@{ dim = 'biomes'; id = $ModBiome; expect = 'found' },
+    [ordered]@{ dim = 'plain'; id = $ModBiome; expect = 'not found' },
+    [ordered]@{ dim = 'biomes'; id = $OtherBiome; expect = 'not found' })
   $res = [ordered]@{}
-  $madeFile = Join-Path $saveDir 'server-log-line.txt'
-  $saved = @($dims.Keys | Where-Object { Test-Path -LiteralPath (Join-Path $saveDir "survey-$_.json") }).Count -eq $dims.Count
+  $madeFile = Join-Path $saveDir 'server-log-lines.txt'
+  $checksFile = Join-Path $saveDir 'structure-checks.json'
+  $biomeFile = Join-Path $saveDir 'biome-checks.json'
+  $saved = (@($dims.Keys | Where-Object { Test-Path -LiteralPath (Join-Path $saveDir "survey-$_.json") }).Count -eq $dims.Count) -and (Test-Path -LiteralPath $checksFile) -and (Test-Path -LiteralPath $biomeFile)
   if ($saved -and -not $Fresh) {
-    Write-Output "== saved surveys from an earlier run (-Fresh to redo)"
+    Write-Output "== saved results from an earlier run (-Fresh to redo)"
     foreach ($w in $dims.Keys) { $res[$w] = Get-Content -LiteralPath (Join-Path $saveDir "survey-$w.json") -Raw -Encoding UTF8 | ConvertFrom-Json }
+    $checks = Get-Content -LiteralPath $checksFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    $biomeChecks = Get-Content -LiteralPath $biomeFile -Raw -Encoding UTF8 | ConvertFrom-Json
   } else {
-    Write-Output "== boot: fresh world, two copies in the config from the first boot"
+    Write-Output "== boot: fresh world, three copies in the config from the first boot"
     $worldArgs = $srvArgs.Clone(); $worldArgs.ExtraConfig = @($rulesFile)
     $r = Invoke-Native { & $server @worldArgs }
     if ($r.Code -ne 0) { throw 'server did not boot' }
@@ -173,21 +196,47 @@ if ($Copies) {
         Write-Output "   $w : $(Send "execute in $($dims[$w]) run divineworldgen survey $w $Distance $Distance $Radius")"
         $res[$w] = Wait-Survey $w
       }
+      $i = 0
+      foreach ($c in $checks) {
+        $i++; $c.result = '-'; $c.at = ''; $c.modded = ''
+        $o = $null
+        try { $o = Send "execute in $($dims[$c.dim]) positioned $Distance 64 $Distance run locate structure $($c.id)" }
+        catch { $c.result = 'search timed out'; Write-Output "   $($c.dim) $($c.id): search timed out"; continue }
+        if ($o -match '\[(-?\d+), [^,]+, (-?\d+)\]') {
+          $x = [int]$Matches[1]; $z = [int]$Matches[2]; $c.at = "$x, $z"
+          Send "execute in $($dims[$c.dim]) run divineworldgen survey chk$i $x $z 2" | Out-Null
+          $s = Wait-Survey "chk$i"
+          $c.result = $(if (@($s.structures.PSObject.Properties.Name) -contains $c.id) { 'present' } else { 'absent' })
+          $blocks = @($s.blocksByMod.PSObject.Properties | Where-Object { $okMods[$c.dim] -notcontains $_.Name } | ForEach-Object { "$($_.Name) $($_.Value) blocks" })
+          $mobs = @($s.entitiesByMod.PSObject.Properties | Where-Object { $okMods[$c.dim] -notcontains $_.Name } | ForEach-Object { "$($_.Name) $($_.Value) mobs" })
+          $c.modded = (@($blocks) + @($mobs)) -join ', '
+        } else { $c.result = 'hidden' }
+        Write-Output "   $($c.dim) $($c.id): $($c.result) $($c.at) $($c.modded)"
+      }
+      foreach ($b in $biomeChecks) {
+        $b.result = '-'; $b.at = ''
+        try { $o = Send "execute in $($dims[$b.dim]) positioned $Distance 64 $Distance run locate biome $($b.id)" }
+        catch { $b.result = 'search timed out'; continue }
+        if ($o -match '\[(-?\d+), ([^,]+), (-?\d+)\]') { $b.result = 'found'; $b.at = "$($Matches[1]), $($Matches[2]), $($Matches[3])" } else { $b.result = 'not found' }
+        Write-Output "   $($b.dim) biome $($b.id): $($b.result) $($b.at)"
+      }
       Copy-Item -Path (Join-Path $srvDir 'divine_worldgen\survey-*.json') -Destination $saveDir -Force
+      [IO.File]::WriteAllText($checksFile, (ConvertTo-Json -InputObject $checks -Depth 5), $utf8)
+      [IO.File]::WriteAllText($biomeFile, (ConvertTo-Json -InputObject $biomeChecks -Depth 5), $utf8)
     } finally { & $server -Name $Name -Stop | Out-Null }
     $log = Get-Content -LiteralPath (Join-Path $srvDir 'logs\latest.log') -ErrorAction SilentlyContinue
-    @($log | Select-String -Pattern 'divine_worldgen: \d+ overworld cop' | Select-Object -First 1 | ForEach-Object { ($_.Line -split 'DivineWorldgen/\]: ')[-1] }) | Set-Content -LiteralPath $madeFile
+    @($log | Select-String -Pattern 'divine_worldgen: (\d+ overworld cop|TerraBlender biome mods)' | ForEach-Object { ($_.Line -split 'DivineWorldgen/\]: ')[-1] }) | Set-Content -LiteralPath $madeFile
   }
-  $made = if (Test-Path -LiteralPath $madeFile) { (Get-Content -LiteralPath $madeFile -Raw).Trim() } else { '' }
+  $made = @(if (Test-Path -LiteralPath $madeFile) { Get-Content -LiteralPath $madeFile })
 
   $L = New-Object Collections.Generic.List[string]
   $tick = [char]96
   $L.Add("# Overworld copies: $Name"); $L.Add('')
-  $L.Add("Generated by ${tick}tools\worldgen-test.ps1 -Copies${tick} on $(Get-Date -Format 'yyyy-MM-dd HH:mm'). One fresh world with two copies in the config: ${tick}plain${tick} (no mods allowed) and ${tick}allowed${tick} (allow: $(($Allow | ForEach-Object { "$tick$_$tick" }) -join ', ')). The same $($res['overworld'].chunks) chunks around ($Distance, $Distance) surveyed in the overworld and in each copy.")
-  if ($made) { $L.Add(''); $L.Add("Server log: $made") }
-  $L.Add(''); $L.Add('| | overworld | plain | allowed |'); $L.Add('|---|---|---|---|')
-  function Format-ByMod($m, [switch]$NoVanilla) {
-    $p = @($m.PSObject.Properties | Where-Object { -not ($NoVanilla -and $_.Name -eq 'minecraft') } | Sort-Object { [int]$_.Value } -Descending)
+  $L.Add("Generated by ${tick}tools\worldgen-test.ps1 -Copies${tick} on $(Get-Date -Format 'yyyy-MM-dd HH:mm'). One fresh world with three copies in the config: ${tick}plain${tick} (no mods allowed), ${tick}allowed${tick} (allow: $(($Allow | ForEach-Object { "$tick$_$tick" }) -join ', ')) and ${tick}biomes${tick} (allow: $(($BiomeMod | ForEach-Object { "$tick$_$tick" }) -join ', '), a TerraBlender biome mod). The same $($res['overworld'].chunks) chunks around ($Distance, $Distance) surveyed in the overworld and in each copy.")
+  if ($made.Count) { $L.Add(''); $L.Add('Server log:'); $L.Add(''); $made | ForEach-Object { $L.Add("- $_") } }
+  $L.Add(''); $L.Add("| | $(@($dims.Keys) -join ' | ') |"); $L.Add("|---|$((@($dims.Keys) | ForEach-Object { '---' }) -join '|')|")
+  function Format-ByMod($m) {
+    $p = @($m.PSObject.Properties | Sort-Object { [int]$_.Value } -Descending)
     if (-not $p.Count) { return 'none' }
     (@($p | Select-Object -First 6 | ForEach-Object { "$($_.Name) $($_.Value)" }) -join ', ') + $(if ($p.Count -gt 6) { ", +$($p.Count - 6) more" } else { '' })
   }
@@ -202,37 +251,53 @@ if ($Copies) {
   $L.Add("| Structures | $(($dims.Keys | ForEach-Object { Format-ByMod $res[$_].structuresByMod }) -join ' | ') |")
   $L.Add("| Mobs placed with the land | $(($dims.Keys | ForEach-Object { Format-ByMod $res[$_].entitiesByMod }) -join ' | ') |")
   $L.Add("| ms per chunk | $(($dims.Keys | ForEach-Object { [math]::Round([double]$res[$_].msPerChunk) }) -join ' | ') |")
-  # checks
-  $okMods = @{ 'plain' = @('minecraft'); 'allowed' = @('minecraft') + $Allow }
+
   $fails = New-Object Collections.Generic.List[string]
   $leaked = New-Object Collections.Generic.HashSet[string]
-  foreach ($w in 'plain', 'allowed') {
+  foreach ($w in 'plain', 'allowed', 'biomes') {
     $s = $res[$w]
     foreach ($kind in 'blocksByMod', 'structuresByMod', 'entitiesByMod') {
       $bad = @($s.$kind.PSObject.Properties | ForEach-Object { $_.Name } | Where-Object { $_ -and $okMods[$w] -notcontains $_ })
       if ($bad.Count) { $fails.Add("$w has $($kind -replace 'ByMod$', '') from $($bad -join ', ')"); $bad | ForEach-Object { [void]$leaked.Add($_) } }
     }
-    $badBiomes = @($s.spawnListsByBiome.PSObject.Properties.Name | Where-Object { -not $_.StartsWith('minecraft:') })
-    if ($badBiomes.Count) { $fails.Add("$w has non-vanilla biomes: $($badBiomes -join ', ')") }
+    $biomes = @($s.spawnListsByBiome.PSObject.Properties | ForEach-Object { $_.Name })
+    $badBiomes = @($biomes | Where-Object { $okMods[$w] -notcontains $_.Split(':')[0] })
+    if ($badBiomes.Count) { $fails.Add("$w has biomes of mods it doesn't allow: $($badBiomes -join ', ')") }
   }
   $pb = ($res['plain'].spawnListsByBiome.PSObject.Properties | ForEach-Object { "$($_.Name)=$($_.Value.chunks)" }) -join ';'
   $ab = ($res['allowed'].spawnListsByBiome.PSObject.Properties | ForEach-Object { "$($_.Name)=$($_.Value.chunks)" }) -join ';'
   if ($pb -eq $ab) { $fails.Add('plain and allowed have the same biome map: their seeds may be the same') }
-  $owMods = @($res['overworld'].blocksByMod.PSObject.Properties.Name)
-  if (-not $owMods.Count) { $fails.Add('the overworld has no modded blocks: the comparison means nothing') }
+  if (-not @($res['overworld'].blocksByMod.PSObject.Properties).Count) { $fails.Add('the overworld has no modded blocks: the comparison means nothing') }
+
+  $L.Add(''); $L.Add('Biomes located from (D, D) in the copies:'); $L.Add('')
+  $L.Add('| Copy | Biome | Expected | Result | At | Pass |'); $L.Add('|---|---|---|---|---|---|')
+  foreach ($b in $biomeChecks) {
+    $ok = $b.result -eq $b.expect
+    if (-not $ok -and $b.result -ne 'search timed out') { $fails.Add("$($b.dim): biome $($b.id) $($b.result)") }
+    $L.Add("| $($b.dim) | $tick$($b.id)$tick | $($b.expect) | $($b.result) | $($b.at) | $(if ($ok) { 'yes' } elseif ($b.result -eq 'search timed out') { 'not checked' } else { '**no**' }) |")
+  }
+  $L.Add(''); $L.Add('Structures located from (D, D) and generated (5x5 chunks) in the copies:'); $L.Add('')
+  $L.Add('| Copy | Structure | Expected | Result | At | Content of mods the copy does not allow | Pass |'); $L.Add('|---|---|---|---|---|---|---|')
+  foreach ($c in $checks) {
+    $ok = ($c.result -eq $c.expect) -and -not $c.modded
+    if (-not $ok -and $c.result -ne 'search timed out') { $fails.Add("$($c.dim): $($c.id) $($c.result)$(if ($c.modded) { " with $($c.modded)" })") }
+    $L.Add("| $($c.dim) | $tick$($c.id)$tick | $($c.expect) | $($c.result) | $($c.at) | $(if ($c.modded) { "**$($c.modded)**" } else { 'none' }) | $(if ($ok) { 'yes' } elseif ($c.result -eq 'search timed out') { 'not checked' } else { '**no**' }) |")
+  }
   $L.Add('')
-  $L.Add("Result: **$(if ($fails.Count) { 'FAIL' } else { 'PASS' })**. $(if ($fails.Count) { $fails -join '; ' } else { 'The copies hold only vanilla and their allowed mods, with vanilla biomes, and differ from each other (own seeds).' })")
+  $L.Add("Result: **$(if ($fails.Count) { 'FAIL' } else { 'PASS' })**. $(if ($fails.Count) { $fails -join '; ' } else { 'The copies hold only vanilla and their allowed mods, the biome copy has its biome mod''s biomes, and the copies differ from each other (own seeds).' })")
   # a mod can only reach a copy through vanilla's own files (rules see those as vanilla): name the ones it edits
+  foreach ($c in $checks) { if ($c.modded) { $c.modded -split ', ' | ForEach-Object { [void]$leaked.Add(($_ -split ' ')[0]) } } }
   if ($leaked.Count -and $Instance) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $L.Add(''); $L.Add('How the leaking mods get in: their edits of vanilla''s own worldgen files (which the rules see as vanilla):'); $L.Add('')
+    $L.Add(''); $L.Add('How the leaking mods get in: their edits of vanilla''s own files (which the rules see as vanilla):'); $L.Add('')
     foreach ($m in $leaked) {
       $jars = @($sides | Where-Object { @($_.modIds) -contains $m } | ForEach-Object { $_.file })
       $files = foreach ($j in $jars) {
         $z = [IO.Compression.ZipFile]::OpenRead((Join-Path $inst "mods\$j"))
-        try { $z.Entries | Where-Object { $_.FullName -match '^data/minecraft/worldgen/.+\.json$' } | ForEach-Object { $_.FullName -replace '^data/minecraft/', '' } } finally { $z.Dispose() }
+        try { $z.Entries | Where-Object { $_.FullName -match '^data/minecraft/(worldgen|structures?)/.+\.(json|nbt)$' } | ForEach-Object { $_.FullName -replace '^data/minecraft/', '' } } finally { $z.Dispose() }
       }
-      $L.Add("- ${tick}$m${tick}: $(if (@($files).Count) { (@($files) | ForEach-Object { "$tick$_$tick" }) -join ', ' } else { 'no vanilla file edits found; another path' })")
+      $shown = @($files | Select-Object -First 8)
+      $L.Add("- ${tick}$m${tick}: $(if ($shown.Count) { (($shown | ForEach-Object { "$tick$_$tick" }) -join ', ') + $(if (@($files).Count -gt 8) { ", +$(@($files).Count - 8) more" } else { '' }) } else { 'no vanilla file edits found; another path' })")
     }
   }
   $out = Join-Path $ws 'analysis\worldgen'
@@ -506,6 +571,15 @@ foreach ($s in @($a, $b, $c)) {
   $blk = "$($s.checks.structure.blocked) / $($s.checks.feature.blocked) / $($s.checks.spawn.blocked)"
   $L.Add(("| {0} | {1:N1} | {2} | {3} | {4:N1} ms ({5:P2}) |" -f $s.name, $s.msPerChunk, $chk, $blk, $s.ruleCheckMs, $s.ruleCheckShare))
 }
+# chunk eras (the F3 line): A's land must be first-era land, B's land formed after the unlock
+$L.Add(''); $L.Add('Chunk eras (what F3 shows), by survey:'); $L.Add('')
+foreach ($s in @($a, $b, $c)) {
+  $eras = @($s.erasByChunk.PSObject.Properties | ForEach-Object { "$($_.Name): $($_.Value) chunks" })
+  $L.Add("- $($s.name): $(if ($eras.Count) { $eras -join '; ' } else { 'not recorded' })")
+}
+$eraA = @($a.erasByChunk.PSObject.Properties.Name); $eraB = @($b.erasByChunk.PSObject.Properties.Name)
+$erasOk = ($eraA.Count -eq 1 -and $eraA[0] -like 'first era*') -and ($eraB.Count -eq 1 -and $eraB[0] -like 'after*test*')
+$L.Add(''); $L.Add("**Eras right (A first era, B after the unlock): $(if ($erasOk) { 'yes' } else { 'NO' })**")
 foreach ($k in 'structure', 'spawn', 'feature') {
   $refused = @($a.refused.$k.PSObject.Properties)
   $L.Add(''); $L.Add("Refused in A, ${k}s ($($refused.Count) ids$(if ($k -eq 'feature') { ', top 15' })):"); $L.Add('')

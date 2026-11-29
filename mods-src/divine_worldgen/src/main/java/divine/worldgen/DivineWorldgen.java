@@ -44,7 +44,7 @@ import java.util.Set;
 /**
  * Divine Worldgen (D-022, prototype): structures, features and natural spawns gated by stage and dimension at
  * generation time. Rules: config/divine_worldgen.json. Commands (op level 2): /divineworldgen reload | status |
- * stage list | stage unlock NAME | stage lock NAME | tp COPY | spawns CATEGORY | survey NAME (X Z | here) RADIUS.
+ * stage list | stage unlock NAME | stage lock NAME | era | tp COPY | spawns CATEGORY | survey NAME (X Z | here) RADIUS.
  * Overworld copies: see Copies.
  */
 @Mod(DivineWorldgen.MOD_ID)
@@ -59,6 +59,7 @@ public final class DivineWorldgen {
         FMLJavaModLoadingContext.get().getModEventBus().addListener((AddPackFindersEvent e) -> {
             if (e.getPackType() == PackType.SERVER_DATA) e.addRepositorySource(Copies.packSource());
         });
+        EraNetwork.register();
     }
 
     static Path configFile() { return FMLPaths.CONFIGDIR.get().resolve("divine_worldgen.json"); }
@@ -72,6 +73,7 @@ public final class DivineWorldgen {
     public void onServerAboutToStart(ServerAboutToStartEvent e) {
         Rules.setUnlocked(Set.of()); // nothing carried over from a previous world in this game session
         Copies.newRun();
+        CopyTags.newRun();
         LOG.info("divine_worldgen: {}", Rules.load(configFile()));
         LOG.info("divine_worldgen: {} indexed", BiomeRebuild.index(e.getServer()));
     }
@@ -82,6 +84,7 @@ public final class DivineWorldgen {
         Dimensions.register(l);
         if (l.dimension() == Level.OVERWORLD) Rules.setUnlocked(StageStore.get(l.getServer()).unlocked());
         Copies.patchGenerator(l); // a copy decorates from pristine vanilla plus its allowed mods; before any chunk generates
+        Eras.attach(l);
     }
 
     @SubscribeEvent
@@ -89,7 +92,17 @@ public final class DivineWorldgen {
         if (!(e.getLevel() instanceof ServerLevel l)) return;
         Dimensions.unregister(l);
         Copies.forgetGenerator(l);
+        Eras.detach(l);
     }
+
+    /** The F3 era line: the client hears about the era of the chunk its player is in, when that changes. */
+    @SubscribeEvent
+    public void onPlayerTick(TickEvent.PlayerTickEvent e) {
+        if (e.phase == TickEvent.Phase.END && e.player instanceof ServerPlayer p) EraNetwork.update(p);
+    }
+
+    @SubscribeEvent
+    public void onLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) { EraNetwork.forget(e.getEntity().getUUID()); }
 
     /*
      * Spawn lists are filtered before the game picks a mob, in two places (see SpawnFilter): ChunkGeneratorMixin for
@@ -108,6 +121,17 @@ public final class DivineWorldgen {
         MobSpawnType t = e.getSpawnType();
         if (t != MobSpawnType.NATURAL && t != MobSpawnType.CHUNK_GENERATION) return;
         if (SpawnFilter.blocked(e.getEntityType(), e.getLevel().getLevel().dimension(), true)) e.setResult(Event.Result.DENY);
+    }
+
+    /**
+     * Mobs placed by structures as they generate: a locked mod's mobs stay out even when another mod's (or vanilla's)
+     * structure places them, e.g. Illager Invasion's illagers in its rewritten woodland mansion rooms. Spawners and
+     * summons aren't touched (they aren't "structure" spawns).
+     */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public void onStructureMob(MobSpawnEvent.FinalizeSpawn e) {
+        if (!Rules.active() || e.getSpawnType() != MobSpawnType.STRUCTURE) return;
+        if (SpawnFilter.blocked(e.getEntity().getType(), e.getLevel().getLevel().dimension(), true)) e.setSpawnCancelled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -134,6 +158,13 @@ public final class DivineWorldgen {
                         .then(Commands.literal("list").executes(c -> say(c, "unlocked: " + StageStore.get(c.getSource().getServer()).unlocked())))
                         .then(Commands.literal("unlock").then(Commands.argument("name", StringArgumentType.word()).executes(c -> stage(c, true))))
                         .then(Commands.literal("lock").then(Commands.argument("name", StringArgumentType.word()).executes(c -> stage(c, false)))))
+                .then(Commands.literal("structure").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id())
+                        .executes(DivineWorldgen::structureInfo)))
+                .then(Commands.literal("era").executes(c -> {
+                    BlockPos pos = BlockPos.containing(c.getSource().getPosition());
+                    return say(c, "chunk " + (pos.getX() >> 4) + ", " + (pos.getZ() >> 4) + " in " + c.getSource().getLevel().dimension().location()
+                            + ": " + Eras.describe(Eras.at(c.getSource().getLevel().dimension(), new net.minecraft.world.level.ChunkPos(pos))));
+                }))
                 .then(Commands.literal("tp").then(Commands.argument("copy", StringArgumentType.word())
                         .suggests((c, b) -> SharedSuggestionProvider.suggest(java.util.stream.Stream.concat(Copies.ids().stream(), java.util.stream.Stream.of("overworld")), b))
                         .executes(DivineWorldgen::tp)))
@@ -154,6 +185,29 @@ public final class DivineWorldgen {
         Survey s = new Survey(StringArgumentType.getString(c, "name"), level, x, z, IntegerArgumentType.getInteger(c, "radius"));
         SURVEYS.add(s);
         return say(c, "survey queued: " + s.progress() + " in " + level.dimension().location() + " around " + x + ", " + z);
+    }
+
+    /**
+     * Why a structure does or doesn't show up in this dimension: its biome tag, the biomes this dimension sees for it
+     * (a copy: vanilla's own tag plus its allowed mods), how many of those this world can have, and its placements.
+     */
+    private static int structureInfo(CommandContext<CommandSourceStack> c) {
+        ServerLevel level = c.getSource().getLevel();
+        net.minecraft.resources.ResourceLocation id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "id");
+        var holder = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE)
+                .getHolder(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE, id));
+        if (holder.isEmpty()) return say(c, "no structure " + id);
+        var structure = holder.get().value();
+        var raw = structure.biomes();
+        var seen = CopyTags.structureBiomes(level.dimension(), structure);
+        var possible = level.getChunkSource().getGenerator().getBiomeSource().possibleBiomes();
+        List<String> here = seen.stream().filter(possible::contains).map(h -> h.unwrapKey().map(k -> k.location().toString()).orElse("?")).toList();
+        int placements = level.getChunkSource().getGeneratorState().getPlacementsForStructure(holder.get()).size();
+        return say(c, id + " in " + level.dimension().location() + ": biomes as loaded " + raw.unwrapKey().map(k -> "#" + k.location()).orElse("(a fixed list)")
+                + ", " + raw.size() + " as loaded, " + seen.size() + " seen here; possible in this world: " + here.size()
+                + (here.isEmpty() ? "" : " " + here.subList(0, Math.min(5, here.size()))) + "; placements: " + placements
+                + (Rules.blocked(Rules.Kind.STRUCTURE, level.dimension(), id, List::of, false) ? "; blocked by the rules" : "")
+                + "; layout state known as: " + CopyTags.stateOf(level.getChunkSource().getGeneratorState()) + ", generator recognised as: " + Copies.copyOf(level.getChunkSource().getGenerator()));
     }
 
     /** For testing until the portals exist: "/divineworldgen tp NAME" to a copy, "tp overworld" back; same x and z, on the surface. */

@@ -1,11 +1,20 @@
 package divine.worldgen.mixin;
 
+import divine.worldgen.Copies;
+import divine.worldgen.CopyTags;
 import divine.worldgen.Dimensions;
+import divine.worldgen.Eras;
 import divine.worldgen.Rules;
+import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.world.level.WorldGenLevel;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import divine.worldgen.SpawnFilter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.HolderSet;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
@@ -50,6 +59,31 @@ public abstract class ChunkGeneratorMixin {
                 () -> holder.tags().map(t -> t.location().toString()).toList())) {
             cir.setReturnValue(false);
         }
+    }
+
+    /** A chunk's ores, plants and structure pieces are placed now: its era is the stages unlocked at this moment. */
+    @Inject(method = "applyBiomeDecoration", at = @At("HEAD"))
+    private void divine$recordEra(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, CallbackInfo ci) {
+        if (level instanceof WorldGenRegion region) Eras.record(region.getLevel().dimension(), chunk.getPos(), Rules.unlocked());
+    }
+
+    /** In a copy, a structure placed by a vanilla biome tag uses vanilla's own list for it (CopyTags). */
+    @Redirect(method = "tryGenerateStructure", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/levelgen/structure/Structure;biomes()Lnet/minecraft/core/HolderSet;"))
+    private HolderSet<Biome> divine$copyBiomes(Structure structure) {
+        return CopyTags.structureBiomes(Dimensions.of((ChunkGenerator) (Object) this), structure);
+    }
+
+    /** Which structure types a world can have is decided while this runs (ChunkGeneratorStructureStateMixin). */
+    @Inject(method = "createState", at = @At("HEAD"))
+    private void divine$stateFor(HolderLookup<StructureSet> sets, RandomState randomState, long seed, CallbackInfoReturnable<ChunkGeneratorStructureState> cir) {
+        CopyTags.enterState(Copies.copyOf((ChunkGenerator) (Object) this));
+    }
+
+    @Inject(method = "createState", at = @At("RETURN"))
+    private void divine$stateDone(HolderLookup<StructureSet> sets, RandomState randomState, long seed, CallbackInfoReturnable<ChunkGeneratorStructureState> cir) {
+        CopyTags.rememberState(cir.getReturnValue(), Copies.copyOf((ChunkGenerator) (Object) this));
+        CopyTags.exitState();
     }
 
     /**
