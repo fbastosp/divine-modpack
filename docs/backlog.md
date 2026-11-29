@@ -40,6 +40,11 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 - Difficulty scaling choice: L2Hostility vs Majrusz's Progressive Difficulty vs In Control! + KubeJS
 - Headless client boot test (HeadlessMC) to catch client-only crashes without you launching
 - KubeJS API docs/typings (ProbeJS or KubeJS Offline)
+- **Performance phase** (the owner's goal: everything optimized, on an old PC; i7-8750H, 16 GB). Starting points from the balance runs on the old instance (150 server jars):
+  - Boot takes 140-166 s to "Done", and every boot logs about 520 ERROR lines: 278 from a server-side mod loading the client class `BlockModel`, 80 from Frostiful through Sinytra Connector, and BetterX's jar scanner.
+  - The server used 3.5-4.5 GB of its 6 GB heap.
+  - The only lag warnings came from the probe's own dump, so they aren't gameplay data.
+  - Still unmeasured: client FPS, world generation speed, tick time in normal play. Tools to use: spark, plus the M1 FPS/RAM baseline.
 - Balance toolkit v2: a player-like arena target (a fake player in the world) so bosses that only attack players get measured; hit distributions, not just median and max; chest loot tied to structures and their dimensions; damage caps and immunity phases read from configs; run it on `pack/` once content lands, and diff runs to see what a config change did
 - Config round-trip: detect configs changed in-game in the dev client and fold intentional changes back into `pack/`
 - Mod evaluations of the owner's list of less-known mods (when that phase starts)
