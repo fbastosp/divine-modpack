@@ -5,9 +5,11 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "divine_worldgen.refmap.json",
   "mixins": [
+    "ChunkGeneratorAccessor",
     "ChunkGeneratorMixin",
     "ConfiguredFeatureMixin",
-    "NaturalSpawnerMixin"
+    "NaturalSpawnerMixin",
+    "ServerLevelMixin"
   ],
   "injectors": {
     "defaultRequire": 1

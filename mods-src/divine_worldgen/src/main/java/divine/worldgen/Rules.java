@@ -126,6 +126,16 @@ public final class Rules {
 
     static void resetBlockedIds() { for (Map<ResourceLocation, LongAdder> m : BLOCKED_IDS) m.clear(); }
 
+    /** True when a dimension's own filter (not the stage locks) keeps this whole mod's features out of it. */
+    static boolean dimensionExcludes(ResourceKey<Level> dim, String ns) {
+        DimFilter f = config.dimensions().get(dim.location().toString());
+        if (f == null || !f.kinds().contains(Kind.FEATURE)) return false;
+        ResourceLocation probe = new ResourceLocation(ns, "divine_whole_mod_probe");
+        boolean listed = false;
+        for (Matcher m : f.match()) if (m.matches(probe, List::of)) { listed = true; break; }
+        return f.whitelist() ? !listed && !"minecraft".equals(ns) : listed;
+    }
+
     private static boolean compute(Config cfg, Set<String> open, Kind kind, String dim, ResourceLocation id, Supplier<Collection<String>> tags) {
         for (Lock l : cfg.locks()) {
             if (!l.kinds().contains(kind) || open.contains(l.stage())) continue;
@@ -178,10 +188,16 @@ public final class Rules {
                 boolean white = o.has("mode") && o.get("mode").getAsString().equalsIgnoreCase("whitelist");
                 dims.put(e.getKey(), new DimFilter(white, matchers(o.getAsJsonArray("match")), kinds(o)));
             }
+            // each overworld copy is a whitelist of the mods allowed there (an explicit "dimensions" entry wins)
+            List<Copies.Copy> copies = Copies.parse(root);
+            for (Copies.Copy cp : copies)
+                dims.putIfAbsent(cp.key().location().toString(), new DimFilter(true, matchers(cp.allow()), EnumSet.allOf(Kind.class)));
             boolean filter = !root.has("spawnMode") || !root.get("spawnMode").getAsString().equalsIgnoreCase("check");
             config = new Config(List.copyOf(locks), Map.copyOf(dims), filter);
             clearCache();
-            return locks.size() + " lock(s), " + dims.size() + " dimension filter(s), spawns " + (filter ? "filtered before the pick" : "checked after the pick");
+            Copies.rulesChanged();
+            return locks.size() + " lock(s), " + dims.size() + " dimension filter(s) (" + copies.size() + " for overworld copies), spawns "
+                    + (filter ? "filtered before the pick" : "checked after the pick");
         } catch (Exception ex) {
             DivineWorldgen.LOG.error("divine_worldgen: could not read {}; keeping the previous rules", file, ex);
             return "error: " + ex.getMessage() + " (previous rules kept)";
@@ -192,6 +208,10 @@ public final class Rules {
         List<Matcher> out = new ArrayList<>();
         if (arr != null) for (JsonElement e : arr) out.add(Matcher.parse(e.getAsString()));
         return List.copyOf(out);
+    }
+
+    private static List<Matcher> matchers(List<String> list) {
+        return list.stream().map(Matcher::parse).toList();
     }
 
     private static Set<Kind> kinds(JsonObject o) {
@@ -208,10 +228,14 @@ public final class Rules {
                 "match: \\"iceandfire\\" = the whole mod, \\"iceandfire:silver_ore\\" = one id, \\"cataclysm:ignis*\\" = a glob, \\"#minecraft:village\\" = a tag.",
                 "kinds: any of structure, feature (ores, trees, plants, decorations), spawn (natural spawns). Default: all three.",
                 "dimensions: per dimension, mode whitelist (only these mods, plus vanilla) or blacklist (everything except these).",
+                "copies: plain vanilla overworlds, each its own dimension divine_worldgen:ID with its own seed; allow = the mods",
+                "  that may generate there, e.g. {\\"id\\": \\"dragon_lands\\", \\"allow\\": [\\"iceandfire\\"]}; optional \\"seed\\": a number.",
+                "  Copies are added or removed at restart; their allow lists reload with the rules.",
                 "Reload in game: /divineworldgen reload"
               ],
               "locks": [],
-              "dimensions": {}
+              "dimensions": {},
+              "copies": []
             }
             """;
 }

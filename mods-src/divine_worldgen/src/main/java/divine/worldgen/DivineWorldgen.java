@@ -16,7 +16,11 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.AddPackFindersEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
@@ -27,6 +31,7 @@ import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLPaths;
 import org.slf4j.Logger;
 
@@ -39,7 +44,8 @@ import java.util.Set;
 /**
  * Divine Worldgen (D-022, prototype): structures, features and natural spawns gated by stage and dimension at
  * generation time. Rules: config/divine_worldgen.json. Commands (op level 2): /divineworldgen reload | status |
- * stage list | stage unlock NAME | stage lock NAME | spawns CATEGORY | survey NAME (X Z | here) RADIUS.
+ * stage list | stage unlock NAME | stage lock NAME | tp COPY | spawns CATEGORY | survey NAME (X Z | here) RADIUS.
+ * Overworld copies: see Copies.
  */
 @Mod(DivineWorldgen.MOD_ID)
 public final class DivineWorldgen {
@@ -49,6 +55,10 @@ public final class DivineWorldgen {
 
     public DivineWorldgen() {
         MinecraftForge.EVENT_BUS.register(this);
+        // the overworld copies' datapack, offered whenever the server builds its datapack list (see Copies)
+        FMLJavaModLoadingContext.get().getModEventBus().addListener((AddPackFindersEvent e) -> {
+            if (e.getPackType() == PackType.SERVER_DATA) e.addRepositorySource(Copies.packSource());
+        });
     }
 
     static Path configFile() { return FMLPaths.CONFIGDIR.get().resolve("divine_worldgen.json"); }
@@ -61,8 +71,9 @@ public final class DivineWorldgen {
     @SubscribeEvent
     public void onServerAboutToStart(ServerAboutToStartEvent e) {
         Rules.setUnlocked(Set.of()); // nothing carried over from a previous world in this game session
+        Copies.newRun();
         LOG.info("divine_worldgen: {}", Rules.load(configFile()));
-        LOG.info("divine_worldgen: {} indexed", SpawnFilter.indexModifiers(e.getServer()));
+        LOG.info("divine_worldgen: {} indexed", BiomeRebuild.index(e.getServer()));
     }
 
     @SubscribeEvent
@@ -70,10 +81,15 @@ public final class DivineWorldgen {
         if (!(e.getLevel() instanceof ServerLevel l)) return;
         Dimensions.register(l);
         if (l.dimension() == Level.OVERWORLD) Rules.setUnlocked(StageStore.get(l.getServer()).unlocked());
+        Copies.patchGenerator(l); // a copy decorates from pristine vanilla plus its allowed mods; before any chunk generates
     }
 
     @SubscribeEvent
-    public void onLevelUnload(LevelEvent.Unload e) { if (e.getLevel() instanceof ServerLevel l) Dimensions.unregister(l); }
+    public void onLevelUnload(LevelEvent.Unload e) {
+        if (!(e.getLevel() instanceof ServerLevel l)) return;
+        Dimensions.unregister(l);
+        Copies.forgetGenerator(l);
+    }
 
     /*
      * Spawn lists are filtered before the game picks a mob, in two places (see SpawnFilter): ChunkGeneratorMixin for
@@ -118,6 +134,9 @@ public final class DivineWorldgen {
                         .then(Commands.literal("list").executes(c -> say(c, "unlocked: " + StageStore.get(c.getSource().getServer()).unlocked())))
                         .then(Commands.literal("unlock").then(Commands.argument("name", StringArgumentType.word()).executes(c -> stage(c, true))))
                         .then(Commands.literal("lock").then(Commands.argument("name", StringArgumentType.word()).executes(c -> stage(c, false)))))
+                .then(Commands.literal("tp").then(Commands.argument("copy", StringArgumentType.word())
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(java.util.stream.Stream.concat(Copies.ids().stream(), java.util.stream.Stream.of("overworld")), b))
+                        .executes(DivineWorldgen::tp)))
                 .then(Commands.literal("spawns").then(Commands.argument("category", StringArgumentType.word())
                         .suggests((c, b) -> SharedSuggestionProvider.suggest(Arrays.stream(MobCategory.values()).map(MobCategory::getName), b))
                         .executes(DivineWorldgen::spawns)))
@@ -135,6 +154,19 @@ public final class DivineWorldgen {
         Survey s = new Survey(StringArgumentType.getString(c, "name"), level, x, z, IntegerArgumentType.getInteger(c, "radius"));
         SURVEYS.add(s);
         return say(c, "survey queued: " + s.progress() + " in " + level.dimension().location() + " around " + x + ", " + z);
+    }
+
+    /** For testing until the portals exist: "/divineworldgen tp NAME" to a copy, "tp overworld" back; same x and z, on the surface. */
+    private static int tp(CommandContext<CommandSourceStack> c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        String name = StringArgumentType.getString(c, "copy");
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        ServerLevel target = c.getSource().getServer().getLevel(name.equals("overworld") ? Level.OVERWORLD : Copies.key(name));
+        if (target == null) return say(c, "no copy named " + name + "; copies: " + Copies.ids());
+        BlockPos at = p.blockPosition();
+        target.getChunk(at.getX() >> 4, at.getZ() >> 4); // generate it, so the surface height is real
+        int y = target.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
+        p.teleportTo(target, at.getX() + 0.5, y, at.getZ() + 0.5, p.getYRot(), p.getXRot());
+        return say(c, "to " + target.dimension().location() + " at " + at.getX() + ", " + y + ", " + at.getZ());
     }
 
     /** What ordinary spawning picks from where the command runs, after the rules: "/divineworldgen spawns creature". */

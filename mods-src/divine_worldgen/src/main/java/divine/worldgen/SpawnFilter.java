@@ -49,15 +49,9 @@ public final class SpawnFilter {
     private static volatile Map<Object, Map<WeightedRandomList<SpawnerData>, Result>> cache = new ConcurrentHashMap<>();
     /** dimension -> the mods owning biome modifiers that are locked as a whole there (replaced like the cache) */
     private static volatile Map<Object, Set<String>> lockedOwners = new ConcurrentHashMap<>();
-    /** mods skipped -> biome -> its spawn settings rebuilt without them (never stale: the modifiers don't change) */
-    private static final Map<Set<String>, Map<Holder<Biome>, MobSpawnSettings>> REBUILT = new ConcurrentHashMap<>();
-    private static final Object REBUILD_LOCK = new Object();
-    /** Forge's biome modifiers in the order Forge applied them */
-    private static volatile List<Holder.Reference<BiomeModifier>> modifiers = List.of();
-    private static volatile Set<String> modifierOwners = Set.of();
 
-    /** Evidence for the survey: lists handed out changed, how many of those had mobs given back, and rebuild cost. */
-    static final LongAdder CHANGED = new LongAdder(), RESTORED = new LongAdder(), REBUILDS = new LongAdder(), REBUILD_NANOS = new LongAdder();
+    /** Evidence for the survey: lists handed out changed, and how many of those had mobs given back. */
+    static final LongAdder CHANGED = new LongAdder(), RESTORED = new LongAdder();
 
     private record Result(WeightedRandomList<SpawnerData> list, boolean changed, boolean restored) { }
 
@@ -66,18 +60,6 @@ public final class SpawnFilter {
     static void clear() {
         cache = new ConcurrentHashMap<>();
         lockedOwners = new ConcurrentHashMap<>();
-    }
-
-    /** Reads Forge's biome modifiers once at server start, after Forge applied them. Returns a summary. */
-    static String indexModifiers(MinecraftServer server) {
-        List<Holder.Reference<BiomeModifier>> all = server.registryAccess().registryOrThrow(ForgeRegistries.Keys.BIOME_MODIFIERS).holders().toList();
-        Set<String> owners = new TreeSet<>();
-        for (Holder.Reference<BiomeModifier> h : all) owners.add(h.key().location().getNamespace());
-        modifiers = all;
-        modifierOwners = Set.copyOf(owners);
-        REBUILT.clear();
-        clear();
-        return all.size() + " biome modifier(s) from " + owners.size() + " mod(s)";
     }
 
     /**
@@ -132,7 +114,8 @@ public final class SpawnFilter {
         List<SpawnerData> source = list.unwrap();
         if (biome != null) {
             Set<String> skip = lockedOwners(dim);
-            if (!skip.isEmpty()) source = rebuilt(biome, skip).getMobs(category).unwrap();
+            boolean pristine = Copies.isCopy(dim); // a copy starts from vanilla's own definition, not the loaded files
+            if (!skip.isEmpty() || pristine) source = BiomeRebuild.of(biome, skip, pristine).mobSpawnSettings().getMobs(category).unwrap();
         }
         List<SpawnerData> keep = new ArrayList<>();
         for (SpawnerData d : source) if (!blocked(d.type, dim, false)) keep.add(d);
@@ -148,7 +131,7 @@ public final class SpawnFilter {
         Set<String> s = m.get(dimKey);
         if (s == null) {
             Set<String> out = new TreeSet<>();
-            for (String ns : modifierOwners) if (modLocked(ns, dim)) out.add(ns);
+            for (String ns : BiomeRebuild.owners()) if (modLocked(ns, dim)) out.add(ns);
             s = Set.copyOf(out);
             m.putIfAbsent(dimKey, s);
         }
@@ -158,32 +141,6 @@ public final class SpawnFilter {
     /** True when a whole mod's spawns are locked here (a rule naming the mod, or a "mod:*" glob), not just some of them. */
     private static boolean modLocked(String ns, ResourceKey<Level> dim) {
         return Rules.blocked(Rules.Kind.SPAWN, dim, new ResourceLocation(ns, "divine_whole_mod_probe"), List::of, false);
-    }
-
-    /** The biome's spawn settings as Forge would have built them without these mods' biome modifiers. */
-    private static MobSpawnSettings rebuilt(Holder<Biome> biome, Set<String> skip) {
-        Map<Holder<Biome>, MobSpawnSettings> byBiome = REBUILT.computeIfAbsent(skip, k -> new ConcurrentHashMap<>());
-        MobSpawnSettings s = byBiome.get(biome);
-        if (s != null) return s;
-        synchronized (REBUILD_LOCK) { // other mods' modifier code, run one at a time as Forge does at start
-            s = byBiome.get(biome);
-            if (s != null) return s;
-            long t0 = System.nanoTime();
-            try {
-                ModifiableBiomeInfo.BiomeInfo.Builder b = ModifiableBiomeInfo.BiomeInfo.Builder.copyOf(biome.value().modifiableBiomeInfo().getOriginalBiomeInfo());
-                for (BiomeModifier.Phase phase : BiomeModifier.Phase.values())
-                    for (Holder.Reference<BiomeModifier> m : modifiers)
-                        if (!skip.contains(m.key().location().getNamespace())) m.value().modify(biome, phase, b);
-                s = b.build().mobSpawnSettings();
-            } catch (RuntimeException ex) {
-                DivineWorldgen.LOG.warn("divine_worldgen: could not rebuild the spawns of {} without {}; using its normal list", biome.unwrapKey().map(k -> k.location()).orElse(null), skip, ex);
-                s = biome.value().getMobSettings();
-            }
-            REBUILD_NANOS.add(System.nanoTime() - t0);
-            REBUILDS.increment();
-            byBiome.put(biome, s);
-            return s;
-        }
     }
 
     private static boolean sameEntry(SpawnerData a, SpawnerData b) {

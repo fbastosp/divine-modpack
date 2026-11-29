@@ -15,7 +15,7 @@ Items marked **(you)** are the owner's; everything else is Claude's.
    - [x] bug fixed: the rules loaded after Minecraft generated a new world's spawn area, so the land where players start ignored every lock. They now load at "server about to start", and the stages when the overworld loads; tested on a fresh world's spawn area (`analysis/worldgen/wgtest-spawn-area.md`, 2026-11-29). The spawn-list rebuild costs about 1.4 ms per biome;
    - performance phase note: with the old instance's mods, a new world's spawn area takes 69 s to generate on this PC;
    - [x] a locked structure appears after its unlock, in new land; locked structures are hidden from `/locate`, maps and eyes of ender, whose searches would otherwise erase their future spots (`analysis/worldgen/wgtest-structures.md`, 2026-11-29);
-   - then the overworld copies (frozen vanilla dimension, per-dimension seed, whitelist). Look for open-source code to reuse first: Seeded Dimensions and PandaPerWorldSeed for the seed, small Forge dimension mods for the copy;
+   - [x] overworld copies, prototype: from config, frozen vanilla terrain, own seed, whitelist, decorations and spawns from pristine vanilla plus the allowed mods; `/divineworldgen tp <copy>` for testing (`analysis/worldgen/wgtest-copies.md`, 2026-11-29). Left: check vanilla structures in copies (`/locate`), mods that rewrite vanilla structure pieces, a copy whitelisting a TerraBlender biome mod;
    - then chunk eras and the player hint (**(you)** pick: an F3 line, an action-bar note, or an item);
    - then wire in the core's stages after the D-015 bake-off;
    - portal brainstorm **(you)**.

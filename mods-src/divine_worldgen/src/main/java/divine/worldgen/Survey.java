@@ -165,8 +165,8 @@ final class Survey {
         o.add("entities", map(mobIds));
         o.add("presentByMod", map(present));
         // since the server started (rebuilds happen once per biome, often before a survey begins)
-        o.addProperty("spawnRebuilds", SpawnFilter.REBUILDS.sum());
-        o.addProperty("spawnRebuildMs", SpawnFilter.REBUILD_NANOS.sum() / 1e6);
+        o.addProperty("spawnRebuilds", BiomeRebuild.REBUILDS.sum());
+        o.addProperty("spawnRebuildMs", BiomeRebuild.NANOS.sum() / 1e6);
         JsonObject refused = new JsonObject();
         for (int k = 0; k < 3; k++) {
             JsonObject ids = new JsonObject();

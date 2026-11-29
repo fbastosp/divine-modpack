@@ -111,9 +111,36 @@ Test (`tools\worldgen-test.ps1 -Structures`, `analysis/worldgen/wgtest-structure
 
 Why "further": land within about 8 chunks of anything generated while locked already has its structures decided, so unlocked structures start beyond it, and they are never cut in half at that edge.
 
+## Overworld copies (prototype, 2026-11-29)
+Config, in `config/divine_worldgen.json`: `"copies": [{"id": "dragon_lands", "allow": ["iceandfire"]}]`, with an optional `"seed"`. Each copy is the dimension `divine_worldgen:<id>`. Copies are added or removed at restart; their allow lists reload with the rules. Until the portals exist, `/divineworldgen tp <copy>` goes there and `tp overworld` comes back.
+
+What a copy must be protected from, measured on the test mod set, and how:
+- **Terrain mods overwrite vanilla's own files.** Terralith replaces 26 of vanilla's terrain functions, 16 noises, 35 vanilla biomes and 18 vanilla features. So at startup the mod writes a small datapack holding vanilla's overworld dimension type and terrain (noise settings, 19 density functions, 42 noises) in our namespace, copied from the pristine vanilla data in the game jar (generated, not shipped: they're Mojang's files), plus one dimension per copy.
+- **Biome mods inject biomes into the overworld.** TerraBlender (used by BWG) only touches dimension types in its `overworld_regions` tag, and a copy has its own type, so it gets vanilla's built-in biome layout. Whitelisting a TerraBlender mod into a copy would mean adding the copy's type to that tag, which brings every TerraBlender mod's biomes; not done yet.
+- **Mods also rewrite vanilla's biomes and features** (Caverns & Chasms rewrites vanilla's azalea tree with its own blocks; Terralith rewrites 35 vanilla biomes). A copy's generator therefore takes each biome's features, carvers and spawns from Minecraft's own definitions, built from its code where no file edit reaches, plus the biome rules of its allowed mods only. Biome ids stay vanilla, so allowed mods find their biomes through the usual tags. The first test, before this step, found 50 Caverns & Chasms blocks in a copy; with it, none.
+- **Own seed:** derived from the world seed and the copy's id, or set in config, and fixed for the server's run. Terrain, structure placement and `/locate`'s prediction all read it.
+- **The rules apply as everywhere:** the allow list is a dimension whitelist for structures, features and mobs, and stage locks apply in copies too.
+
+Test (`tools\worldgen-test.ps1 -Copies`, `analysis/worldgen/wgtest-copies.md`): one fresh world with a copy allowing nothing and a copy allowing Ice and Fire; the same 289 chunks surveyed in each and in the overworld.
+
+| On the same land | Overworld | Copy, no mods | Copy, Ice and Fire |
+|---|---|---|---|
+| Biomes | vanilla and Terralith | vanilla only | vanilla only |
+| Modded blocks | 10 mods, about 776,000 blocks | none | Ice and Fire only, 5,952 |
+| Animals placed with the land | 4 mods | vanilla only | vanilla only |
+| Generation | 490 ms per chunk | 61 ms | 65 ms |
+
+The two copies' biome maps differ (own seeds). Building the pristine vanilla definitions took 170 ms, once per run.
+
+Known limits:
+- Sky, water and grass colours come from the biomes as loaded, so a mod that recolours vanilla biomes recolours them in copies too.
+- Mods that rewrite vanilla's structure pieces (village houses, for example) would still show in copies' vanilla structures; not checked yet. Vanilla structures in copies weren't in the surveyed area either: to check with `/locate`.
+- An allowed mod that *removes* vanilla features does so only in the main overworld (its rule targets the loaded features).
+- A mod that generates only in `minecraft:overworld` by name, in its own code or config, won't appear in a copy even when allowed. Ice and Fire does generate in copies.
+
 ## Steps, after approval
 1. ~~**Prototype:** the rule engine and the hooks, with a test command standing in for stages.~~ Done 2026-11-29 (above): spawn design fixed, rules in place before the spawn area, structures shown appearing after the unlock and hidden from searches while locked.
-2. **Copies:** config → frozen vanilla dimension, per-dimension seed, whitelist. Test with an "Ice and Fire + vanilla" copy.
+2. ~~**Copies:** config → frozen vanilla dimension, per-dimension seed, whitelist. Test with an "Ice and Fire + vanilla" copy.~~ Prototype done 2026-11-29 (above). Left: vanilla structures in copies, a copy whitelisting a TerraBlender biome mod.
 3. **Chunk eras** and the player hint.
 4. **Wire in the core's stages** after D-015.
 5. **Portals:** brainstorm with the owner.
