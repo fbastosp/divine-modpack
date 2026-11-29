@@ -60,6 +60,8 @@ public final class DivineWorldgen {
             if (e.getPackType() == PackType.SERVER_DATA) e.addRepositorySource(Copies.packSource());
         });
         EraNetwork.register();
+        // the copies' portals (D-023), registered at mod setup on both sides
+        FMLJavaModLoadingContext.get().getModEventBus().addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(Portals::register));
     }
 
     static Path configFile() { return FMLPaths.CONFIGDIR.get().resolve("divine_worldgen.json"); }
@@ -160,6 +162,15 @@ public final class DivineWorldgen {
                         .then(Commands.literal("lock").then(Commands.argument("name", StringArgumentType.word()).executes(c -> stage(c, false)))))
                 .then(Commands.literal("structure").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id())
                         .executes(DivineWorldgen::structureInfo)))
+                .then(Commands.literal("testportal").then(Commands.argument("copy", StringArgumentType.word())
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(Copies.ids(), b))
+                        .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos()).executes(c -> {
+                            String name = StringArgumentType.getString(c, "copy");
+                            var copy = Copies.all().stream().filter(x -> x.id().equals(name)).findFirst();
+                            if (copy.isEmpty()) return say(c, "no copy named " + name);
+                            return say(c, "portal to " + name + ": " + Portals.test(c.getSource().getLevel(), copy.get(),
+                                    net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(c, "pos")));
+                        }))))
                 .then(Commands.literal("era").executes(c -> {
                     BlockPos pos = BlockPos.containing(c.getSource().getPosition());
                     return say(c, "chunk " + (pos.getX() >> 4) + ", " + (pos.getZ() >> 4) + " in " + c.getSource().getLevel().dimension().location()

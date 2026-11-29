@@ -149,7 +149,12 @@ Known limits:
 2. ~~**Copies:** config → frozen vanilla dimension, per-dimension seed, whitelist. Test with an "Ice and Fire + vanilla" copy.~~ Prototype done 2026-11-29 (above). Left: vanilla structures in copies, a copy whitelisting a TerraBlender biome mod.
 3. ~~**Chunk eras** and the player hint.~~ Done 2026-11-29, below; the F3 line is for the owner to see in the dev client.
 4. **Wire in the core's stages** after D-015.
-5. **Portals:** designed with the owner (D-023): one nether-style portal per copy, frame block and igniter item set per copy, lit only in the overworld, colour configurable (light brown by default). Next to build, on Custom Portal API Reforged.
+5. ~~**Portals:** designed with the owner (D-023).~~ Built 2026-11-29 (below); walking through is for the owner to try in the dev client.
+
+## Portals to the copies (2026-11-29)
+The owner's design (D-023): one nether-style portal per copy, built from that copy's own frame block and lit with its item, tinted its colour (light brown `#C4A484` unless set), lightable only in the overworld. Config, per copy: `"portal": {"frame": "minecraft:dirt", "igniter": "minecraft:flint_and_steel", "color": "#C4A484"}`. Built on Custom Portal API Reforged (`docs/mods/custom-portal-api-reforged.md`), called by reflection so it stays optional; registered at mod setup, so portals change at restart, and the config must be the same on server and clients (it ships with the pack).
+
+Tested on the test server (`/divineworldgen testportal <copy> <pos>` builds the frame and lights it as the item would): a dirt portal and a mud-brick portal (fire charge, purple) light in the overworld; a third copy reusing dirt gets no portal and a clear error. **To settle with the owner:** the library also lets a copy's own portal be relit *inside that copy*, so a player whose return portal broke can rebuild the way home; it refuses everywhere else (Nether, End, other copies). Strictly "overworld only" is a small change if wanted.
 
 ## Chunk eras on F3 (2026-11-29)
 The owner picked an F3 line (D-024). Each chunk records the stages unlocked when its land was decorated (its ores, plants and structure pieces placed), saved per dimension with the world. The client shows `Divine era: first era (before any unlock)` or `Divine era: after nether` on F3, updated when the player crosses into land of another era. The network channel is optional: a client without the mod still joins, just without the line. `/divineworldgen era` gives the same answer where it's run.

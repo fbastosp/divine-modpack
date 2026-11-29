@@ -18,7 +18,7 @@ Items marked **(you)** are the owner's; everything else is Claude's.
    - [x] overworld copies, prototype: from config, frozen vanilla terrain, own seed, whitelist, decorations and spawns from pristine vanilla plus the allowed mods; `/divineworldgen tp <copy>` for testing (`analysis/worldgen/wgtest-copies.md`, 2026-11-29);
    - [x] copies, the rest: whitelisting a TerraBlender biome mod per mod (BWG without Quark), vanilla structures with vanilla's own biome rules (mansions, villages), mobs that generation brings in filtered in every dimension; `/divineworldgen structure <id>` explains a structure's presence (2026-11-29). Known limit: blocks in vanilla structure pieces a mod rewrote;
    - [x] chunk eras (D-024): recorded per chunk, shown on F3; server side tested (`analysis/worldgen/wgtest-eras.md`). **(you)** check the F3 line in the dev client;
-   - **next:** portals (D-023) on Custom Portal API Reforged: mod intake, then build and test. The config already reads each copy's `portal` (frame, igniter, color);
+   - [x] portals (D-023) on Custom Portal API Reforged (intake: `docs/mods/custom-portal-api-reforged.md`): one per copy, frame and igniter and colour from config, lit in the overworld; tested on the server (2026-11-29). **(you)** try one in the dev client, and decide: may a copy's portal also be relit inside that copy (the way home), as the library allows?;
    - then wire in the core's stages after D-015 (now a three-way bake-off: History Stages, AStages, our own core; `docs/progression-tech.md`).
 
 ## Now: M0, workspace and toolchain (nearly done)
