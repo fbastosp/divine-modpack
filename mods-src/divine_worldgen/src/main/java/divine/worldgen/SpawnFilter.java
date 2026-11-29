@@ -56,8 +56,8 @@ public final class SpawnFilter {
     private static volatile List<Holder.Reference<BiomeModifier>> modifiers = List.of();
     private static volatile Set<String> modifierOwners = Set.of();
 
-    /** Evidence for the survey: lists handed out changed, and how many of those had mobs given back. */
-    static final LongAdder CHANGED = new LongAdder(), RESTORED = new LongAdder();
+    /** Evidence for the survey: lists handed out changed, how many of those had mobs given back, and rebuild cost. */
+    static final LongAdder CHANGED = new LongAdder(), RESTORED = new LongAdder(), REBUILDS = new LongAdder(), REBUILD_NANOS = new LongAdder();
 
     private record Result(WeightedRandomList<SpawnerData> list, boolean changed, boolean restored) { }
 
@@ -168,6 +168,7 @@ public final class SpawnFilter {
         synchronized (REBUILD_LOCK) { // other mods' modifier code, run one at a time as Forge does at start
             s = byBiome.get(biome);
             if (s != null) return s;
+            long t0 = System.nanoTime();
             try {
                 ModifiableBiomeInfo.BiomeInfo.Builder b = ModifiableBiomeInfo.BiomeInfo.Builder.copyOf(biome.value().modifiableBiomeInfo().getOriginalBiomeInfo());
                 for (BiomeModifier.Phase phase : BiomeModifier.Phase.values())
@@ -178,6 +179,8 @@ public final class SpawnFilter {
                 DivineWorldgen.LOG.warn("divine_worldgen: could not rebuild the spawns of {} without {}; using its normal list", biome.unwrapKey().map(k -> k.location()).orElse(null), skip, ex);
                 s = biome.value().getMobSettings();
             }
+            REBUILD_NANOS.add(System.nanoTime() - t0);
+            REBUILDS.increment();
             byBiome.put(biome, s);
             return s;
         }

@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -21,7 +22,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.event.server.ServerStartingEvent;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -33,11 +34,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Divine Worldgen (D-022, prototype): structures, features and natural spawns gated by stage and dimension at
  * generation time. Rules: config/divine_worldgen.json. Commands (op level 2): /divineworldgen reload | status |
- * stage list | stage unlock NAME | stage lock NAME | spawns CATEGORY | survey NAME X Z RADIUS.
+ * stage list | stage unlock NAME | stage lock NAME | spawns CATEGORY | survey NAME (X Z | here) RADIUS.
  */
 @Mod(DivineWorldgen.MOD_ID)
 public final class DivineWorldgen {
@@ -51,15 +53,24 @@ public final class DivineWorldgen {
 
     static Path configFile() { return FMLPaths.CONFIGDIR.get().resolve("divine_worldgen.json"); }
 
+    /*
+     * Timing matters: a new world's spawn area generates while the server starts, between "about to start" and
+     * "starting". So the rules load at "about to start" (Forge has just applied the biome modifiers), and the saved
+     * stages when the overworld loads, which is also before the spawn search and the spawn area.
+     */
     @SubscribeEvent
-    public void onServerStarting(ServerStartingEvent e) {
+    public void onServerAboutToStart(ServerAboutToStartEvent e) {
+        Rules.setUnlocked(Set.of()); // nothing carried over from a previous world in this game session
         LOG.info("divine_worldgen: {}", Rules.load(configFile()));
-        Rules.setUnlocked(StageStore.get(e.getServer()).unlocked());
         LOG.info("divine_worldgen: {} indexed", SpawnFilter.indexModifiers(e.getServer()));
     }
 
     @SubscribeEvent
-    public void onLevelLoad(LevelEvent.Load e) { if (e.getLevel() instanceof ServerLevel l) Dimensions.register(l); }
+    public void onLevelLoad(LevelEvent.Load e) {
+        if (!(e.getLevel() instanceof ServerLevel l)) return;
+        Dimensions.register(l);
+        if (l.dimension() == Level.OVERWORLD) Rules.setUnlocked(StageStore.get(l.getServer()).unlocked());
+    }
 
     @SubscribeEvent
     public void onLevelUnload(LevelEvent.Unload e) { if (e.getLevel() instanceof ServerLevel l) Dimensions.unregister(l); }
@@ -111,14 +122,19 @@ public final class DivineWorldgen {
                         .suggests((c, b) -> SharedSuggestionProvider.suggest(Arrays.stream(MobCategory.values()).map(MobCategory::getName), b))
                         .executes(DivineWorldgen::spawns)))
                 .then(Commands.literal("survey").then(Commands.argument("name", StringArgumentType.word())
+                        // "here": around where the command runs (from the server console or RCON: the world spawn)
+                        .then(Commands.literal("here").then(Commands.argument("radius", IntegerArgumentType.integer(0, 64))
+                                .executes(c -> { BlockPos p = BlockPos.containing(c.getSource().getPosition()); return survey(c, p.getX(), p.getZ()); })))
                         .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
-                                .then(Commands.argument("radius", IntegerArgumentType.integer(0, 64)).executes(c -> {
-                                    ServerLevel level = c.getSource().getLevel();
-                                    Survey s = new Survey(StringArgumentType.getString(c, "name"), level, IntegerArgumentType.getInteger(c, "x"),
-                                            IntegerArgumentType.getInteger(c, "z"), IntegerArgumentType.getInteger(c, "radius"));
-                                    SURVEYS.add(s);
-                                    return say(c, "survey queued: " + s.progress() + " in " + level.dimension().location());
-                                })))))));
+                                .then(Commands.argument("radius", IntegerArgumentType.integer(0, 64))
+                                        .executes(c -> survey(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z")))))))));
+    }
+
+    private static int survey(CommandContext<CommandSourceStack> c, int x, int z) {
+        ServerLevel level = c.getSource().getLevel();
+        Survey s = new Survey(StringArgumentType.getString(c, "name"), level, x, z, IntegerArgumentType.getInteger(c, "radius"));
+        SURVEYS.add(s);
+        return say(c, "survey queued: " + s.progress() + " in " + level.dimension().location() + " around " + x + ", " + z);
     }
 
     /** What ordinary spawning picks from where the command runs, after the rules: "/divineworldgen spawns creature". */

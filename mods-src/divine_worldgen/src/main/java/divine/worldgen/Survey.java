@@ -59,9 +59,22 @@ final class Survey {
         changed0 = SpawnFilter.CHANGED.sum();
         restored0 = SpawnFilter.RESTORED.sum();
         Rules.resetBlockedIds(); // surveys run one at a time
+        // land generated before the survey (a new world's spawn area) has its mobs already: count them now
+        for (Entity en : level.getAllEntities()) {
+            if (en instanceof Player || !inArea(en)) continue;
+            ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(en.getType());
+            if (id != null) present.merge(id.getNamespace(), 1, Integer::sum);
+        }
     }
 
     private final long changed0, restored0;
+    /** entities already in the area when the survey began, by mod */
+    private final Map<String, Integer> present = new TreeMap<>();
+
+    private boolean inArea(Entity en) {
+        int cx = en.blockPosition().getX() >> 4, cz = en.blockPosition().getZ() >> 4;
+        return Math.abs(cx - cx0) <= radius && Math.abs(cz - cz0) <= radius;
+    }
 
     String progress() { return name + ": " + index + "/" + total + " chunks"; }
 
@@ -110,9 +123,7 @@ final class Survey {
      * them hidden from area searches, so they are counted as they join (DivineWorldgen forwards the event).
      */
     void onJoin(Entity en) {
-        if (done || en instanceof Player || en.level() != level) return;
-        int cx = en.blockPosition().getX() >> 4, cz = en.blockPosition().getZ() >> 4;
-        if (Math.abs(cx - cx0) > radius || Math.abs(cz - cz0) > radius) return;
+        if (done || en instanceof Player || en.level() != level || !inArea(en)) return;
         ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(en.getType());
         if (id == null) return;
         mobs.merge(id.getNamespace(), 1, Integer::sum);
@@ -152,6 +163,10 @@ final class Survey {
         });
         o.add("spawnListsByBiome", byBiome);
         o.add("entities", map(mobIds));
+        o.add("presentByMod", map(present));
+        // since the server started (rebuilds happen once per biome, often before a survey begins)
+        o.addProperty("spawnRebuilds", SpawnFilter.REBUILDS.sum());
+        o.addProperty("spawnRebuildMs", SpawnFilter.REBUILD_NANOS.sum() / 1e6);
         JsonObject refused = new JsonObject();
         for (int k = 0; k < 3; k++) {
             JsonObject ids = new JsonObject();

@@ -12,7 +12,8 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 6. [x] The owner's 2 mod ideas (progressive generation, vanilla overworld copies): research and proposal `docs/proposals/divine-worldgen.md` (D-022). The prototype is built and passes (`analysis/worldgen/wgtest.md`, 2026-11-29)
 7. **Next, `divine_worldgen`:**
    - [x] spawn design fixed (the owner's catch): while a mod is locked, spawn lists are rebuilt as if it weren't installed, before the pick; verified equal to an uninstalled world in all 10 biomes tested (`docs/proposals/divine-worldgen.md`, "Spawn design"; 2026-11-29);
-   - **bug, next:** the rules load after Minecraft generates a new world's spawn area, so the land where players start ignores every lock. Load them at "server about to start" and the stages when the overworld loads; test a fresh world's spawn area. Also time the spawn-list rebuild;
+   - [x] bug fixed: the rules loaded after Minecraft generated a new world's spawn area, so the land where players start ignored every lock. They now load at "server about to start", and the stages when the overworld loads; tested on a fresh world's spawn area (`analysis/worldgen/wgtest-spawn-area.md`, 2026-11-29). The spawn-list rebuild costs about 1.4 ms per biome;
+   - performance phase note: with the old instance's mods, a new world's spawn area takes 69 s to generate on this PC;
    - prove a locked structure appears after its unlock (`/locate`);
    - then the overworld copies (frozen vanilla dimension, per-dimension seed, whitelist). Look for open-source code to reuse first: Seeded Dimensions and PandaPerWorldSeed for the seed, small Forge dimension mods for the copy;
    - then chunk eras and the player hint (**(you)** pick: an F3 line, an action-bar note, or an item);

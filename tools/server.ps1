@@ -15,6 +15,7 @@
   tools\server.ps1 -ModsFrom <dir> -ConfigFrom <instance>   # ...plus that instance's config, defaultconfigs, kubejs
                                                        #    and its newest world's serverconfig (as defaultconfigs)
   tools\server.ps1 -ExtraMods .cache\mods-build\divine_probe-1.0.0.jar   # dev-only jars on top of the set
+  tools\server.ps1 -ExtraConfig my\divine_worldgen.json  # test config files into config\, in place before the world generates
   tools\server.ps1 -Commands 'forge tps','locate structure minecraft:village_plains'
   tools\server.ps1 -KeepRunning                        # leave it up; then use -Rcon / -Stop
   tools\server.ps1 -Rcon 'list'                        # command against the running server
@@ -27,6 +28,7 @@ param(
   [string[]]$ExcludeJars = @(),
   [string]$ConfigFrom,
   [string[]]$ExtraMods = @(),
+  [string[]]$ExtraConfig = @(),
   [string[]]$Commands = @(),
   [switch]$KeepWorld,
   [switch]$KeepRunning,
@@ -205,6 +207,12 @@ foreach ($x in $ExtraMods) {
   # dev-only jars (e.g. the balance probe): added after the sync, never part of the pack
   Copy-Item -LiteralPath (Resolve-Path -LiteralPath $x).Path -Destination (Join-Path $dir 'mods') -Force
   $source += " + $(Split-Path -Leaf $x)"
+}
+foreach ($x in $ExtraConfig) {
+  # test config files placed in config\ after the sync, so they exist before the world first generates
+  New-Item -ItemType Directory -Force -Path (Join-Path $dir 'config') | Out-Null
+  Copy-Item -LiteralPath (Resolve-Path -LiteralPath $x).Path -Destination (Join-Path $dir 'config') -Force
+  $source += " + config\$(Split-Path -Leaf $x)"
 }
 
 [IO.File]::WriteAllText((Join-Path $dir 'eula.txt'), "# Minecraft EULA accepted by the owner on 2026-11-28 (docs/decisions.md D-007)`neula=true`n", $utf8)
