@@ -9,6 +9,7 @@ import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.WorldGenLevel;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import divine.worldgen.SpawnFilter;
+import divine.worldgen.TectonicCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -55,10 +56,20 @@ public abstract class ChunkGeneratorMixin {
         Holder<Structure> holder = entry.structure();
         Optional<ResourceKey<Structure>> key = holder.unwrapKey();
         if (key.isEmpty()) return;
-        if (Rules.blocked(Rules.Kind.STRUCTURE, Dimensions.of((ChunkGenerator) (Object) this), key.get().location(),
+        ResourceKey<Level> dim = Dimensions.of((ChunkGenerator) (Object) this);
+        if (Rules.blocked(Rules.Kind.STRUCTURE, dim, key.get().location(),
                 () -> holder.tags().map(t -> t.location().toString()).toList())) {
             cir.setReturnValue(false);
+            return;
         }
+        TectonicCompat.enter(dim);
+    }
+
+    @Inject(method = "tryGenerateStructure", at = @At("RETURN"))
+    private void divine$structurePlaced(StructureSet.StructureSelectionEntry entry, StructureManager structureManager, RegistryAccess registryAccess,
+                                        RandomState randomState, StructureTemplateManager templateManager, long seed, ChunkAccess chunk,
+                                        ChunkPos chunkPos, SectionPos sectionPos, CallbackInfoReturnable<Boolean> cir) {
+        TectonicCompat.exit();
     }
 
     /** A chunk's ores, plants and structure pieces are placed now: its era is the stages unlocked at this moment. */

@@ -45,6 +45,9 @@ final class Survey {
     /** biome -> the creature list animals placed with new land were picked from there (id -> weight) */
     private final Map<String, Map<String, Integer>> biomeLists = new TreeMap<>();
     private JsonObject centreLists;
+    /** terrain fingerprint: surface height at each chunk's middle */
+    private int surfaceMin = Integer.MAX_VALUE, surfaceMax = Integer.MIN_VALUE, chunksAbove160;
+    private long surfaceSum;
     boolean done;
 
     Survey(String name, ServerLevel level, int blockX, int blockZ, int radius) {
@@ -99,6 +102,9 @@ final class Survey {
         String bid = biome.unwrapKey().map(k -> k.location().toString()).orElse("?");
         biomeChunks.merge(bid, 1, Integer::sum);
         eraChunks.merge(Eras.describe(Eras.at(level.dimension(), chunk.getPos())), 1, Integer::sum);
+        int surface = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, 8, 8);
+        surfaceMin = Math.min(surfaceMin, surface); surfaceMax = Math.max(surfaceMax, surface); surfaceSum += surface;
+        if (surface > 160) chunksAbove160++;
         biomeLists.computeIfAbsent(bid, k -> weights(SpawnFilter.biomeList(biome, MobCategory.CREATURE, level.dimension())));
         if (chunk.getPos().x == cx0 && chunk.getPos().z == cz0) centreLists = listsAt(chunk); // while it's loaded
         var reg = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
@@ -166,6 +172,10 @@ final class Survey {
         o.add("entities", map(mobIds));
         o.add("presentByMod", map(present));
         o.add("erasByChunk", map(eraChunks));
+        JsonObject surfaceStats = new JsonObject();
+        surfaceStats.addProperty("min", surfaceMin); surfaceStats.addProperty("avg", total == 0 ? 0 : surfaceSum / (double) total);
+        surfaceStats.addProperty("max", surfaceMax); surfaceStats.addProperty("chunksAbove160", chunksAbove160);
+        o.add("surface", surfaceStats);
         // since the server started (rebuilds happen once per biome, often before a survey begins)
         o.addProperty("spawnRebuilds", BiomeRebuild.REBUILDS.sum());
         o.addProperty("spawnRebuildMs", BiomeRebuild.NANOS.sum() / 1e6);

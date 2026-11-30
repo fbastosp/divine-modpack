@@ -10,7 +10,7 @@ The first run, on 2026-11-28, was History Stages plus its dependency Lootr: fetc
 |---|---|---|---|
 | 1. Fetch | Resolve the 1.20.1 Forge file and its required dependencies from CurseForge or Modrinth into a scratch copy of the pack | packwiz (`tools\pw.ps1`) | ready |
 | 2. Inspect | Content atlas: bosses, mobs, dimensions, structures and their spacing, gear, advancements, license, dependencies | `tools\scan.ps1` | ready |
-| 3. Read the code | The source repo if public, otherwise decompiled with official names. Review the mixins (what vanilla it changes), the configs, and risky patterns | `tools\decompile.ps1` | ready |
+| 3. Read the code | The source repo if public, otherwise decompiled with official names. Review the mixins (what vanilla it changes), the configs, and risky patterns. For worldgen mods, note how they hook in (data, TerraBlender, Blueprint, code) and any code-side change that reaches every dimension, since `divine_worldgen` keeps each dimension to its own mods only for the ways it knows (D-025) | `tools\decompile.ps1` | ready |
 | 4. Known bugs | The mod's issue tracker: open crashes, compatibility reports, maintenance activity | GitHub / Modrinth APIs | ready |
 | 5. Boot test | Foundation plus the mod on the headless server with a fresh world: crashes, missing dependencies, errors | `tools\server.ps1` | ready |
 | 6. Targeted checks | `/locate` its structures, summon its bosses, dump stats | `tools\server.ps1 -Commands` | ready |
@@ -22,6 +22,7 @@ The first run, on 2026-11-28, was History Stages plus its dependency Lootr: fetc
 - **Facts:** version, license, last update, downloads, dependencies, side (client / server / both)
 - **What it adds:** bosses, mobs, dimensions, structures, gear, mechanics (from the atlas)
 - **Quality:** boot test result, errors, mixins and what they touch, open issues, maintenance
+- **Worldgen, per dimension** (worldgen mods only): how it adds or changes generation, and what `divine_worldgen` can keep out of dimensions that don't allow it (D-025)
 - **Overlaps and conflicts** with mods already in the pack
 - **Fit in the progression:** which act and stage, what gates it, what it unlocks, config changes needed for rarity and scarcity, integration hooks (recipes, loot, quests)
 - **Against the principles:** adventure only, no bloat, integration, rarity, smooth difficulty, minimal convenience

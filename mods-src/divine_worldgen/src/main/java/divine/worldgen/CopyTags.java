@@ -12,6 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.VanillaPackResources;
 import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Level;
@@ -47,9 +48,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class CopyTags {
     private static final Map<ResourceKey<Level>, Map<Structure, HolderSet<Biome>>> CACHE = new ConcurrentHashMap<>();
-    private static final Map<String, Optional<JsonObject>> VANILLA = new ConcurrentHashMap<>();
     private static final ThreadLocal<ResourceKey<Level>> STATE = new ThreadLocal<>();
-    private static volatile VanillaPackResources vanilla;
 
     private CopyTags() { }
 
@@ -87,17 +86,19 @@ public final class CopyTags {
         if (server == null) return loaded;
         ResourceLocation id = server.registryAccess().registryOrThrow(Registries.STRUCTURE).getKey(structure);
         if (id == null || !"minecraft".equals(id.getNamespace())) return loaded;
-        Optional<JsonObject> def = vanillaFile("worldgen/structure/" + id.getPath() + ".json");
-        if (def.isEmpty() || !def.get().has("biomes")) return loaded;
+        ResourceManager stack = Copies.stackOf(dim);
+        if (stack == null) return loaded;
+        // the structure as the copy's stack defines it (vanilla's, or an allowed mod's version)
+        JsonElement def = DataStacks.json(stack, new ResourceLocation("minecraft", "worldgen/structure/" + id.getPath() + ".json"));
+        if (def == null || !def.isJsonObject() || !def.getAsJsonObject().has("biomes")) return loaded;
         Registry<Biome> biomes = server.registryAccess().registryOrThrow(Registries.BIOME);
-        Set<String> allowed = Copies.allowedNamespaces(dim);
         Map<ResourceLocation, Set<ResourceLocation>> memo = new ConcurrentHashMap<>();
         Set<ResourceLocation> ids = new LinkedHashSet<>();
-        JsonElement b = def.get().get("biomes"); // "#a:tag", "a:biome", or a list of biomes
+        JsonElement b = def.getAsJsonObject().get("biomes"); // "#a:tag", "a:biome", or a list of biomes
         List<String> entries = new ArrayList<>();
         if (b.isJsonArray()) b.getAsJsonArray().forEach(e -> entries.add(e.getAsString())); else entries.add(b.getAsString());
         for (String s : entries) {
-            if (s.startsWith("#")) ids.addAll(resolve(new ResourceLocation(s.substring(1)), allowed == null ? Set.of() : allowed, biomes, memo, new HashSet<>()));
+            if (s.startsWith("#")) ids.addAll(resolve(stack, new ResourceLocation(s.substring(1)), memo, new HashSet<>()));
             else ids.add(new ResourceLocation(s));
         }
         List<Holder<Biome>> holders = new ArrayList<>();
@@ -105,64 +106,26 @@ public final class CopyTags {
         return HolderSet.direct(holders);
     }
 
-    private static Set<ResourceLocation> resolve(ResourceLocation tag, Set<String> allowed, Registry<Biome> biomes,
+    /** A biome tag as the stack defines it: every pack's file for it in order, "replace": true starting over. */
+    private static Set<ResourceLocation> resolve(ResourceManager stack, ResourceLocation tag,
                                                  Map<ResourceLocation, Set<ResourceLocation>> memo, Set<ResourceLocation> inProgress) {
         Set<ResourceLocation> done = memo.get(tag);
         if (done != null) return done;
         if (!inProgress.add(tag)) return Set.of(); // a cycle: stop
         Set<ResourceLocation> acc = new LinkedHashSet<>();
-        if (!"minecraft".equals(tag.getNamespace())) {
-            // not one of vanilla's files: take the tag as the game loaded it
-            biomes.getTag(TagKey.create(Registries.BIOME, tag)).ifPresent(set -> set.forEach(h -> h.unwrapKey().ifPresent(k -> acc.add(k.location()))));
-        } else {
-            List<JsonObject> files = new ArrayList<>();
-            vanillaTag(tag.getPath()).ifPresent(files::add);
-            for (String mod : allowed) modTag(mod, tag).ifPresent(files::add);
-            for (JsonObject f : files) {
-                if (f.has("replace") && f.get("replace").getAsBoolean()) acc.clear();
-                if (!f.has("values")) continue;
-                for (JsonElement v : f.getAsJsonArray("values")) {
-                    String s = v.isJsonObject() ? v.getAsJsonObject().get("id").getAsString() : v.getAsString();
-                    if (s.startsWith("#")) acc.addAll(resolve(new ResourceLocation(s.substring(1)), allowed, biomes, memo, inProgress));
-                    else acc.add(new ResourceLocation(s));
-                }
+        for (JsonElement f : DataStacks.jsonStack(stack, new ResourceLocation(tag.getNamespace(), "tags/worldgen/biome/" + tag.getPath() + ".json"))) {
+            if (!f.isJsonObject()) continue;
+            JsonObject o = f.getAsJsonObject();
+            if (o.has("replace") && o.get("replace").getAsBoolean()) acc.clear();
+            if (!o.has("values")) continue;
+            for (JsonElement v : o.getAsJsonArray("values")) {
+                String s = v.isJsonObject() ? v.getAsJsonObject().get("id").getAsString() : v.getAsString();
+                if (s.startsWith("#")) acc.addAll(resolve(stack, new ResourceLocation(s.substring(1)), memo, inProgress));
+                else acc.add(new ResourceLocation(s));
             }
         }
         inProgress.remove(tag);
         memo.put(tag, acc);
         return acc;
-    }
-
-    private static Optional<JsonObject> vanillaTag(String path) { return vanillaFile("tags/worldgen/biome/" + path + ".json"); }
-
-    /** One of vanilla's own data files (data/minecraft/PATH), as the game jar has it. */
-    private static Optional<JsonObject> vanillaFile(String path) {
-        return VANILLA.computeIfAbsent(path, p -> {
-            try {
-                VanillaPackResources v = vanilla;
-                if (v == null) vanilla = v = ServerPacksSource.createVanillaPackSource();
-                IoSupplier<InputStream> in = v.getResource(PackType.SERVER_DATA, new ResourceLocation("minecraft", p));
-                if (in == null) return Optional.empty();
-                try (Reader r = new InputStreamReader(in.get(), StandardCharsets.UTF_8)) { return Optional.of(JsonParser.parseReader(r).getAsJsonObject()); }
-            } catch (Exception ex) {
-                DivineWorldgen.LOG.warn("divine_worldgen: could not read vanilla's {}", p, ex);
-                return Optional.empty();
-            }
-        });
-    }
-
-    /** An allowed mod's own file for a vanilla tag, read from its jar (a mod's namespace is its mod id). */
-    private static Optional<JsonObject> modTag(String mod, ResourceLocation tag) {
-        IModFileInfo info = ModList.get().getModFileById(mod);
-        if (info == null) return Optional.empty();
-        String[] parts = ("data/" + tag.getNamespace() + "/tags/worldgen/biome/" + tag.getPath() + ".json").split("/");
-        Path file = info.getFile().findResource(parts);
-        if (!Files.exists(file)) return Optional.empty();
-        try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            return Optional.of(JsonParser.parseReader(r).getAsJsonObject());
-        } catch (Exception ex) {
-            DivineWorldgen.LOG.warn("divine_worldgen: could not read {}'s file for the tag {}", mod, tag, ex);
-            return Optional.empty();
-        }
     }
 }

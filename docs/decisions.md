@@ -30,6 +30,15 @@ Format: **id · date · decision.** Why. (Alternatives.)
 - **D-021 · 2026-11-29 · Our Forge mods build with a portable Gradle 8.8 and ForgeGradle 6** (the Forge 47.4.28 MDK's versions) through `tools\build-mod.ps1`, with every cache in `.cache\gradle-home`, never `%USERPROFILE%\.gradle`. Gradle comes checksum-verified from `tools\setup.ps1`; no wrapper jar is committed. One Gradle project per mod in `mods-src/`.
 - **D-023 · 2026-11-29 · Overworld copies are reached by nether-style portals, one per copy** (the owner's design). Each copy's portal is a frame of its own block, lit with an item, both set per copy in `config/divine_worldgen.json`; it can be lit only in the overworld; its colour is configurable, light brown (`#C4A484`) by default. Built on Custom Portal API Reforged (MIT), pending its intake. (Alternatives: one shared portal with a selector; portals lightable in any dimension.)
 - **D-024 · 2026-11-29 · The chunk-era hint is a line on the F3 screen** (the owner's pick). Each chunk records the stages unlocked when its land was decorated; the client shows "Divine era: ..." on F3. (Alternatives: an action-bar note when crossing into newer land; an item.)
+- **D-025 · 2026-11-30 · Worldgen mods per dimension** (the owner's request: "a copy with tectonic, another with terralith, and the original modded one with no terralith nor tectonic"; "the mod should be able to do this with most worldgen mods"). Each dimension's worldgen is built as if only its allowed mods were installed, mechanism by mechanism:
+  - **Data**: a copy's terrain, type and biome layout come from vanilla plus its allowed mods' data, copied under its own name; renamed noises are seeded by their original names. The main overworld's blacklist puts back the vanilla files those mods rewrote, but only the ones the overworld uses.
+  - **Biome frameworks**: TerraBlender regions and Blueprint slices go to the dimensions that allow their mod.
+  - **Biomes added in code** (Galosphere): left out of layouts that don't allow them.
+  - **Code-side changes, per mod:**
+    - Vanilla structures that YUNG's mods switch off come back where those mods are left out.
+    - Tectonic's monument depth is undone outside its dimensions.
+    - Its snow line is the owner's call.
+  - Also fixed: Blueprint's slice order, which changed between restarts.
 
 ## Proposed, waiting on the owner
 - **D-022 · `divine_worldgen`: one custom mod for progressive generation and overworld copies** (`docs/proposals/divine-worldgen.md`). Structures, features and natural spawns are gated by dimension and stage at generation time, configurable by mod, id or tag. Stages are read from the chosen core. It also adds vanilla overworld copies with their own seeds and whitelists, plus chunk eras for a player hint. Generation leaves the D-015 comparison; History Stages stays the current pick.

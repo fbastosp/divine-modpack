@@ -19,6 +19,18 @@ Items marked **(you)** are the owner's; everything else is Claude's.
    - [x] copies, the rest: whitelisting a TerraBlender biome mod per mod (BWG without Quark), vanilla structures with vanilla's own biome rules (mansions, villages), mobs that generation brings in filtered in every dimension; `/divineworldgen structure <id>` explains a structure's presence (2026-11-29). Known limit: blocks in vanilla structure pieces a mod rewrote;
    - [x] chunk eras (D-024): recorded per chunk, shown on F3; server side tested (`analysis/worldgen/wgtest-eras.md`). **(you)** check the F3 line in the dev client;
    - [x] portals (D-023) on Custom Portal API Reforged (intake: `docs/mods/custom-portal-api-reforged.md`): one per copy, frame and igniter and colour from config, lit in the overworld; tested on the server (2026-11-29). **(you)** try one in the dev client, and decide: may a copy's portal also be relit inside that copy (the way home), as the library allows?;
+   - [x] worldgen mods per dimension (D-025; the owner's request: a Tectonic copy, a Terralith copy, a main overworld with neither; "most worldgen mods"), handled by mechanism (`docs/proposals/divine-worldgen.md`, "Worldgen mods per dimension"; `analysis/worldgen/wgtest-terrain.md`, 2026-11-30):
+     - data rewrites (Terralith, Tectonic);
+     - TerraBlender regions and Blueprint slices;
+     - biomes added in code (Galosphere);
+     - vanilla structures YUNG's mods switch off in code;
+     - Tectonic's monument depth.
+     
+     Also fixed: Blueprint's slice layout changed at every restart. **(you)** Tectonic's snow line: leave it, zero it in its config, or a dimension-aware fix. Open:
+     - vanilla content a terrain mod rewrote looks vanilla in its copy;
+     - Lithostitched's additions in Tectonic's copy (unchecked);
+     - explorer maps and `/locate` in copies follow the shared structure tags and mods' command redirects;
+     - existing worlds untested;
    - then wire in the core's stages after D-015 (now a three-way bake-off: History Stages, AStages, our own core; `docs/progression-tech.md`).
 
 ## Now: M0, workspace and toolchain (nearly done)

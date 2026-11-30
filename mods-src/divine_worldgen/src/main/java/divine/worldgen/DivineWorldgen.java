@@ -171,6 +171,11 @@ public final class DivineWorldgen {
                             return say(c, "portal to " + name + ": " + Portals.test(c.getSource().getLevel(), copy.get(),
                                     net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(c, "pos")));
                         }))))
+                .then(Commands.literal("terrain").executes(DivineWorldgen::terrainInfo))
+                .then(Commands.literal("starts").then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
+                        .executes(c -> starts(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"))))))
+                .then(Commands.literal("find").then(Commands.argument("structure", net.minecraft.commands.arguments.ResourceLocationArgument.id())
+                        .executes(c -> find(c, net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "structure")))))
                 .then(Commands.literal("era").executes(c -> {
                     BlockPos pos = BlockPos.containing(c.getSource().getPosition());
                     return say(c, "chunk " + (pos.getX() >> 4) + ", " + (pos.getZ() >> 4) + " in " + c.getSource().getLevel().dimension().location()
@@ -196,6 +201,89 @@ public final class DivineWorldgen {
         Survey s = new Survey(StringArgumentType.getString(c, "name"), level, x, z, IntegerArgumentType.getInteger(c, "radius"));
         SURVEYS.add(s);
         return say(c, "survey queued: " + s.progress() + " in " + level.dimension().location() + " around " + x + ", " + z);
+    }
+
+    /**
+     * The nearest generated structure of this id (the search /locate makes, without commands that mods redirect, as
+     * YUNG's do for the vanilla structures they replace), with where its box lies.
+     */
+    private static int find(CommandContext<CommandSourceStack> c, net.minecraft.resources.ResourceLocation id) {
+        ServerLevel level = c.getSource().getLevel();
+        var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+        var holder = registry.getHolder(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE, id));
+        if (holder.isEmpty()) return say(c, "no structure " + id);
+        BlockPos from = BlockPos.containing(c.getSource().getPosition());
+        var found = level.getChunkSource().getGenerator().findNearestMapStructure(level, net.minecraft.core.HolderSet.direct(holder.get()), from, 100, false);
+        if (found == null) return say(c, level.dimension().location() + ": no " + id + " near " + from.getX() + " " + from.getZ());
+        BlockPos p = found.getFirst();
+        var start = level.getChunk(p.getX() >> 4, p.getZ() >> 4, net.minecraft.world.level.chunk.ChunkStatus.STRUCTURE_STARTS).getStartForStructure(holder.get().value());
+        String box = start == null || !start.isValid() ? "unknown" : "x " + start.getBoundingBox().minX() + ".." + start.getBoundingBox().maxX()
+                + " y " + start.getBoundingBox().minY() + ".." + start.getBoundingBox().maxY() + " z " + start.getBoundingBox().minZ() + ".." + start.getBoundingBox().maxZ();
+        return say(c, level.dimension().location() + ": " + id + " at " + p.getX() + " " + p.getZ() + " ("
+                + (int) Math.sqrt(p.distSqr(new BlockPos(from.getX(), p.getY(), from.getZ()))) + " blocks), box " + box);
+    }
+
+    /** The structures that start in the chunk at this block position, with where their boxes lie (generates the chunk's structure starts). */
+    private static int starts(CommandContext<CommandSourceStack> c, int x, int z) {
+        ServerLevel level = c.getSource().getLevel();
+        var chunk = level.getChunk(x >> 4, z >> 4, net.minecraft.world.level.chunk.ChunkStatus.STRUCTURE_STARTS);
+        var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+        StringBuilder out = new StringBuilder();
+        chunk.getAllStarts().forEach((structure, start) -> {
+            if (!start.isValid()) return;
+            var box = start.getBoundingBox();
+            if (out.length() > 0) out.append("; ");
+            out.append(registry.getKey(structure)).append(" x ").append(box.minX()).append("..").append(box.maxX())
+                    .append(" y ").append(box.minY()).append("..").append(box.maxY()).append(" z ").append(box.minZ()).append("..").append(box.maxZ());
+        });
+        return say(c, level.dimension().location() + " chunk " + (x >> 4) + "," + (z >> 4) + ": " + (out.length() == 0 ? "no structure starts" : out));
+    }
+
+    /**
+     * Where this dimension's terrain comes from: its terrain settings as the game uses them, followed through every
+     * density function they reach, and the mods those mention (functions, noises, blocks, biomes), counting each
+     * distinct id once. A copy's renamed files (divine_worldgen:COPY/NS/PATH) count as "NS (copied)". Vanilla terrain
+     * mentions only minecraft; Tectonic's reaches tectonic, Terralith's terralith.
+     */
+    private static int terrainInfo(CommandContext<CommandSourceStack> c) {
+        ServerLevel level = c.getSource().getLevel();
+        if (!(level.getChunkSource().getGenerator() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator n))
+            return say(c, level.dimension().location() + " doesn't use noise terrain");
+        var settings = n.generatorSettings();
+        var ops = net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE, level.registryAccess());
+        var functions = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DENSITY_FUNCTION);
+        var id = java.util.regex.Pattern.compile("\"([a-z0-9_.\\-]+):([a-z0-9_./\\-]+)\"");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>();
+        todo.add(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.DIRECT_CODEC.encodeStart(ops, settings.value()).result().map(Object::toString).orElse(""));
+        java.util.Map<String, Integer> mentions = new java.util.TreeMap<>();
+        while (!todo.isEmpty()) {
+            var m = id.matcher(todo.poll());
+            while (m.find()) {
+                String full = m.group(1) + ":" + m.group(2);
+                if (!seen.add(full)) continue;
+                String ns = m.group(1);
+                String[] parts = m.group(2).split("/");
+                if (MOD_ID.equals(ns) && parts.length >= 3) ns = parts[1] + " (copied)"; // a copy's renamed file
+                mentions.merge(ns, 1, Integer::sum);
+                // a density function: follow it
+                var rl = net.minecraft.resources.ResourceLocation.tryParse(full);
+                var fn = rl == null ? null : functions.get(rl);
+                if (fn != null) net.minecraft.world.level.levelgen.DensityFunction.DIRECT_CODEC.encodeStart(ops, fn).result().ifPresent(j -> todo.add(j.toString()));
+            }
+        }
+        // the biomes the dimension can have (after TerraBlender and Blueprint), by mod, with one of each mod's as an example
+        java.util.Map<String, Integer> biomes = new java.util.TreeMap<>();
+        java.util.Map<String, String> examples = new java.util.TreeMap<>();
+        for (var b : n.getBiomeSource().possibleBiomes())
+            b.unwrapKey().ifPresent(k -> {
+                biomes.merge(k.location().getNamespace(), 1, Integer::sum);
+                examples.merge(k.location().getNamespace(), k.location().toString(), (a, x) -> a.compareTo(x) <= 0 ? a : x);
+            });
+        var type = level.dimensionType();
+        return say(c, level.dimension().location() + ": terrain settings " + settings.unwrapKey().map(k -> k.location().toString()).orElse("(inline)")
+                + ", height " + type.minY() + " to " + (type.minY() + type.height()) + ", sea level " + settings.value().seaLevel()
+                + "; they mention " + mentions + "; biomes by mod " + biomes + "; for example " + examples);
     }
 
     /**

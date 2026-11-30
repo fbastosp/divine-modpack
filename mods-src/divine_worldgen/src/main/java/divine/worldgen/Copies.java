@@ -27,6 +27,7 @@ import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.repository.RepositorySource;
 import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -107,14 +108,15 @@ public final class Copies {
     }
 
     /**
-     * The copy a chunk generator belongs to, from its noise settings (each copy has its own, divine_worldgen:vanilla/ID);
+     * The copy a chunk generator belongs to, from its noise settings (each copy has its own, divine_worldgen:ID/settings);
      * null for any other generator. Works before the level exists, unlike Dimensions.
      */
     public static ResourceKey<Level> copyOf(ChunkGenerator generator) {
         if (!(generator instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator n)) return null;
         var key = n.generatorSettings().unwrapKey();
-        if (key.isEmpty() || !NS.equals(key.get().location().getNamespace()) || !key.get().location().getPath().startsWith("vanilla/")) return null;
-        ResourceKey<Level> dim = key(key.get().location().getPath().substring("vanilla/".length()));
+        if (key.isEmpty() || !NS.equals(key.get().location().getNamespace()) || !key.get().location().getPath().endsWith("/settings")) return null;
+        String path = key.get().location().getPath();
+        ResourceKey<Level> dim = key(path.substring(0, path.length() - "/settings".length()));
         return isCopy(dim) ? dim : null;
     }
 
@@ -276,32 +278,33 @@ public final class Copies {
         Path root = FMLPaths.GAMEDIR.get().resolve(NS).resolve("copies-pack");
         try {
             deleteTree(root);
-            if (list.isEmpty()) return null;
+            Set<String> mainOut = mainOverworldBlacklist();
+            if (list.isEmpty() && mainOut.isEmpty()) return null;
+            if (!mainOut.isEmpty()) undoInMainOverworld(root, mainOut);
             Path data = root.resolve("data").resolve(NS);
             Set<String> terraBlender = terraBlenderBiomeMods();
             List<String> withTerraBlender = new ArrayList<>();
-            try (VanillaPackResources vanilla = ServerPacksSource.createVanillaPackSource()) {
-                JsonElement type = read(vanilla, "dimension_type/overworld.json");
-                Terrain t = new Terrain(vanilla);
-                JsonElement settings = t.rename(read(vanilla, "worldgen/noise_settings/overworld.json"), null);
-                for (Map.Entry<String, JsonElement> e : t.densityFunctions.entrySet())
-                    write(data.resolve("worldgen/density_function/vanilla/" + e.getKey() + ".json"), e.getValue());
-                for (Map.Entry<String, JsonElement> e : t.noises.entrySet())
-                    write(data.resolve("worldgen/noise/vanilla/" + e.getKey() + ".json"), e.getValue());
-                JsonObject params = new JsonObject();
-                params.addProperty("preset", "minecraft:overworld"); // vanilla's built-in biome layout, by name
-                // each copy gets its own type, settings and biome layout: TerraBlender edits those objects in place,
-                // so a copy that allows a TerraBlender biome mod must not share them with the others
-                for (Copy c : list) {
-                    write(data.resolve("dimension_type/" + c.id() + ".json"), type);
-                    write(data.resolve("worldgen/noise_settings/vanilla/" + c.id() + ".json"), settings);
-                    write(data.resolve("worldgen/multi_noise_biome_source_parameter_list/vanilla/" + c.id() + ".json"), params);
-                    write(data.resolve("dimension/" + c.id() + ".json"), dimension(c.id()));
-                    if (c.allow().stream().map(Copies::namespaceOf).anyMatch(terraBlender::contains)) withTerraBlender.add(NS + ":" + c.id());
-                }
-                DivineWorldgen.LOG.info("divine_worldgen: {} overworld cop{} ({}); vanilla terrain frozen: {} density functions, {} noises",
-                        list.size(), list.size() == 1 ? "y" : "ies", list.stream().map(Copy::id).toList(), t.densityFunctions.size(), t.noises.size());
+            Map<String, Set<String>> copyMods = new LinkedHashMap<>();
+            for (Copy c : list) {
+                copyMods.put(c.id(), DataStacks.withDependencies(modsOf(c)));
+                // the copy's data: vanilla plus its allowed mods. Its overworld (terrain, dimension type, biome layout)
+                // is read from there and copied under the copy's own name, so copies never share terrain objects and
+                // a mod the copy doesn't allow can't shape it, even where it rewrote vanilla's own files
+                Set<String> mods = modsOf(c);
+                ResourceManager stack = DataStacks.forMods(mods);
+                Terrain t = new Terrain(stack, c.id() + "/");
+                writeOverworld(data, c, stack, t);
+                for (Map.Entry<ResourceLocation, JsonElement> e : t.densityFunctions.entrySet())
+                    write(data.resolve("worldgen/density_function/" + t.path(e.getKey()) + ".json"), e.getValue());
+                for (Map.Entry<ResourceLocation, JsonElement> e : t.noises.entrySet())
+                    write(data.resolve("worldgen/noise/" + t.path(e.getKey()) + ".json"), e.getValue());
+                // a copy gets its own type: TerraBlender edits the types in its tag, so only copies that allow one of its mods join it
+                if (c.allow().stream().map(Copies::namespaceOf).anyMatch(terraBlender::contains)) withTerraBlender.add(NS + ":" + c.id());
+                DivineWorldgen.LOG.info("divine_worldgen: copy '{}' from {}: {} density functions, {} noises; terrain files from {}",
+                        c.id(), DataStacks.describe(mods), t.densityFunctions.size(), t.noises.size(), t.sources.isEmpty() ? "vanilla only" : t.sources);
             }
+            DivineWorldgen.LOG.info("divine_worldgen: {} overworld cop{} ({})", list.size(), list.size() == 1 ? "y" : "ies", list.stream().map(Copy::id).toList());
+            BlueprintCompat.writeSlices(root, list, copyMods, mainOut);
             if (!withTerraBlender.isEmpty()) {
                 // TerraBlender adds its mods' biomes to the dimension types in this tag (minecraft:overworld by default)
                 JsonObject tag = new JsonObject();
@@ -324,21 +327,199 @@ public final class Copies {
         }
     }
 
-    private static JsonObject dimension(String id) {
-        JsonObject biomes = new JsonObject();
-        biomes.addProperty("type", "minecraft:multi_noise");
-        biomes.addProperty("preset", NS + ":vanilla/" + id);
-        JsonObject gen = new JsonObject();
-        gen.addProperty("type", "minecraft:noise");
-        gen.add("biome_source", biomes);
-        gen.addProperty("settings", NS + ":vanilla/" + id);
+    /**
+     * The loaded mods the main overworld's blacklist names as a whole ("dimensions": {"minecraft:overworld": {"mode":
+     * "blacklist", "match": [...]}}): their worldgen data is undone there (undoInMainOverworld).
+     */
+    static Set<String> mainOverworldBlacklist() {
+        Set<String> out = new java.util.TreeSet<>();
+        Path file = DivineWorldgen.configFile();
+        if (!Files.exists(file)) return out;
+        try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            JsonObject root = JsonParser.parseReader(r).getAsJsonObject();
+            if (!root.has("dimensions")) return out;
+            JsonObject dims = root.getAsJsonObject("dimensions");
+            if (!dims.has("minecraft:overworld")) return out;
+            JsonObject ow = dims.getAsJsonObject("minecraft:overworld");
+            boolean white = ow.has("mode") && ow.get("mode").getAsString().equalsIgnoreCase("whitelist");
+            if (white || !ow.has("match")) return out; // a whitelisted main overworld isn't supported for worldgen data yet
+            for (JsonElement m : ow.getAsJsonArray("match")) {
+                String s = m.getAsString();
+                if (s.startsWith("#")) continue;
+                String ns = namespaceOf(s);
+                boolean whole = !s.contains(":") || s.endsWith(":*");
+                if (whole && net.minecraftforge.fml.ModList.get().isLoaded(ns)) out.add(ns);
+            }
+        } catch (Exception ex) {
+            DivineWorldgen.LOG.error("divine_worldgen: could not read the main overworld's blacklist from {}", file, ex);
+        }
+        return out;
+    }
+
+    /**
+     * The main overworld without some worldgen mods: every vanilla worldgen file they rewrote (terrain, dimension type,
+     * the overworld itself, vanilla biomes and features, vanilla tags) goes back to what the other mods and vanilla
+     * make of it, written into our pack, which sits above all others. Copies keep their own renamed terrain, so they
+     * aren't touched; the mods' own content stays installed and is kept out of the main overworld by the rules.
+     */
+    private static void undoInMainOverworld(Path root, Set<String> out) throws IOException {
+        ResourceManager rest = DataStacks.forAllExcept(out);
+        Set<ResourceLocation> files = new java.util.TreeSet<>();
+        for (String mod : out)
+            for (net.minecraft.server.packs.PackResources pack : DataStacks.packsOf(mod))
+                for (String dir : List.of("worldgen", "dimension", "dimension_type", "tags/worldgen"))
+                    pack.listResources(PackType.SERVER_DATA, "minecraft", dir, (id, in) -> { if (id.getPath().endsWith(".json")) files.add(id); });
+        int written = 0, otherDims = 0;
+        JsonElement overworldDef = null;
+        for (ResourceLocation id : files) {
+            // what only the Nether and the End use stays as it is: this blacklist is the main overworld's
+            if (!Layouts.overworldUses(id)) { otherDims++; continue; }
+            JsonElement replacement;
+            if (id.getPath().startsWith("tags/")) {
+                // tags merge: rebuild the tag from the other packs (with Forge's "remove" lists) and replace whatever
+                // is below us. What the left-out mods list of their own (their biomes, their tags) stays listed: it
+                // never occurs in the main overworld, and copies that allow those mods still find it in the tag.
+                JsonArray values = new JsonArray();
+                JsonArray removes = new JsonArray();
+                for (JsonElement v : DataStacks.jsonStack(rest, id)) {
+                    JsonObject o = v.getAsJsonObject();
+                    if (o.has("replace") && o.get("replace").getAsBoolean()) { values = new JsonArray(); removes = new JsonArray(); }
+                    if (o.has("values")) for (JsonElement e : o.getAsJsonArray("values")) values.add(e);
+                    if (o.has("remove")) for (JsonElement e : o.getAsJsonArray("remove")) removes.add(e);
+                }
+                for (String mod : out)
+                    for (net.minecraft.server.packs.PackResources pack : DataStacks.packsOf(mod)) {
+                        JsonElement theirs = DataStacks.json(pack, id);
+                        if (theirs == null || !theirs.isJsonObject() || !theirs.getAsJsonObject().has("values")) continue;
+                        for (JsonElement e : theirs.getAsJsonObject().getAsJsonArray("values"))
+                            if (out.contains(tagEntryNamespace(e)) && !values.contains(e)) values.add(e);
+                    }
+                JsonObject tag = new JsonObject();
+                tag.addProperty("replace", true);
+                tag.add("values", values);
+                if (!removes.isEmpty()) tag.add("remove", removes);
+                replacement = tag;
+            } else if (id.getPath().equals("dimension/overworld.json") && DataStacks.json(rest, id) == null) {
+                // vanilla defines the overworld in its world preset, not as a file
+                JsonElement preset = DataStacks.json(rest, new ResourceLocation("minecraft", "worldgen/world_preset/normal.json"));
+                replacement = preset == null ? null : preset.getAsJsonObject().getAsJsonObject("dimensions").get("minecraft:overworld");
+            } else {
+                replacement = DataStacks.json(rest, id); // null: only those mods have it, and nothing vanilla uses it
+            }
+            if (replacement == null) continue;
+            if (id.getPath().equals("dimension/overworld.json")) overworldDef = replacement;
+            write(root.resolve("data/minecraft").resolve(id.getPath()), replacement);
+            written++;
+        }
+        DivineWorldgen.LOG.info("divine_worldgen: main overworld without {}: {} of their {} vanilla worldgen files put back ({} only the Nether or the End use, left alone)",
+                out, written, files.size(), otherDims);
+        // biomes these mods add to vanilla's layout in code (Galosphere's caves): the overworld's layout is written out
+        // without them. That overworld follows the normal world preset (as a mod that redefines the overworld does).
+        JsonElement def = overworldDef != null ? overworldDef : DataStacks.json(rest, new ResourceLocation("minecraft", "dimension/overworld.json"));
+        if (def == null) {
+            JsonElement preset = DataStacks.json(rest, new ResourceLocation("minecraft", "worldgen/world_preset/normal.json"));
+            def = preset == null ? null : preset.getAsJsonObject().getAsJsonObject("dimensions").get("minecraft:overworld");
+        }
+        JsonObject gen = def != null && def.isJsonObject() && def.getAsJsonObject().has("generator") ? def.getAsJsonObject().getAsJsonObject("generator") : null;
+        JsonElement source = gen == null ? null : gen.get("biome_source");
+        Set<String> dropped = new java.util.TreeSet<>();
+        JsonObject filtered = source != null && source.isJsonObject() ? Layouts.filter(source.getAsJsonObject(), rest, ns -> !out.contains(ns), dropped) : null;
+        if (filtered != null) {
+            JsonObject copy = def.getAsJsonObject().deepCopy();
+            copy.getAsJsonObject("generator").add("biome_source", filtered);
+            write(root.resolve("data/minecraft/dimension/overworld.json"), copy);
+            DivineWorldgen.LOG.info("divine_worldgen: main overworld: the biomes {} add to vanilla's layout in code are left out", dropped);
+        }
+    }
+
+    /** A copy's renamed terrain file (divine_worldgen:COPY/NS/PATH) back to its original id (NS:PATH); any other id as it is. */
+    public static ResourceLocation originalId(ResourceLocation id) {
+        if (!NS.equals(id.getNamespace())) return id;
+        String[] p = id.getPath().split("/", 3);
+        if (p.length < 3 || !ResourceLocation.isValidNamespace(p[1])) return id;
+        return new ResourceLocation(p[1], p[2]);
+    }
+
+    /** The mods a copy's data comes from: the namespaces in its allow list (DataStacks adds what they depend on). */
+    static Set<String> modsOf(Copy c) {
+        Set<String> out = new java.util.TreeSet<>();
+        for (String a : c.allow()) { String ns = namespaceOf(a); if (!ns.isEmpty()) out.add(ns); }
+        return out;
+    }
+
+    /** A copy's data stack (vanilla plus its allowed mods), or null for a dimension that isn't a copy. */
+    public static ResourceManager stackOf(ResourceKey<Level> dim) {
+        Copy c = dim == null ? null : byKey.get(dim);
+        return c == null ? null : DataStacks.forMods(modsOf(c));
+    }
+
+    /**
+     * Writes the copy's dimension, built from the overworld as its stack defines it: a mod's own overworld if one
+     * redefines it (Terralith does, with its biome layout), else vanilla's from the normal world preset. The terrain
+     * settings, dimension type and biome layout are copied under the copy's own name.
+     */
+    private static void writeOverworld(Path data, Copy c, ResourceManager stack, Terrain t) throws IOException {
+        JsonElement own = DataStacks.json(stack, new ResourceLocation("minecraft", "dimension/overworld.json"));
+        JsonObject def;
+        if (own != null) {
+            def = own.getAsJsonObject();
+            t.note(stack, new ResourceLocation("minecraft", "dimension/overworld.json"));
+        } else {
+            JsonElement preset = DataStacks.json(stack, new ResourceLocation("minecraft", "worldgen/world_preset/normal.json"));
+            if (preset == null) throw new IOException("no overworld definition in the stack");
+            def = preset.getAsJsonObject().getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld");
+        }
+        ResourceLocation typeId = new ResourceLocation(def.get("type").getAsString());
+        ResourceLocation typeFile = new ResourceLocation(typeId.getNamespace(), "dimension_type/" + typeId.getPath() + ".json");
+        JsonElement type = DataStacks.json(stack, typeFile);
+        if (type == null) throw new IOException("no dimension type " + typeId);
+        t.note(stack, typeFile);
+        write(data.resolve("dimension_type/" + c.id() + ".json"), type);
+        JsonObject gen = def.getAsJsonObject("generator").deepCopy();
+        JsonElement settings = gen.get("settings");
+        if (settings.isJsonPrimitive()) {
+            ResourceLocation id = new ResourceLocation(settings.getAsString());
+            ResourceLocation file = new ResourceLocation(id.getNamespace(), "worldgen/noise_settings/" + id.getPath() + ".json");
+            JsonElement s = DataStacks.json(stack, file);
+            if (s == null) throw new IOException("no noise settings " + id);
+            t.note(stack, file);
+            settings = s;
+        }
+        write(data.resolve("worldgen/noise_settings/" + c.id() + "/settings.json"), t.rename(settings, null));
+        gen.addProperty("settings", NS + ":" + c.id() + "/settings");
+        JsonObject biomes = gen.has("biome_source") && gen.get("biome_source").isJsonObject() ? gen.getAsJsonObject("biome_source") : null;
+        // only vanilla's biomes and the copy's mods': some mods add theirs to vanilla's layout in code (Galosphere's caves)
+        Set<String> mods = DataStacks.withDependencies(modsOf(c));
+        Set<String> dropped = new java.util.TreeSet<>();
+        JsonObject filtered = Layouts.filter(biomes, stack, ns -> "minecraft".equals(ns) || mods.contains(ns), dropped);
+        if (filtered != null) {
+            gen.add("biome_source", filtered);
+            DivineWorldgen.LOG.info("divine_worldgen: copy '{}': the biomes {} add to vanilla's layout in code are left out", c.id(), dropped);
+        } else if (biomes != null && biomes.has("preset") && biomes.get("preset").isJsonPrimitive()) {
+            ResourceLocation id = new ResourceLocation(biomes.get("preset").getAsString());
+            ResourceLocation file = new ResourceLocation(id.getNamespace(), "worldgen/multi_noise_biome_source_parameter_list/" + id.getPath() + ".json");
+            JsonElement p = DataStacks.json(stack, file);
+            if (p == null) throw new IOException("no biome layout " + id);
+            t.note(stack, file);
+            write(data.resolve("worldgen/multi_noise_biome_source_parameter_list/" + c.id() + "/biomes.json"), p);
+            biomes.addProperty("preset", NS + ":" + c.id() + "/biomes");
+        }
         JsonObject dim = new JsonObject();
-        dim.addProperty("type", NS + ":" + id);
+        dim.addProperty("type", NS + ":" + c.id());
         dim.add("generator", gen);
-        return dim;
+        write(data.resolve("dimension/" + c.id() + ".json"), dim);
     }
 
     /** "biomeswevegone" from "biomeswevegone", "biomeswevegone:*" or "biomeswevegone:some_id"; "" for a tag. */
+    /** The namespace a tag entry points to ("ns:id", "#ns:tag" or {"id": ..., "required": ...}), or "". */
+    private static String tagEntryNamespace(JsonElement entry) {
+        String s = entry.isJsonPrimitive() ? entry.getAsString()
+                : entry.isJsonObject() && entry.getAsJsonObject().has("id") ? entry.getAsJsonObject().get("id").getAsString() : "";
+        if (s.startsWith("#")) s = s.substring(1);
+        int i = s.indexOf(':');
+        return i < 0 ? "minecraft" : s.substring(0, i);
+    }
+
     private static String namespaceOf(String match) {
         if (match.startsWith("#")) return "";
         int i = match.indexOf(':');
@@ -370,15 +551,25 @@ public final class Copies {
     }
 
     /**
-     * Copies vanilla's terrain into our namespace: every string naming a vanilla density function or noise becomes
-     * "divine_worldgen:vanilla/PATH", and that file is copied too (once, following its own references). Other
-     * strings (block names, biome ids, type ids) are left alone: they name no such file.
+     * Copies a copy's terrain into our namespace: every string naming a density function or noise of the stack (in
+     * any namespace: minecraft, terralith, tectonic...) becomes "divine_worldgen:COPY/NS/PATH", and that file is copied
+     * too (once, following its own references). Other strings (block names, biome ids, type ids) are left alone: they
+     * name no such file.
      */
     private static final class Terrain {
-        final VanillaPackResources vanilla;
-        final Map<String, JsonElement> densityFunctions = new LinkedHashMap<>(), noises = new LinkedHashMap<>();
+        final ResourceManager src;
+        final String prefix;
+        final Map<ResourceLocation, JsonElement> densityFunctions = new LinkedHashMap<>(), noises = new LinkedHashMap<>();
+        /** the packs other than vanilla that terrain files came from (evidence for the log) */
+        final Set<String> sources = new java.util.TreeSet<>();
 
-        Terrain(VanillaPackResources vanilla) { this.vanilla = vanilla; }
+        Terrain(ResourceManager src, String prefix) { this.src = src; this.prefix = prefix; }
+
+        String path(ResourceLocation rl) { return prefix + rl.getNamespace() + "/" + rl.getPath(); }
+
+        void note(ResourceManager stack, ResourceLocation file) {
+            stack.getResource(file).ifPresent(r -> { if (!"vanilla".equals(r.sourcePackId())) sources.add(r.sourcePackId()); });
+        }
 
         JsonElement rename(JsonElement e, String key) throws IOException {
             if (e.isJsonObject()) {
@@ -393,35 +584,25 @@ public final class Copies {
             }
             if (e.isJsonPrimitive() && e.getAsJsonPrimitive().isString() && !"type".equals(key)) {
                 ResourceLocation rl = ResourceLocation.tryParse(e.getAsString());
-                if (rl != null && "minecraft".equals(rl.getNamespace())) {
-                    boolean df = copy("worldgen/density_function/", rl.getPath(), densityFunctions);
-                    boolean nz = copy("worldgen/noise/", rl.getPath(), noises);
-                    if (df || nz) return new JsonPrimitive(NS + ":vanilla/" + rl.getPath());
+                if (rl != null) {
+                    boolean df = copy("worldgen/density_function/", rl, densityFunctions);
+                    boolean nz = copy("worldgen/noise/", rl, noises);
+                    if (df || nz) return new JsonPrimitive(NS + ":" + path(rl));
                 }
             }
             return e;
         }
 
-        private boolean copy(String dir, String path, Map<String, JsonElement> into) throws IOException {
-            if (into.containsKey(path)) return true;
-            JsonElement src = readOrNull(vanilla, dir + path + ".json");
-            if (src == null) return false;
-            into.put(path, JsonNull.INSTANCE); // claimed first, so a reference cycle can't loop
-            into.put(path, rename(src, null));
+        private boolean copy(String dir, ResourceLocation rl, Map<ResourceLocation, JsonElement> into) throws IOException {
+            if (into.containsKey(rl)) return true;
+            ResourceLocation file = new ResourceLocation(rl.getNamespace(), dir + rl.getPath() + ".json");
+            JsonElement json = DataStacks.json(src, file);
+            if (json == null) return false;
+            note(src, file);
+            into.put(rl, JsonNull.INSTANCE); // claimed first, so a reference cycle can't loop
+            into.put(rl, rename(json, null));
             return true;
         }
-    }
-
-    private static JsonElement read(VanillaPackResources vanilla, String path) throws IOException {
-        JsonElement e = readOrNull(vanilla, path);
-        if (e == null) throw new IOException("vanilla data has no " + path);
-        return e;
-    }
-
-    private static JsonElement readOrNull(VanillaPackResources vanilla, String path) throws IOException {
-        IoSupplier<InputStream> in = vanilla.getResource(PackType.SERVER_DATA, new ResourceLocation("minecraft", path));
-        if (in == null) return null;
-        try (Reader r = new InputStreamReader(in.get(), StandardCharsets.UTF_8)) { return JsonParser.parseReader(r); }
     }
 
     private static void write(Path file, JsonElement json) throws IOException {

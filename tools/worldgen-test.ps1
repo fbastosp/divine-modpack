@@ -49,7 +49,9 @@ param(
   [string[]]$Allow = @('iceandfire'),
   [string[]]$BiomeMod = @('biomeswevegone'),  # -Copies: a TerraBlender biome mod for the third copy
   [string]$ModBiome = 'biomeswevegone:allium_shrubland',  # -Copies: one of its biomes (must be found only in its copy)
-  [string]$OtherBiome = 'quark:glimmering_weald'         # -Copies: another TerraBlender mod's biome (must not be found there)
+  [string]$OtherBiome = 'quark:glimmering_weald',        # -Copies: another TerraBlender mod's biome (must not be found there)
+  [switch]$Terrain,  # worldgen mods per dimension: a copy per -TerrainMods mod, a vanilla copy, the main overworld without them
+  [string[]]$TerrainMods = @('terralith', 'tectonic', 'environmental', 'galosphere')   # data terrain, built-in-pack terrain, Blueprint slices, biomes added in code
 )
 $ErrorActionPreference = 'Stop'
 $ws = Split-Path -Parent $PSScriptRoot
@@ -303,6 +305,139 @@ if ($Copies) {
   $out = Join-Path $ws 'analysis\worldgen'
   New-Item -ItemType Directory -Force -Path $out | Out-Null
   [IO.File]::WriteAllText((Join-Path $out "$Name-copies.md"), ($L -join "`n") + "`n", $utf8)
+  $L | ForEach-Object { Write-Output $_ }
+  exit $(if ($fails.Count) { 1 } else { 0 })
+}
+
+if ($Terrain) {
+  # Worldgen mods per dimension: one copy per mod in -TerrainMods (allowing only that mod), a vanilla copy, and the
+  # main overworld blacklisting them all. Each dimension reports what its live terrain settings mention
+  # (/divineworldgen terrain) and a survey of the same coordinates (biomes, surface height, speed).
+  $saveDir = Join-Path $ws ".cache\worldgen\$Name\terrain"
+  New-Item -ItemType Directory -Force -Path $saveDir | Out-Null
+  $rulesFile = Join-Path $saveDir 'divine_worldgen.json'
+  $copyList = @([ordered]@{ id = 'plain'; allow = @() }) + @($TerrainMods | ForEach-Object { [ordered]@{ id = ($_ -replace '[^a-z0-9_]', '_'); allow = @($_) } })
+  $cfg = [ordered]@{ locks = @(); dimensions = [ordered]@{ 'minecraft:overworld' = [ordered]@{ mode = 'blacklist'; match = @($TerrainMods) } }; copies = $copyList }
+  [IO.File]::WriteAllText($rulesFile, ($cfg | ConvertTo-Json -Depth 6), $utf8)
+  $dims = [ordered]@{ 'overworld' = 'minecraft:overworld' }
+  foreach ($c in $copyList) { $dims[$c.id] = "divine_worldgen:$($c.id)" }
+  $res = [ordered]@{}; $mentions = [ordered]@{}; $biomeMods = [ordered]@{}; $examples = [ordered]@{}; $found = [ordered]@{}
+  Write-Output "== boot: fresh world; main overworld without $($TerrainMods -join ', '); copies $(($copyList | ForEach-Object { $_.id }) -join ', ')"
+  $worldArgs = $srvArgs.Clone(); $worldArgs.ExtraConfig = @($rulesFile)
+  # a stand-in instance's Structurify settings switch vanilla structures off everywhere (the old pack replaced them
+  # with YUNG's): they're emptied for this test, which is about what each dimension's own mods do
+  $structurifyNote = ''
+  $sfy = $(if ($inst) { Join-Path $inst 'config\structurify.json' } else { $null })
+  if ($sfy -and (Test-Path -LiteralPath $sfy)) {
+    $s = Get-Content -LiteralPath $sfy -Raw | ConvertFrom-Json
+    $overrides = @($s.structure_sets).Count + @($s.structures).Count
+    if ($overrides -or $s.general.enable_global_spacing_and_separation_modifier) {
+      $s.structure_sets = @(); $s.structures = @(); $s.general.enable_global_spacing_and_separation_modifier = $false
+      $neutral = Join-Path $saveDir 'structurify.json'
+      [IO.File]::WriteAllText($neutral, ($s | ConvertTo-Json -Depth 8), $utf8)
+      $worldArgs.ExtraConfig += $neutral
+      $structurifyNote = "The instance's Structurify settings ($overrides structure overrides, a global spacing modifier) are emptied for this test: they switch vanilla mineshafts off and move vanilla strongholds, in every dimension."
+    }
+  }
+  $r = Invoke-Native { & $server @worldArgs }
+  if ($r.Code -ne 0) { throw 'server did not boot' }
+  Remove-Item -LiteralPath (Join-Path $srvDir 'divine_worldgen') -Recurse -Force -ErrorAction SilentlyContinue
+  # "{a=1, b=2}" from the command's reply into a hashtable
+  function Read-Map([string]$text, [string]$label) {
+    $m = @{}
+    if ($text -match "$label \{([^}]*)\}") { foreach ($kv in ($Matches[1] -split ', ')) { if ($kv -match '^(.+?)=(.*)$') { $m[$Matches[1]] = $Matches[2] } } }
+    return $m
+  }
+  try {
+    foreach ($w in $dims.Keys) {
+      $t = Send "execute in $($dims[$w]) run divineworldgen terrain"
+      $mentions[$w] = $(if ($t -match 'they mention \{([^}]*)\}') { $Matches[1] } else { $t })
+      $biomeMods[$w] = Read-Map $t 'biomes by mod'
+      $examples[$w] = Read-Map $t 'for example'
+      Write-Output "   $w terrain: $($mentions[$w]); biomes: $(($biomeMods[$w].GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Value)" }) -join ', ')"
+      Send "execute in $($dims[$w]) run divineworldgen survey t$w $Distance $Distance $Radius" | Out-Null
+      $res[$w] = Wait-Survey "t$w"
+      # a biome of the copy's own mod, generated in the copy: in the surveyed land, else the nearest by /locate
+      $mod = ($copyList | Where-Object { $_.id -eq $w } | ForEach-Object { $_.allow } | Select-Object -First 1)
+      if ($mod -and $examples[$w].ContainsKey($mod)) {
+        $hit = @($res[$w].spawnListsByBiome.PSObject.Properties.Name | Where-Object { $_ -like "${mod}:*" })
+        if ($hit.Count) { $found[$w] = "$($hit -join ', ') in the surveyed land" }
+        else {
+          $loc = Send "execute in $($dims[$w]) positioned $Distance 64 $Distance run locate biome $($examples[$w][$mod])"
+          $found[$w] = $(if ($loc -match 'The nearest (\S+) is at \[([^\]]+)\] \((\d+) blocks away\)') { "$($Matches[1]) at $($Matches[2]) ($($Matches[3]) blocks)" } else { '' })
+        }
+        Write-Output "   $w own biomes: $(if ($found[$w]) { $found[$w] } else { "none found ($($examples[$w][$mod]))" })"
+      }
+    }
+    # vanilla structures that mods switch off in code (YUNG's), and Tectonic's code-side monument depth: in the vanilla
+    # copy and Tectonic's copy (neither allows YUNG's mods), with /divineworldgen find (YUNG's mods redirect /locate)
+    $monuments = [ordered]@{}; $vanillaFinds = [ordered]@{}
+    foreach ($w in @('plain', 'tectonic')) {
+      if (-not $dims.Contains($w)) { continue }
+      $f = Send "execute in $($dims[$w]) positioned $Distance 64 $Distance run divineworldgen find minecraft:monument"
+      $monuments[$w] = $(if ($f -match 'box x \S+ y (-?\d+)\.\.') { [int]$Matches[1] } else { $null })
+      Write-Output "   $w vanilla monument base: $(if ($null -ne $monuments[$w]) { "y $($monuments[$w])" } else { $f })"
+    }
+    foreach ($s in @('minecraft:stronghold', 'minecraft:mineshaft', 'minecraft:desert_pyramid', 'minecraft:jungle_pyramid', 'minecraft:swamp_hut')) {
+      $f = Send "execute in $($dims['plain']) positioned $Distance 64 $Distance run divineworldgen find $s"
+      $vanillaFinds[$s] = $(if ($f -match ' at (-?\d+ -?\d+) \((\d+) blocks\), box x ') { "at $($Matches[1]) ($($Matches[2]) blocks)" } else { '' })
+      Write-Output "   plain ${s}: $(if ($vanillaFinds[$s]) { $vanillaFinds[$s] } else { $f })"
+    }
+    Copy-Item -Path (Join-Path $srvDir 'divine_worldgen\survey-*.json') -Destination $saveDir -Force
+  } finally { & $server -Name $Name -Stop | Out-Null }
+  $log = Get-Content -LiteralPath (Join-Path $srvDir 'logs\latest.log') -ErrorAction SilentlyContinue
+  $made = @($log | Select-String -Pattern 'divine_worldgen: (copy .* from|copy .*left out|main overworld|Blueprint|the vanilla overworld uses)' | ForEach-Object { ($_.Line -split '\]: ')[-1] })
+
+  $L = New-Object Collections.Generic.List[string]
+  $tick = [char]96
+  $L.Add("# Worldgen mods per dimension: $Name"); $L.Add('')
+  $L.Add("Generated by ${tick}tools\worldgen-test.ps1 -Terrain${tick} on $(Get-Date -Format 'yyyy-MM-dd HH:mm'). One fresh world: the main overworld blacklists $(($TerrainMods | ForEach-Object { "$tick$_$tick" }) -join ', '); one copy allows nothing (${tick}plain${tick}), and one copy per mod allows only that mod. For each dimension: what its live terrain settings mention (density functions and noises followed all the way down; a copy's renamed files count by their source), the biomes it can have by mod, and a survey of the same $($res['overworld'].chunks) chunks around ($Distance, $Distance).")
+  if ($structurifyNote) { $L.Add(''); $L.Add($structurifyNote) }
+  if ($made.Count) { $L.Add(''); $L.Add('Server log:'); $L.Add(''); $made | ForEach-Object { $L.Add("- $_") } }
+  $L.Add(''); $L.Add('| Dimension | Its terrain mentions | Biomes it can have, by mod | Biomes surveyed, by mod (chunks) | Surface: low / avg / high | ms per chunk |'); $L.Add('|---|---|---|---|---|---:|')
+  $fails = New-Object Collections.Generic.List[string]
+  $allowedExtra = @('minecraft', 'terrablender', 'blueprint')   # vanilla, TerraBlender's placeholder, Blueprint's marker
+  foreach ($w in $dims.Keys) {
+    $s = $res[$w]; $b = @{}
+    foreach ($p in $s.spawnListsByBiome.PSObject.Properties) { $ns = $p.Name.Split(':')[0]; $b[$ns] = [int]$b[$ns] + [int]$p.Value.chunks }
+    $surveyed = ($b.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { "$($_.Key) $($_.Value)" }) -join ', '
+    $possible = ($biomeMods[$w].GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Value)" }) -join ', '
+    $L.Add("| $w | $($mentions[$w]) | $possible | $surveyed | $($s.surface.min) / $([math]::Round([double]$s.surface.avg)) / $($s.surface.max) | $([math]::Round([double]$s.msPerChunk)) |")
+    $named = @($TerrainMods | Where-Object { $mentions[$w] -match "(^|, )$([regex]::Escape($_))( \(copied\))?=" })
+    $withBiomes = @($TerrainMods | Where-Object { $biomeMods[$w].ContainsKey($_) })
+    if ($w -eq 'overworld') {
+      if ($named.Count) { $fails.Add("the main overworld's terrain still mentions $($named -join ', ')") }
+      if ($withBiomes.Count) { $fails.Add("the main overworld can still have biomes of $($withBiomes -join ', ')") }
+    } elseif ($w -eq 'plain') {
+      if ($named.Count) { $fails.Add("the vanilla copy's terrain mentions $($named -join ', ')") }
+      $extra = @($biomeMods[$w].Keys | Where-Object { $allowedExtra -notcontains $_ })
+      if ($extra.Count) { $fails.Add("the vanilla copy can have biomes of $($extra -join ', ')") }
+    } else {
+      $mod = ($copyList | Where-Object { $_.id -eq $w }).allow[0]
+      if ($named -notcontains $mod -and $withBiomes -notcontains $mod) { $fails.Add("copy $w shows nothing of $mod (neither terrain nor biomes)") }
+      $others = @($named | Where-Object { $_ -ne $mod })
+      if ($others.Count) { $fails.Add("copy $w's terrain also mentions $($others -join ', ')") }
+      $extra = @($biomeMods[$w].Keys | Where-Object { $allowedExtra -notcontains $_ -and $_ -ne $mod })
+      if ($extra.Count) { $fails.Add("copy $w can also have biomes of $($extra -join ', ')") }
+      if ($withBiomes -contains $mod -and -not $found[$w]) { $fails.Add("copy ${w}: $($examples[$w][$mod]) not found by /locate") }
+    }
+  }
+  if ($found.Count) { $L.Add(''); $L.Add('Found with `/locate biome` in their own copy, from the survey point:'); $L.Add(''); foreach ($k in $found.Keys) { $L.Add("- $k`: $(if ($found[$k]) { $found[$k] } else { 'not found' })") } }
+  if ($vanillaFinds.Count) {
+    $L.Add(''); $L.Add('Vanilla structures that installed mods switch off in code (YUNG''s "Better ..." mods), in the vanilla copy, which leaves those mods out:')
+    $L.Add(''); foreach ($k in $vanillaFinds.Keys) { $L.Add("- $k`: $(if ($vanillaFinds[$k]) { $vanillaFinds[$k] } else { 'none found' })"); if (-not $vanillaFinds[$k]) { $fails.Add("the vanilla copy has no $k") } }
+  }
+  if ($monuments.Count) {
+    $L.Add(''); $L.Add("Vanilla ocean monuments (Tectonic lowers them 30 blocks in code, in every dimension): the nearest one's base, by its structure box. Vanilla's is y 39.")
+    $L.Add(''); foreach ($k in $monuments.Keys) { $L.Add("- $k`: $(if ($null -ne $monuments[$k]) { "y $($monuments[$k])" } else { 'none found' })") }
+    if ($monuments.Contains('plain') -and $monuments['plain'] -ne 39) { $fails.Add("the vanilla copy's monument base is at y $($monuments['plain']), not vanilla's 39") }
+    if ($monuments.Contains('tectonic') -and ($null -eq $monuments['tectonic'] -or $monuments['tectonic'] -ge 39)) { $fails.Add("Tectonic's copy doesn't lower its monument (y $($monuments['tectonic']))") }
+  }
+  $L.Add('')
+  $L.Add("Result: **$(if ($fails.Count) { 'FAIL' } else { 'PASS' })**. $(if ($fails.Count) { $fails -join '; ' } else { 'Each worldgen mod shapes only its own copy (terrain or biomes); the main overworld and the vanilla copy show none of them.' })")
+  $out = Join-Path $ws 'analysis\worldgen'
+  New-Item -ItemType Directory -Force -Path $out | Out-Null
+  [IO.File]::WriteAllText((Join-Path $out "$Name-terrain.md"), ($L -join "`n") + "`n", $utf8)
   $L | ForEach-Object { Write-Output $_ }
   exit $(if ($fails.Count) { 1 } else { 0 })
 }

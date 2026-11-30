@@ -18,27 +18,43 @@ import java.util.Set;
  * while a copy is being set up. If TerraBlender changes, the hooks just don't apply (the copy gets every region).
  */
 public final class TerraBlenderCompat {
-    private static final ThreadLocal<Set<String>> ALLOWED = new ThreadLocal<>();
+    /** which region namespaces may stay, for the level stem being set up on this thread */
+    private static final ThreadLocal<java.util.function.Predicate<String>> KEEP = new ThreadLocal<>();
     private static volatile Method getName;
 
     private TerraBlenderCompat() { }
 
-    /** TerraBlender starts setting up this level stem's biomes. */
+    /** TerraBlender starts setting up this level stem's biomes: a copy keeps its allowed mods, the main overworld drops its blacklist. */
     public static void enter(ResourceKey<LevelStem> stem) {
-        Set<String> allowed = Copies.allowedNamespaces(ResourceKey.create(Registries.DIMENSION, stem.location()));
-        if (allowed != null) ALLOWED.set(allowed);
+        ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, stem.location());
+        Set<String> allowed = Copies.allowedNamespaces(dim);
+        if (allowed != null) { KEEP.set(allowed::contains); return; }
+        if (dim == Level.OVERWORLD) {
+            Set<String> out = Copies.mainOverworldBlacklist();
+            if (!out.isEmpty()) KEEP.set(ns -> !out.contains(ns));
+        }
     }
 
-    public static void exit() { ALLOWED.remove(); }
+    public static void exit() { KEEP.remove(); }
+
+    /**
+     * While TerraBlender lays out a dimension that keeps only some mods: which biomes (by namespace) its regions may
+     * place there (vanilla's always), or null outside that. OverworldBiomeBuilderMixin applies it to vanilla's layout
+     * as TerraBlender rebuilds it, which carries the biomes mods add in code.
+     */
+    public static java.util.function.Predicate<String> biomeFilter() {
+        java.util.function.Predicate<String> keep = KEEP.get();
+        return keep == null ? null : ns -> "minecraft".equals(ns) || keep.test(ns);
+    }
 
     /** The regions to use, or null to leave TerraBlender's list as it is. */
     public static List<Object> filter(List<?> regions) {
-        Set<String> allowed = ALLOWED.get();
-        if (allowed == null || regions == null) return null;
+        java.util.function.Predicate<String> keep = KEEP.get();
+        if (keep == null || regions == null) return null;
         List<Object> out = new ArrayList<>();
         for (Object r : regions) {
             String ns = namespace(r);
-            if (ns == null || "minecraft".equals(ns) || allowed.contains(ns)) out.add(r);
+            if (ns == null || "minecraft".equals(ns) || keep.test(ns)) out.add(r);
         }
         return out;
     }

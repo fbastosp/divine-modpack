@@ -117,7 +117,7 @@ Config, in `config/divine_worldgen.json`: `"copies": [{"id": "dragon_lands", "al
 What a copy must be protected from, measured on the test mod set, and how:
 - **Terrain mods overwrite vanilla's own files.** Terralith replaces 26 of vanilla's terrain functions, 16 noises, 35 vanilla biomes and 18 vanilla features. So at startup the mod writes a small datapack holding vanilla's overworld dimension type and terrain (noise settings, 19 density functions, 42 noises) in our namespace, copied from the pristine vanilla data in the game jar (generated, not shipped: they're Mojang's files), plus one dimension per copy.
 - **Biome mods inject biomes into the overworld.** TerraBlender (used by BWG, and by Quark for one underground biome) only touches dimension types in its `overworld_regions` tag. Each copy has its own dimension type, noise settings and biome layout, so by default it gets vanilla's built-in layout. **A copy that allows a TerraBlender biome mod** is added to that tag, and while TerraBlender sets the copy up, its region list is narrowed to the allowed mods (a soft hook into TerraBlender: if TerraBlender changes, the copy simply gets every region). Tested: a copy allowing BWG has BWG's biomes (51 of 289 chunks surveyed; `/locate biome` finds one), the vanilla copy has none, and Quark's biome stays out of the BWG copy.
-- **Terrain mods that rewrite vanilla's files (Terralith, Tectonic)** merge into the same files, so they can't be allowed one by one; a copy could take "the modded overworld terrain" as a whole. Not built; on request.
+- **Terrain mods that rewrite vanilla's files (Terralith, Tectonic)** can be allowed one by one, per copy, and kept out of the main overworld: see "Worldgen mods per dimension" below.
 - **Mods also rewrite vanilla's biomes and features** (Caverns & Chasms rewrites vanilla's azalea tree with its own blocks; Terralith rewrites 35 vanilla biomes). A copy's generator therefore takes each biome's features, carvers and spawns from Minecraft's own definitions, built from its code where no file edit reaches, plus the biome rules of its allowed mods only. Biome ids stay vanilla, so allowed mods find their biomes through the usual tags. The first test, before this step, found 50 Caverns & Chasms blocks in a copy; with it, none.
 - **Own seed:** derived from the world seed and the copy's id, or set in config, and fixed for the server's run. Terrain, structure placement and `/locate`'s prediction all read it.
 - **The rules apply as everywhere:** the allow list is a dimension whitelist for structures, features and mobs, and stage locks apply in copies too.
@@ -150,6 +150,55 @@ Known limits:
 3. ~~**Chunk eras** and the player hint.~~ Done 2026-11-29, below; the F3 line is for the owner to see in the dev client.
 4. **Wire in the core's stages** after D-015.
 5. ~~**Portals:** designed with the owner (D-023).~~ Built 2026-11-29 (below); walking through is for the owner to try in the dev client.
+
+## Worldgen mods per dimension (2026-11-29, extended 2026-11-30; D-025)
+The owner's goal: copies that behave roughly like other modpack instances, e.g. one copy shaped by Tectonic, another by Terralith, and the main overworld by neither ("the mod should be able to do this with most worldgen mods"). Minecraft loads every mod once and keeps one set of world data for all dimensions, and worldgen mods hook into it in a handful of ways. Each way is handled on its own:
+
+| How the mod changes worldgen | In the old instance | In a copy that doesn't allow it | In the main overworld when its blacklist names it |
+|---|---|---|---|
+| Rewrites vanilla's data files (terrain, the overworld, vanilla biomes, tags) | Terralith; Tectonic (from a pack built into its jar) | The copy's terrain, type and biome layout come from vanilla plus its allowed mods only, copied under the copy's own name | The vanilla files it rewrote go back to how the other mods and vanilla have them; only files the overworld uses, never the Nether's or the End's |
+| Adds biomes through TerraBlender | BWG, Quark, Ancient Aether | Its regions are left out | Its regions are left out |
+| Adds biomes through Blueprint's slices | Atmospheric, Environmental | Gets none (a copy that allows it gets its slices) | Its slices leave the overworld |
+| Adds biomes to vanilla's layout in code | Galosphere | The layout is written out without them, also where TerraBlender rebuilds vanilla's | Same |
+| Switches vanilla structures off in code, for its own versions | YUNG's Better Strongholds, Mineshafts, Ocean Monuments, Desert and Jungle Temples, Witch Huts, Fortresses | The vanilla structures are placed as vanilla places them, and searched for as vanilla does (eyes of ender) | Same |
+| Other code-side changes | Tectonic's monument depth and snow line | Per mod: see below | Per mod |
+
+How it works:
+- **A copy's data stack** is vanilla's data plus its allowed mods' data packs, with the mods they depend on and the data packs built into their jars, in the order the game stacks them (`DataStacks`). The copy's overworld is read from there, and every terrain file it uses is copied under the copy's own name (`divine_worldgen:COPY/NS/PATH`), so copies never share terrain. A noise's random seed comes from its name, so renamed noises are seeded by their original names: a copy's terrain is exactly what its mods make from the copy's seed, and Tectonic, which seeds its own climate noises like vanilla's, keeps working.
+- **The main overworld's undo** writes the other mods' and vanilla's versions into our pack, which sits above all others. Which vanilla files the overworld uses is found by following vanilla's own references from the overworld: its presets, terrain, biomes, their features, the structures that can stand in them, and the jigsaw pools except the Nether's.
+- **Biome frameworks** follow the dimension: TerraBlender's regions are filtered per dimension, and Blueprint's slice files get their dimension lists rewritten.
+- **YUNG's mods** cancel vanilla's placement of their structure type in every dimension. Where they're left out, our mod places the vanilla structure first, the way vanilla does, so their switch never runs. Stage locks still apply.
+  - Better Strongholds also answers every search for vanilla strongholds with the world's edge. There, vanilla's own search runs first instead, so eyes of ender lead to the copy's strongholds.
+- **Fixed in passing: Blueprint's slices changed order at every restart** (a hash order), so the same world got a different Atmospheric/Environmental layout after each restart, with seams where new land met old. They're now sorted by id.
+- **Commands:**
+  - `/divineworldgen terrain`: which mods a dimension's terrain mentions, followed through every density function, and the biomes it can have, by mod.
+  - `/divineworldgen find <structure>`: the nearest structure and its box, without the `/locate` redirects some mods add.
+  - `/divineworldgen starts <x> <z>`: the structures that start in a chunk.
+
+Tested (`tools\worldgen-test.ps1 -Terrain`, `analysis/worldgen/wgtest-terrain.md`, PASS), with the old instance's 150 server mods. Copies `terralith`, `tectonic`, `environmental` and `galosphere` each allow only that mod; a vanilla copy `plain` allows nothing; the main overworld blacklists all four. Results:
+- Every dimension can have exactly the biomes it allows. For example, the vanilla copy can have only vanilla's 53, and the main overworld keeps BWG, Atmospheric and Quark.
+- Each mod's biomes were found in its own copy.
+- Tectonic's terrain reaches only its own copy: the land there is 125-195 high around the test point, against 62-121 in the vanilla copy.
+- The vanilla copy has vanilla's strongholds (the nearest 1,403 blocks from the test point), mineshafts, monuments, desert and jungle temples and witch huts.
+- Vanilla monuments sit at vanilla's depth (base y 39) outside Tectonic's copy and at y 9 inside it.
+
+The old instance's Structurify settings are emptied for the test. They switch vanilla mineshafts off and move vanilla strongholds in every dimension, which is a pack setting rather than a mod's worldgen.
+
+Per mod, code side:
+- **Tectonic lowers ocean monuments 30 blocks in code, everywhere.** In vanilla terrain that buries them, so where Tectonic isn't allowed they're raised back as they're placed.
+- **Tectonic's snow line starts 128 blocks higher, everywhere.** In vanilla terrain the tops of a few temperate hills get rain instead of snow. **(owner)** Options:
+  - leave it;
+  - set `snow_start_offset` to 0 in Tectonic's config (Tectonic's own copy then gets vanilla's snow heights);
+  - a dimension-aware fix (needs a client part, since the client draws rain and snow).
+- Other mods that change worldgen in code need a look each; the mod intake should check for it.
+
+Limits:
+- **What a terrain mod rewrote of vanilla's own content looks vanilla in its copy.** Terralith also rewrites 35 vanilla biomes, 18 features and some carvers. In its copy those are vanilla's versions; its own biomes look as it made them. Next step, if wanted: per-dimension versions of those too.
+- **Pack-wide settings stay pack-wide.** Structurify's settings, and structure tags a mod rewrote (Better Ocean Monuments points ocean explorer maps at its own monuments), apply in every dimension. Mods' `/locate` redirects do too; `/divineworldgen find` and eyes of ender aren't affected.
+- **Lithostitched's additions by name** (Tectonic's river lichen, and its optional settings: no islands, height limits) target vanilla's names, so Tectonic's copy probably lacks them. Not checked yet.
+- **A preset caveat.** When the main overworld's blacklist rewrites the overworld (for a terrain mod, or for biomes added in code), the overworld follows the normal world preset, as Terralith itself does.
+- **Existing worlds are untested.** A change to what a dimension allows applies to land generated after it.
+- **One measurement on this PC, with the old instance's own settings:** the main overworld generated in 122-132 ms per chunk without Terralith and Tectonic, against 610 with them.
 
 ## Portals to the copies (2026-11-29)
 The owner's design (D-023): one nether-style portal per copy, built from that copy's own frame block and lit with its item, tinted its colour (light brown `#C4A484` unless set), lightable only in the overworld. Config, per copy: `"portal": {"frame": "minecraft:dirt", "igniter": "minecraft:flint_and_steel", "color": "#C4A484"}`. Built on Custom Portal API Reforged (`docs/mods/custom-portal-api-reforged.md`), called by reflection so it stays optional; registered at mod setup, so portals change at restart, and the config must be the same on server and clients (it ships with the pack).
