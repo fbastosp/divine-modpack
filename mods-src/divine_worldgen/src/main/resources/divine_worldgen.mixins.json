@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "divine_worldgen.refmap.json",
   "mixins": [
+    "BlueprintSliceOrderMixin",
     "ChunkGeneratorAccessor",
     "ChunkGeneratorMixin",
     "ChunkGeneratorStructureStateMixin",
