@@ -28,6 +28,8 @@ Items marked **(you)** are the owner's; everything else is Claude's.
      
      - Tectonic's snow line (2026-12-01, server and client; **(you)** look at rain and snow on high hills once Tectonic is in a client you can run).
      
+     - **(you)** approve the compatibility test plan for the old instance's worldgen mods (`docs/proposals/worldgen-compat-test-plan.md`, 2026-12-01);
+     
      Also fixed: Blueprint's slice layout changed at every restart. Mods' events and behaviours per dimension are out of this mod's scope (D-026): a separate core mod, per behaviour, when needed. Open: Mods that generate in code (D-027): a left-out mod's blocks and creatures are kept out by what is placed, and a copy answers "the overworld" to its allowed mods' own rules; Chaos Persists' own generator in a copy still needs a fix aimed at it.
      - [x] a copy's own decorations (2026-12-01): vanilla biomes, features and carvers a mod rewrote (Terralith's plains) are that copy's mods' versions; colours and weather stay shared;
      - Lithostitched's additions in Tectonic's copy (unchecked);
