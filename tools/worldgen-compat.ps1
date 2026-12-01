@@ -57,7 +57,7 @@ function Read-ModsToml([string]$jar) {
     $r = New-Object IO.StreamReader($e.Open()); try { return $r.ReadToEnd() } finally { $r.Dispose() }
   } finally { $z.Dispose() }
 }
-$jarOf = @{}; $needs = @{}
+$jarOf = @{}; $needs = @{}; $wants = @{}
 foreach ($f in Get-ChildItem -LiteralPath $instMods -Filter *.jar) {
   $toml = $null; try { $toml = Read-ModsToml $f.FullName } catch { }
   if (-not $toml) { continue }
@@ -69,8 +69,10 @@ foreach ($f in Get-ChildItem -LiteralPath $instMods -Filter *.jar) {
   }
   foreach ($id in $ids) { $jarOf[$id] = $f.FullName; $needs[$id] = $deps }
 }
-function Get-Jars([string]$mod) {
+# $withOptional: also the mods it lists as optional that aren't themselves under test (some mods need a library they call optional)
+function Get-Jars([string]$mod, [bool]$withOptional = $false) {
   $seen = New-Object Collections.Generic.HashSet[string]; $todo = New-Object Collections.Generic.Queue[string]; $todo.Enqueue($mod); $missing = @()
+  if ($withOptional) { $tested = @($Tiers.Values | ForEach-Object { $_ }); foreach ($o in $wants[$mod]) { if ($jarOf.ContainsKey($o) -and $o -notin $tested) { $todo.Enqueue($o) } } }
   while ($todo.Count) {
     $m = $todo.Dequeue(); if (-not $seen.Add($m)) { continue }
     if (-not $jarOf.ContainsKey($m)) { if ($m -ne $mod) { $missing += $m }; continue }
@@ -235,7 +237,13 @@ foreach ($mod in $list) {
 
     # A: the mod's own overworld
     $b = Boot $none $j.jars
-    if (-not $b.ok) { $res.bootsOk = $false; $res.bootNote = 'its own world'; Stop-Srv; throw 'boot' }
+    if (-not $b.ok) {
+      Stop-Srv
+      $j = Get-Jars $mod $true
+      $res.jars = @($j.jars | ForEach-Object { Split-Path $_ -Leaf }); $res.withOptional = $true
+      $b = Boot $none $j.jars
+    }
+    if (-not $b.ok) { $res.bootsOk = $false; $res.bootNote = 'its own world, also with the libraries it lists as optional'; Stop-Srv; throw 'boot' }
     try {
       Settle-Land 'minecraft:overworld'
       $ownSnap = Snapshot 'minecraft:overworld' 'own'
