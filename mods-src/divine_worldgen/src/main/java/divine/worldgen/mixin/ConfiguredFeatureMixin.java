@@ -32,6 +32,7 @@ public abstract class ConfiguredFeatureMixin {
         if (!Rules.active() || !(level instanceof WorldGenRegion region)) return;
         if (!divine$resolved) { // features are registry singletons: resolve the id once
             divine$id = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).getKey((ConfiguredFeature<?, ?>) (Object) this);
+            if (divine$id == null) divine$id = divine.worldgen.Shadows.idOf(this); // a copy's own version of a feature
             divine$resolved = true;
         }
         if (divine$id != null && Rules.blocked(Rules.Kind.FEATURE, region.getLevel().dimension(), divine$id, List::of)) {

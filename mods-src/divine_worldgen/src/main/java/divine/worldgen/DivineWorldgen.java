@@ -76,6 +76,7 @@ public final class DivineWorldgen {
         Rules.setUnlocked(Set.of()); // nothing carried over from a previous world in this game session
         Copies.newRun();
         CopyTags.newRun();
+        Shadows.newRun();
         LOG.info("divine_worldgen: {}", Rules.load(configFile()));
         LOG.info("divine_worldgen: {} indexed", BiomeRebuild.index(e.getServer()));
     }
@@ -173,6 +174,8 @@ public final class DivineWorldgen {
                         }))))
                 .then(Commands.literal("terrain").executes(DivineWorldgen::terrainInfo))
                 .then(Commands.literal("snowline").executes(DivineWorldgen::snowLine))
+                .then(Commands.literal("decorations").then(Commands.argument("biome", net.minecraft.commands.arguments.ResourceLocationArgument.id())
+                        .executes(c -> decorations(c, net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "biome")))))
                 .then(Commands.literal("starts").then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
                         .executes(c -> starts(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"))))))
                 .then(Commands.literal("find").then(Commands.argument("structure", net.minecraft.commands.arguments.ResourceLocationArgument.id())
@@ -222,6 +225,32 @@ public final class DivineWorldgen {
                 + " y " + start.getBoundingBox().minY() + ".." + start.getBoundingBox().maxY() + " z " + start.getBoundingBox().minZ() + ".." + start.getBoundingBox().maxZ();
         return say(c, level.dimension().location() + ": " + id + " at " + p.getX() + " " + p.getZ() + " ("
                 + (int) Math.sqrt(p.distSqr(new BlockPos(from.getX(), p.getY(), from.getZ()))) + " blocks), box " + box);
+    }
+
+    /**
+     * What this dimension plants in a biome: the features its generator uses for it, counted by mod, with the ones
+     * that aren't vanilla's by name, and how many of them are the dimension's own versions (Shadows).
+     */
+    private static int decorations(CommandContext<CommandSourceStack> c, net.minecraft.resources.ResourceLocation id) {
+        ServerLevel level = c.getSource().getLevel();
+        var biomes = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
+        var holder = biomes.getHolder(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BIOME, id));
+        if (holder.isEmpty()) return say(c, "no biome " + id);
+        var placed = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.PLACED_FEATURE);
+        var settings = level.getChunkSource().getGenerator().getBiomeGenerationSettings(holder.get());
+        java.util.Map<String, Integer> byMod = new java.util.TreeMap<>();
+        java.util.Set<String> modded = new java.util.TreeSet<>();
+        int total = 0, own = 0;
+        for (var step : settings.features())
+            for (var f : step) {
+                total++;
+                net.minecraft.resources.ResourceLocation fid = placed.getKey(f.value());
+                if (fid == null) { fid = Shadows.idOf(f.value()); if (fid != null) own++; }
+                String ns = fid == null ? "(unnamed)" : fid.getNamespace();
+                byMod.merge(ns, 1, Integer::sum);
+                if (fid != null && !"minecraft".equals(ns)) modded.add(fid.toString());
+            }
+        return say(c, level.dimension().location() + ": " + id + " has " + total + " features, by mod " + byMod + "; own versions: " + own + "; not vanilla's: " + modded);
     }
 
     /**

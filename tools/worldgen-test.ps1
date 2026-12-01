@@ -389,6 +389,16 @@ if ($Terrain) {
         Write-Output "   $w snow line: $(if ($null -ne $snow[$w]) { "y $($snow[$w])" } else { $f })"
       }
     }
+    # what each dimension plants in vanilla's plains: Terralith re-decorates it (its own grass patches), so only the
+    # copy that allows Terralith may have Terralith's features there
+    $plains = [ordered]@{}
+    if ($TerrainMods -contains 'terralith') {
+      foreach ($w in @('overworld', 'plain', 'terralith')) {
+        $f = Send "execute in $($dims[$w]) run divineworldgen decorations minecraft:plains"
+        $plains[$w] = $(if ($f -match 'has (\d+) features, by mod \{([^}]*)\}; own versions: (\d+)') { [ordered]@{ total = [int]$Matches[1]; byMod = $Matches[2]; own = [int]$Matches[3] } } else { $null })
+        Write-Output "   $w plains: $(if ($plains[$w]) { "$($plains[$w].total) features ($($plains[$w].byMod)), own versions $($plains[$w].own)" } else { $f })"
+      }
+    }
     foreach ($s in @('minecraft:stronghold', 'minecraft:mineshaft', 'minecraft:desert_pyramid', 'minecraft:jungle_pyramid', 'minecraft:swamp_hut')) {
       $f = Send "execute in $($dims['plain']) positioned $Distance 64 $Distance run divineworldgen find $s"
       $vanillaFinds[$s] = $(if ($f -match ' at (-?\d+ -?\d+) \((\d+) blocks\), box x ') { "at $($Matches[1]) ($($Matches[2]) blocks)" } else { '' })
@@ -442,6 +452,12 @@ if ($Terrain) {
     if ($null -ne $snow['tectonic'] -and $null -ne $snow['plain'] -and $snow['tectonic'] -lt $snow['plain'] + 100) { $fails.Add("Tectonic's copy doesn't keep its higher snow line (y $($snow['tectonic']))") }
     if ($snowUndone -notmatch 'chunk decoration [1-9]') { $fails.Add('the snow line was never put back during chunk decoration') }
     $L.Add('- weather only ticks in chunks near players, so on this test server (no players) the "level ticks" count stays 0; that path and the client''s screen need a look in a real game')
+  }
+  if ($plains.Count) {
+    $L.Add(''); $L.Add("What each dimension plants in vanilla's plains (Terralith re-decorates plains with its own grass patches): the features its generator uses, by mod, and how many are the dimension's own versions.")
+    $L.Add(''); foreach ($k in $plains.Keys) { $L.Add("- $k`: $(if ($plains[$k]) { "$($plains[$k].total) features ($($plains[$k].byMod)); own versions: $($plains[$k].own)" } else { 'no answer' })") }
+    foreach ($k in @('overworld', 'plain')) { if (-not $plains[$k] -or $plains[$k].byMod -match 'terralith=') { $fails.Add("the $k plains has Terralith's features") } }
+    if (-not $plains['terralith'] -or $plains['terralith'].byMod -notmatch 'terralith=') { $fails.Add("Terralith's copy has vanilla's plains, not Terralith's") }
   }
   if ($vanillaFinds.Count) {
     $L.Add(''); $L.Add('Vanilla structures that installed mods switch off in code (YUNG''s "Better ..." mods), in the vanilla copy, which leaves those mods out:')

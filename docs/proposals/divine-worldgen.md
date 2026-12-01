@@ -166,6 +166,10 @@ The owner's goal: copies that behave roughly like other modpack instances, e.g. 
 How it works:
 - **A copy's data stack** is vanilla's data plus its allowed mods' data packs, with the mods they depend on and the data packs built into their jars, in the order the game stacks them (`DataStacks`). The copy's overworld is read from there, and every terrain file it uses is copied under the copy's own name (`divine_worldgen:COPY/NS/PATH`), so copies never share terrain. A noise's random seed comes from its name, so renamed noises are seeded by their original names: a copy's terrain is exactly what its mods make from the copy's seed, and Tectonic, which seeds its own climate noises like vanilla's, keeps working.
 - **The main overworld's undo** writes the other mods' and vanilla's versions into our pack, which sits above all others. Which vanilla files the overworld uses is found by following vanilla's own references from the overworld: its presets, terrain, biomes, their features, the structures that can stand in them, and the jigsaw pools except the Nether's.
+- **A copy's own decorations** (2026-12-01, `Shadows`). The game keeps one definition of each biome, feature and carver for every dimension, and Terralith rewrites 35 vanilla biomes, 18 features and some carvers. Each copy loads those four kinds once more from its own data stack, into registries only it uses. Its biomes keep their names; what is planted in them, their caves and their spawn lists are its own mods' versions.
+  - The rules find these versions' ids in the copy's own registries, so stage locks and allow lists still apply.
+  - If a copy's definitions can't be loaded, it falls back to vanilla's own.
+  - Tested: plains has 45 features in the vanilla copy, 49 in Terralith's copy (4 of them Terralith's), and none of Terralith's in the main overworld. `/divineworldgen decorations <biome>` shows a dimension's list.
 - **Biome frameworks** follow the dimension: TerraBlender's regions are filtered per dimension, and Blueprint's slice files get their dimension lists rewritten.
 - **YUNG's mods** cancel vanilla's placement of their structure type in every dimension. Where they're left out, our mod places the vanilla structure first, the way vanilla does, so their switch never runs. Stage locks still apply.
   - Better Strongholds also answers every search for vanilla strongholds with the world's edge. There, vanilla's own search runs first instead, so eyes of ender lead to the copy's strongholds.
@@ -194,7 +198,7 @@ Per mod, code side:
 - **Mods' events and behaviours are out of scope** (D-026): this mod keeps to world generation. A mod's rule that must not run in some dimension gets its own fix in a separate core mod.
 
 Limits:
-- **What a terrain mod rewrote of vanilla's own content looks vanilla in its copy.** Terralith also rewrites 35 vanilla biomes, 18 features and some carvers. In its copy those are vanilla's versions; its own biomes look as it made them. Next step, if wanted: per-dimension versions of those too.
+- **A biome's colours and weather are shared.** The game keeps one of those per biome and sends it to the client, so they can't differ per dimension. Structure pieces a mod rewrote (village houses) are shared too.
 - **Pack-wide settings stay pack-wide.** Structurify's settings, and structure tags a mod rewrote (Better Ocean Monuments points ocean explorer maps at its own monuments), apply in every dimension. Mods' `/locate` redirects do too; `/divineworldgen find` and eyes of ender aren't affected.
 - **Lithostitched's additions by name** (Tectonic's river lichen, and its optional settings: no islands, height limits) target vanilla's names, so Tectonic's copy probably lacks them. Not checked yet.
 - **A preset caveat.** When the main overworld's blacklist rewrites the overworld (for a terrain mod, or for biomes added in code), the overworld follows the normal world preset, as Terralith itself does.

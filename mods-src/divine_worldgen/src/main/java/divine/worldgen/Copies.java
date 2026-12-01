@@ -224,7 +224,7 @@ public final class Copies {
             Map<Holder<Biome>, BiomeGenerationSettings> byBiome = settings.computeIfAbsent(dim, d -> new java.util.concurrent.ConcurrentHashMap<>());
             BiomeGenerationSettings s = byBiome.get(h);
             if (s == null) {
-                s = BiomeRebuild.of(h, excluded(dim), true).generationSettings();
+                s = BiomeRebuild.of(h, excluded(dim), true, Shadows.of(dim)).generationSettings();
                 byBiome.putIfAbsent(h, s);
             }
             return s;
