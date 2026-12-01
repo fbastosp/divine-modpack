@@ -532,11 +532,20 @@ public final class DivineWorldgen {
                     for (int y = 0; y < height; y++) {
                         var block = chunk.getBlockState(at.set(cx * 16 + x, minY + y, cz * 16 + z)).getBlock();
                         Integer id = ids.get(block);
-                        if (id == null) { palette.add(net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(block).getPath()); id = palette.size() - 1; ids.put(block, id); }
+                        if (id == null) {
+                            var key = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(block);
+                            palette.add("minecraft".equals(key.getNamespace()) ? key.getPath() : key.toString()); // a mod's block keeps its mod's name
+                            id = palette.size() - 1;
+                            ids.put(block, id);
+                        }
                         blocks[i++] = id;
                     }
                 }
             }
+        java.util.Map<String, Integer> modded = new java.util.TreeMap<>(); // blocks of mods in this land, by mod
+        int[] perId = new int[palette.size()];
+        for (int v : blocks) perId[v]++;
+        for (int k = 0; k < perId.length; k++) { String s = palette.get(k); if (perId[k] > 0 && !s.startsWith("b:") && s.contains(":")) modded.merge(s.substring(0, s.indexOf(':')), perId[k], Integer::sum); }
         java.nio.file.Path file = net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().resolve(MOD_ID).resolve("snapshot-" + name + ".bin");
         try {
             if (!java.nio.file.Files.exists(file)) {
@@ -548,7 +557,7 @@ public final class DivineWorldgen {
                     for (int v : biomes) out.writeShort(v);
                     for (int v : blocks) out.writeShort(v);
                 }
-                return say(c, "snapshot " + name + " saved from " + level.dimension().location() + ": " + blocks.length + " blocks");
+                return say(c, "snapshot " + name + " saved from " + level.dimension().location() + ": " + blocks.length + " blocks; mods' blocks here " + modded);
             }
             try (var in = new java.io.DataInputStream(new java.util.zip.GZIPInputStream(java.nio.file.Files.newInputStream(file)))) {
                 if (in.readInt() != from.getX() >> 4 || in.readInt() != from.getZ() >> 4 || in.readInt() != radius || in.readInt() != height)
@@ -571,7 +580,7 @@ public final class DivineWorldgen {
                 String top = pairs.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(10).map(e -> e.getKey() + " " + e.getValue()).toList().toString();
                 return say(c, level.dimension().location() + " against snapshot " + name + ": blocks " + blocks.length + ", different " + different
                         + "; chunks " + n * n + ", with a difference " + chunksDifferent + "; columns " + biomes.length + ", biome different " + biomeDifferent
-                        + "; most common (here / snapshot): " + top);
+                        + "; most common (here / snapshot): " + top + "; mods' blocks here " + modded);
             }
         } catch (java.io.IOException ex) {
             return say(c, "snapshot " + name + ": " + ex);
