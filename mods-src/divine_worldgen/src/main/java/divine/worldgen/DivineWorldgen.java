@@ -107,6 +107,20 @@ public final class DivineWorldgen {
     @SubscribeEvent
     public void onLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) { EraNetwork.forget(e.getEntity().getUUID()); }
 
+    /**
+     * A copy's igniter item used on a block lights the portal frame around the space next to the clicked face. If it
+     * does, the click ends there (flint and steel places no fire); if not, the item does what it usually does.
+     */
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGH)
+    public void onUseItemOnBlock(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
+        var stack = e.getItemStack();
+        if (e.getLevel().isClientSide() || e.getFace() == null || !Portals.isIgniter(stack.getItem())) return;
+        if (!Portals.light(e.getLevel(), e.getPos().relative(e.getFace()), stack.getItem())) return;
+        if (stack.isDamageableItem()) stack.hurtAndBreak(1, e.getEntity(), p -> p.broadcastBreakEvent(e.getHand()));
+        e.setCanceled(true);
+        e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+    }
+
     /*
      * Spawn lists are filtered before the game picks a mob, in two places (see SpawnFilter): ChunkGeneratorMixin for
      * ordinary spawning, NaturalSpawnerMixin for animals placed with new land.
@@ -174,6 +188,12 @@ public final class DivineWorldgen {
                         }))))
                 .then(Commands.literal("terrain").executes(DivineWorldgen::terrainInfo))
                 .then(Commands.literal("snowline").executes(DivineWorldgen::snowLine))
+                .then(Commands.literal("compare").then(Commands.argument("with", net.minecraft.commands.arguments.DimensionArgument.dimension())
+                        .then(Commands.argument("radius", IntegerArgumentType.integer(0, 8))
+                                .executes(c -> compare(c, net.minecraft.commands.arguments.DimensionArgument.getDimension(c, "with"), IntegerArgumentType.getInteger(c, "radius"))))))
+                .then(Commands.literal("snapshot").then(Commands.argument("name", StringArgumentType.word())
+                        .then(Commands.argument("radius", IntegerArgumentType.integer(0, 8))
+                                .executes(c -> snapshot(c, StringArgumentType.getString(c, "name"), IntegerArgumentType.getInteger(c, "radius"))))))
                 .then(Commands.literal("blocks").then(Commands.argument("radius", IntegerArgumentType.integer(0, 8))
                         .executes(c -> blocks(c, IntegerArgumentType.getInteger(c, "radius")))))
                 .then(Commands.literal("decorations").then(Commands.argument("biome", net.minecraft.commands.arguments.ResourceLocationArgument.id())
@@ -421,6 +441,125 @@ public final class DivineWorldgen {
             }
         return say(c, level.dimension().location() + " around " + from.getX() + " " + from.getZ() + ": average surface y " + heights / Math.max(1, columns)
                 + "; biomes " + biomes + "; blocks " + blocks);
+    }
+
+    /**
+     * The same land in two dimensions, block by block: every block and every column's biome in the chunks within the
+     * radius (generated if need be), here against the other dimension at the same coordinates. For checking that a
+     * copy on the same seed is the same world as the mod's own overworld.
+     */
+    private static int compare(CommandContext<CommandSourceStack> c, ServerLevel other, int radius) {
+        ServerLevel level = c.getSource().getLevel();
+        BlockPos from = BlockPos.containing(c.getSource().getPosition());
+        java.util.Map<String, Integer> pairs = new java.util.HashMap<>(), biomePairs = new java.util.HashMap<>();
+        long total = 0, different = 0;
+        int columns = 0, biomeDifferent = 0, heightDifferent = 0, chunksDifferent = 0, chunks = 0;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        var names = net.minecraftforge.registries.ForgeRegistries.BLOCKS;
+        for (int cx = (from.getX() >> 4) - radius; cx <= (from.getX() >> 4) + radius; cx++)
+            for (int cz = (from.getZ() >> 4) - radius; cz <= (from.getZ() >> 4) + radius; cz++) {
+                var a = level.getChunk(cx, cz);
+                var b = other.getChunk(cx, cz);
+                long before = different;
+                chunks++;
+                for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                    columns++;
+                    int top = Math.max(a.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), b.getHeight(Heightmap.Types.WORLD_SURFACE, x, z));
+                    if (a.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z) != b.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z)) heightDifferent++;
+                    at.set(cx * 16 + x, top, cz * 16 + z);
+                    var ba = level.getBiome(at).unwrapKey().map(k -> k.location().toString()).orElse("?");
+                    var bb = other.getBiome(at).unwrapKey().map(k -> k.location().toString()).orElse("?");
+                    if (!ba.equals(bb)) { biomeDifferent++; biomePairs.merge(ba + " / " + bb, 1, Integer::sum); }
+                    for (int y = level.getMinBuildHeight(); y <= top; y++) {
+                        at.setY(y);
+                        var sa = a.getBlockState(at);
+                        var sb = b.getBlockState(at);
+                        total++;
+                        if (sa.getBlock() != sb.getBlock()) {
+                            different++;
+                            pairs.merge(names.getKey(sa.getBlock()).getPath() + " / " + names.getKey(sb.getBlock()).getPath(), 1, Integer::sum);
+                        }
+                    }
+                }
+                if (different != before) chunksDifferent++;
+            }
+        java.util.function.Function<java.util.Map<String, Integer>, String> top = m -> m.entrySet().stream()
+                .sorted((x, y) -> y.getValue() - x.getValue()).limit(12).map(e -> e.getKey() + " " + e.getValue()).toList().toString();
+        return say(c, level.dimension().location() + " against " + other.dimension().location() + " around " + from.getX() + " " + from.getZ()
+                + ": blocks " + total + ", different " + different + "; chunks " + chunks + ", with a difference " + chunksDifferent
+                + "; columns " + columns + ", biome different " + biomeDifferent + ", ground height different " + heightDifferent
+                + "; most common (here / there): " + top.apply(pairs) + "; biomes: " + top.apply(biomePairs));
+    }
+
+    /**
+     * The land around the command against a saved snapshot of the same coordinates: the first call with a name saves
+     * every block and every column's biome (divine_worldgen/snapshot-NAME.bin); later calls, in any dimension or after
+     * a restart with a fresh world, compare with it. For "is this the same world, block for block".
+     */
+    private static int snapshot(CommandContext<CommandSourceStack> c, String name, int radius) {
+        ServerLevel level = c.getSource().getLevel();
+        BlockPos from = BlockPos.containing(c.getSource().getPosition());
+        int n = 2 * radius + 1, minY = level.getMinBuildHeight(), height = level.getMaxBuildHeight() - minY;
+        java.util.List<String> palette = new java.util.ArrayList<>();
+        java.util.Map<Object, Integer> ids = new java.util.IdentityHashMap<>();
+        java.util.Map<String, Integer> biomeIds = new java.util.HashMap<>();
+        int[] blocks = new int[n * n * 256 * height], biomes = new int[n * n * 256];
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        int i = 0, j = 0;
+        for (int cx = (from.getX() >> 4) - radius; cx <= (from.getX() >> 4) + radius; cx++)
+            for (int cz = (from.getZ() >> 4) - radius; cz <= (from.getZ() >> 4) + radius; cz++) {
+                var chunk = level.getChunk(cx, cz);
+                for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                    int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+                    String biome = level.getBiome(at.set(cx * 16 + x, top, cz * 16 + z)).unwrapKey().map(k -> k.location().toString()).orElse("?");
+                    biomes[j++] = biomeIds.computeIfAbsent("b:" + biome, k -> { palette.add(k); return palette.size() - 1; });
+                    for (int y = 0; y < height; y++) {
+                        var block = chunk.getBlockState(at.set(cx * 16 + x, minY + y, cz * 16 + z)).getBlock();
+                        Integer id = ids.get(block);
+                        if (id == null) { palette.add(net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(block).getPath()); id = palette.size() - 1; ids.put(block, id); }
+                        blocks[i++] = id;
+                    }
+                }
+            }
+        java.nio.file.Path file = net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().resolve(MOD_ID).resolve("snapshot-" + name + ".bin");
+        try {
+            if (!java.nio.file.Files.exists(file)) {
+                java.nio.file.Files.createDirectories(file.getParent());
+                try (var out = new java.io.DataOutputStream(new java.util.zip.GZIPOutputStream(java.nio.file.Files.newOutputStream(file)))) {
+                    out.writeInt(from.getX() >> 4); out.writeInt(from.getZ() >> 4); out.writeInt(radius); out.writeInt(height);
+                    out.writeInt(palette.size());
+                    for (String s : palette) out.writeUTF(s);
+                    for (int v : biomes) out.writeShort(v);
+                    for (int v : blocks) out.writeShort(v);
+                }
+                return say(c, "snapshot " + name + " saved from " + level.dimension().location() + ": " + blocks.length + " blocks");
+            }
+            try (var in = new java.io.DataInputStream(new java.util.zip.GZIPInputStream(java.nio.file.Files.newInputStream(file)))) {
+                if (in.readInt() != from.getX() >> 4 || in.readInt() != from.getZ() >> 4 || in.readInt() != radius || in.readInt() != height)
+                    return say(c, "snapshot " + name + " was taken somewhere else or with another radius");
+                String[] theirs = new String[in.readInt()];
+                for (int k = 0; k < theirs.length; k++) theirs[k] = in.readUTF();
+                java.util.Map<String, Integer> pairs = new java.util.HashMap<>();
+                int biomeDifferent = 0, chunksDifferent = 0;
+                long different = 0, solidDifferent = 0;
+                for (int k = 0; k < biomes.length; k++) if (!theirs[in.readUnsignedShort()].equals(palette.get(biomes[k]))) biomeDifferent++;
+                boolean[] chunkDiffers = new boolean[n * n];
+                for (int k = 0; k < blocks.length; k++) {
+                    String a = palette.get(blocks[k]), b = theirs[in.readUnsignedShort()];
+                    if (a.equals(b)) continue;
+                    different++;
+                    chunkDiffers[k / (256 * height)] = true;
+                    pairs.merge(a + " / " + b, 1, Integer::sum);
+                }
+                for (boolean d : chunkDiffers) if (d) chunksDifferent++;
+                String top = pairs.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(10).map(e -> e.getKey() + " " + e.getValue()).toList().toString();
+                return say(c, level.dimension().location() + " against snapshot " + name + ": blocks " + blocks.length + ", different " + different
+                        + "; chunks " + n * n + ", with a difference " + chunksDifferent + "; columns " + biomes.length + ", biome different " + biomeDifferent
+                        + "; most common (here / snapshot): " + top);
+            }
+        } catch (java.io.IOException ex) {
+            return say(c, "snapshot " + name + ": " + ex);
+        }
     }
 
     /** A player gets the short answer; the console (tests, logs) gets the full one. */

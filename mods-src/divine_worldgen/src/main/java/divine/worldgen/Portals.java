@@ -27,7 +27,28 @@ final class Portals {
 
     static boolean available() { return ModList.get().isLoaded(CPAPI); }
 
-    private static boolean litByFire(Item igniter) { return igniter == Items.FLINT_AND_STEEL || igniter == Items.FIRE_CHARGE; }
+    /** the items that light some copy's portal */
+    private static final java.util.Set<Item> IGNITERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static boolean isIgniter(Item item) { return IGNITERS.contains(item); }
+
+    /**
+     * The igniter item is used on a block: tries to light a portal in the space next to the clicked face. The library
+     * itself only sees an igniter when the click isn't used up by the block (it listens for clicks in the air), and
+     * most clicks on a frame are; this makes the item itself the trigger, whatever it is. True if a portal was lit.
+     */
+    static boolean light(Level level, BlockPos inside, Item igniter) {
+        if (!available()) return false;
+        try {
+            Class<?> source = Class.forName("net.kyrptonaught.customportalapi.portal.PortalIgnitionSource");
+            Object item = source.getMethod("ItemUseSource", Item.class).invoke(null, igniter);
+            Class<?> placer = Class.forName("net.kyrptonaught.customportalapi.portal.PortalPlacer");
+            return (boolean) placer.getMethod("attemptPortalLight", Level.class, BlockPos.class, source).invoke(null, level, inside, item);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            DivineWorldgen.LOG.error("divine_worldgen: could not light a portal with {}", igniter, ex);
+            return false;
+        }
+    }
 
     /** At mod setup: one portal per copy that has one in the config. */
     static void register() {
@@ -51,9 +72,8 @@ final class Portals {
                 if (!ForgeRegistries.BLOCKS.containsKey(p.frame())) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}': no block {} for its portal frame; no portal", c.id(), p.frame()); continue; }
                 Object portal = begin.invoke(null);
                 frame.invoke(portal, p.frame());
-                // The library sees an igniter item only when the click isn't used up by the block; flint and steel and
-                // fire charges always place fire first. Those light the portal through the fire, its default.
-                if (!litByFire(igniter)) light.invoke(portal, igniter);
+                light.invoke(portal, igniter);
+                IGNITERS.add(igniter);
                 dest.invoke(portal, c.key().location());
                 tint.invoke(portal, p.color());
                 onlyOverworld.invoke(portal);
@@ -79,16 +99,8 @@ final class Portals {
             level.setBlockAndUpdate(pos.offset(dx, dy, 0), edge ? frame : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         }
         BlockPos inside = pos.offset(1, 1, 0);
-        try {
-            Class<?> source = Class.forName("net.kyrptonaught.customportalapi.portal.PortalIgnitionSource");
-            Item igniter = ForgeRegistries.ITEMS.getValue(copy.portal().igniter());
-            Object item = litByFire(igniter) ? source.getField("FIRE").get(null) : source.getMethod("ItemUseSource", Item.class).invoke(null, igniter);
-            Class<?> placer = Class.forName("net.kyrptonaught.customportalapi.portal.PortalPlacer");
-            boolean lit = (boolean) placer.getMethod("attemptPortalLight", Level.class, BlockPos.class, source).invoke(null, level, inside, item);
-            ResourceLocation now = ForgeRegistries.BLOCKS.getKey(level.getBlockState(inside).getBlock());
-            return (lit ? "lit" : "not lit") + " in " + level.dimension().location() + " at " + pos.toShortString() + "; inside the frame now: " + now;
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            return "error: " + ex;
-        }
+        boolean lit = light(level, inside, ForgeRegistries.ITEMS.getValue(copy.portal().igniter()));
+        ResourceLocation now = ForgeRegistries.BLOCKS.getKey(level.getBlockState(inside).getBlock());
+        return (lit ? "lit" : "not lit") + " in " + level.dimension().location() + " at " + pos.toShortString() + "; inside the frame now: " + now;
     }
 }
