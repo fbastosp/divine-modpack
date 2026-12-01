@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * Portals to the overworld copies (D-023): one nether-style portal per copy, a frame of the copy's own block lit with
- * its item, only in the overworld, tinted the copy's colour (light brown unless set). Built on Custom Portal API
+ * its item, in any dimension, tinted the copy's colour (light brown unless set). Built on Custom Portal API
  * Reforged (MIT, mod id cpapireforged), called by reflection so it stays optional: without it, copies are reached
  * with /divineworldgen tp. Registered at mod setup, on the server and on each client (both read the same config,
  * which ships with the pack). Portals are added or removed at restart.
@@ -63,7 +63,7 @@ final class Portals {
             Class<?> b = Class.forName("net.kyrptonaught.customportalapi.api.CustomPortalBuilder");
             Method begin = b.getMethod("beginPortal"), frame = b.getMethod("frameBlock", ResourceLocation.class),
                     light = b.getMethod("lightWithItem", Item.class), dest = b.getMethod("destDimID", ResourceLocation.class),
-                    tint = b.getMethod("tintColor", int.class), onlyOverworld = b.getMethod("onlyLightInOverworld"),
+                    tint = b.getMethod("tintColor", int.class),
                     done = b.getMethod("registerPortal");
             for (Copies.Copy c : withPortal) {
                 Copies.Portal p = c.portal();
@@ -76,7 +76,6 @@ final class Portals {
                 IGNITERS.add(igniter);
                 dest.invoke(portal, c.key().location());
                 tint.invoke(portal, p.color());
-                onlyOverworld.invoke(portal);
                 done.invoke(portal);
                 DivineWorldgen.LOG.info("divine_worldgen: portal to {}: frame {}, lit with {}, colour #{}", c.key().location(), p.frame(), p.igniter(), String.format("%06X", p.color()));
             }

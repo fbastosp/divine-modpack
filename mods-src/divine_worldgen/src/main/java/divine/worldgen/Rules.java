@@ -231,7 +231,7 @@ public final class Rules {
                 "copies: plain vanilla overworlds, each its own dimension divine_worldgen:ID with its own seed; allow = the mods",
                 "  that may generate there, e.g. {\\"id\\": \\"dragon_lands\\", \\"allow\\": [\\"iceandfire\\"]}; optional \\"seed\\": a number.",
                 "  \\"portal\\": {\\"frame\\": \\"minecraft:dirt\\", \\"igniter\\": \\"minecraft:flint_and_steel\\", \\"color\\": \\"#C4A484\\"}: built like a",
-                "  nether portal, lit only in the overworld; each copy needs its own frame block; color is optional (light brown).",
+                "  nether portal, in any dimension; each copy needs its own frame block; color is optional (light brown).",
                 "  Copies and portals are added or removed at restart; the allow lists reload with the rules.",
                 "Reload in game: /divineworldgen reload"
               ],
