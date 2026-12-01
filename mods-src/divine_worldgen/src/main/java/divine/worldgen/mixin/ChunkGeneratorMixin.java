@@ -76,6 +76,13 @@ public abstract class ChunkGeneratorMixin {
     @Inject(method = "applyBiomeDecoration", at = @At("HEAD"))
     private void divine$recordEra(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, CallbackInfo ci) {
         if (level instanceof WorldGenRegion region) Eras.record(region.getLevel().dimension(), chunk.getPos(), Rules.unlocked());
+        // snow and ice are laid now: this thread works for the chunk's dimension (TectonicCompat's snow line)
+        TectonicCompat.enterClimate(level instanceof WorldGenRegion region ? region.getLevel().dimension() : null, TectonicCompat.DECORATION);
+    }
+
+    @Inject(method = "applyBiomeDecoration", at = @At("RETURN"))
+    private void divine$decorated(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, CallbackInfo ci) {
+        TectonicCompat.exitClimate();
     }
 
     /** In a copy, a structure placed by a vanilla biome tag uses vanilla's own list for it (CopyTags). */

@@ -26,7 +26,9 @@ Items marked **(you)** are the owner's; everything else is Claude's.
      - vanilla structures YUNG's mods switch off in code;
      - Tectonic's monument depth.
      
-     Also fixed: Blueprint's slice layout changed at every restart. **(you)** Tectonic's snow line: leave it, zero it in its config, or a dimension-aware fix. Open:
+     - Tectonic's snow line (2026-12-01, server and client; **(you)** look at rain and snow on high hills once Tectonic is in a client you can run).
+     
+     Also fixed: Blueprint's slice layout changed at every restart. Mods' events and behaviours per dimension are out of this mod's scope (D-026): a separate core mod, per behaviour, when needed. Open:
      - vanilla content a terrain mod rewrote looks vanilla in its copy;
      - Lithostitched's additions in Tectonic's copy (unchecked);
      - explorer maps and `/locate` in copies follow the shared structure tags and mods' command redirects;

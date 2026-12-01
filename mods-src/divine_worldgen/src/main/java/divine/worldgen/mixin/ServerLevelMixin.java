@@ -31,6 +31,17 @@ public abstract class ServerLevelMixin {
         if (own != world) cir.setReturnValue(own);
     }
 
+    /** While a level ticks (weather, freezing, mobs), this thread works for its dimension (TectonicCompat's snow line). */
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void divine$tickStarts(java.util.function.BooleanSupplier hasTime, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        divine.worldgen.TectonicCompat.enterClimate(((ServerLevel) (Object) this).dimension(), divine.worldgen.TectonicCompat.TICK);
+    }
+
+    @Inject(method = "tick", at = @At("RETURN"))
+    private void divine$tickEnds(java.util.function.BooleanSupplier hasTime, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        divine.worldgen.TectonicCompat.exitClimate();
+    }
+
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/WorldOptions;seed()J"))
     private long divine$copyStructureCheckSeed(WorldOptions options) {
         return Copies.seedFor(((ServerLevel) (Object) this).dimension(), options.seed());

@@ -37,8 +37,9 @@ Format: **id · date · decision.** Why. (Alternatives.)
   - **Code-side changes, per mod:**
     - Vanilla structures that YUNG's mods switch off come back where those mods are left out.
     - Tectonic's monument depth is undone outside its dimensions.
-    - Its snow line is the owner's call.
+    - Its snow line too (the owner's pick, 2026-12-01: "a very specific one that impacts world generation logic"), on the server and on the client's screen.
   - Also fixed: Blueprint's slice order, which changed between restarts.
+- **D-026 · 2026-12-01 · Mods' events and behaviours per dimension stay out of `divine_worldgen`** (the owner's call). Switching a mod's rules off per dimension in general (Born in Chaos's Halloween event, for example) is a grey area that could leave things half-working. `divine_worldgen` keeps to world generation. Where a specific mod's behaviour must not run in a dimension, that goes in a separate core mod of ours, written per behaviour. (Considered: a general switch on Forge's event listeners; a general switch on code patches.)
 
 ## Proposed, waiting on the owner
 - **D-022 · `divine_worldgen`: one custom mod for progressive generation and overworld copies** (`docs/proposals/divine-worldgen.md`). Structures, features and natural spawns are gated by dimension and stage at generation time, configurable by mod, id or tag. Stages are read from the chosen core. It also adds vanilla overworld copies with their own seeds and whitelists, plus chunk eras for a player hint. Generation leaves the D-015 comparison; History Stages stays the current pick.

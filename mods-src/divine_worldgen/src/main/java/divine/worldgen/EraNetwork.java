@@ -41,10 +41,25 @@ public final class EraNetwork {
         }
     }
 
+    /** Whether the dimension the player is in leaves Tectonic out: the client draws rain or snow by it (TectonicCompat). */
+    record ClimateMessage(boolean tectonicOff) {
+        void encode(FriendlyByteBuf buf) { buf.writeBoolean(tectonicOff); }
+
+        static ClimateMessage decode(FriendlyByteBuf buf) { return new ClimateMessage(buf.readBoolean()); }
+
+        void handle(Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> TectonicCompat.clientOff = tectonicOff);
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    private static final Map<UUID, Boolean> LAST_CLIMATE = new ConcurrentHashMap<>();
+
     static void register() {
         channel = NetworkRegistry.newSimpleChannel(new ResourceLocation(DivineWorldgen.MOD_ID, "main"), () -> VERSION,
                 NetworkRegistry.acceptMissingOr(VERSION), NetworkRegistry.acceptMissingOr(VERSION));
         channel.registerMessage(0, EraMessage.class, EraMessage::encode, EraMessage::decode, EraMessage::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        channel.registerMessage(1, ClimateMessage.class, ClimateMessage::encode, ClimateMessage::decode, ClimateMessage::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     /** Every server tick per player: cheap unless the player entered another chunk. */
@@ -52,6 +67,10 @@ public final class EraNetwork {
         long where = p.chunkPosition().toLong() * 31 + p.level().dimension().location().hashCode();
         Long before = LAST_CHUNK.put(p.getUUID(), where);
         if (before != null && before == where) return;
+        boolean off = TectonicCompat.leavesOut(p.level().dimension());
+        Boolean told = LAST_CLIMATE.put(p.getUUID(), off);
+        if ((told == null ? off : told != off) && channel != null && channel.isRemotePresent(p.connection.connection))
+            channel.send(PacketDistributor.PLAYER.with(() -> p), new ClimateMessage(off));
         String text = Eras.describe(Eras.at(p.level().dimension(), p.chunkPosition()));
         if (text.equals(LAST_TEXT.get(p.getUUID()))) return;
         LAST_TEXT.put(p.getUUID(), text);
@@ -61,5 +80,6 @@ public final class EraNetwork {
     static void forget(UUID player) {
         LAST_CHUNK.remove(player);
         LAST_TEXT.remove(player);
+        LAST_CLIMATE.remove(player);
     }
 }

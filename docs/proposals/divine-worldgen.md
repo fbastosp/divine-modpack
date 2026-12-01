@@ -186,11 +186,12 @@ The old instance's Structurify settings are emptied for the test. They switch va
 
 Per mod, code side:
 - **Tectonic lowers ocean monuments 30 blocks in code, everywhere.** In vanilla terrain that buries them, so where Tectonic isn't allowed they're raised back as they're placed.
-- **Tectonic's snow line starts 128 blocks higher, everywhere.** In vanilla terrain the tops of a few temperate hills get rain instead of snow. **(owner)** Options:
-  - leave it;
-  - set `snow_start_offset` to 0 in Tectonic's config (Tectonic's own copy then gets vanilla's snow heights);
-  - a dimension-aware fix (needs a client part, since the client draws rain and snow).
+- **Tectonic's snow line starts 128 blocks higher, everywhere.** In vanilla terrain the tops of a few temperate hills would get rain instead of snow, so where Tectonic isn't allowed the line is put back (the owner's pick, 2026-12-01).
+  - The snow line is part of vanilla's temperature calculation, which doesn't know its dimension. The dimension comes from what the thread is doing: ticking a level or decorating a chunk.
+  - The client draws rain or snow with the same calculation, so the server tells each client whether the dimension it is in leaves Tectonic out. A client without our mod draws Tectonic's line.
+  - `/divineworldgen snowline` shows where snow starts in a dimension.
 - Other mods that change worldgen in code need a look each; the mod intake should check for it.
+- **Mods' events and behaviours are out of scope** (D-026): this mod keeps to world generation. A mod's rule that must not run in some dimension gets its own fix in a separate core mod.
 
 Limits:
 - **What a terrain mod rewrote of vanilla's own content looks vanilla in its copy.** Terralith also rewrites 35 vanilla biomes, 18 features and some carvers. In its copy those are vanilla's versions; its own biomes look as it made them. Next step, if wanted: per-dimension versions of those too.

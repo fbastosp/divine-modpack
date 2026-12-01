@@ -378,6 +378,17 @@ if ($Terrain) {
       $monuments[$w] = $(if ($f -match 'box x \S+ y (-?\d+)\.\.') { [int]$Matches[1] } else { $null })
       Write-Output "   $w vanilla monument base: $(if ($null -ne $monuments[$w]) { "y $($monuments[$w])" } else { $f })"
     }
+    # Tectonic's code-side snow line (128 blocks higher): only in its own copy. Asked last, after land was generated
+    # and levels ticked, so the counts show the line was also put back during chunk decoration and level ticks
+    $snow = [ordered]@{}; $snowUndone = ''
+    if ($TerrainMods -contains 'tectonic') {
+      foreach ($w in @('overworld', 'plain', 'tectonic')) {
+        $f = Send "execute in $($dims[$w]) positioned $Distance 64 $Distance run divineworldgen snowline"
+        $snow[$w] = $(if ($f -match 'snow from y (\d+)') { [int]$Matches[1] } else { $null })
+        if ($f -match 'put back: (.*)$') { $snowUndone = $Matches[1].Trim() }
+        Write-Output "   $w snow line: $(if ($null -ne $snow[$w]) { "y $($snow[$w])" } else { $f })"
+      }
+    }
     foreach ($s in @('minecraft:stronghold', 'minecraft:mineshaft', 'minecraft:desert_pyramid', 'minecraft:jungle_pyramid', 'minecraft:swamp_hut')) {
       $f = Send "execute in $($dims['plain']) positioned $Distance 64 $Distance run divineworldgen find $s"
       $vanillaFinds[$s] = $(if ($f -match ' at (-?\d+ -?\d+) \((\d+) blocks\), box x ') { "at $($Matches[1]) ($($Matches[2]) blocks)" } else { '' })
@@ -423,6 +434,15 @@ if ($Terrain) {
     }
   }
   if ($found.Count) { $L.Add(''); $L.Add('Found with `/locate biome` in their own copy, from the survey point:'); $L.Add(''); foreach ($k in $found.Keys) { $L.Add("- $k`: $(if ($found[$k]) { $found[$k] } else { 'not found' })") } }
+  if ($snow.Count) {
+    $L.Add(''); $L.Add("Snow line (Tectonic starts snow 128 blocks higher in code, in every dimension): the height snow starts at in windswept hills, at the survey point. Vanilla's is near y 120.")
+    $L.Add(''); foreach ($k in $snow.Keys) { $L.Add("- $k`: $(if ($null -ne $snow[$k]) { "y $($snow[$k])" } else { 'no snow' })") }
+    $L.Add("- times the line was put back so far: $snowUndone")
+    foreach ($k in @('overworld', 'plain')) { if ($null -eq $snow[$k] -or $snow[$k] -gt 140) { $fails.Add("the $k snow line is at y $($snow[$k]), not near vanilla's 120") } }
+    if ($null -ne $snow['tectonic'] -and $null -ne $snow['plain'] -and $snow['tectonic'] -lt $snow['plain'] + 100) { $fails.Add("Tectonic's copy doesn't keep its higher snow line (y $($snow['tectonic']))") }
+    if ($snowUndone -notmatch 'chunk decoration [1-9]') { $fails.Add('the snow line was never put back during chunk decoration') }
+    $L.Add('- weather only ticks in chunks near players, so on this test server (no players) the "level ticks" count stays 0; that path and the client''s screen need a look in a real game')
+  }
   if ($vanillaFinds.Count) {
     $L.Add(''); $L.Add('Vanilla structures that installed mods switch off in code (YUNG''s "Better ..." mods), in the vanilla copy, which leaves those mods out:')
     $L.Add(''); foreach ($k in $vanillaFinds.Keys) { $L.Add("- $k`: $(if ($vanillaFinds[$k]) { $vanillaFinds[$k] } else { 'none found' })"); if (-not $vanillaFinds[$k]) { $fails.Add("the vanilla copy has no $k") } }
