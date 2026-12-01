@@ -9,28 +9,32 @@
   The copy passes if its biomes match everywhere and its blocks differ no more than B's did (with some slack).
 
 .EXAMPLE
-  tools\worldgen-1to1.ps1 -Instance '..\Eyes of Divine (Copy)' -Mod terralith -Jars 'Terralith_*'
-  tools\worldgen-1to1.ps1 -Instance '..\Eyes of Divine (Copy)' -Mod tectonic -Jars 'tectonic-*','lithostitched-*'
+  tools\worldgen-1to1.ps1 -Instance '..\Eyes of Divine (Copy)' -Mods terralith -Jars 'Terralith_*'
+  tools\worldgen-1to1.ps1 -Instance '..\Eyes of Divine (Copy)' -Mods tectonic -Jars 'tectonic-*','lithostitched-*'
 #>
 param(
   [Parameter(Mandatory)] [string]$Instance,
-  [Parameter(Mandatory)] [string]$Mod,                 # the mod id the copy allows
+  [Parameter(Mandatory)] [string[]]$Mods,              # the mod ids the copy allows
   [Parameter(Mandatory)] [string[]]$Jars,              # jar name patterns in the instance's mods folder: the mod and what it needs
   [string[]]$Points = @('0 0', '3000 3000', '-2000 1500', '5000 -4000', '784 -848', '-6000 -6000'),
+  [string[]]$ExtraJars = @(),                           # jars from elsewhere (full paths)
   [int]$Radius = 3,
   [string]$Name = 'onetoone'
 )
 $ErrorActionPreference = 'Stop'
+$Mod = $Mods -join ' + '
+$allow = ($Mods | ForEach-Object { '"' + $_ + '"' }) -join ', '
 $ws = Split-Path $PSScriptRoot -Parent
 $server = Join-Path $PSScriptRoot 'server.ps1'
 $utf8 = New-Object Text.UTF8Encoding($false)
 $work = Join-Path $ws ".cache\worldgen\$Name"
 $srvDir = Join-Path $ws ".cache\servers\$Name"
-$mods = Join-Path $work 'mods'
-Remove-Item -LiteralPath $mods -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force -Path $mods | Out-Null
+$modDir = Join-Path $work 'mods'
+Remove-Item -LiteralPath $modDir -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $modDir | Out-Null
 $src = Join-Path (Resolve-Path -LiteralPath $Instance).Path 'mods'
-foreach ($p in $Jars) { Copy-Item -Path (Join-Path $src $p) -Destination $mods }
+foreach ($p in $Jars) { Copy-Item -Path (Join-Path $src $p) -Destination $modDir }
+foreach ($p in $ExtraJars) { Copy-Item -LiteralPath $p -Destination $modDir }
 Write-Output "== build divine_worldgen"
 $jar = (& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_worldgen | Select-Object -Last 1)
 $cfgFile = Join-Path $work 'divine_worldgen.json'
@@ -38,7 +42,7 @@ $cfgFile = Join-Path $work 'divine_worldgen.json'
 function Send([string]$cmd) { return ((& $server -Name $Name -Rcon $cmd) -join ' ') }
 function Boot([string]$config) {
   [IO.File]::WriteAllText($cfgFile, $config, $utf8)
-  $null = & $server -Name $Name -ModsFrom $mods -ExtraMods $jar -ExtraConfig $cfgFile -KeepRunning 2>&1
+  $null = & $server -Name $Name -ModsFrom $modDir -ExtraMods $jar -ExtraConfig $cfgFile -KeepRunning 2>&1
   if ($LASTEXITCODE -ne 0) { throw 'server did not boot' }
 }
 function Read-Compare([string]$reply) {
@@ -62,7 +66,7 @@ try { $i = 0; foreach ($p in $Points) { $i++; $x, $z = $p -split ' '; $base += R
 finally { & $server -Name $Name -Stop | Out-Null }
 
 Write-Output "== C: a copy allowing $Mod, seed $seed"
-Boot ('{"locks": [], "dimensions": {}, "copies": [{"id": "same", "allow": ["' + $Mod + '"], "seed": ' + $seed + '}]}')
+Boot ('{"locks": [], "dimensions": {}, "copies": [{"id": "same", "allow": [' + $allow + '], "seed": ' + $seed + '}]}')
 $copy = @()
 try { $i = 0; foreach ($p in $Points) { $i++; $x, $z = $p -split ' '; $copy += Read-Compare (Send "execute in divine_worldgen:same positioned $x 64 $z run divineworldgen snapshot p$i $Radius") } }
 finally { & $server -Name $Name -Stop | Out-Null }
@@ -84,6 +88,6 @@ if ($sumC -gt 2 * $sumB + 500) { $fails.Add("the copy differs from the mod's own
 $L.Add(''); $L.Add("Result: **$(if ($fails.Count) { 'FAIL' } else { 'PASS' })**. $(if ($fails.Count) { $fails -join '; ' } else { "The copy has the same biomes everywhere, and its blocks differ from $Mod's own world by about as much as that world differs from itself between two runs (the check allows up to twice that)." })")
 $out = Join-Path $ws 'analysis\worldgen'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-[IO.File]::WriteAllText((Join-Path $out "$Name-$Mod.md"), ($L -join "`n") + "`n", $utf8)
+[IO.File]::WriteAllText((Join-Path $out "$Name-$($Mods -join '-').md"), ($L -join "`n") + "`n", $utf8)
 $L | ForEach-Object { Write-Output $_ }
 exit $(if ($fails.Count) { 1 } else { 0 })

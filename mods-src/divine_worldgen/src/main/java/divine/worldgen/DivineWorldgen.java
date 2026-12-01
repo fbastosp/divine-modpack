@@ -511,7 +511,7 @@ public final class DivineWorldgen {
                 var chunk = level.getChunk(cx, cz);
                 for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
                     int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-                    String biome = level.getBiome(at.set(cx * 16 + x, top, cz * 16 + z)).unwrapKey().map(k -> k.location().toString()).orElse("?");
+                    String biome = level.getBiome(at.set(cx * 16 + x, 64, cz * 16 + z)).unwrapKey().map(k -> k.location().toString()).orElse("?");
                     biomes[j++] = biomeIds.computeIfAbsent("b:" + biome, k -> { palette.add(k); return palette.size() - 1; });
                     for (int y = 0; y < height; y++) {
                         var block = chunk.getBlockState(at.set(cx * 16 + x, minY + y, cz * 16 + z)).getBlock();

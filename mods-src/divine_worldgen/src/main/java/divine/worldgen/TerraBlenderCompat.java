@@ -44,7 +44,8 @@ public final class TerraBlenderCompat {
      */
     public static java.util.function.Predicate<String> biomeFilter() {
         java.util.function.Predicate<String> keep = KEEP.get();
-        return keep == null ? null : ns -> "minecraft".equals(ns) || keep.test(ns);
+        // TerraBlender's own placeholder biome means "the vanilla region's biome here": it has to stay
+        return keep == null ? null : ns -> "minecraft".equals(ns) || "terrablender".equals(ns) || keep.test(ns);
     }
 
     /** The regions to use, or null to leave TerraBlender's list as it is. */
