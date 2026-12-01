@@ -14,7 +14,8 @@ public final class EraClient {
     @SubscribeEvent
     public static void onDebugText(CustomizeGuiOverlayEvent.DebugText e) {
         String text = EraNetwork.clientText;
-        if (text != null) e.getLeft().add("Divine era: " + text);
+        // Forge fires this even while F3 is closed (and then draws whatever was added)
+        if (text != null && net.minecraft.client.Minecraft.getInstance().options.renderDebug) e.getLeft().add("Divine era: " + text);
     }
 
     @SubscribeEvent

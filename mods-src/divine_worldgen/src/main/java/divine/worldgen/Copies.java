@@ -563,6 +563,8 @@ public final class Copies {
         /** the packs other than vanilla that terrain files came from (evidence for the log) */
         final Set<String> sources = new java.util.TreeSet<>();
 
+        static final Set<String> NOT_TERRAIN_NAMES = Set.of("type", "Name", "biome", "biome_is", "random_name");
+
         Terrain(ResourceManager src, String prefix) { this.src = src; this.prefix = prefix; }
 
         String path(ResourceLocation rl) { return prefix + rl.getNamespace() + "/" + rl.getPath(); }
@@ -582,7 +584,9 @@ public final class Copies {
                 for (JsonElement x : e.getAsJsonArray()) a.add(rename(x, key));
                 return a;
             }
-            if (e.isJsonPrimitive() && e.getAsJsonPrimitive().isString() && !"type".equals(key)) {
+            // Not everything that looks like a terrain file's name is one: vanilla has noises called calcite, gravel,
+            // ice, packed_ice and powder_snow, and a block's name ("Name") or a biome list must stay what it is
+            if (e.isJsonPrimitive() && e.getAsJsonPrimitive().isString() && !NOT_TERRAIN_NAMES.contains(String.valueOf(key))) {
                 ResourceLocation rl = ResourceLocation.tryParse(e.getAsString());
                 if (rl != null) {
                     boolean df = copy("worldgen/density_function/", rl, densityFunctions);

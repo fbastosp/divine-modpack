@@ -27,6 +27,8 @@ final class Portals {
 
     static boolean available() { return ModList.get().isLoaded(CPAPI); }
 
+    private static boolean litByFire(Item igniter) { return igniter == Items.FLINT_AND_STEEL || igniter == Items.FIRE_CHARGE; }
+
     /** At mod setup: one portal per copy that has one in the config. */
     static void register() {
         List<Copies.Copy> withPortal = Copies.fromConfigFile().stream().filter(c -> c.portal() != null).toList();
@@ -49,7 +51,9 @@ final class Portals {
                 if (!ForgeRegistries.BLOCKS.containsKey(p.frame())) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}': no block {} for its portal frame; no portal", c.id(), p.frame()); continue; }
                 Object portal = begin.invoke(null);
                 frame.invoke(portal, p.frame());
-                light.invoke(portal, igniter);
+                // The library sees an igniter item only when the click isn't used up by the block; flint and steel and
+                // fire charges always place fire first. Those light the portal through the fire, its default.
+                if (!litByFire(igniter)) light.invoke(portal, igniter);
                 dest.invoke(portal, c.key().location());
                 tint.invoke(portal, p.color());
                 onlyOverworld.invoke(portal);
@@ -77,7 +81,8 @@ final class Portals {
         BlockPos inside = pos.offset(1, 1, 0);
         try {
             Class<?> source = Class.forName("net.kyrptonaught.customportalapi.portal.PortalIgnitionSource");
-            Object item = source.getMethod("ItemUseSource", Item.class).invoke(null, ForgeRegistries.ITEMS.getValue(copy.portal().igniter()));
+            Item igniter = ForgeRegistries.ITEMS.getValue(copy.portal().igniter());
+            Object item = litByFire(igniter) ? source.getField("FIRE").get(null) : source.getMethod("ItemUseSource", Item.class).invoke(null, igniter);
             Class<?> placer = Class.forName("net.kyrptonaught.customportalapi.portal.PortalPlacer");
             boolean lit = (boolean) placer.getMethod("attemptPortalLight", Level.class, BlockPos.class, source).invoke(null, level, inside, item);
             ResourceLocation now = ForgeRegistries.BLOCKS.getKey(level.getBlockState(inside).getBlock());

@@ -174,6 +174,8 @@ public final class DivineWorldgen {
                         }))))
                 .then(Commands.literal("terrain").executes(DivineWorldgen::terrainInfo))
                 .then(Commands.literal("snowline").executes(DivineWorldgen::snowLine))
+                .then(Commands.literal("blocks").then(Commands.argument("radius", IntegerArgumentType.integer(0, 8))
+                        .executes(c -> blocks(c, IntegerArgumentType.getInteger(c, "radius")))))
                 .then(Commands.literal("decorations").then(Commands.argument("biome", net.minecraft.commands.arguments.ResourceLocationArgument.id())
                         .executes(c -> decorations(c, net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "biome")))))
                 .then(Commands.literal("starts").then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
@@ -223,7 +225,7 @@ public final class DivineWorldgen {
         var start = level.getChunk(p.getX() >> 4, p.getZ() >> 4, net.minecraft.world.level.chunk.ChunkStatus.STRUCTURE_STARTS).getStartForStructure(holder.get().value());
         String box = start == null || !start.isValid() ? "unknown" : "x " + start.getBoundingBox().minX() + ".." + start.getBoundingBox().maxX()
                 + " y " + start.getBoundingBox().minY() + ".." + start.getBoundingBox().maxY() + " z " + start.getBoundingBox().minZ() + ".." + start.getBoundingBox().maxZ();
-        return say(c, level.dimension().location() + ": " + id + " at " + p.getX() + " " + p.getZ() + " ("
+        return say(c, id.getPath() + ": " + (int) Math.sqrt(p.distSqr(new BlockPos(from.getX(), p.getY(), from.getZ()))) + " blocks away, at " + p.getX() + " " + p.getZ(), level.dimension().location() + ": " + id + " at " + p.getX() + " " + p.getZ() + " ("
                 + (int) Math.sqrt(p.distSqr(new BlockPos(from.getX(), p.getY(), from.getZ()))) + " blocks), box " + box);
     }
 
@@ -250,7 +252,7 @@ public final class DivineWorldgen {
                 byMod.merge(ns, 1, Integer::sum);
                 if (fid != null && !"minecraft".equals(ns)) modded.add(fid.toString());
             }
-        return say(c, level.dimension().location() + ": " + id + " has " + total + " features, by mod " + byMod + "; own versions: " + own + "; not vanilla's: " + modded);
+        return say(c, id.getPath() + " here: " + total + " decorations (" + counts(byMod) + ")", level.dimension().location() + ": " + id + " has " + total + " features, by mod " + byMod + "; own versions: " + own + "; not vanilla's: " + modded);
     }
 
     /**
@@ -270,7 +272,7 @@ public final class DivineWorldgen {
         } finally {
             TectonicCompat.exitClimate();
         }
-        return say(c, level.dimension().location() + ": snow from y " + (line < 0 ? "none up to 448" : String.valueOf(line))
+        return say(c, line < 0 ? "No snow at any height here (in windswept hills)" : "Snow starts at y " + line + " here (in windswept hills)", level.dimension().location() + ": snow from y " + (line < 0 ? "none up to 448" : String.valueOf(line))
                 + " in windswept hills at " + from.getX() + " " + from.getZ() + "; Tectonic's snow line put back: " + TectonicCompat.undone());
     }
 
@@ -332,7 +334,7 @@ public final class DivineWorldgen {
                 examples.merge(k.location().getNamespace(), k.location().toString(), (a, x) -> a.compareTo(x) <= 0 ? a : x);
             });
         var type = level.dimensionType();
-        return say(c, level.dimension().location() + ": terrain settings " + settings.unwrapKey().map(k -> k.location().toString()).orElse("(inline)")
+        return say(c, "Terrain here: " + shapers(mentions) + ". Biomes: " + counts(biomes), level.dimension().location() + ": terrain settings " + settings.unwrapKey().map(k -> k.location().toString()).orElse("(inline)")
                 + ", height " + type.minY() + " to " + (type.minY() + type.height()) + ", sea level " + settings.value().seaLevel()
                 + "; they mention " + mentions + "; biomes by mod " + biomes + "; for example " + examples);
     }
@@ -353,7 +355,7 @@ public final class DivineWorldgen {
         var possible = level.getChunkSource().getGenerator().getBiomeSource().possibleBiomes();
         List<String> here = seen.stream().filter(possible::contains).map(h -> h.unwrapKey().map(k -> k.location().toString()).orElse("?")).toList();
         int placements = level.getChunkSource().getGeneratorState().getPlacementsForStructure(holder.get()).size();
-        return say(c, id + " in " + level.dimension().location() + ": biomes as loaded " + raw.unwrapKey().map(k -> "#" + k.location()).orElse("(a fixed list)")
+        return say(c, id.getPath() + ": " + (Rules.blocked(Rules.Kind.STRUCTURE, level.dimension(), id, List::of, false) ? "locked or not allowed here" : here.isEmpty() ? "can't generate here (none of its biomes)" : "can generate here, in " + here.size() + " biome" + (here.size() == 1 ? "" : "s")), id + " in " + level.dimension().location() + ": biomes as loaded " + raw.unwrapKey().map(k -> "#" + k.location()).orElse("(a fixed list)")
                 + ", " + raw.size() + " as loaded, " + seen.size() + " seen here; possible in this world: " + here.size()
                 + (here.isEmpty() ? "" : " " + here.subList(0, Math.min(5, here.size()))) + "; placements: " + placements
                 + (Rules.blocked(Rules.Kind.STRUCTURE, level.dimension(), id, List::of, false) ? "; blocked by the rules" : "")
@@ -389,6 +391,58 @@ public final class DivineWorldgen {
         String name = StringArgumentType.getString(c, "name");
         boolean changed = StageStore.get(c.getSource().getServer()).set(name, open);
         return say(c, (open ? "unlocked " : "locked ") + name + (changed ? "" : " (no change)") + "; unlocked now: " + Rules.unlocked());
+    }
+
+    /**
+     * What the land around the command is made of: every block from y 40 up to the surface in the chunks within the
+     * radius (generated if need be), counted by block, and the biomes by column. For comparing the same land in two
+     * dimensions or two setups.
+     */
+    private static int blocks(CommandContext<CommandSourceStack> c, int radius) {
+        ServerLevel level = c.getSource().getLevel();
+        BlockPos from = BlockPos.containing(c.getSource().getPosition());
+        java.util.Map<String, Integer> blocks = new java.util.TreeMap<>(), biomes = new java.util.TreeMap<>();
+        long heights = 0;
+        int columns = 0;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int cx = (from.getX() >> 4) - radius; cx <= (from.getX() >> 4) + radius; cx++)
+            for (int cz = (from.getZ() >> 4) - radius; cz <= (from.getZ() >> 4) + radius; cz++) {
+                var chunk = level.getChunk(cx, cz);
+                for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                    int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+                    heights += top;
+                    columns++;
+                    biomes.merge(level.getBiome(at.set(cx * 16 + x, top, cz * 16 + z)).unwrapKey().map(k -> k.location().toString()).orElse("?"), 1, Integer::sum);
+                    for (int y = 40; y <= top; y++) {
+                        var state = chunk.getBlockState(at.set(cx * 16 + x, y, cz * 16 + z));
+                        if (!state.isAir()) blocks.merge(net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(state.getBlock()).toString(), 1, Integer::sum);
+                    }
+                }
+            }
+        return say(c, level.dimension().location() + " around " + from.getX() + " " + from.getZ() + ": average surface y " + heights / Math.max(1, columns)
+                + "; biomes " + biomes + "; blocks " + blocks);
+    }
+
+    /** A player gets the short answer; the console (tests, logs) gets the full one. */
+    private static int say(CommandContext<CommandSourceStack> c, String brief, String full) {
+        if (c.getSource().getEntity() == null) return say(c, full);
+        c.getSource().sendSuccess(() -> Component.literal(brief), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** "45 vanilla, 4 terralith" from counts by mod. */
+    private static String counts(java.util.Map<String, Integer> byMod) {
+        StringBuilder out = new StringBuilder();
+        byMod.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue())
+                .forEach(e -> out.append(out.length() == 0 ? "" : ", ").append(e.getValue()).append(' ').append("minecraft".equals(e.getKey()) ? "vanilla" : e.getKey()));
+        return out.toString();
+    }
+
+    /** The mods a dimension's terrain mentions, vanilla aside: "terralith", or "vanilla" when there are none. */
+    private static String shapers(java.util.Map<String, Integer> mentions) {
+        java.util.Set<String> mods = new java.util.TreeSet<>();
+        for (String k : mentions.keySet()) { String m = k.replace(" (copied)", ""); if (!"minecraft".equals(m)) mods.add(m); }
+        return mods.isEmpty() ? "vanilla" : String.join(", ", mods);
     }
 
     private static int say(CommandContext<CommandSourceStack> c, String msg) {
