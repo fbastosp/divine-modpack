@@ -151,6 +151,17 @@ public final class DivineWorldgen {
         if (SpawnFilter.blocked(e.getEntity().getType(), e.getLevel().getLevel().dimension(), true)) e.setSpawnCancelled(true);
     }
 
+    /**
+     * Mods can add mobs to a spawn list at the last moment, after the rules filtered it. A left-out or locked mod's
+     * entries are taken out again here, still before the pick, so no spawn slot is spent on a mob that would be refused.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onLateSpawnList(net.minecraftforge.event.level.LevelEvent.PotentialSpawns e) {
+        if (!Rules.active() || !(e.getLevel() instanceof ServerLevel level)) return;
+        for (var entry : List.copyOf(e.getSpawnerDataList()))
+            if (SpawnFilter.blocked(entry.type, level.dimension(), false)) e.removeSpawnerData(entry);
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onJoin(EntityJoinLevelEvent e) {
         // a left-out mod's creature appearing on its own, however its mod spawned it
