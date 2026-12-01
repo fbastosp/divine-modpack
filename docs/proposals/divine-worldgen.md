@@ -201,7 +201,7 @@ Per mod, code side:
 - **Mods that generate in code** (D-027, `ModScope`, 2026-12-01). Some mods place things from their own code after a chunk loads, or ask "is this the overworld?" in their rules. Two general mechanisms:
   - *Keeping a mod out by what is placed.* A left-out or stage-locked mod's own blocks and creatures can't appear, however its code places them. Tested with Chaos Persists excluded from the overworld: 69,468 placements refused, none of its blocks there (before: about 60 kinds of its ores).
   - *A copy answers "the overworld" to a mod it allows*, only to that mod's code and only while one of its features, structures or spawn rules runs. Tested with Born in Chaos: its mobs' own spawn rules agree in a copy as often as in the overworld (81 and 79 of 98 at the same spot).
-  - Not covered: a mod with a whole generator of its own that only knows the overworld. Chaos Persists' ores and nests don't generate in a copy that allows it; that needs a fix aimed at the mod (D-026). Its mobs and regular structures do follow the dimension.
+  - A mod with a whole generator of its own that only knows the overworld needs a fix aimed at it. Chaos Persists has one (D-028): its generator is skipped where the rules keep it out, and runs in a copy that allows it. Against its own world on the same seed: same biomes, 0.234% of blocks differ (its own world against itself: 0.171%).
   - Cost, warmed up: 14.5 ns per block placed in the live world, under 4 ns per "which dimension is this". `/divineworldgen cost` shows the counts and measures it on the spot; `/divineworldgen spawncheck <mod>` asks a mod's mobs whether they may spawn here.
 
 Limits:

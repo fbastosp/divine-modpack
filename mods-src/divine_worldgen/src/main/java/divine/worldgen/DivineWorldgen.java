@@ -171,6 +171,7 @@ public final class DivineWorldgen {
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent e) {
+        if (e.phase == TickEvent.Phase.START) ModScope.newTick();
         if (e.phase != TickEvent.Phase.END || SURVEYS.isEmpty()) return;
         Survey s = SURVEYS.get(0);
         s.tick();

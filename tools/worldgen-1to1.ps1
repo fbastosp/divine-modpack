@@ -19,6 +19,7 @@ param(
   [string[]]$Points = @('0 0', '3000 3000', '-2000 1500', '5000 -4000', '784 -848', '-6000 -6000'),
   [string[]]$ExtraJars = @(),                           # jars from elsewhere (full paths)
   [int]$Radius = 3,
+  [int]$Settle = 0,                                     # seconds to wait between generating the land and reading it (mods that decorate a little after a chunk loads)
   [string]$Name = 'onetoone'
 )
 $ErrorActionPreference = 'Stop'
@@ -45,6 +46,12 @@ function Boot([string]$config) {
   $null = & $server -Name $Name -ModsFrom $modDir -ExtraMods $jar -ExtraConfig $cfgFile -KeepRunning 2>&1
   if ($LASTEXITCODE -ne 0) { throw 'server did not boot' }
 }
+# generates the land at every place first and lets late decorators finish, so the snapshots see the settled world
+function Settle-Land([string]$dim) {
+  if ($Settle -le 0) { return }
+  foreach ($p in $Points) { $x, $z = $p -split ' '; $null = Send "execute in $dim positioned $x 64 $z run divineworldgen blocks $Radius" }
+  Start-Sleep -Seconds $Settle
+}
 function Read-Compare([string]$reply) {
   if ($reply -notmatch 'blocks (\d+), different (\d+); chunks \d+, with a difference (\d+); columns (\d+), biome different (\d+); most common \(here / snapshot\): \[(.*)\]') { throw "unexpected reply: $reply" }
   return [pscustomobject]@{ blocks = [long]$Matches[1]; different = [long]$Matches[2]; chunks = [int]$Matches[3]; columns = [int]$Matches[4]; biomes = [int]$Matches[5]; top = $Matches[6] }
@@ -55,6 +62,7 @@ $none = '{"locks": [], "dimensions": {}, "copies": []}'
 Write-Output "== A: $Mod's own overworld, snapshots"
 Boot $none
 try {
+  Settle-Land 'minecraft:overworld'
   $seed = if ((Send 'seed') -match '\[(-?\d+)\]') { $Matches[1] } else { throw 'no seed' }
   $i = 0; foreach ($p in $Points) { $i++; $x, $z = $p -split ' '; Write-Output ("   " + (Send "execute positioned $x 64 $z run divineworldgen snapshot p$i $Radius")) }
 } finally { & $server -Name $Name -Stop | Out-Null }
@@ -62,13 +70,13 @@ try {
 Write-Output "== B: the same again (how much the game differs from itself)"
 Boot $none
 $base = @()
-try { $i = 0; foreach ($p in $Points) { $i++; $x, $z = $p -split ' '; $base += Read-Compare (Send "execute positioned $x 64 $z run divineworldgen snapshot p$i $Radius") } }
+try { Settle-Land 'minecraft:overworld'; $i = 0; foreach ($p in $Points) { $i++; $x, $z = $p -split ' '; $base += Read-Compare (Send "execute positioned $x 64 $z run divineworldgen snapshot p$i $Radius") } }
 finally { & $server -Name $Name -Stop | Out-Null }
 
 Write-Output "== C: a copy allowing $Mod, seed $seed"
 Boot ('{"locks": [], "dimensions": {}, "copies": [{"id": "same", "allow": [' + $allow + '], "seed": ' + $seed + '}]}')
 $copy = @()
-try { $i = 0; foreach ($p in $Points) { $i++; $x, $z = $p -split ' '; $copy += Read-Compare (Send "execute in divine_worldgen:same positioned $x 64 $z run divineworldgen snapshot p$i $Radius") } }
+try { Settle-Land 'divine_worldgen:same'; $i = 0; foreach ($p in $Points) { $i++; $x, $z = $p -split ' '; $copy += Read-Compare (Send "execute in divine_worldgen:same positioned $x 64 $z run divineworldgen snapshot p$i $Radius") } }
 finally { & $server -Name $Name -Stop | Out-Null }
 
 $L = New-Object Collections.Generic.List[string]

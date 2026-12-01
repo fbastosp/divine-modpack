@@ -159,6 +159,19 @@ public final class ModScope {
         if (real) { SCOPED.incrementAndGet(); viewing = true; }
     }
 
+    /** Inside a scope, a stretch where the dimension must be the real one again (paired with exitScope). */
+    public static void suspendScope() {
+        Frames f = FRAMES.get();
+        if (f.depth < f.dim.length) { f.dim[f.depth] = null; f.mod[f.depth] = null; }
+        f.depth++;
+    }
+
+    /** A new server tick: nothing can still be running on this thread, whatever an error left behind. */
+    public static void newTick() {
+        Frames f = FRAMES.get();
+        while (f.depth > 0) exitScope();
+    }
+
     public static void exitScope() {
         Frames f = FRAMES.get();
         if (f.depth == 0) return;
