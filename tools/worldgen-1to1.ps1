@@ -81,7 +81,7 @@ for ($k = 0; $k -lt $Points.Count; $k++) {
 $sumB = ($base | Measure-Object different -Sum).Sum; $sumC = ($copy | Measure-Object different -Sum).Sum; $all = ($copy | Measure-Object blocks -Sum).Sum
 $L.Add("| **all** | $all | $sumB ($([math]::Round(100.0 * $sumB / $all, 3))%) | $sumC ($([math]::Round(100.0 * $sumC / $all, 3))%) | $(($copy | Measure-Object biomes -Sum).Sum) | |")
 if ($sumC -gt 2 * $sumB + 500) { $fails.Add("the copy differs from the mod's own world in $sumC blocks, the mod's own world from itself in only $sumB") }
-$L.Add(''); $L.Add("Result: **$(if ($fails.Count) { 'FAIL' } else { 'PASS' })**. $(if ($fails.Count) { $fails -join '; ' } else { "The copy has the same biomes everywhere, and its blocks differ from $Mod's own world no more than that world differs from itself between two runs." })")
+$L.Add(''); $L.Add("Result: **$(if ($fails.Count) { 'FAIL' } else { 'PASS' })**. $(if ($fails.Count) { $fails -join '; ' } else { "The copy has the same biomes everywhere, and its blocks differ from $Mod's own world by about as much as that world differs from itself between two runs (the check allows up to twice that)." })")
 $out = Join-Path $ws 'analysis\worldgen'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 [IO.File]::WriteAllText((Join-Path $out "$Name-$Mod.md"), ($L -join "`n") + "`n", $utf8)
