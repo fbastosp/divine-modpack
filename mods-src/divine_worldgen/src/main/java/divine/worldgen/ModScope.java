@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.LongAdder;
 /**
  * Mods that generate in code, outside the game's world generation (D-027). Two general mechanisms, for any mod:
  *
- * <b>Keeping a mod out.</b> In a dimension that leaves a mod out, that mod's own blocks and creatures can't appear,
+ * <b>Keeping a mod out.</b> In a dimension that leaves a mod out, or while a stage locks it, that mod's own blocks and creatures can't appear,
  * however its code places them (a chunk-load routine, a timer). What matters is what is placed, not how. Left alone:
  * what a player or a command does, a block next to one of its own mod (growth, spread, multi-block things), a block
  * changing state, babies, creatures arriving through a portal, and anything loaded from disk.
@@ -52,12 +52,14 @@ public final class ModScope {
         return excluded.computeIfAbsent(dim, d -> new ConcurrentHashMap<>());
     }
 
-    /** Whether this dimension's rules leave out the mod this block or entity type belongs to (never vanilla). */
+    /** Whether the rules keep this block or entity type out of this dimension now: its mod is left out there, or locked behind a stage (never vanilla). */
     private static boolean leftOut(ResourceKey<Level> dim, Object thing, ResourceLocation id) {
         Map<Object, Boolean> m = byDimension(dim);
         Boolean b = m.get(thing);
         if (b == null) {
-            b = id != null && !"minecraft".equals(id.getNamespace()) && Rules.dimensionExcludes(dim, id.getNamespace());
+            b = id != null && !"minecraft".equals(id.getNamespace())
+                    && (thing instanceof net.minecraft.world.entity.EntityType<?> type ? SpawnFilter.blocked(type, dim, false)
+                    : Rules.blocked(Rules.Kind.FEATURE, dim, id, java.util.List::of, false));
             m.put(thing, b);
         }
         return b;
