@@ -29,14 +29,25 @@ public abstract class ConfiguredFeatureMixin {
 
     @Inject(method = "place", at = @At("HEAD"), cancellable = true)
     private void divine$gateFeature(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
-        if (!Rules.active() || !(level instanceof WorldGenRegion region)) return;
+        net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim = null;
+        if (Rules.active() && level instanceof WorldGenRegion region) {
         if (!divine$resolved) { // features are registry singletons: resolve the id once
             divine$id = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).getKey((ConfiguredFeature<?, ?>) (Object) this);
             if (divine$id == null) divine$id = divine.worldgen.Shadows.idOf(this); // a copy's own version of a feature
             divine$resolved = true;
         }
-        if (divine$id != null && Rules.blocked(Rules.Kind.FEATURE, region.getLevel().dimension(), divine$id, List::of)) {
-            cir.setReturnValue(false);
+            dim = region.getLevel().dimension();
+            if (divine$id != null && Rules.blocked(Rules.Kind.FEATURE, dim, divine$id, List::of)) {
+                cir.setReturnValue(false);
+                return;
+            }
         }
+        // while a mod's feature runs in a copy that allows the mod, the copy answers as the overworld to that mod's code
+        divine.worldgen.ModScope.enterScope(dim, divine$id == null ? null : divine$id.getNamespace());
+    }
+
+    @Inject(method = "place", at = @At("RETURN"))
+    private void divine$featureDone(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        divine.worldgen.ModScope.exitScope();
     }
 }

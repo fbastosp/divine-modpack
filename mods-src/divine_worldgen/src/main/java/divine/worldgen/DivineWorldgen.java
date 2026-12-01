@@ -153,6 +153,8 @@ public final class DivineWorldgen {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onJoin(EntityJoinLevelEvent e) {
+        // a left-out mod's creature appearing on its own, however its mod spawned it
+        if (!e.getLevel().isClientSide() && !ModScope.mayJoin(e.getLevel(), e.getEntity(), e.loadedFromDisk())) { e.setCanceled(true); return; }
         if (!SURVEYS.isEmpty() && !e.loadedFromDisk()) SURVEYS.get(0).onJoin(e.getEntity());
     }
 
@@ -188,6 +190,8 @@ public final class DivineWorldgen {
                         }))))
                 .then(Commands.literal("terrain").executes(DivineWorldgen::terrainInfo))
                 .then(Commands.literal("snowline").executes(DivineWorldgen::snowLine))
+                .then(Commands.literal("cost").executes(c -> say(c, ModScope.cost() + "; " + ModScope.benchmark(c.getSource().getLevel().getChunkAt(BlockPos.containing(c.getSource().getPosition())), BlockPos.containing(c.getSource().getPosition())))))
+                .then(Commands.literal("spawncheck").then(Commands.argument("mod", StringArgumentType.word()).executes(DivineWorldgen::spawnCheck)))
                 .then(Commands.literal("compare").then(Commands.argument("with", net.minecraft.commands.arguments.DimensionArgument.dimension())
                         .then(Commands.argument("radius", IntegerArgumentType.integer(0, 8))
                                 .executes(c -> compare(c, net.minecraft.commands.arguments.DimensionArgument.getDimension(c, "with"), IntegerArgumentType.getInteger(c, "radius"))))))
@@ -560,6 +564,28 @@ public final class DivineWorldgen {
         } catch (java.io.IOException ex) {
             return say(c, "snapshot " + name + ": " + ex);
         }
+    }
+
+    /**
+     * Asks every mob of a mod whether its own spawn rules would let it spawn where the command runs (as a natural
+     * spawn), and says how many agree. For comparing a copy with the overworld: mods often ask "is this the overworld?"
+     * in those rules.
+     */
+    private static int spawnCheck(CommandContext<CommandSourceStack> c) {
+        String mod = StringArgumentType.getString(c, "mod");
+        ServerLevel level = c.getSource().getLevel();
+        BlockPos pos = BlockPos.containing(c.getSource().getPosition());
+        int types = 0;
+        java.util.List<String> yes = new java.util.ArrayList<>();
+        for (var e : net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getEntries()) {
+            if (!e.getKey().location().getNamespace().equals(mod)) continue;
+            types++;
+            try {
+                if (net.minecraft.world.entity.SpawnPlacements.checkSpawnRules(e.getValue(), level, MobSpawnType.NATURAL, pos, level.getRandom())) yes.add(e.getKey().location().getPath());
+            } catch (RuntimeException ex) { /* a rule that needs more than a position: not counted */ }
+        }
+        java.util.Collections.sort(yes);
+        return say(c, level.dimension().location() + " at " + pos.toShortString() + ": " + yes.size() + " of " + types + " " + mod + " mobs may spawn: " + yes);
     }
 
     /** A player gets the short answer; the console (tests, logs) gets the full one. */

@@ -127,7 +127,7 @@ public final class Rules {
     static void resetBlockedIds() { for (Map<ResourceLocation, LongAdder> m : BLOCKED_IDS) m.clear(); }
 
     /** True when a dimension's own filter (not the stage locks) keeps this whole mod's features out of it. */
-    static boolean dimensionExcludes(ResourceKey<Level> dim, String ns) {
+    public static boolean dimensionExcludes(ResourceKey<Level> dim, String ns) {
         DimFilter f = config.dimensions().get(dim.location().toString());
         if (f == null || !f.kinds().contains(Kind.FEATURE)) return false;
         ResourceLocation probe = new ResourceLocation(ns, "divine_whole_mod_probe");
@@ -163,7 +163,11 @@ public final class Rules {
      * Called after the rules or stages change. The maps are replaced rather than cleared: a generation thread still
      * finishing an answer under the old rules writes it into the discarded map, never into the new one.
      */
+    /** goes up whenever the rules change, for what other classes remember about them */
+    public static volatile int version;
+
     static void clearCache() {
+        version++;
         cache = newCache();
         SpawnFilter.clear();
     }

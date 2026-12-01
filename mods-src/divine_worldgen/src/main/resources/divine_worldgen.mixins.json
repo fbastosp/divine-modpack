@@ -21,6 +21,12 @@
     "StructureCheckMixin",
     "StructurePieceMixin",
     "TerraBlenderLevelUtilsMixin",
+    "CommandsMixin",
+    "EntityMixin",
+    "LevelChunkMixin",
+    "LevelMixin",
+    "ServerPlayerGameModeMixin",
+    "SpawnPlacementsMixin",
     "TerraBlenderRegionsMixin"
   ],
   "injectors": {

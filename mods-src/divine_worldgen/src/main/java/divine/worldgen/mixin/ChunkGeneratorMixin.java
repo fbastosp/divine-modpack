@@ -52,17 +52,17 @@ public abstract class ChunkGeneratorMixin {
     private void divine$gateStructure(StructureSet.StructureSelectionEntry entry, StructureManager structureManager, RegistryAccess registryAccess,
                                       RandomState randomState, StructureTemplateManager templateManager, long seed, ChunkAccess chunk,
                                       ChunkPos chunkPos, SectionPos sectionPos, CallbackInfoReturnable<Boolean> cir) {
-        if (!Rules.active()) return;
         Holder<Structure> holder = entry.structure();
         Optional<ResourceKey<Structure>> key = holder.unwrapKey();
-        if (key.isEmpty()) return;
-        ResourceKey<Level> dim = Dimensions.of((ChunkGenerator) (Object) this);
-        if (Rules.blocked(Rules.Kind.STRUCTURE, dim, key.get().location(),
+        ResourceKey<Level> dim = Rules.active() ? Dimensions.of((ChunkGenerator) (Object) this) : null;
+        if (dim != null && key.isPresent() && Rules.blocked(Rules.Kind.STRUCTURE, dim, key.get().location(),
                 () -> holder.tags().map(t -> t.location().toString()).toList())) {
             cir.setReturnValue(false);
             return;
         }
         TectonicCompat.enter(dim);
+        // while a mod's structure is laid out in a copy that allows the mod, the copy answers as the overworld to that mod's code
+        divine.worldgen.ModScope.enterScope(dim, key.map(k -> k.location().getNamespace()).orElse(null));
     }
 
     @Inject(method = "tryGenerateStructure", at = @At("RETURN"))
@@ -70,6 +70,7 @@ public abstract class ChunkGeneratorMixin {
                                         RandomState randomState, StructureTemplateManager templateManager, long seed, ChunkAccess chunk,
                                         ChunkPos chunkPos, SectionPos sectionPos, CallbackInfoReturnable<Boolean> cir) {
         TectonicCompat.exit();
+        divine.worldgen.ModScope.exitScope();
     }
 
     /** A chunk's ores, plants and structure pieces are placed now: its era is the stages unlocked at this moment. */
