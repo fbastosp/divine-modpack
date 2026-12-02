@@ -87,6 +87,7 @@ public final class Stages {
         data.setDirty();
         publish(Set.copyOf(new TreeSet<>(data.stages)), stage, opened);
         StageNetwork.sendToAll(server);
+        Triggers.changed(server, stage, opened); // its commands, and the stages that were waiting for it
         return true;
     }
 
@@ -95,6 +96,8 @@ public final class Stages {
         load(server);
         StageData data = data(server);
         int n = data.stages.size();
+        Set<String> were = Set.copyOf(data.stages);
+        Triggers.resetAll(server, were); // triggers that had fired are forgotten too
         if (n == 0) return 0;
         data.stages.clear();
         data.setDirty();
@@ -110,7 +113,7 @@ public final class Stages {
         version++;
     }
 
-    private static StageData data(MinecraftServer server) {
+    static StageData data(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(StageData::load, StageData::new, StageData.NAME);
     }
 

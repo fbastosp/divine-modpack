@@ -1,6 +1,9 @@
-# `divine_core`: design and spec
+| `/divine stage list`, `unlock <id>`, `lock <id>`, `reset` | see and change the stages |
+| `/divine stage info <id>` | open or not, what it requires, whether its trigger is loaded |
+| `/divine stage fire <id>` | as if its trigger fired: opens it if what it requires is open, otherwise it waits (for quests and scripts) |
+| `/divine stage simulate kill <mob>` | as if a player killed that mob: which stages open, wait, or need more |# `divine_core`: design and spec
 
-Status: **approved by the owner 2026-12-02. Step 1 built and tested the same day; steps 2 to 8 to do.** The owner chose our own core (D-015) after the survey in `docs/progression/stage-mods-survey.md`. Requirements: `docs/progression/requirements.md`.
+Status: **approved by the owner 2026-12-02. Steps 1 and 2 built and tested the same day; steps 3 to 8 to do.** The owner chose our own core (D-015) after the survey in `docs/progression/stage-mods-survey.md`. Requirements: `docs/progression/requirements.md`.
 
 ## What it is
 One small mod that knows which stages the world has unlocked and makes locked content **not exist** until its stage. Everything else in the stack asks it.
@@ -114,7 +117,7 @@ For D-032, the vanilla machinery the core hooks into. Vanilla *content* stays un
 Each step ends with a server test and a report; nothing is built ahead of your approval of this document.
 
 1. **Stages:** the list, saving, commands, syncing; `divine_worldgen` reads it. **Done 2026-12-02** (`mods-src/divine_core`). Tested on the server: commands, a bad name refused, stages kept across a restart, an old world's stages carried over, `divine_worldgen` following every change, and a lock and unlock of Alex's Mobs (0 while locked, 9 after, 9 in its own world). Not tested yet: the client receiving the list (nothing uses it until step 3).
-2. **Triggers:** hidden advancements; first version of the generator.
+2. **Triggers:** hidden advancements; first version of the generator. **Done 2026-12-02.** `tools\progression.ps1` turns a design file into `config/divine_core.json` and a map; the core writes one hidden advancement per stage into a datapack of its own. Triggers: kill, enter a dimension, biome or structure, obtain an item, an existing advancement, any vanilla criterion, with "any" and "all". Tested on the server with `docs/progression/test-design.yaml`: all six triggers load; a kill by id and by tag fires its stage; a stage that fires early waits and opens with the one it requires; its commands run; "all" needs every part; lock and fire again; waiting triggers survive a restart; a broken design is refused with every error listed. **Not tested: a real player's kill reaching the core** (the server test checks each trigger with the game's own matching, but Forge gives no advancements to stand-in players); to check in the dev client.
 3. **Recipes** absent, with JEI/EMI and the recipe book following.
 4. **Loot and trades:** the filter, then loot rules by stage.
 5. **Attributes:** mobs, then items.

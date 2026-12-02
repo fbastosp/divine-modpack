@@ -16,10 +16,13 @@ final class StageData extends SavedData {
     static final String OLD_NAME = "divine_worldgen_stages";
 
     final Set<String> stages = new TreeSet<>();
+    /** stages whose trigger fired while a stage they require was still closed: they open when it does */
+    final Set<String> fired = new TreeSet<>();
 
     static StageData load(CompoundTag tag) {
         StageData d = new StageData();
         for (Tag t : tag.getList("unlocked", Tag.TAG_STRING)) d.stages.add(t.getAsString());
+        for (Tag t : tag.getList("fired", Tag.TAG_STRING)) d.fired.add(t.getAsString());
         return d;
     }
 
@@ -28,6 +31,9 @@ final class StageData extends SavedData {
         ListTag list = new ListTag();
         for (String s : stages) list.add(StringTag.valueOf(s));
         tag.put("unlocked", list);
+        ListTag waiting = new ListTag();
+        for (String s : fired) waiting.add(StringTag.valueOf(s));
+        tag.put("fired", waiting);
         return tag;
     }
 }

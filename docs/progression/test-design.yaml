@@ -1,0 +1,42 @@
+# A TEST design, not the pack's progression: it exists to exercise divine_core's triggers (step 2 of
+# docs/proposals/divine-core.md). The real design will be docs/progression/progression.yaml.
+# Format: see the header of tools/Progression.java. Generate with tools\progression.ps1 -Design <this file>.
+acts:
+  - id: act1
+    name: "Act 1 (test)"
+    stages:
+      - id: first_blood
+        name: "First blood"
+        unlock: { kill: minecraft:zombie }
+
+      - id: raider_hunter
+        name: "Raider hunter"
+        requires: [first_blood]
+        unlock: { kill: "#minecraft:raiders" }
+        on_unlock: ["time set midnight"]
+
+      - id: deep_explorer
+        name: "Deep explorer"
+        unlock:
+          any:
+            - { enter_biome: minecraft:deep_dark }
+            - { obtain: minecraft:echo_shard }
+
+  - id: act2
+    name: "Act 2 (test)"
+    stages:
+      - id: nether_veteran
+        name: "Nether veteran"
+        requires: [raider_hunter]
+        unlock:
+          all:
+            - { enter_dimension: minecraft:the_nether }
+            - { kill: minecraft:blaze }
+
+      - id: diamond_age
+        name: "Diamond age"
+        unlock: { advancement: minecraft:story/mine_diamond }
+
+      - id: quest_reward
+        name: "Quest reward"
+        requires: [first_blood]

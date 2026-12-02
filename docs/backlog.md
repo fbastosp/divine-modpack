@@ -54,7 +54,8 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 - [x] Design `docs/proposals/divine-core.md` approved by the owner (2026-12-02); question 4 (who owns rates and attributes) stays open, to brainstorm
 
 ## Next: M1, foundation
-- [ ] Build `divine_core` in the order of `docs/proposals/divine-core.md`: step 1 (stages) done 2026-12-02; next is step 2 (what opens a stage: hidden advancements, and the first version of the generator from `progression.yaml`)
+- [ ] Build `divine_core` in the order of `docs/proposals/divine-core.md`: steps 1 (stages) and 2 (triggers, generator) done 2026-12-02; next is step 3 (recipes absent, with JEI/EMI and the recipe book following)
+- [ ] **(you)** in the dev client, with the test design: kill a zombie and check `/divine stage list` shows `first_blood` (the one link the server test can't cover). Ask Claude to prepare the client first
 - [ ] Reconcile the foundation lists (Foundations mod list, Fantasia Foundations, Performance, Utility, the current instance) into `docs/modlist.md`: one row per mod, with conflicts flagged and a recommendation for each. Known conflicts: Embeddium + Chloride vs Xenon; EMI vs JEI; Connectivity vs Packet Fixer; Recipe Essentials vs Not Enough Recipe Book.
 - [ ] **(you)** Approve the list
 - [ ] Add the mods to `pack/`, mark client/server sides, boot-test the server, sync the client
