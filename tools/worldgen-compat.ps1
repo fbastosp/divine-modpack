@@ -63,12 +63,15 @@ foreach ($f in Get-ChildItem -LiteralPath $instMods -Filter *.jar) {
   if (-not $toml) { continue }
   $parts = $toml -split '\[\[dependencies\.'
   $ids = @([regex]::Matches($parts[0], '(?m)^\s*modId\s*=\s*"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
-  $deps = @()
+  $deps = @(); $opts = @()
   foreach ($p in $parts | Select-Object -Skip 1) {
-    if ($p -match '(?m)^\s*modId\s*=\s*"([^"]+)"') { $dep = $Matches[1]; if ($p -match '(?m)^\s*mandatory\s*=\s*true' -and $dep -notin @('forge', 'minecraft')) { $deps += $dep } }
+    if ($p -match '(?m)^\s*modId\s*=\s*"([^"]+)"') { $dep = $Matches[1]; if ($p -match '(?m)^\s*mandatory\s*=\s*true' -and $dep -notin @('forge', 'minecraft')) { $deps += $dep } elseif ($dep -notin @('forge', 'minecraft', 'jei')) { $opts += $dep } }
   }
-  foreach ($id in $ids) { $jarOf[$id] = $f.FullName; $needs[$id] = $deps }
+  foreach ($id in $ids) { $jarOf[$id] = $f.FullName; $needs[$id] = $deps; $wants[$id] = $opts }
 }
+# libraries a mod needs without saying so in its mods.toml (found by booting it alone)
+$undeclared = @{ cataclysm = @('curios'); unusualfishmod = @('geckolib') }
+foreach ($k in $undeclared.Keys) { if ($needs.ContainsKey($k)) { $needs[$k] = @($needs[$k]) + $undeclared[$k] } }
 # $withOptional: also the mods it lists as optional that aren't themselves under test (some mods need a library they call optional)
 function Get-Jars([string]$mod, [bool]$withOptional = $false) {
   $seen = New-Object Collections.Generic.HashSet[string]; $todo = New-Object Collections.Generic.Queue[string]; $todo.Enqueue($mod); $missing = @()
