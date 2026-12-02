@@ -98,12 +98,20 @@ public final class Copies {
 
     public static boolean isCopy(ResourceKey<Level> dim) { return dim != null && byKey.containsKey(dim); }
 
+    /** For Blueprint, which seeds a dimension by its id: the copy whose id has this hash, or null. */
+    public static ResourceKey<Level> copyWithIdHash(long hash) {
+        for (ResourceKey<Level> k : byKey.keySet()) if (k.location().hashCode() == hash) return k;
+        return null;
+    }
+
     /** The namespaces a copy allows (from its allow list; tags don't count), or null for a dimension that isn't a copy. */
     public static Set<String> allowedNamespaces(ResourceKey<Level> dim) {
         Copy c = dim == null ? null : byKey.get(dim);
         if (c == null) return null;
         Set<String> out = new java.util.TreeSet<>();
         for (String a : c.allow()) { String ns = namespaceOf(a); if (!ns.isEmpty()) out.add(ns); }
+        try { for (String dep : DataStacks.withDependencies(out)) if (!"forge".equals(dep)) out.add(dep); } // what they require is allowed too (D-029)
+        catch (RuntimeException ex) { DivineWorldgen.LOG.warn("divine_worldgen: could not work out what the allowed mods require", ex); }
         return Set.copyOf(out);
     }
 
@@ -203,28 +211,35 @@ public final class Copies {
         }
     }
 
-    // ------------------------------------------------------------------ decorations from pristine vanilla
+    // ------------------------------------------------------------------ decorations without the mods kept out
 
-    /** copy dimension -> its generator, patched at level load */
+    /** dimension -> its generator, noted at level load */
     private static final Map<ResourceKey<Level>, ChunkGenerator> GENERATORS = new java.util.concurrent.ConcurrentHashMap<>();
-    /** copy dimension -> biome -> its features and carvers (vanilla's own, plus the copy's allowed mods) */
-    private static volatile Map<ResourceKey<Level>, Map<Holder<Biome>, BiomeGenerationSettings>> settings = new java.util.concurrent.ConcurrentHashMap<>();
+    /** the dimensions whose generator reads its biomes' decorations through here */
+    private static final Set<ResourceKey<Level>> PATCHED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**
-     * Gives a copy's generator its biomes' features and carvers rebuilt from pristine vanilla plus the copy's allowed
-     * mods, so a mod's edits of vanilla's own files (biomes, trees, ...) never reach it. Stage locks still apply at
-     * placement, as everywhere; only the allow list shapes these lists, so the feature order stays put.
+     * Gives a generator its biomes' features and carvers as Forge would have built them without the mods the rules
+     * keep out of the dimension now (left out, or wholly locked behind a stage): what those mods add is gone and what
+     * they remove from vanilla is back (Caverns & Chasms takes vanilla's gold and dirt ores out to put its own in),
+     * and every feature keeps the place in the order it has in a world without them, so vanilla's ores and stone
+     * land where they would there (D-030). A copy also starts from pristine vanilla plus its allowed mods, so a
+     * mod's edits of vanilla's own files (biomes, trees, ...) never reach it. Redone when the rules or stages change;
+     * land generated after an unlock has the mod's decorations and order.
      */
     static void patchGenerator(ServerLevel level) {
         ResourceKey<Level> dim = level.dimension();
-        if (!isCopy(dim)) return;
         ChunkGenerator gen = level.getChunkSource().getGenerator();
         GENERATORS.put(dim, gen);
+        boolean copy = isCopy(dim);
+        Set<String> skip = keptOutOwners(dim);
+        if (!copy && skip.isEmpty() && !PATCHED.contains(dim)) return; // nothing to change, and nothing changed before
+        PATCHED.add(dim);
+        Map<Holder<Biome>, BiomeGenerationSettings> byBiome = new java.util.concurrent.ConcurrentHashMap<>();
         Function<Holder<Biome>, BiomeGenerationSettings> getter = h -> {
-            Map<Holder<Biome>, BiomeGenerationSettings> byBiome = settings.computeIfAbsent(dim, d -> new java.util.concurrent.ConcurrentHashMap<>());
             BiomeGenerationSettings s = byBiome.get(h);
             if (s == null) {
-                s = BiomeRebuild.of(h, excluded(dim), true, Shadows.of(dim)).generationSettings();
+                s = BiomeRebuild.of(h, skip, copy, copy ? Shadows.of(dim) : null).generationSettings();
                 byBiome.putIfAbsent(h, s);
             }
             return s;
@@ -235,28 +250,25 @@ public final class Copies {
                 FeatureSorter.buildFeaturesPerStep(List.copyOf(gen.getBiomeSource().possibleBiomes()), h -> getter.apply(h).features(), true)));
     }
 
-    static void forgetGenerator(ServerLevel level) { GENERATORS.remove(level.dimension()); }
+    static void forgetGenerator(ServerLevel level) { GENERATORS.remove(level.dimension()); PATCHED.remove(level.dimension()); }
 
-    /** After the rules reload: the allow lists may have changed. */
+    /** After the rules reload or a stage changes: the mods kept out of each dimension may have changed. */
     static void rulesChanged() {
-        settings = new java.util.concurrent.ConcurrentHashMap<>();
-        EXCLUDED.clear();
-        for (Map.Entry<ResourceKey<Level>, ChunkGenerator> e : GENERATORS.entrySet()) {
-            ServerLevel level = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer() == null ? null
-                    : net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer().getLevel(e.getKey());
+        net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        for (ResourceKey<Level> dim : List.copyOf(GENERATORS.keySet())) {
+            ServerLevel level = server.getLevel(dim);
             if (level != null) patchGenerator(level);
         }
     }
 
-    private static final Map<ResourceKey<Level>, Set<String>> EXCLUDED = new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** The mods owning biome modifiers that the copy's allow list keeps out. */
-    private static Set<String> excluded(ResourceKey<Level> dim) {
-        return EXCLUDED.computeIfAbsent(dim, d -> {
-            Set<String> out = new java.util.TreeSet<>();
-            for (String ns : BiomeRebuild.owners()) if (Rules.dimensionExcludes(d, ns)) out.add(ns);
-            return Set.copyOf(out);
-        });
+    /** The mods owning biome modifiers that the rules keep out of this dimension as a whole now: by its allow or leave-out list, or a stage lock. */
+    private static Set<String> keptOutOwners(ResourceKey<Level> dim) {
+        Set<String> out = new java.util.TreeSet<>();
+        if (Rules.active())
+            for (String ns : BiomeRebuild.owners())
+                if (Rules.blocked(Rules.Kind.FEATURE, dim, new ResourceLocation(ns, "divine_whole_mod_probe"), List::of, false)) out.add(ns);
+        return Set.copyOf(out);
     }
 
     // ------------------------------------------------------------------ the generated datapack

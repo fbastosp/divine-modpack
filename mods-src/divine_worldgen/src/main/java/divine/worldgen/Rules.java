@@ -155,6 +155,7 @@ public final class Rules {
     public static void setUnlocked(Set<String> stages) {
         unlocked = Set.copyOf(stages);
         clearCache();
+        Copies.rulesChanged(); // what a locked mod removed from vanilla's biomes is back until its stage unlocks (D-030)
     }
 
     public static Set<String> unlocked() { return unlocked; }
@@ -190,12 +191,12 @@ public final class Rules {
             if (root.has("dimensions")) for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("dimensions").entrySet()) {
                 JsonObject o = e.getValue().getAsJsonObject();
                 boolean white = o.has("mode") && o.get("mode").getAsString().equalsIgnoreCase("whitelist");
-                dims.put(e.getKey(), new DimFilter(white, matchers(o.getAsJsonArray("match")), kinds(o)));
+                dims.put(e.getKey(), new DimFilter(white, white ? withRequired(matchers(o.getAsJsonArray("match"))) : matchers(o.getAsJsonArray("match")), kinds(o)));
             }
             // each overworld copy is a whitelist of the mods allowed there (an explicit "dimensions" entry wins)
             List<Copies.Copy> copies = Copies.parse(root);
             for (Copies.Copy cp : copies)
-                dims.putIfAbsent(cp.key().location().toString(), new DimFilter(true, matchers(cp.allow()), EnumSet.allOf(Kind.class)));
+                dims.putIfAbsent(cp.key().location().toString(), new DimFilter(true, withRequired(matchers(cp.allow())), EnumSet.allOf(Kind.class)));
             boolean filter = !root.has("spawnMode") || !root.get("spawnMode").getAsString().equalsIgnoreCase("check");
             config = new Config(List.copyOf(locks), Map.copyOf(dims), filter);
             clearCache();
@@ -206,6 +207,23 @@ public final class Rules {
             DivineWorldgen.LOG.error("divine_worldgen: could not read {}; keeping the previous rules", file, ex);
             return "error: " + ex.getMessage() + " (previous rules kept)";
         }
+    }
+
+    /**
+     * Allowing a mod allows what it requires (D-029): a mod can't be installed without its libraries, and some
+     * generate through them (Quark through Zeta). Whole-mod entries only.
+     */
+    private static List<Matcher> withRequired(List<Matcher> allow) {
+        List<Matcher> out = new ArrayList<>(allow);
+        try {
+            Set<String> mods = new java.util.TreeSet<>();
+            for (Matcher m : allow) if (m.ns() != null) mods.add(m.ns());
+            for (String dep : DataStacks.withDependencies(mods))
+                if (!mods.contains(dep) && !"forge".equals(dep)) out.add(new Matcher(dep, null, null, null));
+        } catch (RuntimeException ex) {
+            DivineWorldgen.LOG.warn("divine_worldgen: could not work out what the allowed mods require", ex);
+        }
+        return List.copyOf(out);
     }
 
     private static List<Matcher> matchers(JsonArray arr) {

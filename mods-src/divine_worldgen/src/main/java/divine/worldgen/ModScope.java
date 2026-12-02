@@ -128,6 +128,46 @@ public final class ModScope {
         return false;
     }
 
+    // ------------------------------------------------------------------ keeping a mod out of new land (D-029)
+    /**
+     * Whether world generation may put this block here. A left-out or locked mod's block is refused whoever places it:
+     * a library's nameless feature working for the mod (Zeta for Quark), a piece a mod adds to a vanilla structure.
+     */
+    public static boolean mayGenerate(ResourceKey<Level> dim, BlockState state) {
+        Block block = state.getBlock();
+        Map<Object, Boolean> m = rulesVersion == Rules.version ? excluded.get(dim) : null;
+        Boolean known = m == null ? null : m.get(block);
+        if (known != null ? !known : !leftOut(dim, block, ForgeRegistries.BLOCKS.getKey(block))) return true;
+        refused(dim, "block", ForgeRegistries.BLOCKS.getKey(block).getNamespace());
+        return false;
+    }
+
+    /** The same for a creature placed with new land (a structure's inhabitants). */
+    public static boolean mayGenerate(ResourceKey<Level> dim, Entity entity) {
+        if (!(entity instanceof Mob) || !leftOut(dim, entity.getType(), ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()))) return true;
+        refused(dim, "creature", ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()).getNamespace());
+        return false;
+    }
+
+    private static final ThreadLocal<ResourceKey<Level>> LAYOUT = new ThreadLocal<>();
+
+    /** A structure is being laid out for this dimension on this thread (its pieces are picked from pools now). */
+    public static void enterLayout(ResourceKey<Level> dim) { LAYOUT.set(dim); }
+
+    public static void exitLayout() { LAYOUT.remove(); }
+
+    public static ResourceKey<Level> layoutDimension() { return LAYOUT.get(); }
+
+    /** Whether the rules keep this whole mod's structure pieces out of this dimension now. */
+    public static boolean piecesLeftOut(ResourceKey<Level> dim, String mod) {
+        if ("minecraft".equals(mod)) return false;
+        Map<Object, Boolean> m = byDimension(dim);
+        String key = "pieces:" + mod;
+        Boolean b = m.get(key);
+        if (b == null) { b = Rules.blocked(Rules.Kind.STRUCTURE, dim, new ResourceLocation(mod, "divine_pool_piece"), java.util.List::of, false); m.put(key, b); }
+        return b;
+    }
+
     // ------------------------------------------------------------------ a copy answering as the overworld
     private static final class Frames { int depth; final Object[] dim = new Object[16]; final String[] mod = new String[16]; }
 
@@ -194,10 +234,23 @@ public final class ModScope {
         String mod = caller == null ? null : modOf(caller);
         VIEW_WALKS.increment();
         VIEW_NANOS.add(System.nanoTime() - t0);
-        if (!scoped.equals(mod)) return real;
+        if (!actsFor(scoped, mod)) return real;
         VIEW_ANSWERED.increment();
         return Level.OVERWORLD;
     }
+
+    private static final Map<String, Set<String>> REQUIRES = new ConcurrentHashMap<>();
+
+    /** Whether this code works for the scoped mod: the mod's own, or a library the mod requires (Quark generates through Zeta). */
+    private static boolean actsFor(String scoped, String caller) {
+        if (caller == null) return false;
+        if (scoped.equals(caller)) return true;
+        if ("minecraft".equals(caller) || "forge".equals(caller)) return false;
+        return REQUIRES.computeIfAbsent(scoped, s -> DataStacks.withDependencies(Set.of(s))).contains(caller);
+    }
+
+    /** The mod whose jar this class is in, or null. */
+    public static String modOfClass(Class<?> c) { return modOf(c); }
 
     /** The mod whose jar this class is in, or null. */
     private static String modOf(Class<?> c) {

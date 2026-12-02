@@ -61,6 +61,7 @@ public abstract class ChunkGeneratorMixin {
             return;
         }
         TectonicCompat.enter(dim);
+        divine.worldgen.ModScope.enterLayout(dim); // pools are read without the pieces of mods kept out of this dimension
         // while a mod's structure is laid out in a copy that allows the mod, the copy answers as the overworld to that mod's code
         divine.worldgen.ModScope.enterScope(dim, key.map(k -> k.location().getNamespace()).orElse(null));
     }
@@ -70,6 +71,7 @@ public abstract class ChunkGeneratorMixin {
                                         RandomState randomState, StructureTemplateManager templateManager, long seed, ChunkAccess chunk,
                                         ChunkPos chunkPos, SectionPos sectionPos, CallbackInfoReturnable<Boolean> cir) {
         TectonicCompat.exit();
+        divine.worldgen.ModScope.exitLayout();
         divine.worldgen.ModScope.exitScope();
     }
 

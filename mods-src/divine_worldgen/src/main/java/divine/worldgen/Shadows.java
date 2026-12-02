@@ -36,8 +36,12 @@ public final class Shadows {
 
     static final class Shadow {
         private final Registry<Biome> biomes;
+        private final RegistryAccess.Frozen all;
 
-        private Shadow(Registry<Biome> biomes) { this.biomes = biomes; }
+        private Shadow(Registry<Biome> biomes, RegistryAccess.Frozen all) { this.biomes = biomes; this.all = all; }
+
+        /** Every definition of this stack (biomes, features, carvers). */
+        net.minecraft.core.HolderLookup.Provider lookup() { return all; }
 
         /** This stack's definition of the biome, or null if it has none. */
         ModifiableBiomeInfo.BiomeInfo biome(ResourceKey<Biome> key) {
@@ -79,7 +83,7 @@ public final class Shadows {
             DivineWorldgen.LOG.info("divine_worldgen: {}'s own decorations loaded in {} ms: {} biomes, {} placed and {} configured features, {} carvers",
                     dim.location(), (System.nanoTime() - t0) / 1_000_000, biomes.size(), own.registryOrThrow(Registries.PLACED_FEATURE).size(),
                     own.registryOrThrow(Registries.CONFIGURED_FEATURE).size(), own.registryOrThrow(Registries.CONFIGURED_CARVER).size());
-            return new Shadow(biomes);
+            return new Shadow(biomes, own);
         } catch (RuntimeException ex) {
             DivineWorldgen.LOG.error("divine_worldgen: could not load {}'s own decorations from its mods' data; its biomes use vanilla's own definitions", dim.location(), ex);
             return null;

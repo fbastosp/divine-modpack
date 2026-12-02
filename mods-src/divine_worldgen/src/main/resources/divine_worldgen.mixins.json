@@ -29,7 +29,11 @@
     "LevelMixin",
     "ServerPlayerGameModeMixin",
     "SpawnPlacementsMixin",
-    "TerraBlenderRegionsMixin"
+    "TerraBlenderRegionsMixin",
+    "WorldGenRegionMixin",
+    "ZetaGeneratorMixin",
+    "StructureTemplatePoolMixin",
+    "SinglePoolElementAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

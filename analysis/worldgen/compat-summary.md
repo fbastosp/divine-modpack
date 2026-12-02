@@ -44,3 +44,15 @@ No fixes were written during the run. 54 mods were run, each alone with what it 
 3. Caverns & Chasms and Environmental: investigate, then decide; both concern how exactly a copy reproduces the mod's own world.
 4. Waystones in villages: general handling of pieces mods add to vanilla structures, or accept.
 5. Second pass for the 35 mods, at places where their content is.
+
+## After the fixes (2026-12-02, D-029 and D-030)
+
+| # | Mod | Before | After |
+|---|---|---|---|
+| 1 | Quark | left out 113,392 blocks; locked 381; nothing in a copy | left out 0; locked 0, unlocked 72, own 72; limestone in the copy; spawn lists match |
+| 2 | Galosphere | crash in a copy, alone | no crash; locked 0, unlocked 9,653, own 9,653 |
+| 3 | Caverns & Chasms | copy 11.1% different (own world twice: 0.08%) | copy 0.118% (own world twice: 0.064%); locked 0, unlocked 207,716, own 207,365 |
+| 4 | Environmental | 21,775 of 75,264 columns with another biome | 0 columns; copy 0.107% (own world twice: 0.138%) |
+| 5 | Waystones | 4 blocks in a copy not allowing it | fix built; shows only in the full-instance run, not re-run yet |
+
+Not re-run yet: the full instance (locks, terrain copies, group copy) and a regression pass over mods that passed before.

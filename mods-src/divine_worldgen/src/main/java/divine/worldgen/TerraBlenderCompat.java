@@ -37,6 +37,13 @@ public final class TerraBlenderCompat {
 
     public static void exit() { KEEP.remove(); }
 
+    /** Runs this with vanilla's biome layout as Minecraft's code alone builds it: without the biomes mods add to it in code. */
+    static <T> T vanillaOnly(java.util.function.Supplier<T> work) {
+        java.util.function.Predicate<String> before = KEEP.get();
+        KEEP.set(ns -> false);
+        try { return work.get(); } finally { if (before == null) KEEP.remove(); else KEEP.set(before); }
+    }
+
     /**
      * While TerraBlender lays out a dimension that keeps only some mods: which biomes (by namespace) its regions may
      * place there (vanilla's always), or null outside that. OverworldBiomeBuilderMixin applies it to vanilla's layout
