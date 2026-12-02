@@ -28,7 +28,7 @@ Dev playtests: official Minecraft Launcher profile **"Divine (Dev)"**, game fold
 | Path | What |
 |---|---|
 | `pack/` | the modpack (packwiz format, pending D-003): `pack.toml`, `mods/*.pw.toml`, `config/`, `kubejs/`, `defaultconfigs/` |
-| `mods-src/` | our own Forge mods (MDK / Gradle projects); `divine_probe` is a dev-only data probe for the test server, never shipped |
+| `mods-src/` | our own Forge mods (MDK / Gradle projects): `divine_core` (the stage core, D-015; build it before `divine_worldgen`, which needs it), `divine_worldgen`; `divine_probe` is a dev-only data probe for the test server, never shipped |
 | `docs/` | `vision`, `workflow`, `decisions`, `modlist`, `backlog`, `progression/`, `reference/` |
 | `tools/` | scripts, see below |
 | `analysis/` | generated reports (regenerable) |

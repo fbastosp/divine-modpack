@@ -42,6 +42,8 @@ mixin {
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    // the stage core (D-015): build it first (tools\build-mod.ps1 divine_core). Only its own classes are used, so its built jar is enough to compile against
+    compileOnly files("${rootDir}/../../.cache/mods-build/divine_core-1.0.0.jar")
 }
 
 tasks.named('processResources', ProcessResources).configure {

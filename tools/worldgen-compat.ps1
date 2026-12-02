@@ -207,7 +207,8 @@ if ($MatrixOnly) { Write-Matrix; Write-Output 'table written'; exit 0 }
 
 # ---------------------------------------------------------------- run
 Write-Output '== build divine_worldgen'
-$script:jar = (& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_worldgen | Select-Object -Last 1)
+# the stage core first: divine_worldgen needs it to compile and to run (D-015)
+$script:jar = @((& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_core | Select-Object -Last 1), (& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_worldgen | Select-Object -Last 1))
 $none = '{"locks": [], "dimensions": {}, "copies": []}'
 $vanFile = Join-Path $work '_vanilla.json'
 if (-not (Test-Path $vanFile)) {

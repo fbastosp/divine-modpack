@@ -1,6 +1,6 @@
 # `divine_core`: design and spec
 
-Status: **proposed 2026-12-02, waiting on the owner's approval before any code.** The owner chose our own core (D-015) after the survey in `docs/progression/stage-mods-survey.md`. Requirements: `docs/progression/requirements.md`.
+Status: **approved by the owner 2026-12-02. Step 1 built and tested the same day; steps 2 to 8 to do.** The owner chose our own core (D-015) after the survey in `docs/progression/stage-mods-survey.md`. Requirements: `docs/progression/requirements.md`.
 
 ## What it is
 One small mod that knows which stages the world has unlocked and makes locked content **not exist** until its stage. Everything else in the stack asks it.
@@ -113,7 +113,7 @@ For D-032, the vanilla machinery the core hooks into. Vanilla *content* stays un
 ## 9. Build order
 Each step ends with a server test and a report; nothing is built ahead of your approval of this document.
 
-1. **Stages:** the list, saving, commands, syncing; `divine_worldgen` reads it.
+1. **Stages:** the list, saving, commands, syncing; `divine_worldgen` reads it. **Done 2026-12-02** (`mods-src/divine_core`). Tested on the server: commands, a bad name refused, stages kept across a restart, an old world's stages carried over, `divine_worldgen` following every change, and a lock and unlock of Alex's Mobs (0 while locked, 9 after, 9 in its own world). Not tested yet: the client receiving the list (nothing uses it until step 3).
 2. **Triggers:** hidden advancements; first version of the generator.
 3. **Recipes** absent, with JEI/EMI and the recipe book following.
 4. **Loot and trades:** the filter, then loot rules by stage.

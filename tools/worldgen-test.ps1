@@ -77,11 +77,15 @@ function Wait-Survey([string]$survey) {
 }
 
 Write-Output '== build divine_worldgen'
+# the stage core first: divine_worldgen needs it to compile and to run (D-015)
+$r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') divine_core }
+if ($r.Code -ne 0) { throw "build failed:`n$($r.Out)" }
+$coreJar = ($r.Out -split "`n" | Where-Object { $_ -match 'divine_core-.*\.jar$' } | Select-Object -Last 1).Trim()
 $r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') divine_worldgen }
 if ($r.Code -ne 0) { throw "build failed:`n$($r.Out)" }
 $jar = ($r.Out -split "`n" | Where-Object { $_ -match 'divine_worldgen-.*\.jar$' } | Select-Object -Last 1).Trim()
 
-$srvArgs = @{ Name = $Name; ExtraMods = @($jar); KeepRunning = $true; Memory = $Memory }
+$srvArgs = @{ Name = $Name; ExtraMods = @($coreJar, $jar); KeepRunning = $true; Memory = $Memory }
 if ($Instance) {
   $inst = (Resolve-Path -LiteralPath $Instance).Path
   $sidesOut = Join-Path $ws ".cache\worldgen\$Name"

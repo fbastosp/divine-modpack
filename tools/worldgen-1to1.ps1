@@ -37,7 +37,8 @@ $src = Join-Path (Resolve-Path -LiteralPath $Instance).Path 'mods'
 foreach ($p in $Jars) { Copy-Item -Path (Join-Path $src $p) -Destination $modDir }
 foreach ($p in $ExtraJars) { Copy-Item -LiteralPath $p -Destination $modDir }
 Write-Output "== build divine_worldgen"
-$jar = (& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_worldgen | Select-Object -Last 1)
+# the stage core first: divine_worldgen needs it to compile and to run (D-015)
+$jar = @((& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_core | Select-Object -Last 1), (& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_worldgen | Select-Object -Last 1))
 $cfgFile = Join-Path $work 'divine_worldgen.json'
 
 function Send([string]$cmd) { return ((& $server -Name $Name -Rcon $cmd) -join ' ') }
