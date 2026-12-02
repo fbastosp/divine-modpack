@@ -82,8 +82,11 @@ From each mod's documentation, source and config options. **Not tested yet**: a 
 
 **Claude's recommendation:** our own core, grown from the stage list `divine_worldgen` already has, with History Stages' trigger list and JEI hiding as the reference for what to cover. The owner decides (D-015).
 
-## Open design questions for the owner
-1. **Old land.** Structures and ores appear only in land generated after their unlock (eras, D-024); mobs appear everywhere. Is that the "gradual appearance" intended, or should some content also reach land already explored?
-2. **How an unlock feels.** Fully silent, or a quiet in-world sign (a sound, a change in the sky, a line of text)?
-3. **Vanilla's dimensions.** The Nether and the End need an in-world reason too: which key ingredient is missing, and until when?
-4. **Late joiners** on a server whose world is already advanced: they see everything at once. Acceptable?
+## Design questions
+Answered by the owner (2026-12-02):
+- **Old land:** structures and ores appear only in land generated after their unlock; mobs appear everywhere. Confirmed as the intended gradual appearance.
+- **How an unlock feels:** belongs to the guidance system, still to be brainstormed.
+- **Late joiners** on an advanced world see everything at once: fine.
+
+Open:
+- **Vanilla's dimensions.** In vanilla anyone can build a Nether portal on the first day (obsidian plus flint and steel). If the Nether or the End should come later, what stops the player without looking like a lock?
