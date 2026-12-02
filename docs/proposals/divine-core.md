@@ -1,0 +1,132 @@
+# `divine_core`: design and spec
+
+Status: **proposed 2026-12-02, waiting on the owner's approval before any code.** The owner chose our own core (D-015) after the survey in `docs/progression/stage-mods-survey.md`. Requirements: `docs/progression/requirements.md`.
+
+## What it is
+One small mod that knows which stages the world has unlocked and makes locked content **not exist** until its stage. Everything else in the stack asks it.
+
+Two rules shape every part:
+- **The player never notices a lock (D-031).** Nothing here blocks an action, shows an icon or prints a message. Locked things are absent: not generated, not craftable, not in loot or trades, not listed.
+- **Vanilla stays as players know it (D-032).** The core changes nothing about vanilla content unless the design file says so for a specific item.
+
+Not in the core: anything about one specific mod (that goes to the patches mod), world generation (stays in `divine_worldgen`), and the guidance system (postponed).
+
+## The pieces
+| Piece | Owns | Status |
+|---|---|---|
+| `divine_core` | stages, triggers, commands, syncing; absence of recipes, loot, trades and knowledge; values that change by stage (mob and item attributes, loot) | new |
+| `divine_worldgen` | what generates, where and how often (structures, features, ores, spawns, copies), per stage and dimension | exists; will read stages from the core |
+| Design file and generator | `docs/progression/progression.yaml` turned into both mods' config files, the trigger files and the map; the checker | new tool |
+| `divine_patches` | changes to other mods' code: optimizations, fixes, behaviours per dimension | later, separate mod |
+
+`divine_worldgen` will require `divine_core`. Its own stand-in stage list is removed and the saved stages of existing test worlds are carried over.
+
+## 1. Stages
+- A stage is a name (`after_guardian`). The world has one set of unlocked stages, saved with the world, the same for every player. A player who joins later sees the world as it is.
+- A stage opens once and stays open. Only an admin command closes it again (for testing).
+- A stage may list other stages it needs. Its trigger is remembered if it fires early and applied once those are open.
+- One question for everyone: "is this stage open?". Our mods ask it in code; scripts and quests through a command and an event. Nothing else keeps a list.
+- When the set changes, each part recomputes what it needs once. Nothing is checked per tick.
+
+## 2. What opens a stage
+A stage opens when **any player earns a hidden advancement** tied to it. Minecraft already detects, at no extra cost: killing a mob, entering a biome, structure or dimension, obtaining or crafting an item, and much more. The generator writes these hidden advancements from the design file; they have no icon, no toast and no place in the advancement screen.
+
+```yaml
+- id: after_guardian
+  unlock: { kill: undergarden:forgotten_guardian }
+```
+
+Also: a command (`/divine stage unlock <id>`), so quests, scripts and admins can open one.
+
+At the unlock nothing is shown by default. The core fires an event and can run commands listed in the design file, which is where the future guidance system will plug in.
+
+## 3. Absence, by kind of content
+| Content | How it is absent while locked | When its stage opens |
+|---|---|---|
+| Structures, ores, features, mobs | `divine_worldgen` (built and tested) | new land gets structures, ores and features; mobs appear everywhere |
+| **Recipes** | the server's recipe list holds only unlocked recipes, so crafting tables, furnaces and modded machines can't make them, and players' clients never receive them | the list is rebuilt once and sent to every client |
+| **JEI / EMI, recipe book** | they show what the client has, so locked recipes are simply not there; locked items are also taken out of the item list | they refresh with the new list |
+| **Loot** | one filter on every loot roll (chests, mob drops, fishing, archaeology, bartering, gifts) drops locked items before the player sees them | the filter lets them through |
+| **Trades** | villagers and wandering traders don't offer a locked item | new offers can include it |
+| **Advancements** | a locked mod's advancement tabs are not sent to players | they appear |
+| **Guide books and starting items** given by mods | per mod, in the patches mod or the mod's own config | |
+| **Modded dimensions** | the item that opens them is itself locked (see open question 5) | |
+
+**What belongs to a stage.** By default a whole mod: its items, recipes, loot, mobs, structures and features. The design file can move single ids or tags to another stage, or leave them always available.
+
+**If a locked item turns up anyway** (a route we missed), the core does nothing to the player: no blocking, no message. It records the item and where it came from, and `/divine leaks` lists them so the route gets fixed.
+
+## 4. Values that change with the stage
+The same shape everywhere: a base value, and overrides that apply once a stage is open (the latest opened one wins).
+
+| What | Controlled by | Where |
+|---|---|---|
+| Mob spawn weights, by mob, mod, biome and dimension | weight multipliers | `divine_worldgen` |
+| Structure rarity (spacing), by structure and dimension | spacing overrides; new land only | `divine_worldgen` |
+| Ore and feature amounts | count multipliers; new land only | `divine_worldgen` |
+| Mob attributes: health, damage, armour, speed, knockback resistance, follow range | multiply or add, by mob, tag, mod and dimension; set when the mob spawns | `divine_core` |
+| Item properties: attack damage and speed, armour, toughness | per item or tag | `divine_core` |
+| Loot | add, remove or replace entries in a table, or swap a whole table | `divine_core` |
+| The player's own power (caps, bonuses) | attributes by stage | `divine_core`, later |
+
+```yaml
+- id: after_guardian
+  mobs:
+    "minecraft:zombie": { health: x1.5, damage: +2 }
+    "#divine:act2_monsters": { health: x1.25 }
+  spawns:
+    "alexsmobs": { weight: x0.5, in: minecraft:overworld }
+```
+
+## 5. One design file, and a checker
+`docs/progression/progression.yaml` (D-014) is the only place a rule is written. One command turns it into the config files of both mods, the hidden advancements and the readable map.
+
+The checker runs with it and fails on:
+- an id that doesn't exist in the pack (it reads the real lists from the test server);
+- a **leak**: a locked item that some unlocked recipe, loot table or trade can still produce;
+- a mod that is in the pack but belongs to no stage and isn't marked "always available";
+- a stage nothing can open.
+
+## 6. Commands (admins only)
+| Command | Does |
+|---|---|
+| `/divine stage list`, `unlock <id>`, `lock <id>`, `reset` | see and change the stages |
+| `/divine why <item, mob or structure>` | which stage it belongs to and whether it is open |
+| `/divine leaks` | locked items that turned up, and from where |
+| `/divine cost` | what each part costs, measured on the spot |
+| `/divine reload` | read the config files again |
+
+## 7. Cost
+Nothing runs per tick. Every answer is worked out once when stages or config change and then looked up. Each part reports its cost through `/divine cost`, and each milestone's test records it.
+
+## 8. What it touches in vanilla
+For D-032, the vanilla machinery the core hooks into. Vanilla *content* stays unchanged unless the design file names it.
+
+| Hook | Effect on vanilla content |
+|---|---|
+| the server's recipe list | none: vanilla recipes are never locked by default |
+| loot rolls | none: only locked items are removed, and vanilla items aren't locked by default |
+| villager offers | none by default |
+| advancements sent to players | vanilla tabs untouched |
+| mob attributes at spawn | only where the design file sets a value for a vanilla mob |
+
+## 9. Build order
+Each step ends with a server test and a report; nothing is built ahead of your approval of this document.
+
+1. **Stages:** the list, saving, commands, syncing; `divine_worldgen` reads it.
+2. **Triggers:** hidden advancements; first version of the generator.
+3. **Recipes** absent, with JEI/EMI and the recipe book following.
+4. **Loot and trades:** the filter, then loot rules by stage.
+5. **Attributes:** mobs, then items.
+6. **Rates by stage** in `divine_worldgen`: spawn weights, structure spacing, ore amounts.
+7. **The checker,** with the leak check.
+8. **Advancement tabs** of locked mods hidden.
+
+To verify while building (assumed, not yet tested): that JEI and EMI refresh on their own when the server sends a new recipe list, and that machines from the big tech and magic mods read recipes through the game's recipe list.
+
+## Open questions for the owner
+1. **Whole mod by default?** A mod assigned to a stage locks everything of it, with exceptions listed by id. Recommended: yes.
+2. **A locked item that slips through:** leave it usable and record the leak (recommended, keeps D-031), or remove it silently?
+3. **Mob attributes:** fixed when the mob spawns (recommended: cheap, and existing mobs don't change under the player), or updated live for mobs already in the world?
+4. **Who owns rates?** With our mods controlling spawn weights and structure spacing, In Control! and Structurify would no longer be needed. Recommended: ours own all rates, so there is one place and fewer mods.
+5. **Modded portals made of vanilla materials.** The Aether's portal is glowstone and water; the Twilight Forest's is flowers and a diamond. To keep such a dimension for later without a visible lock, a patch would make the portal simply not form until its stage. A player who knows the mod would notice. Acceptable, or should those dimensions be open from the start like the Nether?

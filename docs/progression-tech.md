@@ -1,4 +1,6 @@
-# Progression tech: all the options (D-015, open: the owner is reviewing)
+# Progression tech: all the options (D-015, decided 2026-12-02: our own core)
+
+> **Decided:** our own `divine_core`. See `docs/progression/requirements.md`, `docs/progression/stage-mods-survey.md` and `docs/proposals/divine-core.md`. The rest of this document is the earlier survey, kept for reference.
 
 Researched 2026-11-28 on Modrinth, CurseForge and GitHub, for Forge 1.20.1 only.
 Goal: one consistent toolset with one owner per job, data-driven and versioned in `pack/`.

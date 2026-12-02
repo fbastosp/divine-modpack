@@ -50,11 +50,11 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 - [x] MDK workspace: portable Gradle 8.8 + ForgeGradle 6, `tools\build-mod.ps1`, caches in `.cache\gradle-home` (D-021)
 - [x] Progression design format approved (D-014); all tech options surveyed in `docs/progression-tech.md`
 - [ ] **(you)** Sign in to GitHub once: `gh auth login` (the steps are in the session handoff)
-- [ ] **(you)** Pick the progression core (D-015), optionally after the bake-off below
+- [x] Progression core picked (D-015, 2026-12-02): our own `divine_core`
+- [ ] **(you)** Approve the design `docs/proposals/divine-core.md` and answer its five open questions
 
 ## Next: M1, foundation
-- [ ] D-015 bake-off: History Stages vs AStages, each with the same test stage (lock the Nether, a structure including world generation, a mob and an item; one boss kill unlocks it all); compare behaviour, setup effort, logs, performance
-- [ ] History Stages code review: fill in `docs/mods/history-stages.md`
+- [ ] Build `divine_core` in the order of `docs/proposals/divine-core.md` (after the owner's approval)
 - [ ] Reconcile the foundation lists (Foundations mod list, Fantasia Foundations, Performance, Utility, the current instance) into `docs/modlist.md`: one row per mod, with conflicts flagged and a recommendation for each. Known conflicts: Embeddium + Chloride vs Xenon; EMI vs JEI; Connectivity vs Packet Fixer; Recipe Essentials vs Not Enough Recipe Book.
 - [ ] **(you)** Approve the list
 - [ ] Add the mods to `pack/`, mark client/server sides, boot-test the server, sync the client
