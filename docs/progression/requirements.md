@@ -1,3 +1,4 @@
+| 7 | Modded dimensions out of reach for an in-world reason; vanilla's stay reachable as in vanilla (D-032) | the Nether's progression is in its content |
 # Progression stack: what it must do
 
 Status: **draft 2026-12-02, with the owner.** From the owner's list ("full control of the pack") plus Claude's additions, which he accepted. Used to choose the stage core (D-015). Guidance is postponed: the owner still has to brainstorm it.
@@ -10,6 +11,9 @@ What this means in practice:
 - **Every gate has an in-world reason.** A dimension is out of reach because a key ingredient of its portal doesn't exist yet, not because the portal refuses to light.
 - **Knowledge is content too.** JEI/EMI, the recipe book, advancement tabs, guide books and the creative-style item lists must not show what doesn't exist yet.
 - **Unlocks are quiet.** No "stage unlocked" toast by default; how an unlock is felt is a design choice per stage.
+
+## The second rule (D-032)
+**Vanilla behaviours stay as players know them.** A preference, not absolute. Gates and controls should leave vanilla mechanics alone; where one can't, it is said and the owner decides.
 
 ## Requirements
 | # | Requirement | Notes |
@@ -88,5 +92,4 @@ Answered by the owner (2026-12-02):
 - **How an unlock feels:** belongs to the guidance system, still to be brainstormed.
 - **Late joiners** on an advanced world see everything at once: fine.
 
-Open:
-- **Vanilla's dimensions.** In vanilla anyone can build a Nether portal on the first day (obsidian plus flint and steel). If the Nether or the End should come later, what stops the player without looking like a lock?
+- **Vanilla's dimensions:** the Nether is not gated (D-032: vanilla behaviours stay as players know them). Its progression comes from staging the content mods inside it, to be brainstormed.

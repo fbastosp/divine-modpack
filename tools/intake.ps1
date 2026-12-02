@@ -157,7 +157,7 @@ foreach ($a in $meta) {
     $L.Add('')
   }
   $L.Add('## Boot test (whole batch, headless server)'); $L.Add('```'); $boot | ForEach-Object { $L.Add($_) }; $L.Add('```'); $L.Add('')
-  $L.Add('## Code review'); $L.Add('_pending: mixins and what they change, configs, risky patterns, open issues_'); $L.Add('')
+  $L.Add('## Code review'); $L.Add('_pending: what it changes in vanilla (D-032: mixins, rewritten vanilla files, recipes, loot, mobs), configs, risky patterns, open issues_'); $L.Add('')
   $L.Add('## Fit in the progression'); $L.Add('_pending: act and stage, gates, unlocks, rarity config, integration hooks, principles check_')
   $target = Join-Path $docs "$($a.Slug).md"
   if (Test-Path -LiteralPath $target) { $target = Join-Path $root "reports\$($a.Slug).md"; Write-Output "   existing review kept; new facts in $target" }
