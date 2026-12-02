@@ -50,7 +50,7 @@ At the unlock nothing is shown by default. The core fires an event and can run c
 | **Trades** | villagers and wandering traders don't offer a locked item | new offers can include it |
 | **Advancements** | a locked mod's advancement tabs are not sent to players | they appear |
 | **Guide books and starting items** given by mods | per mod, in the patches mod or the mod's own config | |
-| **Modded dimensions** | the item that opens them is itself locked (see open question 5) | |
+| **Modded dimensions** | open from the start when their portal is made of vanilla materials (the owner, 2026-12-02); otherwise the item that opens them is itself locked | |
 
 **What belongs to a stage.** By default a whole mod: its items, recipes, loot, mobs, structures and features. The design file can move single ids or tags to another stage, or leave them always available.
 
@@ -124,9 +124,27 @@ Each step ends with a server test and a report; nothing is built ahead of your a
 
 To verify while building (assumed, not yet tested): that JEI and EMI refresh on their own when the server sends a new recipe list, and that machines from the big tech and magic mods read recipes through the game's recipe list.
 
-## Open questions for the owner
-1. **Whole mod by default?** A mod assigned to a stage locks everything of it, with exceptions listed by id. Recommended: yes.
-2. **A locked item that slips through:** leave it usable and record the leak (recommended, keeps D-031), or remove it silently?
-3. **Mob attributes:** fixed when the mob spawns (recommended: cheap, and existing mobs don't change under the player), or updated live for mobs already in the world?
-4. **Who owns rates?** With our mods controlling spawn weights and structure spacing, In Control! and Structurify would no longer be needed. Recommended: ours own all rates, so there is one place and fewer mods.
-5. **Modded portals made of vanilla materials.** The Aether's portal is glowstone and water; the Twilight Forest's is flowers and a diamond. To keep such a dimension for later without a visible lock, a patch would make the portal simply not form until its stage. A player who knows the mod would notice. Acceptable, or should those dimensions be open from the start like the Nether?
+## Answers from the owner (2026-12-02)
+1. **Whole mod by default,** with single items, structures, ores, mobs and so on placed independently of their mod where the design needs it.
+2. **A locked item that slips through** stays usable; the leak is recorded.
+3. **Mob attributes are fixed when the mob spawns.**
+4. **Who owns rates and attributes: open, to brainstorm.** See the next section.
+5. **Modded dimensions whose portal is made of vanilla materials are open from the start,** like the Nether. No portal patches.
+
+## Rates and attributes: ours, existing mods, or both (open)
+The owner's worry: attributes and generation rates are not easy, and mods already do them (In Control!, Structurify, Featurify, attribute mods, KubeJS), though perhaps not dynamically. Checked in their source on 2026-12-02 (read, not tested in game):
+
+| Job | Existing mod | What it does, and its limits | Ours |
+|---|---|---|---|
+| Mob attributes at spawn | **In Control!** | health, damage, speed, armour, toughness, attack speed, follow range, knockback: set, multiply or add, by mob, mod, dimension, biome and more. **It is dynamic:** it has world-wide "phases", switched by a command or by its own events (a mob killed), and rules can depend on a phase. It evaluates its rules on every spawn | the same mechanism (attribute changes when the mob spawns); a small amount of code |
+| Mob attributes, fixed | **AttributeSetter** | default attributes of mobs and items from datapack files; server side. Not by stage | covered by the row above |
+| | **Custom Entity Attributes** | by dimension, biome, time. On Forge it needs a Fabric compatibility layer: not for us | |
+| Mob spawning | **In Control!** | allows or denies a spawn after the game has picked the mob, which wastes the pick: the "empty world" problem measured in `divine-worldgen.md`. It can also add spawns with its own spawner. No spawn weights | already better: lists are rebuilt before the pick. Weights by stage are a small extension |
+| Structure spacing | **Structurify** | spacing, separation, biomes, flatness and overlap checks per structure set, with an in-game screen. Mature: it carries special handling for mods with their own placement (Cataclysm, Repurposed Structures, YUNG's, Structure Gel, Lithostitched). **Pack-wide and fixed:** not by dimension, not by stage | spacing by stage and dimension for ordinary structures is easy; matching its special cases is a long tail and not worth redoing |
+| Features and ores | **Featurify** | early development: switches features and biomes on or off and edits their biome lists. **No amounts** | on and off is done; amounts by stage are a medium job (new land only) |
+| Loot | KubeJS with LootJS | scripts; can check a condition at each roll | one filter plus rules by stage |
+
+What this suggests:
+- **Fixed, pack-wide tuning can stay with existing mods** where they are mature: Structurify for structure spacing.
+- **Anything that depends on the stage or the dimension is ours,** except possibly mob attributes, where In Control! already has stages of its own ("phases") that our core could switch with one command per unlock.
+- **A fair test instead of a guess:** build our attribute step, set up the same rule in In Control!, and compare the values on spawned mobs and the cost per spawn. The owner picks with the result.
