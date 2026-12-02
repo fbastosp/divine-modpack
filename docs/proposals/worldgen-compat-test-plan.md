@@ -1,6 +1,6 @@
 # Plan: test Eyes of Divine's worldgen mods against `divine_worldgen`
 
-Status: **proposed 2026-12-01, waiting on the owner.** Asked for by the owner: "make a plan for testing the major mods currently planned in Eyes of Divine; I want to see if they would work off the bat."
+Status: **run 2026-12-01 to 2026-12-02; results in `analysis/worldgen/compat-summary.md`. Fixes wait on the owner.** Asked for by the owner: "make a plan for testing the major mods currently planned in Eyes of Divine; I want to see if they would work off the bat."
 
 ## Goal
 Know, mod by mod, whether `divine_worldgen` handles each worldgen mod of the old instance without any code written for it. The result is one table, `analysis/worldgen/compat-matrix.md`, with a verdict per mod. No fixes are written during the run: failures are recorded, and fixes are proposed afterwards, general ones first.
