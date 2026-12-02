@@ -12,6 +12,10 @@
 //       requires: [another_stage]             # optional: stages that must be open first
 //       unlock: { kill: undergarden:forgotten_guardian }
 //       on_unlock: ["say hello"]              # optional: commands run once when it opens
+//       opens: [alexsmobs, "iceandfire:dragon*", "#forge:ingots/silver", minecraft:elytra]
+//                                             # what doesn't exist until this stage: whole mods, ids, patterns, #tags
+//   always: [alexsmobs:banana]                # at the top of the file: never locked, whatever its mod's stage
+// The most specific rule wins: an id, then a pattern, then a tag, then the whole mod. What no rule names is always there.
 // What can open a stage (any player doing it opens it for the whole world):
 //   kill: <mob or #tag>   enter_dimension: <dimension>   enter_biome: <biome>   enter_structure: <structure>
 //   obtain: <item or #tag>   advancement: <an existing advancement>
@@ -33,11 +37,11 @@ import java.util.Map;
 import java.util.Set;
 
 public class Progression {
-    static final List<String> errors = new ArrayList<>(), warnings = new ArrayList<>();
+    static final List<String> errors = new ArrayList<>(), warnings = new ArrayList<>(), always = new ArrayList<>();
 
     static final class Stage {
         String id, name, act;
-        List<String> requires = new ArrayList<>(), commands = new ArrayList<>(), advancements = new ArrayList<>(), labels = new ArrayList<>();
+        List<String> requires = new ArrayList<>(), commands = new ArrayList<>(), advancements = new ArrayList<>(), labels = new ArrayList<>(), opens = new ArrayList<>();
         Map<String, Object> criteria = new LinkedHashMap<>();
         List<List<String>> requirements = new ArrayList<>();
     }
@@ -59,6 +63,7 @@ public class Progression {
                 readStages(am.get("stages"), act, stages);
             }
             if (m.get("stages") != null) readStages(m.get("stages"), null, stages);
+            always.addAll(strings(m.get("always"), "always"));
         }
         if (stages.isEmpty()) errors.add("the design has no stages (expected \"stages:\" or \"acts:\")");
 
@@ -69,6 +74,17 @@ public class Progression {
             if (need.equals(s.id)) errors.add(s.id + " requires itself");
         }
         for (Stage s : stages) if (loops(s, byId, new LinkedHashSet<>())) { errors.add("the stages require each other in a circle, through " + s.id); break; }
+        // what belongs to each stage: a mod, an id, a pattern with *, or a #tag. The same rule can't sit in two places
+        Map<String, String> owner = new LinkedHashMap<>();
+        for (String a : always) {
+            if (!rule(a)) errors.add("always: not a mod, an id, a pattern or a #tag: " + a);
+            else if (owner.put(a, "always") != null) errors.add("\"" + a + "\" is listed twice under always");
+        }
+        for (Stage s : stages) for (String o : s.opens) {
+            if (!rule(o)) { errors.add(s.id + ".opens: not a mod, an id, a pattern or a #tag: " + o); continue; }
+            String other = owner.put(o, s.id);
+            if (other != null) errors.add("\"" + o + "\" is opened by both " + other + " and " + s.id);
+        }
         for (Stage s : stages) if (s.criteria.isEmpty() && s.advancements.isEmpty()) warnings.add(s.id + " has no \"unlock\": only a command opens it");
 
         for (String w : warnings) System.out.println("note: " + w);
@@ -91,10 +107,12 @@ public class Progression {
             }
             if (!s.advancements.isEmpty()) o.put("advancements", s.advancements);
             if (!s.commands.isEmpty()) o.put("commands", s.commands);
+            if (!s.opens.isEmpty()) o.put("content", s.opens);
             list.add(o);
         }
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("_generated", "by tools/Progression.java from " + design.getFileName() + "; do not edit");
+        if (!always.isEmpty()) config.put("always", always);
         config.put("stages", list);
         Path file = out.resolve("config").resolve("divine_core.json");
         Files.createDirectories(file.getParent());
@@ -118,7 +136,8 @@ public class Progression {
             s.name = m.get("name") == null ? s.id : str(m.get("name"));
             s.requires.addAll(strings(m.get("requires"), s.id + ".requires"));
             s.commands.addAll(strings(m.get("on_unlock"), s.id + ".on_unlock"));
-            for (Object k : m.keySet()) if (!Set.of("id", "name", "requires", "unlock", "on_unlock").contains(String.valueOf(k)))
+            s.opens.addAll(strings(m.get("opens"), s.id + ".opens"));
+            for (Object k : m.keySet()) if (!Set.of("id", "name", "requires", "unlock", "on_unlock", "opens").contains(String.valueOf(k)))
                 warnings.add(s.id + ": \"" + k + "\" is not read yet by this version of the generator");
             Object unlock = m.get("unlock");
             if (unlock != null) {
@@ -218,6 +237,11 @@ public class Progression {
         String n = name; int i = 2;
         while (s.criteria.containsKey(n)) n = name + "_" + i++;
         return n;
+    }
+
+    /** "alexsmobs", "alexsmobs:banana", "iceandfire:dragon*", "#forge:ingots/silver" */
+    static boolean rule(String s) {
+        return s != null && (s.matches("[a-z0-9_.-]+") || s.matches("#[a-z0-9_.-]+:[a-z0-9_./-]+") || s.matches("[a-z0-9_.*-]+:[a-z0-9_./*-]+"));
     }
 
     static boolean loops(Stage s, Map<String, Stage> byId, Set<String> path) {

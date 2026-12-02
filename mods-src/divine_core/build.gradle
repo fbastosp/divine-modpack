@@ -33,8 +33,15 @@ minecraft {
     }
 }
 
+repositories {
+    maven { name = 'Jared (JEI)'; url = 'https://maven.blamejared.com/' }
+}
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    // JEI's API, to keep its item list in step with the stages (compat/JeiCompat); JEI itself stays optional
+    compileOnly "mezz.jei:jei-1.20.1-common-api:15.20.0.118"
+    compileOnly "mezz.jei:jei-1.20.1-forge-api:15.20.0.118"
 }
 
 tasks.named('processResources', ProcessResources).configure {

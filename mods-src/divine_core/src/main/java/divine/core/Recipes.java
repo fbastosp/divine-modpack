@@ -1,0 +1,112 @@
+package divine.core;
+
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.SmithingTransformRecipe;
+import net.minecraft.world.item.crafting.SmithingTrimRecipe;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+/**
+ * Recipes that don't exist yet (step 3). The server's recipe list holds only the recipes whose stage is open, so no
+ * crafting table, furnace or machine can make the others, and clients never receive them: recipe viewers and the
+ * recipe book show nothing of them. When stages change the list is rebuilt once from the full set and sent to
+ * every client the way a datapack reload sends it. Nothing is checked while crafting.
+ * <p>
+ * A recipe is absent when its own id belongs to a closed stage (a locked mod's recipes), when what it makes does,
+ * or when one of its ingredients can only be things that don't exist yet (it would show them).
+ */
+final class Recipes {
+    /** each recipe list the game built, with everything the datapacks defined: a reload makes a new one */
+    private static final Map<RecipeManager, List<Recipe<?>>> FULL = new WeakHashMap<>();
+    private static volatile int all, absent;
+    private static volatile long lastNanos;
+
+    private Recipes() { }
+
+    /** Rebuilds the server's recipe list for the stages open now. `tellClients`: also send it to the players online. */
+    static synchronized void apply(MinecraftServer server, boolean tellClients) {
+        long t0 = System.nanoTime();
+        RecipeManager manager = server.getRecipeManager();
+        List<Recipe<?>> full = FULL.get(manager);
+        if (full == null) { // first time for this list: it is still everything the datapacks defined
+            full = List.copyOf(manager.getRecipes());
+            FULL.put(manager, full);
+        }
+        int before = manager.getRecipes().size();
+        List<Recipe<?>> present = full;
+        if (!Content.rules().isEmpty()) {
+            present = new ArrayList<>(full.size());
+            RegistryAccess registries = server.registryAccess();
+            for (Recipe<?> r : full) if (!absent(r, registries)) present.add(r);
+        }
+        all = full.size();
+        absent = full.size() - present.size();
+        if (present.size() != before || absent > 0) manager.replaceRecipes(present);
+        lastNanos = System.nanoTime() - t0;
+        if (present.size() != before) {
+            DivineCore.LOG.info("divine_core: recipes: {} of {} exist now ({} don't yet), rebuilt in {} ms", present.size(), all, absent, lastNanos / 1_000_000);
+            // the same messages a datapack reload sends: recipes, tags, each player's recipe book, and other mods' own data
+            if (tellClients && !server.getPlayerList().getPlayers().isEmpty()) server.getPlayerList().reloadResources();
+        }
+    }
+
+    private static boolean absent(Recipe<?> recipe, RegistryAccess registries) {
+        if (Content.locked(recipe.getId())) return true;
+        try {
+            ItemStack result = recipe.getResultItem(registries);
+            if (Content.locked(result)) return true;
+            for (Ingredient in : ingredients(recipe)) {
+                if (in == null || in.isEmpty()) continue;
+                ItemStack[] options = in.getItems();
+                if (options.length == 0) continue;
+                boolean anyExists = false;
+                for (ItemStack option : options) if (!Content.locked(option)) { anyExists = true; break; }
+                if (!anyExists) return true;
+            }
+        } catch (RuntimeException ex) {
+            // a mod's recipe that can't say what it makes or needs here: judged by its id alone
+        }
+        return false;
+    }
+
+    /** What a recipe needs. Smithing recipes don't say through the usual question, so their three slots are read directly. */
+    private static List<Ingredient> ingredients(Recipe<?> recipe) {
+        List<Ingredient> out = new ArrayList<>(recipe.getIngredients());
+        try {
+            if (recipe instanceof SmithingTransformRecipe r)
+                for (String field : new String[] { "f_265949_", "f_265888_", "f_265907_" }) // template, base, addition
+                    out.add(ObfuscationReflectionHelper.getPrivateValue(SmithingTransformRecipe.class, r, field));
+            else if (recipe instanceof SmithingTrimRecipe r)
+                for (String field : new String[] { "f_265958_", "f_266040_", "f_266053_" })
+                    out.add(ObfuscationReflectionHelper.getPrivateValue(SmithingTrimRecipe.class, r, field));
+        } catch (RuntimeException ex) {
+            if (!smithingWarned) { smithingWarned = true; DivineCore.LOG.warn("divine_core: could not read a smithing recipe's slots; smithing recipes are judged by what they make only", ex); }
+        }
+        return out;
+    }
+
+    private static boolean smithingWarned;
+
+    /** Whether the server's list has this recipe now, and whether the datapacks defined it at all. */
+    static String status(MinecraftServer server, net.minecraft.resources.ResourceLocation id) {
+        RecipeManager manager = server.getRecipeManager();
+        if (manager.byKey(id).isPresent()) return "exists";
+        Collection<Recipe<?>> full = FULL.get(manager);
+        if (full != null) for (Recipe<?> r : full) if (r.getId().equals(id)) return "doesn't exist yet";
+        return "no such recipe";
+    }
+
+    static String summary() {
+        return (all - absent) + " of " + all + " recipes exist now, " + absent + " don't yet; last rebuilt in " + lastNanos / 1_000_000 + " ms";
+    }
+}

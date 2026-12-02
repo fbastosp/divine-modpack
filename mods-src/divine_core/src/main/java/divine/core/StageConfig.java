@@ -59,10 +59,12 @@ final class StageConfig {
     /** Reads the config. Returns a one-line summary; a broken file keeps the previous stages. */
     static String load() {
         Path file = file();
-        if (!Files.exists(file)) { stages = Map.of(); problem = null; return "no " + file.getFileName() + ": stages open by command only"; }
+        if (!Files.exists(file)) { stages = Map.of(); Content.setRules(List.of()); problem = null; return "no " + file.getFileName() + ": stages open by command only"; }
         try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             JsonObject root = JsonParser.parseReader(r).getAsJsonObject();
             Map<String, Stage> out = new LinkedHashMap<>();
+            List<Content.Rule> rules = new ArrayList<>();
+            for (String s : strings(root, "always")) rules.add(Content.Rule.parse(null, s)); // never locked, whatever their mod's stage
             if (root.has("stages")) for (JsonElement e : root.getAsJsonArray("stages")) {
                 JsonObject o = e.getAsJsonObject();
                 String id = o.get("id").getAsString();
@@ -70,15 +72,17 @@ final class StageConfig {
                 if (out.containsKey(id)) throw new IllegalArgumentException("stage listed twice: " + id);
                 List<ResourceLocation> advancements = new ArrayList<>();
                 for (String s : strings(o, "advancements")) advancements.add(new ResourceLocation(s));
+                for (String s : strings(o, "content")) rules.add(Content.Rule.parse(id, s)); // what this stage opens
                 out.put(id, new Stage(id, List.copyOf(strings(o, "requires")), o.has("unlock") ? o.getAsJsonObject("unlock") : null,
                         List.copyOf(advancements), List.copyOf(strings(o, "commands"))));
             }
             for (Stage s : out.values())
                 for (String need : s.requires()) if (!out.containsKey(need)) throw new IllegalArgumentException(s.id() + " requires an unknown stage: " + need);
             stages = Map.copyOf(out);
+            Content.setRules(rules);
             problem = null;
             long withTrigger = out.values().stream().filter(s -> s.criteria() != null || !s.advancements().isEmpty()).count();
-            return out.size() + " stage(s), " + withTrigger + " with a trigger";
+            return out.size() + " stage(s), " + withTrigger + " with a trigger, " + rules.size() + " rule(s) on what belongs to them";
         } catch (Exception ex) {
             problem = ex.getMessage();
             DivineCore.LOG.error("divine_core: could not read {}; keeping the previous stages", file, ex);

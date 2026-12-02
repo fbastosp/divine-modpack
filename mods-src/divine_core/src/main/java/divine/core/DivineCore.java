@@ -36,18 +36,26 @@ import java.util.List;
  * Divine Core (D-015): the stage core, docs/proposals/divine-core.md.
  * Step 1: the world's stage list, saved with the world and sent to clients. Step 2: what opens a stage (hidden
  * advancements written from config/divine_core.json, which tools\progression.ps1 generates from the design file).
- * Admin commands (op level 2): /divine stage list | info NAME | unlock NAME | fire NAME | lock NAME | reset |
+ * Admin commands (op level 2):  /divine stage list | info NAME | unlock NAME | fire NAME | lock NAME | reset |
+ * simulate kill MOB, /divine why ID, /divine recipes and /divine reload.
+ * Step 3: recipes that don't exist yet (Content, Recipes).| info NAME | unlock NAME | fire NAME | lock NAME | reset |
  * simulate kill MOB, and /divine reload.
  * Nothing here shows the player anything (D-031): the commands answer only whoever runs them.
  */
 @Mod(DivineCore.MOD_ID)
 public final class DivineCore {
     public static final String MOD_ID = "divine_core";
-    static final Logger LOG = LogUtils.getLogger();
+    public static final Logger LOG = LogUtils.getLogger();
 
     public DivineCore() {
         MinecraftForge.EVENT_BUS.register(this);
         StageNetwork.register();
+        // first of all the parts that follow the stages: what exists now, then the recipe list built from it
+        Stages.onChange(open -> {
+            Content.setOpen(open);
+            MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+            if (server != null) Recipes.apply(server, true);
+        });
         // the stage triggers' datapack, offered whenever the server builds its datapack list (the config is read then)
         FMLJavaModLoadingContext.get().getModEventBus().addListener((AddPackFindersEvent e) -> {
             if (e.getPackType() == PackType.SERVER_DATA) e.addRepositorySource(StageConfig.packSource());
@@ -58,6 +66,18 @@ public final class DivineCore {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onLevelLoad(LevelEvent.Load e) {
         if (e.getLevel() instanceof ServerLevel l && l.dimension() == Level.OVERWORLD) Stages.load(l.getServer());
+    }
+
+    /**
+     * A datapack reload (/reload) gives the game a new recipe list with everything in it, and sends it to the players
+     * right after this event: ours is rebuilt here, in between. (At server start the stages aren't read yet; the
+     * list is built when they are.)
+     */
+    @SubscribeEvent
+    public void onTagsUpdated(net.minecraftforge.event.TagsUpdatedEvent e) {
+        if (e.getUpdateCause() != net.minecraftforge.event.TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server != null && Stages.loaded(server)) Recipes.apply(server, false);
     }
 
     @SubscribeEvent
@@ -82,8 +102,12 @@ public final class DivineCore {
                 .then(Commands.literal("reload").executes(c -> {
                     String summary = StageConfig.load();
                     StageConfig.writePack();
-                    return say(c, "design: " + summary + ". Changed triggers need /reload to take effect");
+                    Recipes.apply(c.getSource().getServer(), true);
+                    StageNetwork.sendToAll(c.getSource().getServer());
+                    return say(c, "design: " + summary + "; " + Recipes.summary() + ". Changed triggers need /reload to take effect");
                 }))
+                .then(Commands.literal("recipes").executes(c -> say(c, Recipes.summary())))
+                .then(Commands.literal("why").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id()).executes(DivineCore::why)))
                 .then(Commands.literal("stage")
                         .then(Commands.literal("list").executes(c -> say(c, "open stages: " + shown())))
                         .then(Commands.literal("info").then(Commands.argument("name", StringArgumentType.word()).suggests(designed).executes(DivineCore::info)))
@@ -148,6 +172,29 @@ public final class DivineCore {
         if (!Stages.isOpen(name) && Stages.data(server).fired.contains(name)) parts.add("its trigger has fired; waiting for what it requires");
         if (StageConfig.problem() != null) parts.add("the config has a problem: " + StageConfig.problem());
         return say(c, name + ": " + String.join("; ", parts));
+    }
+
+    /** Which stage an id belongs to, by which rule, and whether it exists now: as an item, and as a recipe. */
+    private static int why(CommandContext<CommandSourceStack> c) {
+        net.minecraft.resources.ResourceLocation id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "id");
+        List<String> parts = new ArrayList<>();
+        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id);
+        if (item.isPresent()) {
+            var holder = item.get().builtInRegistryHolder();
+            Content.Rule r = Content.ruleFor(id, tag -> holder.tags().anyMatch(t -> t.location().toString().equals(tag)));
+            parts.add("item: " + belongs(r) + (Content.locked(item.get()) ? "; doesn't exist yet" : "; exists"));
+        } else {
+            parts.add("as an id: " + belongs(Content.ruleFor(id, null)) + (Content.locked(id) ? "; doesn't exist yet" : "; exists"));
+        }
+        String recipe = Recipes.status(c.getSource().getServer(), id);
+        if (!recipe.equals("no such recipe")) parts.add("recipe " + id + ": " + recipe);
+        return say(c, id + ": " + String.join(". ", parts));
+    }
+
+    private static String belongs(Content.Rule r) {
+        if (r == null) return "no rule names it, always available";
+        return r.stage() == null ? "always available (rule \"" + r.text() + "\")"
+                : "belongs to " + r.stage() + " (rule \"" + r.text() + "\"), which is " + (Stages.isOpen(r.stage()) ? "open" : "closed");
     }
 
     private static int say(CommandContext<CommandSourceStack> c, String msg) {

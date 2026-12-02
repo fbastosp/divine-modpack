@@ -106,6 +106,9 @@ public final class Stages {
         return n;
     }
 
+    /** Whether this server's stages have been read. */
+    static boolean loaded(MinecraftServer server) { return loadedFor == server; }
+
     /** The server stopped: the next world starts from its own saved stages. */
     static synchronized void forget() {
         loadedFor = null;
