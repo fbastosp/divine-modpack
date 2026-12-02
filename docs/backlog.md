@@ -28,7 +28,7 @@ Items marked **(you)** are the owner's; everything else is Claude's.
      
      - Tectonic's snow line (2026-12-01, server and client; **(you)** look at rain and snow on high hills once Tectonic is in a client you can run).
      
-     - **(you)** decide the fixes after the compatibility run (`analysis/worldgen/compat-summary.md`, 2026-12-02): Galosphere crash, Quark through Zeta, Caverns & Chasms and Environmental 1:1, Waystones in villages, second pass for 35 mods;
+     - [x] compatibility run of the old instance's worldgen mods and the five fixes it called for (D-029, D-030; `analysis/worldgen/compat-summary.md`, 2026-12-02). **Postponed by the owner (2026-12-02), to pick up later:** the full-instance regression after the fixes (also the only test of the Waystones fix), a regression pass over mods that passed before, the second pass for 35 mods whose content wasn't at the test places, and the open items in the summary (Dungeons Plus tower, single spawn-list differences);
      
      Also fixed: Blueprint's slice layout changed at every restart. Mods' events and behaviours per dimension are out of this mod's scope (D-026): a separate core mod, per behaviour, when needed. Open: Mods that generate in code (D-027): a left-out mod's blocks and creatures are kept out by what is placed, and a copy answers "the overworld" to its allowed mods' own rules; Chaos Persists' own generator in a copy still needs a fix aimed at it.
      - [x] a copy's own decorations (2026-12-01): vanilla biomes, features and carvers a mod rewrote (Terralith's plains) are that copy's mods' versions; colours and weather stay shared;
