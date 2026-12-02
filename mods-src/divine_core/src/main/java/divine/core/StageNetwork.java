@@ -54,6 +54,7 @@ final class StageNetwork {
                 for (String[] r : rules) parsed.add(Content.Rule.parse(r[0].isEmpty() ? null : r[0], r[1]));
                 Content.setRules(parsed);
                 Content.setOpen(open);
+                Brewing.apply(); // this client's own copy of the potion recipes
                 ClientHooks.changed();
             });
             ctx.get().setPacketHandled(true);

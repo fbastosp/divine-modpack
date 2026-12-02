@@ -99,7 +99,29 @@ public final class Content {
         return locked;
     }
 
-    public static boolean locked(ItemStack stack) { return !stack.isEmpty() && locked(stack.getItem()); }
+    /**
+     * Whether this stack doesn't exist yet: its item, or what it carries. A potion, a tipped arrow or an enchanted
+     * book is a vanilla item holding a potion or an enchantment that may belong to a closed stage.
+     */
+    public static boolean locked(ItemStack stack) {
+        if (stack.isEmpty() || state.rules().isEmpty()) return false;
+        if (locked(stack.getItem())) return true;
+        if (!stack.hasTag()) return false;
+        try {
+            net.minecraft.world.item.alchemy.Potion potion = net.minecraft.world.item.alchemy.PotionUtils.getPotion(stack);
+            if (potion != net.minecraft.world.item.alchemy.Potions.EMPTY) {
+                ResourceLocation id = net.minecraftforge.registries.ForgeRegistries.POTIONS.getKey(potion);
+                if (id != null && locked(id)) return true;
+            }
+            for (net.minecraft.world.item.enchantment.Enchantment e : net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(stack).keySet()) {
+                ResourceLocation id = net.minecraftforge.registries.ForgeRegistries.ENCHANTMENTS.getKey(e);
+                if (id != null && locked(id)) return true;
+            }
+        } catch (RuntimeException ex) {
+            // a stack with data we can't read: judged by its item alone
+        }
+        return false;
+    }
 
     /** Every item that doesn't exist yet. */
     public static List<Item> lockedItems() {

@@ -54,7 +54,8 @@ public final class DivineCore {
         Stages.onChange(open -> {
             Content.setOpen(open);
             MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-            if (server != null) Recipes.apply(server, true);
+            Brewing.apply();
+            if (server != null) { Recipes.apply(server, true); Recipes.restoreBooks(server); }
         });
         // the stage triggers' datapack, offered whenever the server builds its datapack list (the config is read then)
         FMLJavaModLoadingContext.get().getModEventBus().addListener((AddPackFindersEvent e) -> {
@@ -85,7 +86,7 @@ public final class DivineCore {
 
     @SubscribeEvent
     public void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) StageNetwork.sendTo(p);
+        if (e.getEntity() instanceof ServerPlayer p) { StageNetwork.sendTo(p); Recipes.restoreBook(p); }
     }
 
     /** Any player earning a stage's hidden advancement fires that stage for the whole world. */
@@ -102,6 +103,7 @@ public final class DivineCore {
                 .then(Commands.literal("reload").executes(c -> {
                     String summary = StageConfig.load();
                     StageConfig.writePack();
+                    Brewing.apply();
                     Recipes.apply(c.getSource().getServer(), true);
                     StageNetwork.sendToAll(c.getSource().getServer());
                     return say(c, "design: " + summary + "; " + Recipes.summary() + ". Changed triggers need /reload to take effect");

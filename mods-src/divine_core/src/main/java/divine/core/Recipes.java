@@ -97,6 +97,34 @@ final class Recipes {
 
     private static boolean smithingWarned;
 
+    /**
+     * Vanilla puts a recipe in a player's recipe book when they first hold one of its ingredients, once. If the
+     * recipe didn't exist yet at that moment, nothing was added and vanilla never tries again. So when recipes come
+     * into existence (and when a player joins), each player gets the recipes of the advancements they have already
+     * earned, if those recipes exist now and aren't in their book. The game shows its usual "new recipes" notice.
+     */
+    static void restoreBooks(MinecraftServer server) {
+        for (net.minecraft.server.level.ServerPlayer p : server.getPlayerList().getPlayers()) restoreBook(p);
+    }
+
+    static void restoreBook(net.minecraft.server.level.ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || Content.rules().isEmpty()) return;
+        try {
+            RecipeManager manager = server.getRecipeManager();
+            List<net.minecraft.resources.ResourceLocation> missing = new ArrayList<>();
+            for (net.minecraft.advancements.Advancement adv : server.getAdvancements().getAllAdvancements()) {
+                net.minecraft.resources.ResourceLocation[] recipes = adv.getRewards().getRecipes();
+                if (recipes.length == 0 || !player.getAdvancements().getOrStartProgress(adv).isDone()) continue;
+                for (net.minecraft.resources.ResourceLocation id : recipes)
+                    if (!player.getRecipeBook().contains(id) && manager.byKey(id).isPresent()) missing.add(id);
+            }
+            if (!missing.isEmpty()) player.awardRecipesByKey(missing.toArray(new net.minecraft.resources.ResourceLocation[0]));
+        } catch (RuntimeException ex) {
+            DivineCore.LOG.error("divine_core: could not bring {}'s recipe book up to date", player.getGameProfile().getName(), ex);
+        }
+    }
+
     /** Whether the server's list has this recipe now, and whether the datapacks defined it at all. */
     static String status(MinecraftServer server, net.minecraft.resources.ResourceLocation id) {
         RecipeManager manager = server.getRecipeManager();

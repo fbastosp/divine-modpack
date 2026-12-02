@@ -9,17 +9,15 @@ import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.runtime.IIngredientManager;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * JEI's item list follows the stages (step 3): an item that doesn't exist yet isn't listed, and appears when its
- * stage opens. Its recipes need nothing here: the server never sends them. JEI finds this class by its annotation
+ * stage opens. That covers what a vanilla item carries too: a potion, a tipped arrow or an enchanted book of a
+ * potion or enchantment whose stage is closed. Recipes need nothing here: the server never sends them. JEI finds this class by its annotation
  * and loads it only when JEI is installed.
  */
 @JeiPlugin
@@ -50,11 +48,10 @@ public final class JeiCompat implements IModPlugin {
         if (jei == null) return;
         try {
             IIngredientManager manager = jei.getIngredientManager();
-            Set<Item> locked = new HashSet<>(Content.lockedItems());
             List<ItemStack> hide = new ArrayList<>(), show = new ArrayList<>();
             synchronized (HIDDEN) {
-                for (ItemStack stack : manager.getAllIngredients(VanillaTypes.ITEM_STACK)) if (locked.contains(stack.getItem())) hide.add(stack);
-                for (ItemStack stack : HIDDEN) if (!locked.contains(stack.getItem())) show.add(stack);
+                for (ItemStack stack : manager.getAllIngredients(VanillaTypes.ITEM_STACK)) if (Content.locked(stack)) hide.add(stack);
+                for (ItemStack stack : HIDDEN) if (!Content.locked(stack)) show.add(stack);
                 HIDDEN.removeAll(show);
                 HIDDEN.addAll(hide);
             }
