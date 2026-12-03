@@ -1,17 +1,24 @@
 package divine.core;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionBrewing;
+import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraftforge.common.brewing.BrewingRecipe;
 import net.minecraftforge.common.brewing.BrewingRecipeRegistry;
 import net.minecraftforge.common.brewing.IBrewingRecipe;
+import net.minecraftforge.common.brewing.VanillaBrewingRecipe;
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Brewing that doesn't exist yet (step 3). The game keeps its potion recipes in two lists, shared by brewing stands
@@ -20,13 +27,18 @@ import java.util.List;
  * taken out of both lists; they go back when the stage opens. Done once per change, on the server and on each
  * client; nothing is checked while brewing.
  * <p>
- * Limit: a mod's brewing recipe written as its own code (not Forge's standard kind) can't be asked what it makes,
- * so it is left in place.
+ * A mod may write a brewing recipe as its own code, which can't be asked what it makes. Such a recipe is tried once
+ * with every item and every potion to learn what it takes and gives, and judged by that.
  */
 final class Brewing {
     private static List<PotionBrewing.Mix<Potion>> vanillaLive, vanillaFull;
     private static List<IBrewingRecipe> forgeLive, forgeFull;
     private static boolean failed;
+
+    /** what a brewing recipe written as code takes and gives, learnt by trying */
+    private record Tried(List<ItemStack> ingredients, List<ItemStack> inputs, List<ItemStack> outputs) { }
+
+    private static final Map<IBrewingRecipe, Tried> TRIED = new IdentityHashMap<>();
 
     private Brewing() { }
 
@@ -64,13 +76,47 @@ final class Brewing {
     }
 
     private static boolean absent(IBrewingRecipe recipe) {
-        if (!(recipe instanceof BrewingRecipe r)) return false; // vanilla's own entry, or a mod's code: can't be asked
-        return Content.locked(r.getOutput()) || allLocked(r.getIngredient().getItems()) || allLocked(r.getInput().getItems());
+        if (recipe instanceof VanillaBrewingRecipe) return false; // vanilla's list, handled above
+        if (recipe instanceof BrewingRecipe r)
+            return Content.locked(r.getOutput()) || allLocked(r.getIngredient().getItems()) || allLocked(r.getInput().getItems());
+        Tried t = TRIED.computeIfAbsent(recipe, Brewing::tryOut);
+        return allLocked(t.ingredients()) || allLocked(t.inputs()) || allLocked(t.outputs());
+    }
+
+    /** Learns what a recipe written as code takes and gives, by asking it about every item and every potion bottle. Once per recipe. */
+    private static Tried tryOut(IBrewingRecipe recipe) {
+        List<ItemStack> ingredients = new ArrayList<>(), inputs = new ArrayList<>(), outputs = new ArrayList<>();
+        try {
+            List<ItemStack> candidates = new ArrayList<>();
+            for (Item item : BuiltInRegistries.ITEM) candidates.add(new ItemStack(item));
+            for (Item bottle : new Item[] { Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION })
+                for (Potion potion : ForgeRegistries.POTIONS) candidates.add(PotionUtils.setPotion(new ItemStack(bottle), potion));
+            for (ItemStack c : candidates) {
+                if (recipe.isIngredient(c)) ingredients.add(c);
+                if (recipe.isInput(c)) inputs.add(c);
+            }
+            int tries = 0;
+            for (ItemStack input : inputs) for (ItemStack ingredient : ingredients) {
+                if (++tries > 20_000) break;
+                ItemStack out = recipe.getOutput(input.copy(), ingredient.copy());
+                if (!out.isEmpty()) outputs.add(out);
+            }
+        } catch (RuntimeException ex) {
+            DivineCore.LOG.warn("divine_core: a brewing recipe ({}) could not be tried out; it is left in place", recipe.getClass().getName(), ex);
+            return new Tried(List.of(), List.of(), List.of());
+        }
+        return new Tried(ingredients, inputs, outputs);
     }
 
     /** Whether a slot can only be filled with things that don't exist yet. */
     private static boolean allLocked(ItemStack[] options) {
         if (options.length == 0) return false;
+        for (ItemStack option : options) if (!Content.locked(option)) return false;
+        return true;
+    }
+
+    private static boolean allLocked(List<ItemStack> options) {
+        if (options.isEmpty()) return false;
         for (ItemStack option : options) if (!Content.locked(option)) return false;
         return true;
     }

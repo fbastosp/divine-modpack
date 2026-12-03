@@ -100,25 +100,33 @@ public final class Content {
     }
 
     /**
-     * Whether this stack doesn't exist yet: its item, or what it carries. A potion, a tipped arrow or an enchanted
-     * book is a vanilla item holding a potion or an enchantment that may belong to a closed stage.
+     * Whether this stack doesn't exist yet: its item, or anything it carries. Many things are one item told apart by
+     * its data: a potion, a tipped arrow or an enchanted book (vanilla items holding a potion or an enchantment), an
+     * armour with a trim, a painting, a goat horn, a mod's spell scroll, a tool made of a material. Whatever the
+     * data names by id is checked against the rules, so a mod's potion is absent with its mod, and one spell or one
+     * material can be given to a stage on its own. (A rule by #tag doesn't reach inside the data.)
      */
     public static boolean locked(ItemStack stack) {
         if (stack.isEmpty() || state.rules().isEmpty()) return false;
         if (locked(stack.getItem())) return true;
-        if (!stack.hasTag()) return false;
-        try {
-            net.minecraft.world.item.alchemy.Potion potion = net.minecraft.world.item.alchemy.PotionUtils.getPotion(stack);
-            if (potion != net.minecraft.world.item.alchemy.Potions.EMPTY) {
-                ResourceLocation id = net.minecraftforge.registries.ForgeRegistries.POTIONS.getKey(potion);
-                if (id != null && locked(id)) return true;
-            }
-            for (net.minecraft.world.item.enchantment.Enchantment e : net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(stack).keySet()) {
-                ResourceLocation id = net.minecraftforge.registries.ForgeRegistries.ENCHANTMENTS.getKey(e);
-                if (id != null && locked(id)) return true;
-            }
-        } catch (RuntimeException ex) {
-            // a stack with data we can't read: judged by its item alone
+        net.minecraft.nbt.CompoundTag tag = stack.getTag();
+        return tag != null && carriesLocked(tag, 0);
+    }
+
+    private static boolean carriesLocked(net.minecraft.nbt.Tag tag, int depth) {
+        if (depth > 8) return false;
+        if (tag instanceof net.minecraft.nbt.StringTag s) {
+            String v = s.getAsString();
+            if (v.length() < 3 || v.length() > 128 || v.indexOf(':') <= 0) return false;
+            ResourceLocation id = ResourceLocation.tryParse(v);
+            return id != null && locked(id);
+        }
+        if (tag instanceof net.minecraft.nbt.CompoundTag c) {
+            for (String key : c.getAllKeys()) if (carriesLocked(c.get(key), depth + 1)) return true;
+            return false;
+        }
+        if (tag instanceof net.minecraft.nbt.ListTag l) {
+            for (net.minecraft.nbt.Tag e : l) if (carriesLocked(e, depth + 1)) return true;
         }
         return false;
     }
