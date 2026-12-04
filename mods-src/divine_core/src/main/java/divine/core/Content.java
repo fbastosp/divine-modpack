@@ -131,6 +131,15 @@ public final class Content {
         return false;
     }
 
+    /**
+     * Whether a recipe doesn't exist yet: its own id belongs to a closed stage, what it makes does, or one of its
+     * ingredients can only be things that don't exist yet. The server's list is built with this; a recipe viewer
+     * uses it for recipe-shaped pages it makes itself (tipped arrows for every potion).
+     */
+    public static boolean lockedRecipe(net.minecraft.world.item.crafting.Recipe<?> recipe, net.minecraft.core.RegistryAccess registries) {
+        return !state.rules().isEmpty() && Recipes.absent(recipe, registries);
+    }
+
     /** Every item that doesn't exist yet. */
     public static List<Item> lockedItems() {
         List<Item> out = new ArrayList<>();

@@ -78,7 +78,7 @@ final class Recipes {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.OnDatapackSyncEvent(players, null));
     }
 
-    private static boolean absent(Recipe<?> recipe, RegistryAccess registries) {
+    static boolean absent(Recipe<?> recipe, RegistryAccess registries) {
         if (Content.locked(recipe.getId())) return true;
         try {
             ItemStack result = recipe.getResultItem(registries);

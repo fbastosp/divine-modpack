@@ -28,7 +28,7 @@ Dev playtests: official Minecraft Launcher profile **"Divine (Dev)"**, game fold
 | Path | What |
 |---|---|
 | `pack/` | the modpack (packwiz format, pending D-003): `pack.toml`, `mods/*.pw.toml`, `config/`, `kubejs/`, `defaultconfigs/` |
-| `mods-src/` | our own Forge mods (MDK / Gradle projects): `divine_core` (the stage core, D-015; build it before `divine_worldgen`, which needs it), `divine_worldgen`; `divine_probe` is a dev-only data probe for the test server, never shipped |
+| `mods-src/` | our own Forge mods (MDK / Gradle projects): `divine_core` (the stage core, D-015; build it before `divine_worldgen`, which needs it), `divine_worldgen`; `divine_probe` (data probe for the balance toolkit) and `divine_testkit` (test player and client driver, `docs/test-tools.md`) are dev-only and never shipped |
 | `docs/` | `vision`, `workflow`, `decisions`, `modlist`, `backlog`, `progression/`, `reference/` |
 | `tools/` | scripts, see below |
 | `analysis/` | generated reports (regenerable) |
@@ -51,10 +51,11 @@ Dev playtests: official Minecraft Launcher profile **"Divine (Dev)"**, game fold
 | `tools\progression.ps1 [-Design <yaml>] [-Out <dir>]` | turn the progression design file into what the game reads (D-014, D-015): `<Out>\config\divine_core.json` (stages and what opens them, read by `divine_core`) and `<Out>\map.md` (a Mermaid picture). Checks the design first and writes nothing on an error. Format: header of `tools\Progression.java`. Test design: `docs\progression\test-design.yaml` |
 | `tools\build-mod.ps1 <project>` | build a Forge mod in `mods-src\` with the portable Gradle 8.8; every Gradle cache stays in `.cache\gradle-home`. First build of a fresh cache ~4 min (ForgeGradle sets up Minecraft), later builds seconds |
 | `tools\intake.ps1 <link\|cf:slug\|mr:slug>... [-Batch <name>] [-Commands ...]` | mod intake (`docs/mod-intake.md`): fetch with dependencies into a scratch pack, atlas, decompile, boot test, report skeleton in `docs\mods\<slug>.md` |
+| `tools\client-test.ps1 -Name <id> [-ModsFrom <dir>] [-ExtraMods <jar>...] [-ExtraConfig <file>...] -Script <json> [-Timeout 600] [-LaunchOnly]` | **automated client test** (`docs/test-tools.md`): starts the installed Forge client by itself (offline player "DivineTest", its own game folder `.cache\client\<id>\`, never the owner's dev client), and the dev-only mod `divine_testkit` drives it from a script: new world, server commands, JEI contents, screenshots, frame times, expectations. Opens a game window on this PC. Exit 0 = every expectation held. Scripts live in `tests\client\` |
 | `tools\sync-client.ps1 [-Pack <dir>] [-ProfileOnly] [-ExtraMods <jar>...] [-ExtraConfig <file>...]` | sync the pack (client side, incremental) into the owner's dev client; creates or repairs the launcher profile. Refuses while the game is running. `-ExtraMods`: dev-only jars (prototypes) on top of the pack, removed again by the next sync without them; `-ExtraConfig`: dev-only config files |
 | `.cache\toolchain\gh\bin\gh.exe` | GitHub CLI (portable). Remote `origin` = public repo `divine-modpack` (D-018) |
 
-Key docs beyond the basics: `docs/progression-tech.md` (which tool owns which job), `docs/mod-intake.md` (how mods get evaluated), `docs/progression/` (the design), `docs/balance-toolkit.md` (balance data: how it's measured, the stage file format, limits).
+Key docs beyond the basics: `docs/test-tools.md` (the test player and the automated client test: use them before asking the owner for a run), `docs/progression-tech.md` (which tool owns which job), `docs/mod-intake.md` (how mods get evaluated), `docs/progression/` (the design), `docs/balance-toolkit.md` (balance data: how it's measured, the stage file format, limits).
 Java single-file tools run on Java 17, which reads source as Windows-1252: keep them pure ASCII (escape anything else as `\uXXXX`).
 
 Reading a mod's code: prefer its public repo (clone into `.cache\src\repos\`), otherwise `tools\decompile.ps1`.
@@ -63,7 +64,8 @@ Java tools print status to stdout and errors to stderr (PowerShell 5.1 treats re
 ## Definition of Done
 - The change lives in `pack/` or `mods-src/`, never only in an instance.
 - Server boot test passes: reaches "Done", with no new ERROR lines attributable to the change.
-- Client-affecting changes are verified by the owner in the dev instance (or by a headless client test once one exists).
+- Client-affecting changes are verified by the automated client test (`tools\client-test.ps1`, `docs/test-tools.md`) for what has a yes or no answer, and by the owner in the dev instance for how it looks and feels.
+- What a player does on the server (kills, pickups, travel, advancements) is verified with the test player (`/testkit`, same document).
 - Docs are updated (`modlist` / `decisions` / `backlog`).
 - The report says what changed, how it was verified, and what the owner should playtest.
 

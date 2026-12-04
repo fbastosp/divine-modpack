@@ -77,4 +77,8 @@ tasks.named('jar', Jar).configure {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    // Mixin writes its name table (the refmap) from the classes compiled in this run. A partial recompile (only the
+    // classes touched by a change in divine_core) left it empty, and the game then failed to start with "No refMap
+    // loaded" (found 2026-12-04). Always compile everything.
+    options.incremental = false
 }

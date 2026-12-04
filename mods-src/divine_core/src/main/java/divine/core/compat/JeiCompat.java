@@ -38,8 +38,9 @@ import java.util.TreeMap;
  * <li><b>The lists.</b> Every kind of thing JEI lists is checked, not only items: fluids, and the kinds mods add
  * (effects, gases, spells). An item is judged with what it carries; anything else by its id. Done at once when JEI
  * starts: 9 ms for 366 entries in the owner's client.</li>
- * <li><b>The pages.</b> Pages that are the game's own recipes are never looked at: the server sends only the ones
- * that exist, so they are right from the start (D-033). The pass is for the rest, built on the client from everything
+ * <li><b>The pages.</b> Pages that are recipes are judged as the server judges a recipe, without laying the page out:
+ * those the server sent all exist (D-033), and the few the viewer makes itself in that shape (a tipped arrow for
+ * every potion) are caught. The slower look is for the rest, built on the client from everything
  * installed, with no list of ours behind them: fuel, composting, a mob's page in an add-on. Such a page is hidden when
  * a slot can only show things that don't exist yet, when its own id belongs to a closed stage, or when what it is
  * about does (Subjects). Looking at a page costs about 0.1 ms; the pass is done a few milliseconds at a time, one
@@ -204,9 +205,11 @@ public final class JeiCompat implements IModPlugin {
         private <R> Category<R> open(IRecipeCategory<R> category) {
             try {
                 List<R> pages = recipes.createRecipeLookup(category.getRecipeType()).get().toList();
-                // the game's own recipes: the server sent only those that exist, nothing to look at
-                if (!pages.isEmpty() && pages.get(0) instanceof net.minecraft.world.item.crafting.Recipe<?>) { skipped += pages.size(); return null; }
-                return new Category<>(category, pages);
+                // Pages that are recipe objects are judged as the server judges a recipe (a few microseconds, no page
+                // to lay out). The ones the server sent all exist; this is for the ones the viewer makes itself in the
+                // same shape: JEI adds a tipped-arrow recipe for every potion installed.
+                boolean direct = !pages.isEmpty() && pages.get(0) instanceof net.minecraft.world.item.crafting.Recipe<?>;
+                return new Category<>(category, pages, direct);
             } catch (RuntimeException ex) {
                 DivineCore.LOG.warn("divine_core: JEI category {} could not be checked against the stages", category.getRecipeType().getUid(), ex);
                 return null;
@@ -217,7 +220,7 @@ public final class JeiCompat implements IModPlugin {
             long spent = System.nanoTime() - t0;
             nanos += spent;
             worst = Math.max(worst, spent);
-            DivineCore.LOG.info("divine_core: JEI pages: {} are game recipes (not looked at), {} looked at, {} hidden {}, {} shown again; {} ms of work in {} slices, the longest {} ms",
+            DivineCore.LOG.info("divine_core: JEI pages: {} are recipes (judged as the server judges them), {} looked at, {} hidden {}, {} shown again; {} ms of work in {} slices, the longest {} ms",
                     skipped, looked, hidden, byCategory, shown, nanos / 1_000_000, slices, String.format(java.util.Locale.ROOT, "%.1f", worst / 1e6));
         }
     }
@@ -230,11 +233,22 @@ public final class JeiCompat implements IModPlugin {
         final List<Object> hiddenBefore;
         boolean rechecked;
 
-        Category(IRecipeCategory<R> category, List<R> pages) {
+        final boolean direct;
+
+        Category(IRecipeCategory<R> category, List<R> pages, boolean direct) {
+            this.direct = direct;
             this.category = category;
             this.type = category.getRecipeType();
             this.pages = pages.iterator();
             this.hiddenBefore = HIDDEN_PAGES.computeIfAbsent(type, t -> new ArrayList<>());
+        }
+
+        private boolean absent(PagePass pass, R page) {
+            if (direct && page instanceof net.minecraft.world.item.crafting.Recipe<?> recipe) {
+                net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+                return level != null && Content.lockedRecipe(recipe, level.registryAccess());
+            }
+            return JeiCompat.absent(pass.recipes, pass.manager, category, page, pass.none);
         }
 
         /** Looks at one page (some are slow: an add-on may build a mob to draw it), so the slice can stop in time. Returns false when the category is done. */
@@ -244,7 +258,7 @@ public final class JeiCompat implements IModPlugin {
                 List<R> show = new ArrayList<>();
                 for (Object o : hiddenBefore) {
                     @SuppressWarnings("unchecked") R page = (R) o;
-                    if (!absent(pass.recipes, pass.manager, category, page, pass.none)) show.add(page);
+                    if (!absent(pass, page)) show.add(page);
                 }
                 if (!show.isEmpty()) {
                     hiddenBefore.removeAll(show);
@@ -254,10 +268,10 @@ public final class JeiCompat implements IModPlugin {
                 return true;
             }
             List<R> hide = new ArrayList<>();
-            for (int i = 0; i < 1 && pages.hasNext(); i++) {
+            for (int i = 0; i < (direct ? 64 : 1) && pages.hasNext(); i++) {
                 R page = pages.next();
-                pass.looked++;
-                if (absent(pass.recipes, pass.manager, category, page, pass.none)) hide.add(page);
+                if (direct) pass.skipped++; else pass.looked++;
+                if (absent(pass, page)) hide.add(page);
             }
             if (!hide.isEmpty()) {
                 hiddenBefore.addAll(hide);

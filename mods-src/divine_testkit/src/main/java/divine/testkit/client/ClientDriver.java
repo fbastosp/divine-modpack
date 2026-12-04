@@ -57,7 +57,7 @@ import java.util.concurrent.CompletableFuture;
  * <li>"jeiSearch": text typed in JEI's search box</li>
  * <li>"jei": a name; everything JEI shows is written to divine_testkit/jei-NAME.json and summed up in the report.
  * With "expect": {"entries.MOD": "&lt;=1", "pages.CATEGORY": "&gt;0", "pages.CATEGORY.MOD": "=0", "hidden.CATEGORY": "&gt;0",
- * "starts": "=1"}; a value is a number with an optional =, &lt;, &lt;=, &gt; or &gt;= in front.</li>
+ * "blank": "=0" (pages shown with a slot that has nothing left to show), "blank.CATEGORY", "starts": "=1"}; a value is a number with an optional =, &lt;, &lt;=, &gt; or &gt;= in front.</li>
  * </ul>
  */
 public final class ClientDriver {
@@ -254,7 +254,7 @@ public final class ClientDriver {
         JsonObject entries = dump.getAsJsonObject("entries");
         StringBuilder mods = new StringBuilder();
         if (entries != null) for (Map.Entry<String, JsonElement> e : entries.entrySet()) if (!e.getKey().equals("minecraft")) mods.append(' ').append(e.getKey()).append('=').append(e.getValue().getAsInt());
-        REPORT.add("JEI \"" + name + "\": " + num(dump, "entriesTotal") + " entries (other than minecraft:" + mods + "), " + num(dump, "pagesShown") + " pages shown, JEI started "
+        REPORT.add("JEI \"" + name + "\": " + num(dump, "entriesTotal") + " entries (other than minecraft:" + mods + "), " + num(dump, "pagesShown") + " pages shown (" + num(dump, "pagesBlank") + " with a hole), JEI started "
                 + JeiProbe.starts() + " time(s); looked at in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
         if (!step.has("expect")) return;
         for (Map.Entry<String, JsonElement> e : step.getAsJsonObject("expect").entrySet()) {
@@ -268,17 +268,18 @@ public final class ClientDriver {
     /** "entries.MOD", "pages.CATEGORY", "pages.CATEGORY.MOD", "hidden.CATEGORY", "starts"; a missing one is 0. */
     private static double value(JsonObject dump, String key) {
         if (key.equals("starts")) return dump.get("starts").getAsDouble();
+        if (key.equals("blank")) return dump.has("pagesBlank") ? dump.get("pagesBlank").getAsDouble() : 0;
         if (key.startsWith("entries.")) {
             JsonObject e = dump.getAsJsonObject("entries");
             String mod = key.substring("entries.".length());
             return e != null && e.has(mod) ? e.get(mod).getAsDouble() : 0;
         }
-        boolean hidden = key.startsWith("hidden.");
+        boolean hidden = key.startsWith("hidden."), blank = key.startsWith("blank.");
         String rest = key.substring(key.indexOf('.') + 1);
         JsonObject pages = dump.getAsJsonObject("pages");
         if (pages == null) return 0;
         // a category id has a colon and may have dots; a mod after it is what follows the last dot of an id that isn't a category
-        if (pages.has(rest)) return pages.getAsJsonObject(rest).get(hidden ? "hidden" : "shown").getAsDouble();
+        if (pages.has(rest)) return pages.getAsJsonObject(rest).get(hidden ? "hidden" : blank ? "blank" : "shown").getAsDouble();
         int dot = rest.lastIndexOf('.');
         if (dot > 0 && pages.has(rest.substring(0, dot))) {
             JsonObject mods = pages.getAsJsonObject(rest.substring(0, dot)).getAsJsonObject("mods");

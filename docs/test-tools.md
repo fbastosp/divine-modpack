@@ -1,0 +1,85 @@
+# Test tools: a player and a game client that test by themselves
+
+Built 2026-12-04, asked for by the owner ("why can't you run these tests yourself, can't you mimic a player"). Before them, anything that needed a real player or a game window was a run by the owner. Both tools live in the dev-only mod `mods-src/divine_testkit`, which is never shipped.
+
+| Tool | For | Needs a window | Time |
+|---|---|---|---|
+| **Test player** | anything a player does on the server: kills, picking things up, travelling, advancements | no | seconds, on the headless test server |
+| **Client test** | anything a person sees or feels: JEI, screens, screenshots, frame times | yes, a game window opens on this PC | about 1.5 minutes with a small mod set |
+
+What neither can do: judge whether something is fun, looks good or reads well. That stays with the owner. They replace him as the runner of checks that have a yes or no answer, and they turn "it felt a bit slow" into a number.
+
+## The test player (server)
+A real player object joined to the server through a connection that leads nowhere. Because it is the game's own player, everything that happens for a player happens for it: advancements, kill credit, inventory, chunks loading around it, mobs spawning near it. Forge's own "fake player" can't do this: it never joins, and the game refuses it advancements.
+
+Run it on the test server by adding the testkit jar and using its commands:
+
+```
+tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\divine_core-1.0.0.jar, .cache\mods-build\divine_worldgen-1.0.0.jar, .cache\mods-build\divine_testkit-1.0.0.jar `
+  -ExtraConfig <divine_core.json> -Commands 'testkit player spawn Tester', 'testkit kill Tester minecraft:zombie', 'divine stage list'
+```
+
+| Command | Does |
+|---|---|
+| `testkit player spawn NAME` / `remove NAME` | joins or removes a test player |
+| `testkit kill PLAYER MOB` | the player kills a mob made next to them; the game credits the kill |
+| `testkit give PLAYER ITEM [COUNT]` | puts items in the player's inventory (the game notices, as when picking up) |
+| `testkit tp PLAYER X Y Z [DIMENSION]` | moves the player, to another dimension too |
+| `testkit advancements PLAYER PREFIX` | the advancements the player has earned under a namespace or path |
+| `testkit inventory PLAYER` | what the player carries |
+
+`PLAYER` is a test player's name, a person's name, or `-` for whoever is online (the person, in a client test).
+
+## The client test
+`tools\client-test.ps1` starts the installed Forge client by itself (the same one the launcher starts), as an offline player "DivineTest", in a game folder of its own: `.cache\client\<Name>\`. It never touches the owner's dev client or the launcher's profiles; from `%APPDATA%\.minecraft` it only reads. The testkit mod then drives the game from a script: it makes a new world (the test server's seed), runs the steps, writes a result and closes the game.
+
+```
+tools\client-test.ps1 -Name jei -ModsFrom .cache\client-mods\jei `
+  -ExtraConfig .cache\progression\dev\divine_core.json, .cache\progression\dev\divine_worldgen.json `
+  -Script tests\client\jei-stage.json
+```
+
+Exit code 0 means the script finished and every expectation held. The summary lists each command's answer, what JEI showed, the frame times after each mark, the failures and the screenshots (PNG files Claude can look at). Our three mods are built and added automatically.
+
+### The script
+A JSON file: `{"steps": [ ... ]}`, optionally `"world": {"seed": "divine", "mode": "creative"}` (or `false` for no world) and `"timeoutTicks"`. Each step is an object with one of:
+
+| Step | Does |
+|---|---|
+| `"wait": N` | waits N game ticks (20 a second) |
+| `"waitFor": "jei"`, `"timeout": N` | waits until JEI is running |
+| `"command": "..."`, with optional `"expect": "text"`, `"expectNot": "text"` | runs a server command with full rights at the player's place; its answer goes to the report and can be checked |
+| `"mark": "label"` | starts a new stretch of the frame timeline |
+| `"expectFrames": {"mark": "label", "maxFrameMs": N}` | the longest frame after that mark must not exceed N ms |
+| `"screenshot": "name"` | saves `screenshots\name.png` |
+| `"open": "inventory"`, `"close": true` | opens the inventory (with JEI beside it), closes any screen |
+| `"jeiSearch": "text"` | types in JEI's search box |
+| `"jei": "name"`, with optional `"expect": {...}` | writes everything JEI shows to `divine_testkit\jei-name.json` and checks it |
+
+JEI expectations, each a number with an optional `=`, `<`, `<=`, `>`, `>=` in front:
+
+| Key | Counts |
+|---|---|
+| `entries.MOD` | entries in JEI's lists that are that mod's or carry something of it (a potion, an enchantment) |
+| `pages.CATEGORY` | pages shown in a category |
+| `pages.CATEGORY.MOD` | shown pages in which a person can see something of that mod, or that are about something of it (a mob) |
+| `hidden.CATEGORY` | pages hidden in a category |
+| `blank`, `blank.CATEGORY` | pages shown with a hole: a slot whose every entry JEI has hidden |
+| `starts` | how many times JEI has started in this run (it goes up when JEI restarts) |
+
+### Frame times
+Every frame's length is recorded. For each mark the report gives the number of frames, the longest, how many were over 50 and 100 ms, and when the long ones happened. A pause is a single long frame.
+
+## What they found on their first day
+- **A real kill opens a stage** through the game's own advancement path, on the headless server. This was the one link only the owner could check.
+- **A bug in step 3:** when a stage opened, every player's advancements were re-read from disk, so what they had earned since the last save was lost. Fixed.
+- **A leak in JEI:** JEI builds a tipped-arrow recipe for every potion installed, 15 of them for Alex's Mobs, and they were shown before the stage. Fixed.
+- **A build trap:** a partial recompile of `divine_worldgen` emptied Mixin's name table and the game refused to start. Fixed in its build file.
+- **The stage-opening pause, as a number:** one frame of 531 ms (JEI restarting), with JEI 15.20, Alex's Mobs, JER, JEP and JEED.
+- **Still open:** Alex's Mobs gives its guide book to every new player, before its stage. Seen in the test player's inventory and in the client's screenshot.
+
+## Limits
+- The client test opens a window and uses the graphics card; it should run when the PC is free.
+- It plays in single player. Two players on a real server aren't covered.
+- The test player doesn't see or click: it has no screen. It does what the commands tell it.
+- Frame times depend on this PC; they compare runs on the same machine, not machines.

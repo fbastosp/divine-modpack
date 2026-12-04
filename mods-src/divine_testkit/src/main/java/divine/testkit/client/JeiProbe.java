@@ -70,7 +70,8 @@ public final class JeiProbe implements IModPlugin {
 
     /**
      * Everything JEI shows now. "entries": per mod, how many list entries count for it, and their ids. "pages": per
-     * category, how many pages are shown, how many are hidden, and per mod how many shown pages count for it.
+     * category, how many pages are shown, how many are hidden, how many are shown with a hole (a slot whose every
+     * entry JEI has hidden), and per mod how many shown pages count for it (by what a person can see in them).
      */
     static JsonObject dump() {
         JsonObject out = new JsonObject();
@@ -96,13 +97,16 @@ public final class JeiProbe implements IModPlugin {
         IRecipeManager recipes = jei.getRecipeManager();
         IFocusGroup none = jei.getJeiHelpers().getFocusFactory().getEmptyFocusGroup();
         JsonObject pages = new JsonObject();
-        int shownTotal = 0;
+        int shownTotal = 0, blankTotal = 0;
+        mezz.jei.api.runtime.IIngredientVisibility visibility = jei.getIngredientVisibility();
         for (IRecipeCategory<?> category : recipes.createRecipeCategoryLookup().includeHidden().get().toList()) {
-            JsonObject c = pages(recipes, manager, category, none);
+            JsonObject c = pages(recipes, manager, visibility, category, none);
             shownTotal += c.get("shown").getAsInt();
+            blankTotal += c.get("blank").getAsInt();
             pages.add(category.getRecipeType().getUid().toString(), c);
         }
         out.addProperty("pagesShown", shownTotal);
+        out.addProperty("pagesBlank", blankTotal);
         out.add("pages", pages);
         return out;
     }
@@ -151,9 +155,9 @@ public final class JeiProbe implements IModPlugin {
         }
     }
 
-    private static <R> JsonObject pages(IRecipeManager recipes, IIngredientManager manager, IRecipeCategory<R> category, IFocusGroup none) {
+    private static <R> JsonObject pages(IRecipeManager recipes, IIngredientManager manager, mezz.jei.api.runtime.IIngredientVisibility visibility, IRecipeCategory<R> category, IFocusGroup none) {
         JsonObject c = new JsonObject();
-        int shown = 0, all = 0;
+        int shown = 0, all = 0, blank = 0;
         Map<String, Integer> byMod = new TreeMap<>();
         try {
             all = (int) recipes.createRecipeLookup(category.getRecipeType()).includeHidden().get().count();
@@ -165,9 +169,20 @@ public final class JeiProbe implements IModPlugin {
                 about(page, 0, mods);
                 try {
                     Optional<IRecipeLayoutDrawable<R>> layout = recipes.createRecipeLayoutDrawable(category, page, none);
+                    boolean blankSlot = false;
                     if (layout.isPresent())
-                        for (IRecipeSlotView slot : layout.get().getRecipeSlotsView().getSlotViews())
-                            for (ITypedIngredient<?> shownIngredient : slot.getAllIngredients().toList()) typed(manager, shownIngredient, mods);
+                        for (IRecipeSlotView slot : layout.get().getRecipeSlotsView().getSlotViews()) {
+                            // JEI leaves entries it has hidden out of a slot: a person sees only the visible ones
+                            boolean any = false, anyVisible = false;
+                            for (ITypedIngredient<?> shownIngredient : slot.getAllIngredients().toList()) {
+                                any = true;
+                                if (!visibility.isIngredientVisible(shownIngredient)) continue;
+                                anyVisible = true;
+                                typed(manager, shownIngredient, mods);
+                            }
+                            if (any && !anyVisible) blankSlot = true; // a slot with nothing left to show: a page with a hole
+                        }
+                    if (blankSlot) blank++;
                 } catch (RuntimeException ex) { mods.add("(page could not be laid out)"); }
                 for (String mod : mods) byMod.merge(mod, 1, Integer::sum);
             }
@@ -176,6 +191,7 @@ public final class JeiProbe implements IModPlugin {
         }
         c.addProperty("shown", shown);
         c.addProperty("hidden", all - shown);
+        c.addProperty("blank", blank);
         JsonObject m = new JsonObject();
         byMod.forEach(m::addProperty);
         c.add("mods", m);
