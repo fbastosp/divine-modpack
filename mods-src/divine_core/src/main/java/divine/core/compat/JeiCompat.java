@@ -18,12 +18,16 @@ import mezz.jei.api.runtime.IIngredientManager;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 
 /**
  * JEI follows the stages (step 3): nothing that doesn't exist yet is listed or shown in any page.
@@ -32,28 +36,37 @@ import java.util.Optional;
  * Breeding, Professions, Effect Descriptions, and any mod's own category):
  * <ul>
  * <li><b>The lists.</b> Every kind of thing JEI lists is checked, not only items: fluids, and the kinds mods add
- * (effects, gases, spells). An item is judged with what it carries; anything else by its id.</li>
+ * (effects, gases, spells). An item is judged with what it carries; anything else by its id. Done at once when JEI
+ * starts: 9 ms for 366 entries in the owner's client.</li>
  * <li><b>The pages.</b> Pages that are the game's own recipes are never looked at: the server sends only the ones
  * that exist, so they are right from the start (D-033). The pass is for the rest, built on the client from everything
  * installed, with no list of ours behind them: fuel, composting, a mob's page in an add-on. Such a page is hidden when
- * a slot can only show things that don't exist yet, or when its own id belongs to a closed stage. The log says how
- * many pages each category had hidden: a category that shows up there is one whose source isn't right yet.</li>
+ * a slot can only show things that don't exist yet, when its own id belongs to a closed stage, or when what it is
+ * about does (Subjects). Looking at a page costs about 0.1 ms; the pass is done a few milliseconds at a time, one
+ * slice per game tick, so it is never felt, and never twice for the same state. The log says how many pages each
+ * category had hidden: a category that shows up there is one whose source isn't right yet.</li>
  * </ul>
- * A page about something that isn't in a slot (the mob of a mob-drops page, the profession of a villager page) is
- * judged by that too (Subjects). Not reached: text a page writes among things that exist (one locked enchantment in a
- * list of an item's possible enchantments). JEI finds this class by its annotation and loads it only when JEI is installed.
+ * Not reached: text a page writes among things that exist (one locked enchantment in a list of an item's possible
+ * enchantments). JEI finds this class by its annotation and loads it only when JEI is installed.
  */
 @JeiPlugin
 public final class JeiCompat implements IModPlugin {
     private static final ResourceLocation UID = new ResourceLocation(DivineCore.MOD_ID, "jei");
+    /** how long one slice of the page pass may take, per game tick */
+    private static final long SLICE_NANOS = 3_000_000;
+
     private static volatile IJeiRuntime runtime;
     /** what was taken out of JEI's lists, by kind, to put back when its stage opens */
     private static final Map<IIngredientType<?>, List<Object>> HIDDEN = new HashMap<>();
     /** the pages hidden, by category */
     private static final Map<RecipeType<?>, List<Object>> HIDDEN_PAGES = new HashMap<>();
     private static boolean listening;
-    /** pages hidden in the last pass, by category: where a source isn't right yet */
-    private static final Map<String, Integer> BY_CATEGORY = new java.util.TreeMap<>();
+
+    /** the page pass under way, or null */
+    private static PagePass pass;
+    /** the state the last pass was started for: the runtime, and what was locked then */
+    private static IJeiRuntime passRuntime;
+    private static int passVersion = -1;
 
     @Override
     public ResourceLocation getPluginUid() { return UID; }
@@ -61,48 +74,63 @@ public final class JeiCompat implements IModPlugin {
     @Override
     public void onRuntimeAvailable(IJeiRuntime jei) {
         runtime = jei;
-        synchronized (HIDDEN) { HIDDEN.clear(); HIDDEN_PAGES.clear(); } // a new runtime shows everything again
-        if (!listening) { listening = true; ClientHooks.onChange(() -> sync(true)); }
-        // The lists now. The pages only once JEI has finished starting: inside this call JEI can't lay out its own
-        // pages yet, and every attempt failed with an error and a stack trace in the log (about 1,500 of them, ten
-        // seconds of freeze, measured 2026-12-04). Queued, it runs on the next frame, when JEI is ready.
-        sync(false);
-        net.minecraft.client.Minecraft.getInstance().tell(() -> { if (runtime == jei) sync(true); });
+        HIDDEN.clear();
+        HIDDEN_PAGES.clear(); // a new runtime shows everything again
+        pass = null;
+        passRuntime = null;
+        if (!listening) {
+            listening = true;
+            ClientHooks.onChange(JeiCompat::changed);
+            MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> { if (e.phase == TickEvent.Phase.END) tick(); });
+        }
+        syncLists(jei);
+        // the pages start on a later tick: inside this call JEI can't lay out its own pages yet (each attempt fails
+        // with an error and a stack trace: a ten-second freeze, measured 2026-12-04)
     }
 
     @Override
-    public void onRuntimeUnavailable() { runtime = null; }
+    public void onRuntimeUnavailable() {
+        runtime = null;
+        pass = null;
+    }
 
-    /** Brings JEI in line with what exists now: its lists, and its pages too when asked. */
-    private static void sync(boolean pages) {
+    /** The stages or their content changed while JEI is running. */
+    private static void changed() {
+        IJeiRuntime jei = runtime;
+        if (jei != null) syncLists(jei);
+    }
+
+    /** Once per game tick: start the page pass if the state changed since the last one, and do one slice of it. */
+    private static void tick() {
         IJeiRuntime jei = runtime;
         if (jei == null) return;
+        if (pass == null && (passRuntime != jei || passVersion != Content.version())) {
+            passRuntime = jei;
+            passVersion = Content.version();
+            try { pass = new PagePass(jei); }
+            catch (RuntimeException ex) { DivineCore.LOG.error("divine_core: could not start looking at JEI's pages", ex); }
+        }
+        if (pass == null) return;
+        if (pass.jei != runtime || pass.version != Content.version()) { pass = null; return; } // out of date: a new one starts next tick
+        try {
+            if (pass.slice()) pass = null;
+        } catch (RuntimeException ex) {
+            DivineCore.LOG.error("divine_core: could not bring JEI's pages in line with the stages", ex);
+            pass = null;
+        }
+    }
+
+    // ------------------------------------------------------------------ the lists
+    private static void syncLists(IJeiRuntime jei) {
         long t0 = System.nanoTime();
-        int[] counts = new int[6];
-        BY_CATEGORY.clear();
-        synchronized (HIDDEN) {
-            try {
-                IIngredientManager manager = jei.getIngredientManager();
-                for (IIngredientType<?> type : manager.getRegisteredIngredientTypes()) syncList(manager, type, counts);
-            } catch (RuntimeException ex) {
-                DivineCore.LOG.error("divine_core: could not bring JEI's lists in line with the stages", ex);
-            }
-            if (pages) try {
-                IRecipeManager recipes = jei.getRecipeManager();
-                IFocusGroup none = jei.getJeiHelpers().getFocusFactory().getEmptyFocusGroup();
-                IIngredientManager manager = jei.getIngredientManager();
-                for (IRecipeCategory<?> category : recipes.createRecipeCategoryLookup().includeHidden().get().toList())
-                    syncPages(recipes, manager, category, none, counts);
-            } catch (RuntimeException ex) {
-                DivineCore.LOG.error("divine_core: could not bring JEI's pages in line with the stages", ex);
-            }
+        int[] counts = new int[2];
+        try {
+            IIngredientManager manager = jei.getIngredientManager();
+            for (IIngredientType<?> type : manager.getRegisteredIngredientTypes()) syncList(manager, type, counts);
+        } catch (RuntimeException ex) {
+            DivineCore.LOG.error("divine_core: could not bring JEI's lists in line with the stages", ex);
         }
-        if (!pages) {
-            DivineCore.LOG.info("divine_core: JEI lists: {} entries hidden, {} shown again; {} ms", counts[0], counts[1], (System.nanoTime() - t0) / 1_000_000);
-            return;
-        }
-        DivineCore.LOG.info("divine_core: JEI: {} entries hidden, {} shown again; pages: {} are game recipes (not looked at), {} looked at, {} hidden {}, {} shown again; {} ms",
-                counts[0], counts[1], counts[5], counts[4], counts[2], BY_CATEGORY, counts[3], (System.nanoTime() - t0) / 1_000_000);
+        DivineCore.LOG.info("divine_core: JEI lists: {} entries hidden, {} shown again; {} ms", counts[0], counts[1], (System.nanoTime() - t0) / 1_000_000);
     }
 
     private static <V> void syncList(IIngredientManager manager, IIngredientType<V> type, int[] counts) {
@@ -133,34 +161,115 @@ public final class JeiCompat implements IModPlugin {
         }
     }
 
-    private static <R> void syncPages(IRecipeManager recipes, IIngredientManager manager, IRecipeCategory<R> category, IFocusGroup none, int[] counts) {
-        RecipeType<R> type = category.getRecipeType();
-        List<Object> hidden = HIDDEN_PAGES.computeIfAbsent(type, t -> new ArrayList<>());
-        List<R> hide = new ArrayList<>(), show = new ArrayList<>();
-        try {
-            List<R> pages = recipes.createRecipeLookup(type).get().toList();
-            // the game's own recipes: the server sent only those that exist, nothing to look at
-            if (!pages.isEmpty() && pages.get(0) instanceof net.minecraft.world.item.crafting.Recipe<?>) { counts[5] += pages.size(); return; }
-            counts[4] += pages.size();
-            for (R page : pages) if (absent(recipes, manager, category, page, none)) hide.add(page);
-            for (Object o : hidden) {
-                @SuppressWarnings("unchecked") R page = (R) o;
-                if (!absent(recipes, manager, category, page, none)) show.add(page);
-            }
-        } catch (RuntimeException ex) {
-            DivineCore.LOG.warn("divine_core: JEI category {} could not be checked against the stages", type.getUid(), ex);
-            return;
+    // ------------------------------------------------------------------ the pages, a slice per tick
+    /** One pass over the pages that aren't game recipes, for one runtime and one state of what is locked. */
+    private static final class PagePass {
+        final IJeiRuntime jei;
+        final int version = Content.version();
+        final IRecipeManager recipes;
+        final IIngredientManager manager;
+        final IFocusGroup none;
+        final Iterator<IRecipeCategory<?>> categories;
+        Category<?> current;
+        final Map<String, Integer> byCategory = new TreeMap<>();
+        int skipped, looked, hidden, shown, slices;
+        long nanos, worst;
+
+        PagePass(IJeiRuntime jei) {
+            this.jei = jei;
+            this.recipes = jei.getRecipeManager();
+            this.manager = jei.getIngredientManager();
+            this.none = jei.getJeiHelpers().getFocusFactory().getEmptyFocusGroup();
+            this.categories = recipes.createRecipeCategoryLookup().includeHidden().get().toList().iterator();
         }
-        hidden.removeAll(show);
-        hidden.addAll(hide);
-        if (!hide.isEmpty()) recipes.hideRecipes(type, hide);
-        if (!show.isEmpty()) recipes.unhideRecipes(type, show);
-        counts[2] += hide.size();
-        counts[3] += show.size();
-        if (!hide.isEmpty()) BY_CATEGORY.merge(type.getUid().toString(), hide.size(), Integer::sum);
+
+        /** Works for a few milliseconds. Returns true when the pass is finished. */
+        boolean slice() {
+            long t0 = System.nanoTime();
+            slices++;
+            while (System.nanoTime() - t0 < SLICE_NANOS) {
+                if (current == null) {
+                    if (!categories.hasNext()) { finish(t0); return true; }
+                    current = open(categories.next());
+                    continue;
+                }
+                if (!current.step(this)) current = null;
+            }
+            long spent = System.nanoTime() - t0;
+            nanos += spent;
+            worst = Math.max(worst, spent);
+            return false;
+        }
+
+        private <R> Category<R> open(IRecipeCategory<R> category) {
+            try {
+                List<R> pages = recipes.createRecipeLookup(category.getRecipeType()).get().toList();
+                // the game's own recipes: the server sent only those that exist, nothing to look at
+                if (!pages.isEmpty() && pages.get(0) instanceof net.minecraft.world.item.crafting.Recipe<?>) { skipped += pages.size(); return null; }
+                return new Category<>(category, pages);
+            } catch (RuntimeException ex) {
+                DivineCore.LOG.warn("divine_core: JEI category {} could not be checked against the stages", category.getRecipeType().getUid(), ex);
+                return null;
+            }
+        }
+
+        private void finish(long t0) {
+            long spent = System.nanoTime() - t0;
+            nanos += spent;
+            worst = Math.max(worst, spent);
+            DivineCore.LOG.info("divine_core: JEI pages: {} are game recipes (not looked at), {} looked at, {} hidden {}, {} shown again; {} ms of work in {} slices, the longest {} ms",
+                    skipped, looked, hidden, byCategory, shown, nanos / 1_000_000, slices, String.format(java.util.Locale.ROOT, "%.1f", worst / 1e6));
+        }
     }
 
-    /** Whether a page shows something that doesn't exist yet: by its own id, or a slot that can only show such things. */
+    /** One category's pages, looked at a few at a time; what is to hide is hidden as each step ends. */
+    private static final class Category<R> {
+        final IRecipeCategory<R> category;
+        final RecipeType<R> type;
+        final Iterator<R> pages;
+        final List<Object> hiddenBefore;
+        boolean rechecked;
+
+        Category(IRecipeCategory<R> category, List<R> pages) {
+            this.category = category;
+            this.type = category.getRecipeType();
+            this.pages = pages.iterator();
+            this.hiddenBefore = HIDDEN_PAGES.computeIfAbsent(type, t -> new ArrayList<>());
+        }
+
+        /** Looks at up to 8 pages. Returns false when the category is done. */
+        boolean step(PagePass pass) {
+            if (!rechecked) { // pages hidden earlier in this runtime whose stage has opened since
+                rechecked = true;
+                List<R> show = new ArrayList<>();
+                for (Object o : hiddenBefore) {
+                    @SuppressWarnings("unchecked") R page = (R) o;
+                    if (!absent(pass.recipes, pass.manager, category, page, pass.none)) show.add(page);
+                }
+                if (!show.isEmpty()) {
+                    hiddenBefore.removeAll(show);
+                    pass.recipes.unhideRecipes(type, show);
+                    pass.shown += show.size();
+                }
+                return true;
+            }
+            List<R> hide = new ArrayList<>();
+            for (int i = 0; i < 8 && pages.hasNext(); i++) {
+                R page = pages.next();
+                pass.looked++;
+                if (absent(pass.recipes, pass.manager, category, page, pass.none)) hide.add(page);
+            }
+            if (!hide.isEmpty()) {
+                hiddenBefore.addAll(hide);
+                pass.recipes.hideRecipes(type, hide);
+                pass.hidden += hide.size();
+                pass.byCategory.merge(type.getUid().toString(), hide.size(), Integer::sum);
+            }
+            return pages.hasNext();
+        }
+    }
+
+    /** Whether a page shows something that doesn't exist yet: by its own id, what it is about, or a slot that can only show such things. */
     private static <R> boolean absent(IRecipeManager recipes, IIngredientManager manager, IRecipeCategory<R> category, R page, IFocusGroup none) {
         ResourceLocation id = category.getRegistryName(page);
         if (id != null && Content.locked(id)) return true;
