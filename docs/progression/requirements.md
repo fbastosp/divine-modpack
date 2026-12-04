@@ -15,6 +15,9 @@ What this means in practice:
 ## The second rule (D-032)
 **Vanilla behaviours stay as players know them.** A preference, not absolute. Gates and controls should leave vanilla mechanics alone; where one can't, it is said and the owner decides.
 
+## The third rule (D-033)
+**Prevent, don't block.** Where the game chooses from a set of possibilities (spawns, loot, trades, recipes, enchantments), a locked thing is taken out before the choice. Nothing is removed or refused afterwards, so the world is never emptier than vanilla and there is nothing for a player to meet.
+
 ## Requirements
 | # | Requirement | Notes |
 |---|---|---|

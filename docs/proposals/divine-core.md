@@ -9,9 +9,10 @@ Status: **approved by the owner 2026-12-02. Steps 1 and 2 built and tested the s
 ## What it is
 One small mod that knows which stages the world has unlocked and makes locked content **not exist** until its stage. Everything else in the stack asks it.
 
-Two rules shape every part:
+Three rules shape every part:
 - **The player never notices a lock (D-031).** Nothing here blocks an action, shows an icon or prints a message. Locked things are absent: not generated, not craftable, not in loot or trades, not listed.
 - **Vanilla stays as players know it (D-032).** The core changes nothing about vanilla content unless the design file says so for a specific item.
+- **Prevent, don't block (D-033).** Where the game chooses from a set of possibilities, a locked thing is taken out of the possibilities before the choice. Nothing is removed or refused afterwards. See "Prevent, don't block" below.
 
 Not in the core: anything about one specific mod (that goes to the patches mod), world generation (stays in `divine_worldgen`), and the guidance system (postponed).
 
@@ -50,8 +51,9 @@ At the unlock nothing is shown by default. The core fires an event and can run c
 | Structures, ores, features, mobs | `divine_worldgen` (built and tested) | new land gets structures, ores and features; mobs appear everywhere |
 | **Recipes** | the server's recipe list holds only unlocked recipes, so crafting tables, furnaces and modded machines can't make them, and players' clients never receive them | the list is rebuilt once and sent to every client |
 | **JEI / EMI, recipe book** | they show what the client has, so locked recipes are simply not there; locked items are also taken out of the item list | they refresh with the new list |
-| **Loot** | one filter on every loot roll (chests, mob drops, fishing, archaeology, bartering, gifts) drops locked items before the player sees them | the filter lets them through |
-| **Trades** | villagers and wandering traders don't offer a locked item | new offers can include it |
+| **Loot** | every loot table (chests, mob drops, fishing, archaeology, bartering, gifts) is rebuilt without its locked entries, so a roll picks among what exists and a chest is as full as in vanilla (D-033). A check after the roll remains only as a net for loot added by a mod's code | the tables are rebuilt with them |
+| **Trades** | a locked trade is taken out of the possible trades of its profession and level, so a villager never rolls it; vanilla's trades stay. Existing villagers keep what they have | the trade is possible again: villagers get it when they level up, as in vanilla |
+| **Enchantments** | a locked enchantment is not among those an enchanting table, a loot roll or a librarian can pick | it can be picked |
 | **Advancements** | a locked mod's advancement tabs are not sent to players | they appear |
 | **Guide books and starting items** given by mods | per mod, in the patches mod or the mod's own config | |
 | **Modded dimensions** | open from the start when their portal is made of vanilla materials (the owner, 2026-12-02); otherwise the item that opens them is itself locked | |
@@ -59,6 +61,30 @@ At the unlock nothing is shown by default. The core fires an event and can run c
 **What belongs to a stage.** By default a whole mod: its items, recipes, loot, mobs, structures and features. The design file can move single ids or tags to another stage, or leave them always available.
 
 **If a locked item turns up anyway** (a route we missed), the core does nothing to the player: no blocking, no message. It records the item and where it came from, and `/divine leaks` lists them so the route gets fixed.
+
+## Prevent, don't block (D-033)
+The owner's principle, 2026-12-04. Wherever the game chooses from a set of possibilities, a locked thing leaves the set before the choice; the game then chooses from what remains, exactly as it would without the mod. Nothing is refused, removed or emptied after the choice.
+
+Why it matters: a choice that lands on a locked thing and is thrown away is a wasted choice. With spawns it meant fewer mobs (the owner's first catch, measured in `divine-worldgen.md`). With loot it would mean emptier chests; with trades, villagers missing a trade.
+
+| Where | The set the game chooses from | Follows the principle? |
+|---|---|---|
+| Mob spawning | each biome's spawn list | yes: lists rebuilt before the pick |
+| Structures | the structures that may start in a chunk | yes: a locked structure never starts, and is left out of searches |
+| Structure pieces | each piece pool | yes: locked pieces leave the pool before the shuffle |
+| Features and ores of a whole mod | each biome's feature list | yes: lists rebuilt without the mod, vanilla's order restored |
+| A single locked feature id | the same list | partly: skipped when its turn comes. Invisible, wastes nothing of vanilla's |
+| Recipes | the server's recipe list | yes |
+| Brewing | the two potion recipe lists | yes |
+| Loot | each loot table's entries | to build this way (step 4); the first plan filtered after the roll and was dropped |
+| Trades | each profession's possible trades | to build this way (step 4) |
+| Enchantments | the enchantments a table, a loot roll or a librarian can pick | to build this way (step 4) |
+
+**Safety nets.** Some mods place blocks or creatures from their own code, with no set of possibilities to take from. There a refusal after the fact is the only tool (D-027, D-029). A net must be invisible, must not waste a vanilla choice, and what it catches is recorded so the source can be fixed.
+
+**Display.** The recipe viewer shows what the game has. Where the source is right, its pages are right by themselves; hiding a page is a fallback for pages built from data we don't filter.
+
+**Trades and other possibilities written as code.** A possible trade is a small piece of code that, when asked, makes an offer; it carries no label saying what it sells. The mod has to judge every trade of every mod by itself, including mods added later, so it asks each trade for an offer once when the game loads and looks at what comes out. Brewing recipes written as code are judged the same way.
 
 ## 4. Values that change with the stage
 The same shape everywhere: a base value, and overrides that apply once a stage is open (the latest opened one wins).
@@ -120,7 +146,7 @@ Each step ends with a server test and a report; nothing is built ahead of your a
 1. **Stages:** the list, saving, commands, syncing; `divine_worldgen` reads it. **Done 2026-12-02** (`mods-src/divine_core`). Tested on the server: commands, a bad name refused, stages kept across a restart, an old world's stages carried over, `divine_worldgen` following every change, and a lock and unlock of Alex's Mobs (0 while locked, 9 after, 9 in its own world). Not tested yet: the client receiving the list (nothing uses it until step 3).
 2. **Triggers:** hidden advancements; first version of the generator. **Done 2026-12-02.** `tools\progression.ps1` turns a design file into `config/divine_core.json` and a map; the core writes one hidden advancement per stage into a datapack of its own. Triggers: kill, enter a dimension, biome or structure, obtain an item, an existing advancement, any vanilla criterion, with "any" and "all". Tested on the server with `docs/progression/test-design.yaml`: all six triggers load; a kill by id and by tag fires its stage; a stage that fires early waits and opens with the one it requires; its commands run; "all" needs every part; lock and fire again; waiting triggers survive a restart; a broken design is refused with every error listed. **Not tested: a real player's kill reaching the core** (the server test checks each trigger with the game's own matching, but Forge gives no advancements to stand-in players); to check in the dev client.
 3. **Recipes** absent, with JEI/EMI and the recipe book following. **Built 2026-12-02, client side not yet verified.** The design gives each stage what it opens (`opens:` whole mods, ids, patterns with `*`, `#tags`; `always:` for exceptions; the most specific rule wins). The server's recipe list holds only recipes that exist: a recipe is absent when its id, what it makes, or an ingredient that can only be locked items belongs to a closed stage. Rebuilt once per stage change (5 to 35 ms for 1,258 recipes) and after each datapack reload, then sent to clients as a reload sends it. Tested on the server with Alex's Mobs: 130 of 1,258 recipes absent while the stage is closed, all back when it opens, absent again after `/reload`; a mod, an id, a pattern and a tag each lock what they should; `always` wins over the mod and the tag; a smithing recipe needing a locked item is absent. A JEI plugin takes locked items out of JEI's list. **To check in the dev client:** JEI and the recipe book follow; a crafting table refuses nothing visibly (the recipe just isn't there). EMI: not done (the pack hasn't chosen between JEI and EMI). **Owner's playtest 2026-12-02:** the real kill opened the stage, JEI and the crafting table followed, the mobs appeared. Two problems found and fixed the same day: (1) potions, tipped arrows and enchanted books of a locked mod stayed in JEI, because they are vanilla items carrying a locked potion or enchantment: a stack is now judged by what it carries too, and potion brewing recipes (vanilla's list and Forge's) are absent like other recipes (18 of 73 in the test); (2) a recipe missing from the vanilla recipe book after its stage opened, because vanilla adds a recipe to the book once, when the player first holds an ingredient, and it didn't exist then: players now get the recipes of advancements they already earned when those recipes come to exist, and at login. Both fixes pass on the server; to re-check in the client. **Made general the next day (2026-12-03), for a heavily modded pack** (the owner: "it will be highly modded so I want to cover those cases", with Just Enough Resources, Breeding, Professions and Effect Descriptions planned): (a) a stack is judged by anything its data names by id, not only potions and enchantments: trims, paintings, goat horns, a mod's spell scrolls or tool materials, and one variant can be given to a stage on its own; (b) a brewing recipe written as a mod's own code is tried once with every item and potion to learn what it takes and gives; (c) the JEI plugin checks every kind of thing JEI lists (fluids, effects, mods' own kinds) and every page of every category, by what its slots show and by what the page is about (a mob, a profession), without naming any add-on. Built; the server tests still pass; **the JEI side is unverified until the owner's next run** (it can't be run on the server). Known limit: text a page writes among things that exist (one locked enchantment in a list). **Still open, for step 4:** locked enchantments can still come from the enchanting table, loot and villagers. Unverified assumption: modded machines that keep their own copy of the recipe list may not notice a stage change until a reload.
-4. **Loot and trades:** the filter, then loot rules by stage.
+4. **Loot, trades and enchantments,** each by taking locked entries out of what the game picks from (D-033); then loot rules by stage.
 5. **Attributes:** mobs, then items.
 6. **Rates by stage** in `divine_worldgen`: spawn weights, structure spacing, ore amounts.
 7. **The checker,** with the leak check.
