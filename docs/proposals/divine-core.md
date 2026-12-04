@@ -82,7 +82,7 @@ Why it matters: a choice that lands on a locked thing and is thrown away is a wa
 
 **Safety nets.** Some mods place blocks or creatures from their own code, with no set of possibilities to take from. There a refusal after the fact is the only tool (D-027, D-029). A net must be invisible, must not waste a vanilla choice, and what it catches is recorded so the source can be fixed.
 
-**Display.** The recipe viewer shows what the game has. Where the source is right, its pages are right by themselves; hiding a page is a fallback for pages built from data we don't filter.
+**Display.** The recipe viewer rebuilds itself from the game's lists each time a stage opens, so where a list is right its pages are right from the start, with nothing to check. Two things have no list of ours behind them, because they come from everything installed: the viewer's list of all items, fluids and effects (one pass of lookups takes the locked ones out), and pages add-ons build from that (a mob's page). Only those pages are looked at, once per viewer start; pages that are the game's own recipes are skipped. The log gives the count hidden per category and the time, so a category that appears there points at a source still to fix.
 
 **Trades and other possibilities written as code.** A possible trade is a small piece of code that, when asked, makes an offer; it carries no label saying what it sells. The mod has to judge every trade of every mod by itself, including mods added later, so it asks each trade for an offer once when the game loads and looks at what comes out. Brewing recipes written as code are judged the same way.
 

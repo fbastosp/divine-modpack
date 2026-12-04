@@ -33,10 +33,11 @@ import java.util.Optional;
  * <ul>
  * <li><b>The lists.</b> Every kind of thing JEI lists is checked, not only items: fluids, and the kinds mods add
  * (effects, gases, spells). An item is judged with what it carries; anything else by its id.</li>
- * <li><b>The pages.</b> Every page of every category is checked through what its slots show: a page with a slot that
- * can only show things that don't exist yet is hidden, as is a page whose own id belongs to a closed stage. Crafting
- * recipes are already gone (the server never sends them); this is for pages built on the client from other data:
- * fuel, composting, mob drops, ore distribution, trades, effect descriptions.</li>
+ * <li><b>The pages.</b> Pages that are the game's own recipes are never looked at: the server sends only the ones
+ * that exist, so they are right from the start (D-033). The pass is for the rest, built on the client from everything
+ * installed, with no list of ours behind them: fuel, composting, a mob's page in an add-on. Such a page is hidden when
+ * a slot can only show things that don't exist yet, or when its own id belongs to a closed stage. The log says how
+ * many pages each category had hidden: a category that shows up there is one whose source isn't right yet.</li>
  * </ul>
  * A page about something that isn't in a slot (the mob of a mob-drops page, the profession of a villager page) is
  * judged by that too (Subjects). Not reached: text a page writes among things that exist (one locked enchantment in a
@@ -51,6 +52,8 @@ public final class JeiCompat implements IModPlugin {
     /** the pages hidden, by category */
     private static final Map<RecipeType<?>, List<Object>> HIDDEN_PAGES = new HashMap<>();
     private static boolean listening;
+    /** pages hidden in the last pass, by category: where a source isn't right yet */
+    private static final Map<String, Integer> BY_CATEGORY = new java.util.TreeMap<>();
 
     @Override
     public ResourceLocation getPluginUid() { return UID; }
@@ -71,7 +74,8 @@ public final class JeiCompat implements IModPlugin {
         IJeiRuntime jei = runtime;
         if (jei == null) return;
         long t0 = System.nanoTime();
-        int[] counts = new int[4];
+        int[] counts = new int[6];
+        BY_CATEGORY.clear();
         synchronized (HIDDEN) {
             try {
                 IIngredientManager manager = jei.getIngredientManager();
@@ -89,9 +93,8 @@ public final class JeiCompat implements IModPlugin {
                 DivineCore.LOG.error("divine_core: could not bring JEI's pages in line with the stages", ex);
             }
         }
-        if (counts[0] + counts[1] + counts[2] + counts[3] > 0)
-            DivineCore.LOG.info("divine_core: JEI: {} entries hidden, {} shown again; {} pages hidden, {} shown again; {} ms",
-                    counts[0], counts[1], counts[2], counts[3], (System.nanoTime() - t0) / 1_000_000);
+        DivineCore.LOG.info("divine_core: JEI: {} entries hidden, {} shown again; pages: {} are game recipes (not looked at), {} looked at, {} hidden {}, {} shown again; {} ms",
+                counts[0], counts[1], counts[5], counts[4], counts[2], BY_CATEGORY, counts[3], (System.nanoTime() - t0) / 1_000_000);
     }
 
     private static <V> void syncList(IIngredientManager manager, IIngredientType<V> type, int[] counts) {
@@ -127,7 +130,11 @@ public final class JeiCompat implements IModPlugin {
         List<Object> hidden = HIDDEN_PAGES.computeIfAbsent(type, t -> new ArrayList<>());
         List<R> hide = new ArrayList<>(), show = new ArrayList<>();
         try {
-            for (R page : recipes.createRecipeLookup(type).get().toList()) if (absent(recipes, manager, category, page, none)) hide.add(page);
+            List<R> pages = recipes.createRecipeLookup(type).get().toList();
+            // the game's own recipes: the server sent only those that exist, nothing to look at
+            if (!pages.isEmpty() && pages.get(0) instanceof net.minecraft.world.item.crafting.Recipe<?>) { counts[5] += pages.size(); return; }
+            counts[4] += pages.size();
+            for (R page : pages) if (absent(recipes, manager, category, page, none)) hide.add(page);
             for (Object o : hidden) {
                 @SuppressWarnings("unchecked") R page = (R) o;
                 if (!absent(recipes, manager, category, page, none)) show.add(page);
@@ -142,6 +149,7 @@ public final class JeiCompat implements IModPlugin {
         if (!show.isEmpty()) recipes.unhideRecipes(type, show);
         counts[2] += hide.size();
         counts[3] += show.size();
+        if (!hide.isEmpty()) BY_CATEGORY.merge(type.getUid().toString(), hide.size(), Integer::sum);
     }
 
     /** Whether a page shows something that doesn't exist yet: by its own id, or a slot that can only show such things. */
