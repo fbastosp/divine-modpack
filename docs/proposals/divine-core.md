@@ -168,7 +168,14 @@ At world join JEI's start took 4.4 s, 3.1 s of it Just Enough Resources building
 
 **Not known:** how long JEI's restart takes with the full mod list. To measure as soon as a large set is in the pack.
 
-**If it is too long, the way out** is to stop making JEI restart: clients would receive every recipe from the start, the recipe viewer would keep the locked ones hidden and show them when their stage opens (no restart, instant). The server's list stays as it is, so nothing locked can be crafted, and the vanilla recipe book stays right (the server decides what is in it). The price: the locked recipes are present in the client's data, so another mod's screen that lists recipes on its own (a guide book) could show them. To decide with the measured number, not before.
+**Options, compared (2026-12-04):**
+| | What changes | Stage-opening pause | Downsides |
+|---|---|---|---|
+| A. As built | the client gets the new recipe list at once, JEI restarts | JEI's restart, whenever the stage opens (often mid-fight) | the pause |
+| B. Delay the update to a calm moment | the server is right at once; each client gets the new list when the player next opens a screen (inventory, crafting table, chest), or at once if one is open | the same restart, but at the moment a screen opens, not mid-fight | none to the principles; a first screen opening after an unlock is slower |
+| C. Everything sent from the start, hidden by JEI | clients hold every recipe; JEI hides locked ones and reveals them | none | breaks "prevent, don't block" on the client; other screens that list recipes on their own (another viewer, a guide book, a machine's hint) can show locked recipes; a mod that previews crafting on the client could show a result the server then refuses; every mod category's pages must be looked at again (in the background), and until that finishes after joining they are visible |
+
+B keeps every principle and moves the pause to where it hurts least; it is the first to try if the measured restart is too long. C is the fallback.
 
 ## Answers from the owner (2026-12-02)
 1. **Whole mod by default,** with single items, structures, ores, mobs and so on placed independently of their mod where the design needs it.
