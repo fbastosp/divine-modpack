@@ -55,9 +55,27 @@ final class Recipes {
         lastNanos = System.nanoTime() - t0;
         if (present.size() != before) {
             DivineCore.LOG.info("divine_core: recipes: {} of {} exist now ({} don't yet), rebuilt in {} ms", present.size(), all, absent, lastNanos / 1_000_000);
-            // the same messages a datapack reload sends: recipes, tags, each player's recipe book, and other mods' own data
-            if (tellClients && !server.getPlayerList().getPlayers().isEmpty()) server.getPlayerList().reloadResources();
+            if (tellClients && !server.getPlayerList().getPlayers().isEmpty()) tellClients(server);
         }
+    }
+
+    /**
+     * Sends every player what a datapack reload sends about recipes: the tags, the recipe list, their recipe book,
+     * and other mods' own data. Not the game's own "reload everything for the players" call: that one also re-reads
+     * each player's advancements from disk, and what a player earned since the last save was lost (found with the
+     * test player, 2026-12-04: an advancement earned twice).
+     */
+    private static void tellClients(MinecraftServer server) {
+        net.minecraft.server.players.PlayerList players = server.getPlayerList();
+        players.broadcastAll(new net.minecraft.network.protocol.game.ClientboundUpdateTagsPacket(
+                net.minecraft.tags.TagNetworkSerialization.serializeTagsToNetwork(server.registries())));
+        net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket recipes =
+                new net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket(server.getRecipeManager().getRecipes());
+        for (net.minecraft.server.level.ServerPlayer p : players.getPlayers()) {
+            p.connection.send(recipes);
+            p.getRecipeBook().sendInitialRecipeBook(p);
+        }
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.OnDatapackSyncEvent(players, null));
     }
 
     private static boolean absent(Recipe<?> recipe, RegistryAccess registries) {

@@ -1,0 +1,108 @@
+package divine.testkit;
+
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.logging.LogUtils;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.DimensionArgument;
+import net.minecraft.commands.arguments.ResourceArgument;
+import net.minecraft.commands.arguments.item.ItemArgument;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import org.slf4j.Logger;
+
+import java.util.function.Function;
+
+/**
+ * Divine Testkit: dev-only test tools, never shipped (docs/test-tools.md).
+ * <ul>
+ * <li><b>Test players</b> (TestPlayers): real players with nobody behind them, for the headless test server.
+ * Commands (op level 2): /testkit player spawn NAME | remove NAME, and for a player (a test player's name, a person's
+ * name, or "-" for whoever is online): kill PLAYER MOB | give PLAYER ITEM [COUNT] | tp PLAYER X Y Z [DIMENSION] |
+ * advancements PLAYER PREFIX | inventory PLAYER.</li>
+ * <li><b>The client driver</b> (client/ClientDriver): on a game client started by tools\client-test.ps1, runs the
+ * script in divine_testkit/script.json and writes divine_testkit/result.json.</li>
+ * </ul>
+ */
+@Mod(DivineTestkit.MOD_ID)
+public final class DivineTestkit {
+    public static final String MOD_ID = "divine_testkit";
+    public static final Logger LOG = LogUtils.getLogger();
+
+    public DivineTestkit() {
+        MinecraftForge.EVENT_BUS.register(this);
+        if (FMLEnvironment.dist == Dist.CLIENT) divine.testkit.client.ClientDriver.start();
+    }
+
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent e) {
+        if (e.phase == TickEvent.Phase.END) TestPlayers.tick();
+    }
+
+    @SubscribeEvent
+    public void onServerStopped(ServerStoppedEvent e) { TestPlayers.forgetAll(); }
+
+    @SubscribeEvent
+    public void onCommands(RegisterCommandsEvent e) {
+        e.getDispatcher().register(Commands.literal("testkit").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("player")
+                        .then(Commands.literal("spawn").then(Commands.argument("name", StringArgumentType.word())
+                                .executes(c -> say(c, TestPlayers.spawn(c.getSource().getServer(), StringArgumentType.getString(c, "name"))))))
+                        .then(Commands.literal("remove").then(Commands.argument("name", StringArgumentType.word())
+                                .executes(c -> say(c, TestPlayers.remove(c.getSource().getServer(), StringArgumentType.getString(c, "name")))))))
+                .then(Commands.literal("kill").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("mob", ResourceArgument.resource(e.getBuildContext(), Registries.ENTITY_TYPE)).executes(c -> {
+                            EntityType<?> type = ResourceArgument.getEntityType(c, "mob").value();
+                            return with(c, p -> TestPlayers.kill(p, type));
+                        }))))
+                .then(Commands.literal("give").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("item", ItemArgument.item(e.getBuildContext()))
+                                .executes(c -> with(c, p -> give(c, p, 1)))
+                                .then(Commands.argument("count", IntegerArgumentType.integer(1, 6400)).executes(c -> with(c, p -> give(c, p, IntegerArgumentType.getInteger(c, "count"))))))))
+                .then(Commands.literal("tp").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("x", DoubleArgumentType.doubleArg()).then(Commands.argument("y", DoubleArgumentType.doubleArg()).then(Commands.argument("z", DoubleArgumentType.doubleArg())
+                                .executes(c -> with(c, p -> TestPlayers.teleport(p, p.serverLevel(), DoubleArgumentType.getDouble(c, "x"), DoubleArgumentType.getDouble(c, "y"), DoubleArgumentType.getDouble(c, "z"))))
+                                .then(Commands.argument("dimension", DimensionArgument.dimension()).executes(c -> {
+                                    ServerLevel level = DimensionArgument.getDimension(c, "dimension");
+                                    return with(c, p -> TestPlayers.teleport(p, level, DoubleArgumentType.getDouble(c, "x"), DoubleArgumentType.getDouble(c, "y"), DoubleArgumentType.getDouble(c, "z")));
+                                })))))))
+                .then(Commands.literal("advancements").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("prefix", StringArgumentType.greedyString()).executes(c -> with(c, p -> TestPlayers.advancements(p, StringArgumentType.getString(c, "prefix")))))))
+                .then(Commands.literal("inventory").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::inventory)))));
+    }
+
+    private static String give(CommandContext<CommandSourceStack> c, ServerPlayer p, int count) {
+        try { return TestPlayers.give(p, ItemArgument.getItem(c, "item").createItemStack(count, false)); }
+        catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) { return "can't make that item: " + ex.getMessage(); }
+    }
+
+    /** Runs something for the player the command names ("-": whoever is online). */
+    private static int with(CommandContext<CommandSourceStack> c, Function<ServerPlayer, String> action) {
+        String name = StringArgumentType.getString(c, "player");
+        ServerPlayer p = TestPlayers.resolve(c.getSource().getServer(), name.equals("-") ? null : name);
+        if (p == null) {
+            c.getSource().sendFailure(Component.literal("testkit: no player " + (name.equals("-") ? "online" : "called " + name) + " (make one with /testkit player spawn NAME)"));
+            return 0;
+        }
+        return say(c, action.apply(p));
+    }
+
+    private static int say(CommandContext<CommandSourceStack> c, String msg) {
+        c.getSource().sendSuccess(() -> Component.literal("testkit: " + msg), false);
+        return 1;
+    }
+}

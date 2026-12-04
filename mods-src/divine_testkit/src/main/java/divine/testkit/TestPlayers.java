@@ -1,0 +1,159 @@
+package divine.testkit;
+
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPromise;
+import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.util.ReferenceCountUtil;
+import net.minecraft.advancements.Advancement;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+
+import java.net.InetSocketAddress;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Test players: real players with nobody behind them. A test player is the game's own player object, joined to
+ * the server the way a person's is, so everything that happens for a player happens for it: advancements,
+ * kill credit, inventory, chunks loading around it, spawning near it. Its network connection goes nowhere (what the
+ * server sends is thrown away), so it needs no client and no window.
+ * <p>
+ * Forge's own "fake player" can't do this: it never joins, and the game refuses it advancements.
+ */
+public final class TestPlayers {
+    private static final Map<String, ServerPlayer> PLAYERS = new ConcurrentHashMap<>();
+
+    private TestPlayers() { }
+
+    /** The test player of this name, or null. */
+    public static ServerPlayer get(String name) {
+        ServerPlayer p = PLAYERS.get(name);
+        if (p != null && (p.hasDisconnected() || p.isRemoved() && p.getServer().getPlayerList().getPlayer(p.getUUID()) == null)) { PLAYERS.remove(name); return null; }
+        return p;
+    }
+
+    /** Any player to act for: the named test player, else the first player online (the person, in a client test). */
+    public static ServerPlayer resolve(MinecraftServer server, String name) {
+        if (name != null && !name.isEmpty()) {
+            ServerPlayer p = get(name);
+            return p != null ? p : server.getPlayerList().getPlayerByName(name);
+        }
+        List<ServerPlayer> online = server.getPlayerList().getPlayers();
+        return online.isEmpty() ? null : online.get(0);
+    }
+
+    /** Joins a new test player to the server at the world spawn. Returns what happened. */
+    public static String spawn(MinecraftServer server, String name) {
+        if (get(name) != null) return name + " is already here";
+        if (server.getPlayerList().getPlayerByName(name) != null) return "a player called " + name + " is already online";
+        GameProfile profile = new GameProfile(UUIDUtil.createOfflinePlayerUUID(name), name);
+        ServerPlayer player = new ServerPlayer(server, server.overworld(), profile);
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        // a channel that leads nowhere: what the server sends is released on the spot, so nothing piles up
+        EmbeddedChannel channel = new EmbeddedChannel(new ChannelOutboundHandlerAdapter() {
+            @Override
+            public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+                ReferenceCountUtil.release(msg);
+                promise.setSuccess();
+            }
+        });
+        ObfuscationReflectionHelper.setPrivateValue(Connection.class, connection, channel, "f_129468_"); // channel
+        ObfuscationReflectionHelper.setPrivateValue(Connection.class, connection, new InetSocketAddress("127.0.0.1", 0), "f_129469_"); // address
+        server.getPlayerList().placeNewPlayer(connection, player);
+        player.setGameMode(GameType.SURVIVAL);
+        PLAYERS.put(name, player);
+        BlockPos at = player.blockPosition();
+        return name + " joined at " + at.getX() + " " + at.getY() + " " + at.getZ() + " in " + player.level().dimension().location();
+    }
+
+    public static String remove(MinecraftServer server, String name) {
+        ServerPlayer p = PLAYERS.remove(name);
+        if (p == null) return "no test player called " + name;
+        server.getPlayerList().remove(p);
+        return name + " left";
+    }
+
+    /** Every server tick: what the network would do for a person (movement, picking items up); no keep-alive, which would time the player out. */
+    static void tick() {
+        for (ServerPlayer p : List.copyOf(PLAYERS.values())) {
+            if (p.hasDisconnected()) { PLAYERS.values().remove(p); continue; }
+            try { p.doTick(); }
+            catch (RuntimeException ex) { DivineTestkit.LOG.warn("divine_testkit: test player {} could not tick", p.getGameProfile().getName(), ex); }
+        }
+    }
+
+    static void forgetAll() { PLAYERS.clear(); }
+
+    // ------------------------------------------------------------------ what a player does
+
+    /** The player kills a mob of this type, made next to them: the game credits the kill to the player. */
+    public static String kill(ServerPlayer player, EntityType<?> type) {
+        ServerLevel level = player.serverLevel();
+        Entity entity = type.create(level);
+        if (entity == null) return "that mob can't be made here";
+        entity.moveTo(player.getX() + 2, player.getY(), player.getZ(), 0, 0);
+        if (entity instanceof Mob mob) mob.setNoAi(true);
+        if (!level.addFreshEntity(entity)) return EntityType.getKey(type) + " was not let into the world (a rule kept it out)";
+        if (!(entity instanceof LivingEntity living)) { entity.discard(); return "not a living thing"; }
+        living.invulnerableTime = 0;
+        living.hurt(level.damageSources().playerAttack(player), Float.MAX_VALUE);
+        if (living.isAlive()) { // something refused the blow (a boss's phase, armour): end it the way a kill would
+            living.setHealth(0);
+            living.die(level.damageSources().playerAttack(player));
+        }
+        return player.getGameProfile().getName() + " killed " + EntityType.getKey(type) + (living.isAlive() ? " (it is still alive)" : "");
+    }
+
+    public static String give(ServerPlayer player, ItemStack stack) {
+        ItemStack copy = stack.copy();
+        boolean all = player.getInventory().add(copy);
+        player.inventoryMenu.broadcastChanges();
+        return player.getGameProfile().getName() + " got " + stack.getCount() + " " + net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem()) + (all ? "" : " (inventory full: " + copy.getCount() + " left over)");
+    }
+
+    public static String teleport(ServerPlayer player, ServerLevel level, double x, double y, double z) {
+        player.teleportTo(level, x, y, z, player.getYRot(), player.getXRot());
+        return player.getGameProfile().getName() + " is at " + (int) x + " " + (int) y + " " + (int) z + " in " + level.dimension().location();
+    }
+
+    /** The advancements the player has earned whose id starts with this (a namespace, or a namespace and path). */
+    public static String advancements(ServerPlayer player, String prefix) {
+        List<String> done = new ArrayList<>();
+        for (Advancement adv : player.getServer().getAdvancements().getAllAdvancements()) {
+            ResourceLocation id = adv.getId();
+            if (!id.toString().startsWith(prefix) && !id.getNamespace().equals(prefix)) continue;
+            if (id.getPath().startsWith("recipes/")) continue;
+            if (player.getAdvancements().getOrStartProgress(adv).isDone()) done.add(id.toString());
+        }
+        done.sort(null);
+        return player.getGameProfile().getName() + " has " + done.size() + " advancement(s) of " + prefix + ": " + done;
+    }
+
+    /** What the player carries, by item. */
+    public static String inventory(ServerPlayer player) {
+        Map<String, Integer> items = new TreeMap<>();
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack s = player.getInventory().getItem(i);
+            if (!s.isEmpty()) items.merge(String.valueOf(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(s.getItem())), s.getCount(), Integer::sum);
+        }
+        return player.getGameProfile().getName() + " carries " + items;
+    }
+}
