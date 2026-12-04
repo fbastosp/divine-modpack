@@ -237,7 +237,7 @@ public final class JeiCompat implements IModPlugin {
             this.hiddenBefore = HIDDEN_PAGES.computeIfAbsent(type, t -> new ArrayList<>());
         }
 
-        /** Looks at up to 8 pages. Returns false when the category is done. */
+        /** Looks at one page (some are slow: an add-on may build a mob to draw it), so the slice can stop in time. Returns false when the category is done. */
         boolean step(PagePass pass) {
             if (!rechecked) { // pages hidden earlier in this runtime whose stage has opened since
                 rechecked = true;
@@ -254,7 +254,7 @@ public final class JeiCompat implements IModPlugin {
                 return true;
             }
             List<R> hide = new ArrayList<>();
-            for (int i = 0; i < 8 && pages.hasNext(); i++) {
+            for (int i = 0; i < 1 && pages.hasNext(); i++) {
                 R page = pages.next();
                 pass.looked++;
                 if (absent(pass.recipes, pass.manager, category, page, pass.none)) hide.add(page);
