@@ -62,15 +62,19 @@ public final class JeiCompat implements IModPlugin {
     public void onRuntimeAvailable(IJeiRuntime jei) {
         runtime = jei;
         synchronized (HIDDEN) { HIDDEN.clear(); HIDDEN_PAGES.clear(); } // a new runtime shows everything again
-        if (!listening) { listening = true; ClientHooks.onChange(JeiCompat::sync); }
-        sync();
+        if (!listening) { listening = true; ClientHooks.onChange(() -> sync(true)); }
+        // The lists now. The pages only once JEI has finished starting: inside this call JEI can't lay out its own
+        // pages yet, and every attempt failed with an error and a stack trace in the log (about 1,500 of them, ten
+        // seconds of freeze, measured 2026-12-04). Queued, it runs on the next frame, when JEI is ready.
+        sync(false);
+        net.minecraft.client.Minecraft.getInstance().tell(() -> { if (runtime == jei) sync(true); });
     }
 
     @Override
     public void onRuntimeUnavailable() { runtime = null; }
 
-    /** Brings JEI in line with what exists now. */
-    private static void sync() {
+    /** Brings JEI in line with what exists now: its lists, and its pages too when asked. */
+    private static void sync(boolean pages) {
         IJeiRuntime jei = runtime;
         if (jei == null) return;
         long t0 = System.nanoTime();
@@ -83,7 +87,7 @@ public final class JeiCompat implements IModPlugin {
             } catch (RuntimeException ex) {
                 DivineCore.LOG.error("divine_core: could not bring JEI's lists in line with the stages", ex);
             }
-            try {
+            if (pages) try {
                 IRecipeManager recipes = jei.getRecipeManager();
                 IFocusGroup none = jei.getJeiHelpers().getFocusFactory().getEmptyFocusGroup();
                 IIngredientManager manager = jei.getIngredientManager();
@@ -92,6 +96,10 @@ public final class JeiCompat implements IModPlugin {
             } catch (RuntimeException ex) {
                 DivineCore.LOG.error("divine_core: could not bring JEI's pages in line with the stages", ex);
             }
+        }
+        if (!pages) {
+            DivineCore.LOG.info("divine_core: JEI lists: {} entries hidden, {} shown again; {} ms", counts[0], counts[1], (System.nanoTime() - t0) / 1_000_000);
+            return;
         }
         DivineCore.LOG.info("divine_core: JEI: {} entries hidden, {} shown again; pages: {} are game recipes (not looked at), {} looked at, {} hidden {}, {} shown again; {} ms",
                 counts[0], counts[1], counts[5], counts[4], counts[2], BY_CATEGORY, counts[3], (System.nanoTime() - t0) / 1_000_000);
