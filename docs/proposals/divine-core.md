@@ -154,6 +154,22 @@ Each step ends with a server test and a report; nothing is built ahead of your a
 
 To verify while building (assumed, not yet tested): that JEI and EMI refresh on their own when the server sends a new recipe list, and that machines from the big tech and magic mods read recipes through the game's recipe list.
 
+## Open: the pause when a stage opens (the recipe viewer's restart)
+Left open by the owner on 2026-12-04 ("it's still noticeable ... leave it as open").
+
+**Measured** in his client (JEI 15.20, Alex's Mobs, JER, JEP, JEED; about 3,200 pages), at the moment a stage opens:
+| Part | Time | Grows with the mod list? |
+|---|---:|---|
+| The server rebuilds its recipe list | 5 to 7 ms for 1,274 recipes | yes, in proportion: about 5 microseconds a recipe |
+| JEI restarts, because it received a new recipe list | 393 ms | **yes, and this is the pause that is felt.** It is JEI rebuilding every category of every mod |
+| Our look at JEI's pages | 138 ms of work | yes, but it is done 3 ms per tick in the background, so it only takes longer, it isn't felt |
+
+At world join JEI's start took 4.4 s, 3.1 s of it Just Enough Resources building its own pages (with or without our mod).
+
+**Not known:** how long JEI's restart takes with the full mod list. To measure as soon as a large set is in the pack.
+
+**If it is too long, the way out** is to stop making JEI restart: clients would receive every recipe from the start, the recipe viewer would keep the locked ones hidden and show them when their stage opens (no restart, instant). The server's list stays as it is, so nothing locked can be crafted, and the vanilla recipe book stays right (the server decides what is in it). The price: the locked recipes are present in the client's data, so another mod's screen that lists recipes on its own (a guide book) could show them. To decide with the measured number, not before.
+
 ## Answers from the owner (2026-12-02)
 1. **Whole mod by default,** with single items, structures, ores, mobs and so on placed independently of their mod where the design needs it.
 2. **A locked item that slips through** stays usable; the leak is recorded.

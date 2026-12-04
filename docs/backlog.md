@@ -54,6 +54,7 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 - [x] Design `docs/proposals/divine-core.md` approved by the owner (2026-12-02); question 4 (who owns rates and attributes) stays open, to brainstorm
 
 ## Next: M1, foundation
+- [ ] **Open:** the pause when a stage opens. It is JEI restarting (0.4 s with the small test set); measure it with a large mod set, then decide (`docs/proposals/divine-core.md`, "Open: the pause when a stage opens")
 - [ ] Build `divine_core` in the order of `docs/proposals/divine-core.md`: steps 1 (stages), 2 (triggers, generator) and 3 (recipes; server side) done 2026-12-02; next is step 4 (loot and trades)
 - [ ] **(you)** playtest steps 2 and 3 in the dev client (prepared 2026-12-02: core, worldgen, JEI, Alex's Mobs, the test design). New world, creative or cheats on. Before killing anything: JEI lists no Alex's Mobs items except the banana, no diamond sword, no golden items, no beds except the red one; a crafting table gives nothing for a diamond sword; no Alex's Mobs creatures around. Kill a zombie: `/divine stage list` shows `first_blood`, and all of the above appears (creatures in newly generated land and by natural spawning)
 - [ ] Reconcile the foundation lists (Foundations mod list, Fantasia Foundations, Performance, Utility, the current instance) into `docs/modlist.md`: one row per mod, with conflicts flagged and a recommendation for each. Known conflicts: Embeddium + Chloride vs Xenon; EMI vs JEI; Connectivity vs Packet Fixer; Recipe Essentials vs Not Enough Recipe Book.
