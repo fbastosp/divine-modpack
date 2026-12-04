@@ -155,6 +155,8 @@ Each step ends with a server test and a report; nothing is built ahead of your a
 To verify while building (assumed, not yet tested): that JEI and EMI refresh on their own when the server sends a new recipe list, and that machines from the big tech and magic mods read recipes through the game's recipe list.
 
 ## Open: the pause when a stage opens (the recipe viewer's restart)
+**All the options, with how they work, their limitations and consequences: `docs/proposals/recipe-viewer-update-options.md`** (2026-12-05). The notes below are the earlier, shorter version.
+
 Left open by the owner on 2026-12-04 ("it's still noticeable ... leave it as open").
 
 **Measured** in his client (JEI 15.20, Alex's Mobs, JER, JEP, JEED; about 3,200 pages), at the moment a stage opens:
