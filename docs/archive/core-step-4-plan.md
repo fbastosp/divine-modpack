@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-12-05. Not current.** The plan as approved (D-036); built the same day. How step 4 works now: `docs/systems/core.md`, section 7.1; what was read, tried and measured: `docs/archive/2026-12-05-core-step-4.md`.
+
 # `divine_core` step 4: loot, trades and enchantments (plan)
 
 > **Status:** plan, **approved by the owner 2026-12-05 with his answers (section 10); not built yet** · **Written:** 2026-12-05

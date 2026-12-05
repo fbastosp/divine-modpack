@@ -5,7 +5,12 @@
 > **Not here:** finished work (worklogs in `docs/archive/`; the complete backlog up to 2026-12-05, with every measurement, is `docs/archive/2026-12-05-backlog-snapshot.md`); how each system works and where it stands (`docs/systems/<name>.md`).
 
 ## Next session first
-1. Build step 4 of `divine_core` (loot, trades, enchantments) as planned and approved (D-036): `docs/systems/core-step-4-plan.md`, in its order of work, tests first.
+1. **Finish step 4's tests**, once the owner says to rerun them (a run was stopped for low memory, T-09), one at a time, with nothing else heavy open:
+   - `tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Lock quark -Name quark -Label step4 -Reload -Merchants minecraft:wandering_trader, goblintraders:goblin_trader, goblintraders:vein_goblin_trader` (all three worlds again: the stopped run's after-stage half is partial; about 40 minutes)
+   - `tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Design docs\progression\test-design-everything.yaml -Name all65 -Label step4 -Worlds rules -Reload` (the code-owner rule, E-10; check `/divine trades "minecraft:cartographer" 2`)
+   - the client tests `tests\client\jei-stage-quiet.json` (small set) and `big-all.json` (the old instance, `-Memory 6G`)
+2. **(you)** The decisions step 4 left (`docs/systems/core.md`, section 15): merchants that keep their own trade lists, and the version of a table that stands in for a locked mod's.
+3. Then the next step of the core that doesn't wait on a brainstorm: step 7 (the checker, with the leak check) or step 8 (advancement tabs of locked mods), the owner's pick.
 
 ## Waiting on the owner **(you)**
 - Brainstorm: who owns rates and attributes, ours or existing mods or both (`docs/systems/core.md`, section 9).
@@ -17,8 +22,11 @@
 
 ## `divine_core` (the stage core, D-015)
 How it works and where it stands: `docs/systems/core.md`.
-- [ ] Step 4: loot, trades and enchantments, each by taking locked entries out of what the game picks from (D-033). Plan approved 2026-12-05 (D-036; `docs/systems/core-step-4-plan.md`); not built yet. Before building: read how Goblin Traders and the mods with their own merchants (Ice and Fire, Blue Skies, Quark, Rediscovered) pick their trades.
+- [ ] **(you)** Merchants that keep their own trade lists (Goblin Traders, Ice and Fire's myrmex, Rediscovered's pigmen, Blue Skies' Gatekeeper): today the net at the trading screen removes a locked offer, so such a merchant can show one offer fewer than without the locked mod. Taking locked trades out of their lists before the pick needs one hook aimed at each mod (an exception to E-05, the owner's call). Their lists hold only their own and vanilla items in the old instance, so nothing is caught today.
+- [ ] **(you)** Answer 1's stand-in table gets what other mods add through Forge's load event, but not changes made outside it (KubeJS editing table files, PuzzlesLib's and Blueprint's own loot changes). Accept, or look for a general way (`docs/systems/core.md`, section 15).
 - [ ] Steps 5 to 8, in the order of `docs/systems/core.md`: values that change with the stage (attributes, rates), the checker with its leak audit, advancement tabs.
+- [ ] Dungeon spawners: Forge lets mods add their mobs to vanilla dungeon spawners (`DungeonHooks`); no mod in the old instance does (checked 2026-12-05). If a mod in the pack ever does, its mob would appear in vanilla dungeons while locked: a check for the checker (step 7), and a fix in `divine_worldgen`'s spawn handling.
+- [ ] A locked mod's villager profession whose job block is a vanilla block could still be taken by villagers (none in the old instance: Blue Skies, Ice and Fire and Prehistoric Fauna use their own blocks). For the checker (step 7) to flag.
 - [ ] **Open:** Alex's Mobs gives its guide book to new players before its stage (found by the test tools). Starting items of locked mods need handling at the source (D-033); other mods do the same, so it wants a general answer.
 - [ ] The frame at the kill is about 0.3 s when a stage brings 65 mods (0.06 s for one mod): entries back in JEI's list 0.11 s, the client's recipe list 0.10 s, the recipe book 0.05 s. Polish; a real stage is far smaller.
 - [ ] On a dedicated server's players, the memory of each recipe's stages is still dropped at every stage change (our own "tags updated" signal reaches the tag listener). Correct, only slower; not yet measured on a dedicated server.
@@ -29,8 +37,7 @@ How it works and where it stands: `docs/systems/worldgen.md`.
 - [ ] **(you)** Brainstorm, postponed by the owner (2026-12-05): biome mods and stages. For now a mod's biomes are not locked by stage (D-035, provisional). Why a biome can't simply be locked, and the options: `docs/systems/worldgen.md`, section 14; surveys `analysis/worldgen/wgnether.md`, `wgend.md`.
 - [ ] The design checker (step 7 of the core) should refuse a design that puts a biome-adding mod's world generation behind a stage, while D-035 stands.
 - [ ] **Postponed by the owner (2026-12-02), to pick up later:** the full-instance regression after the five fixes (also the only test of the Waystones fix), a regression pass over mods that passed before, the second pass for 35 mods whose content wasn't at the test places, and the open items in `analysis/worldgen/compat-summary.md` (Dungeons Plus tower, single spawn-list differences).
-- [ ] Mods that generate in code (D-027): a left-out mod's blocks and creatures are kept out by what is placed, and a copy answers "the overworld" to its allowed mods' own rules. Limits still open: vanilla blocks a left-out mod's code places aren't caught.
-- [ ] Lithostitched's additions in Tectonic's copy (unchecked).
+- [ ] Mods that generate in code (D-027): a left-out mod's blocks and creatures are kept out by what is placed, and a copy answers "the overworld" to its allowed mods' own rules. Limits still open: vanilla blocks a left-out mod's code places aren't caught.- [ ] Lithostitched's additions in Tectonic's copy (unchecked).
 - [ ] Explorer maps and `/locate` in copies follow the shared structure tags and mods' command redirects (unchecked).
 - [ ] Existing worlds untested.
 - Mods' events and behaviours per dimension are out of this mod's scope (D-026): a separate core mod, per behaviour, when needed.
@@ -54,6 +61,7 @@ How it works and where it stands: `docs/systems/worldgen.md`.
   - With the old instance's mods, a new world's spawn area takes 69 s to generate on this PC.
   - In the client, JEI takes about 9 s and then about 5 s to start when joining a world with the old instance's mods (it starts twice), and the first inventory opening after joining costs 0.41 s without our mods (`tests/client/big-join-baseline.json`).
   - Still unmeasured: client FPS, world generation speed, tick time in normal play. Tools to use: spark, plus the M1 FPS/RAM baseline.
+  - A cartographer levelling up stalls the server in the old instance: its map trades search for a structure, and every candidate spot samples biomes through Blueprint and TerraBlender (minutes for one villager in the step-4 test; the shipwreck map loot table took 3.2 s per roll). Vanilla behaviour made slow by the pack; not step 4's.
 - Balance toolkit v2: a player-like arena target (a fake player in the world) so bosses that only attack players get measured; hit distributions, not just median and max; chest loot tied to structures and their dimensions; damage caps and immunity phases read from configs; run it on `pack/` once content lands, and diff runs to see what a config change did
 - Config round-trip: detect configs changed in-game in the dev client and fold intentional changes back into `pack/`
 - Mod evaluations of the owner's list of less-known mods (when that phase starts)

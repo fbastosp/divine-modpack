@@ -13,6 +13,7 @@
 | `core-stage-mods-survey.md` | existing stage mods against our vision: Game Stages family, AStages, History Stages, OtherStage, Decursio Stages, NoreStages | D-015: our own core; none of these mods is used |
 | `core-tech-options.md` | the first survey of all tech options for progression (History Stages, AStages, KubeJS only, Game Stages, Decursio, our own) | D-015 |
 | `core-recipe-viewer-options.md` | how the recipe viewer catches up when a stage opens: options A to F with measurements | D-034 chose D (the quiet viewer); `docs/systems/core.md`, section 8 |
+| `core-step-4-plan.md` | the plan for step 4 (loot, trades, enchantments by absence) as the owner approved it, with his four answers | built 2026-12-05: `docs/systems/core.md`, section 7.1 |
 | `worldgen-proposal-2026-11-29.md` | the `divine_worldgen` proposal: comparison with History Stages, AStages and Dimension Separator, then dated notes of everything built | `docs/systems/worldgen.md` |
 | `worldgen-compat-test-plan.md` | the plan for testing the old instance's worldgen mods (carried out 2026-12-02) | results: `analysis/worldgen/compat-summary.md`, `compat-matrix.md` |
 | `progression-format-proposal-2026-11-28.md` | the proposal for the progression design format (D-014), written when History Stages was the expected core; also suggests Obsidian for reading the docs | `docs/progression/README.md` |
@@ -29,6 +30,7 @@
 |---|---|
 | `2026-12-05-backlog-snapshot.md` | the complete backlog from the start of the project to 2026-12-05: M0 (workspace and toolchain), the `divine_worldgen` work, the test tools, step 3 of the core, with every measurement |
 | `2026-12-05-big-stages.md` | the stage-opening performance round (D-034): 19 things tried, what each measured, what was kept |
+| `2026-12-05-core-step-4.md` | step 4 of the core: what the merchant mods and the game's code said, the tests written first, what leaked before, what was tried and measured |
 
 ## Writing a worklog, when a round of work ends
 One file, `YYYY-MM-DD-<topic>.md` (the day it ended):

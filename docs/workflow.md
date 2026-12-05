@@ -83,6 +83,8 @@ owner finding the problems himself. Numbers are stable: `E-` design, `T-` testin
 | E-06 | **Treating a symptom is not a fix.** Find the cause in the other mod's code before changing ours. | Splitting JEI's list update into groups made the owner's freeze worse; the cause was one refresh per entry. |
 | E-07 | **When handing a collection to another mod's code, mind how it will be searched.** A list asked "do you hold this?" thousands of times is slow; hand over a set, by identity where equality is expensive. | 3.9 s spent in JEI's `removeAll` for 34,000 pages. |
 | E-08 | **Reaching into another mod's internals is a last resort,** always with a fallback to the slow correct way, and recorded as tied to that mod's version. | The quiet viewer's patch and JEI's hidden record (JEI 15.20). |
+| E-09 | **Reading what a thing holds can miss what its code makes.** Where it is safe, also ask it (run it with a stand-in) and judge both answers. | Vanilla's map trade asks for a compass its code makes; reading its fields found only the structures (step 4 smoke test, 2026-12-05). |
+| E-10 | **Whose code a thing is counts as much as what it holds.** A trade, loot function or modifier from a locked mod's jar doesn't exist yet, even when it holds only vanilla things. This is still a general rule (by what the thing is), not a fix per mod. | Illager Invasion's and Prehistoric Fauna's map trades held nothing readable and stayed in the cartographer's list with both mods locked (2026-12-05). |
 
 ## Testing rules
 | # | Rule | Learned from |
@@ -95,8 +97,10 @@ owner finding the problems himself. Numbers are stable: `E-` design, `T-` testin
 | T-06 | **Keep the test's own work out of what it measures.** Put a mark before the test inspects anything. | A 1.0 s frame that was the test's own JEI inspection. |
 | T-07 | **Have a baseline:** the same moment without our mods (`tests/client/big-join-baseline.json`), to tell what is ours from what is the pack's. | The first inventory opening after joining: 0.41 s is the pack's own. |
 | T-08 | **Write the test first** for a new step: what the test player does and what counts as a failure. | Step 3's leaks were found by the owner playing. |
-| T-09 | **One game client or large test at a time** (16 GB PC; the large client test needs `-Memory 6G`). A run stopped for low memory is restarted only when the owner says so. | Two runs stopped for low memory. |
+| T-09 | **One game client or large test at a time** (16 GB PC; the large client test needs `-Memory 6G`). A run stopped for low memory is restarted only when the owner says so. | Two runs stopped for low memory; a third on 2026-12-05: the absence test's world with every mod of the old instance open after the stage (a 6 GB server). |
 | T-10 | **A test client "without our mods" still needs the test driver** (`-NoOwnMods -ExtraMods` the testkit jar), or it sits at the main menu. | 2026-12-05. |
+| T-11 | **A test must not do what opens the stage it tests.** Keep every stage's trigger (its mob, its item, its place) out of the tests that run before it. | The first step-4 baseline killed every mob, zombies too, and the design opens its stage on a zombie kill: half the "before" results were taken with the stage open (2026-12-05). |
+| T-12 | **Give what a test repeats a time budget, and report what hit it.** A few things in a large pack are slow enough to stall a run, and they are findings too. | Treasure-map loot tables search the world on every roll (3.2 s for a shipwreck map); a cartographer's map trade took minutes in the old instance (2026-12-05). |
 
 ## Reporting rules
 | # | Rule | Learned from |
@@ -110,6 +114,7 @@ owner finding the problems himself. Numbers are stable: `E-` design, `T-` testin
 - Mixin's name table is emptied by a partial recompile: our mods' `build.gradle` set `options.incremental = false`.
 - Java single-file tools run on Java 17, which reads source as Windows-1252: keep them pure ASCII.
 - PowerShell 5.1: `Get-Content -Raw` then writing back damages non-ASCII characters (arrows in the backlog, 2026-12-05); edit docs with the file tools or Git Bash. It also mangles double quotes inside `git commit -m`: write the message to `.cache\commit-msg.txt` and use `git commit -F`.
+- PowerShell 5.1 reads a `.ps1` file without a byte-order mark in the ANSI code page: keep scripts pure ASCII and build any other character in code (`[char]0x00A7`). A literal section sign in `tools\absence-test.ps1` silently broke a pattern (2026-12-05). Minecraft's own logs are in the system code page too: its colour marks read back as replacement characters.
 - Perl one-off edits: use `s#...#...#` delimiters; with `|` as the delimiter a `\|` becomes alternation and the text lands at the top of the file.
 - `PlayerList.reloadResources()` re-reads players' advancements from disk and loses what they earned since the last save: send tags, recipes and the recipe book directly.
 - Forge refuses advancements for a `FakePlayer`: the test player is a real `ServerPlayer` on an embedded connection.
