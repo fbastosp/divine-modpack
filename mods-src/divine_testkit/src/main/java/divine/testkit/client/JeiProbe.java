@@ -159,12 +159,16 @@ public final class JeiProbe implements IModPlugin {
         JsonObject c = new JsonObject();
         int shown = 0, all = 0, blank = 0;
         Map<String, Integer> byMod = new TreeMap<>();
+        // for each mod other than vanilla, a few of its pages spelled out: what a person can see in them
+        Map<String, java.util.List<String>> examples = new TreeMap<>();
         try {
             all = (int) recipes.createRecipeLookup(category.getRecipeType()).includeHidden().get().count();
             for (R page : recipes.createRecipeLookup(category.getRecipeType()).get().toList()) {
                 shown++;
                 Set<String> mods = new TreeSet<>();
+                java.util.List<String> seen = new java.util.ArrayList<>();
                 ResourceLocation id = category.getRegistryName(page);
+                if (id != null) seen.add("page " + id);
                 if (id != null) mods.add(id.getNamespace());
                 about(page, 0, mods);
                 try {
@@ -178,13 +182,21 @@ public final class JeiProbe implements IModPlugin {
                                 any = true;
                                 if (!visibility.isIngredientVisible(shownIngredient)) continue;
                                 anyVisible = true;
-                                typed(manager, shownIngredient, mods);
+                                Set<String> of = new TreeSet<>();
+                                String name = typedName(manager, shownIngredient, of);
+                                mods.addAll(of);
+                                if (seen.size() < 14 && !seen.contains(name)) seen.add(name);
                             }
                             if (any && !anyVisible) blankSlot = true; // a slot with nothing left to show: a page with a hole
                         }
                     if (blankSlot) blank++;
                 } catch (RuntimeException ex) { mods.add("(page could not be laid out)"); }
-                for (String mod : mods) byMod.merge(mod, 1, Integer::sum);
+                for (String mod : mods) {
+                    byMod.merge(mod, 1, Integer::sum);
+                    if (mod.equals("minecraft")) continue;
+                    java.util.List<String> ex = examples.computeIfAbsent(mod, k -> new java.util.ArrayList<>());
+                    if (ex.size() < 4) ex.add(String.join(" | ", seen));
+                }
             }
         } catch (RuntimeException ex) {
             c.addProperty("error", String.valueOf(ex));
@@ -195,11 +207,14 @@ public final class JeiProbe implements IModPlugin {
         JsonObject m = new JsonObject();
         byMod.forEach(m::addProperty);
         c.add("mods", m);
+        JsonObject e = new JsonObject();
+        examples.forEach((mod, list) -> { JsonArray a = new JsonArray(); list.forEach(a::add); e.add(mod, a); });
+        c.add("examples", e);
         return c;
     }
 
-    private static <V> void typed(IIngredientManager manager, ITypedIngredient<V> shown, Set<String> mods) {
-        mods(shown.getIngredient(), manager.getIngredientHelper(shown.getType()), mods);
+    private static <V> String typedName(IIngredientManager manager, ITypedIngredient<V> shown, Set<String> mods) {
+        return mods(shown.getIngredient(), manager.getIngredientHelper(shown.getType()), mods);
     }
 
     /** What a page is about when that isn't in a slot: a mob, an effect, an enchantment, a profession, held in the page's own object. */

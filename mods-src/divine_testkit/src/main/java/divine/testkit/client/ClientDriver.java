@@ -46,7 +46,7 @@ import java.util.concurrent.CompletableFuture;
  * The steps (each a JSON object with one of these keys):
  * <ul>
  * <li>"wait": ticks</li>
- * <li>"waitFor": "jei" (until JEI is running), with "timeout": ticks</li>
+ * <li>"waitFor": "jei" (until JEI is running) or "jeiRestart" (until JEI has started again since the last command step began: after a "reload"), with "timeout": ticks</li>
  * <li>"command": a server command, run with full rights at the player's place; its answer goes to the report. With
  * "expect": text the answer must contain, and "expectNot": text it must not. The test player commands work for the
  * person too ("testkit kill - minecraft:zombie").</li>
@@ -72,6 +72,7 @@ public final class ClientDriver {
     private static CompletableFuture<List<String>> pending;
     private static final List<String> REPORT = new ArrayList<>(), FAILURES = new ArrayList<>(), SCREENSHOTS = new ArrayList<>();
     private static boolean worldAsked;
+    private static int startsBefore;
 
     private ClientDriver() { }
 
@@ -159,7 +160,10 @@ public final class ClientDriver {
         if (step.has("waitFor")) {
             String what = step.get("waitFor").getAsString();
             int timeout = step.has("timeout") ? step.get("timeout").getAsInt() : 20 * 120;
-            boolean there = what.equals("jei") && ModList.get().isLoaded("jei") && JeiProbe.ready();
+            boolean hasJei = ModList.get().isLoaded("jei");
+            // "jei": JEI is running. "jeiRestart": JEI has started again since the last command step began, and is running
+            // (a reload command only returns when the server has finished reloading, and JEI may restart before the next tick)
+            boolean there = hasJei && JeiProbe.ready() && (what.equals("jei") || (what.equals("jeiRestart") && JeiProbe.starts() > startsBefore));
             if (there) { REPORT.add(what + " ready after " + stepTicks + " ticks"); return true; }
             if (stepTicks > timeout) { fail("waited " + timeout + " ticks for " + what + " in vain"); return true; }
             return false;
@@ -206,6 +210,7 @@ public final class ClientDriver {
     /** Runs a server command at the player's place with full rights and waits for its answer. */
     private static boolean command(Minecraft mc, JsonObject step) {
         String cmd = step.get("command").getAsString();
+        if (pending == null && ModList.get().isLoaded("jei")) startsBefore = JeiProbe.starts();
         if (pending == null) {
             MinecraftServer server = mc.getSingleplayerServer();
             if (server == null || mc.player == null) { fail("no world for the command: " + cmd); return true; }

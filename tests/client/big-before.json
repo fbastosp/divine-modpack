@@ -1,0 +1,10 @@
+{
+  "_about": "What JEI shows of a locked mod before its stage, in a large pack, with a few of the pages spelled out (divine_testkit/jei-before.json, \"examples\"). For tracing a page that shouldn't be there.",
+  "timeoutTicks": 12000,
+  "steps": [
+    {"waitFor": "jei", "timeout": 4800},
+    {"wait": 2},
+    {"command": "divine stage list", "expect": "none"},
+    {"jei": "before", "expect": {"entries.alexsmobs": "<=1", "pages.minecraft:crafting.alexsmobs": "=0", "pages.minecraft:brewing.alexsmobs": "=0", "pages.justenoughbreeding:breeding.alexsmobs": "=0", "pages.justenoughbreeding:transformation.alexsmobs": "=0"}}
+  ]
+}

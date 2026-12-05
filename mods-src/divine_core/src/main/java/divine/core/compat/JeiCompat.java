@@ -43,8 +43,9 @@ import java.util.TreeMap;
  * every potion) are caught. The slower look is for the rest, built on the client from everything
  * installed, with no list of ours behind them: fuel, composting, a mob's page in an add-on. Such a page is hidden when
  * a slot can only show things that don't exist yet, when its own id belongs to a closed stage, or when what it is
- * about does (Subjects). Looking at a page costs about 0.1 ms; the pass is done a few milliseconds at a time, one
- * slice per game tick, so it is never felt, and never twice for the same state. The log says how many pages each
+ * about does (Subjects). Looking at a page costs about 0.1 ms. Right after JEI starts the whole look is done at once,
+ * so that nothing locked can be opened even for a moment; when a stage opens, only the pages hidden before are looked
+ * at again, a few milliseconds per game tick. The log says how many pages each
  * category had hidden: a category that shows up there is one whose source isn't right yet.</li>
  * </ul>
  * Not reached: text a page writes among things that exist (one locked enchantment in a list of an item's possible
@@ -158,7 +159,13 @@ public final class JeiCompat implements IModPlugin {
         if (pass == null) return;
         if (pass.jei != runtime || pass.version != Content.version()) { pass = null; return; } // out of date: a new one starts next tick
         try {
-            if (pass.slice()) {
+            // When something new may need hiding (JEI just started, or the rules changed), the whole look is done now,
+            // in one go, before the player can open a page: nothing that doesn't exist yet is ever shown, at the
+            // price of a longer start (the owner's choice, 2026-12-05; about 2 s in a pack of 176 mods). When stages
+            // only opened, nothing new needs hiding and the look is spread over ticks.
+            boolean finished = pass.slice();
+            while (!finished && !pass.recheckOnly) finished = pass.slice();
+            if (finished) {
                 doneRuntime = pass.jei;
                 doneOpen = pass.open;
                 doneRules = pass.rules;
@@ -352,7 +359,7 @@ public final class JeiCompat implements IModPlugin {
     /** Whether a page shows something that doesn't exist yet: by its own id, what it is about, or a slot that can only show such things. */
     private static <R> boolean absent(IRecipeManager recipes, IIngredientManager manager, IRecipeCategory<R> category, R page, IFocusGroup none) {
         ResourceLocation id = category.getRegistryName(page);
-        if (id != null && Content.locked(id)) return true;
+        if (id != null && (Content.locked(id) || Subjects.namesLocked(id))) return true;
         if (Subjects.locked(page)) return true; // what the page is about, when that isn't in a slot (a mob, a profession)
         Optional<IRecipeLayoutDrawable<R>> layout = recipes.createRecipeLayoutDrawable(category, page, none);
         if (layout.isEmpty()) return false;
