@@ -20,9 +20,10 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The invisible safety nets of step 4 (D-033: refusals only as nets). Some mods add things from their own code after
  * the game's choice, where there is no set to take them from: a loot modifier of an open mod, drops added when a mob
- * dies, equipment given when a mob spawns, offers a merchant mod adds itself. There, a locked thing is removed
- * before anyone sees it, nothing is shown, and every catch is recorded (/divine nets) so the source can be looked at.
- * Each net is a lookup per thing, and steps aside when nothing is locked.
+ * dies (in its drop list, or put straight into the world by a mod's death handler), equipment given when a mob
+ * spawns, offers a merchant mod adds itself. There, a locked thing is removed before anyone sees it, nothing is
+ * shown, and every catch is recorded (/divine nets) so the source can be looked at. Each net is a lookup per thing,
+ * and steps aside when nothing is locked. A player's own items are never touched.
  */
 public final class Nets {
     private Nets() { }
@@ -66,14 +67,39 @@ public final class Nets {
         return items;
     }
 
-    /** A mob's drops, just before they land. */
+    /** A mob's drops, just before they land. A player's are the player's own: never touched. */
     static void drops(net.minecraft.world.entity.LivingEntity entity, Collection<ItemEntity> drops) {
-        if (drops.isEmpty() || !Content.anyLocked()) return;
+        if (drops.isEmpty() || entity instanceof net.minecraft.world.entity.player.Player || !Content.anyLocked()) return;
         drops.removeIf(e -> {
             if (!Content.locked(e.getItem())) return false;
             caught("drops of " + EntityType.getKey(entity.getType()), e.getItem());
             return true;
         });
+    }
+
+    /** The mob whose death is being handed out now (server thread), and the game time it began; null otherwise. */
+    private static net.minecraft.world.entity.LivingEntity dying;
+    private static long dyingAt;
+
+    /** A mob (not a player) begins to die: what mods' code puts into the world meanwhile is its drops too. */
+    static void deathStarts(net.minecraft.world.entity.LivingEntity entity) {
+        dying = entity instanceof net.minecraft.world.entity.player.Player || !Content.anyLocked() ? null : entity;
+        if (dying != null) dyingAt = entity.level().getGameTime();
+    }
+
+    static void deathEnds() { dying = null; }
+
+    /**
+     * An item coming into the world while a mob dies, put there by a mod's code itself rather than through the mob's
+     * drops (Born in Chaos drops its Easter eggs this way): refused when it doesn't exist yet. Items someone threw are
+     * left alone. True when the item must not come into the world.
+     */
+    static boolean deathItem(ItemEntity item) {
+        net.minecraft.world.entity.LivingEntity d = dying;
+        if (d == null || d.level() != item.level() || d.level().getGameTime() != dyingAt || item.getOwner() != null) return false;
+        if (!Content.locked(item.getItem())) return false;
+        caught("drops of " + EntityType.getKey(d.getType()) + ", put in the world in code", item.getItem());
+        return true;
     }
 
     /** What a mob wears and holds when it comes into the world: a locked item is taken off (the owner's answer 3). */
@@ -110,5 +136,5 @@ public final class Nets {
         return b.toString();
     }
 
-    static void reset() { CAUGHT.clear(); }
+    static void reset() { CAUGHT.clear(); dying = null; }
 }

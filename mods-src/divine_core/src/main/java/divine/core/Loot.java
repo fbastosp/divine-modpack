@@ -55,6 +55,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * <li><b>Tables a locked mod replaced</b> (the owner's answer 1): while the mod is locked, the version of the table
  * that would be in place without it (vanilla's own, or the next open mod's) rolls instead, read from the data stack
  * below the mod and loaded the way the game loads tables (Forge's load event included).</li>
+ * <li><b>Entries a locked mod's code added</b> (E-10): while the tables load, each entry built in code (not read from
+ * a data file) records whose code built it; an entry a locked mod's code added waits for that mod, whatever it holds
+ * (BetterEnd's code adds a pool with a ghast tear to the End city's treasure: without BetterEnd there is no such
+ * pool). Recorded only while data loads, never during play.</li>
  * </ul>
  * Worked out when the world loads, after a datapack reload and when stages change; a roll only reads the marks.
  */
@@ -66,6 +70,76 @@ public final class Loot {
         boolean divine$locked();
 
         void divine$setLocked(boolean locked);
+    }
+
+    /** Implemented on every loot entry (mixin): the classes of the mods' code that built it in code, or null. */
+    public interface Built { Class<?>[] divine$builtBy(); }
+
+    // ------------------------------------------------------------------ whose code built an entry (E-10)
+
+    /**
+     * Whether entries being built now record whose code built them: from the start (entries mods build while they
+     * load), off once loading is complete; on again when a datapack (re)load starts, off once the loot is worked out.
+     */
+    public static volatile boolean recording = true;
+    private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+    private static final java.util.concurrent.atomic.AtomicLong RECORD_NANOS = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicInteger RECORDED = new java.util.concurrent.atomic.AtomicInteger();
+
+    static void startRecording() { RECORDED.set(0); RECORD_NANOS.set(0); recording = true; }
+
+    static void stopRecording() { recording = false; }
+
+    /**
+     * Who is building a loot entry now (called by the entry's constructor while recording): the classes of mods' code
+     * between the entry and whatever loads it (the loot loader, an event being handed out). Null when the entry is
+     * read from a data file (its file's pack says whose it is) or when no mod's code is building it.
+     */
+    public static Class<?>[] builders() {
+        // a table file being read (Forge notes it per thread while it parses one, and not during its load event):
+        // its pack says whose the entry is, and no stack needs looking at (most entries; a lookup)
+        ThreadLocal<?> reading = FORGE_READING;
+        if (reading != null && reading.get() instanceof java.util.Deque<?> d && !d.isEmpty()) return null;
+        long t0 = System.nanoTime();
+        Class<?>[] r;
+        try { r = WALKER.walk(Loot::builders); }
+        catch (RuntimeException | LinkageError ex) { r = null; } // never in the way of the game loading its loot
+        RECORD_NANOS.addAndGet(System.nanoTime() - t0);
+        if (r != null) RECORDED.incrementAndGet();
+        return r;
+    }
+
+    /** Forge's note of the loot table file it is reading on a thread (ForgeHooks.lootContext), or null if not found. */
+    private static final ThreadLocal<?> FORGE_READING = forgeReading();
+
+    private static ThreadLocal<?> forgeReading() {
+        try {
+            java.lang.reflect.Field f = ForgeHooks.class.getDeclaredField("lootContext");
+            f.setAccessible(true);
+            return f.get(null) instanceof ThreadLocal<?> t ? t : null;
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            return null; // every entry then has its stack looked at (correct, only slower)
+        }
+    }
+
+    private static Class<?>[] builders(java.util.stream.Stream<StackWalker.StackFrame> frames) {
+        List<Class<?>> out = null;
+        int n = 0;
+        for (java.util.Iterator<StackWalker.StackFrame> it = frames.iterator(); it.hasNext() && n < 64; n++) {
+            StackWalker.StackFrame f = it.next();
+            Class<?> c = f.getDeclaringClass();
+            String name = c.getName();
+            if (name.startsWith("com.google.gson.")) return null;                                     // read from a data file
+            if (c == LootDataManager.class || name.startsWith("net.minecraftforge.eventbus.")) break; // the loader, an event: below is not building it
+            boolean game = name.startsWith("net.minecraft.") || name.startsWith("net.minecraftforge.") || name.startsWith("com.mojang.");
+            if (game && "<clinit>".equals(f.getMethodName())) return null; // the game's own lists, whoever made the class load
+            if (game || name.startsWith("java.") || name.startsWith("jdk.") || name.startsWith("sun.") || name.startsWith("org.spongepowered.")
+                    || name.startsWith("cpw.mods.") || name.startsWith("divine.core.") || name.startsWith("com.google.")
+                    || name.startsWith("it.unimi.") || name.startsWith("org.apache.")) continue;
+            if (out == null) out = new ArrayList<>(2);
+            if (!out.contains(c)) out.add(c);
+        }
+        return out == null ? null : out.toArray(new Class<?>[0]);
     }
 
     /** Implemented on every loot table (mixin): another table that rolls in its place, or null. */
@@ -112,6 +186,8 @@ public final class Loot {
     private static final List<String> standInLog = new ArrayList<>();
 
     private static int lockedNow;
+    /** entries a staged mod's code added (E-10), found in the last walk */
+    private static int builtInCode;
     private static long lastMs, walkMs;
     private static String lastWhy = "never";
 
@@ -127,6 +203,12 @@ public final class Loot {
     static synchronized void apply(MinecraftServer server, String why) {
         long t0 = System.nanoTime();
         LootDataManager data = server.getLootData();
+        boolean freshData = data != walkedFor;
+        try { apply(server, data, why, t0); }
+        finally { if (freshData) recording = false; } // the loot that loaded is worked out: nothing more to record until the next load
+    }
+
+    private static void apply(MinecraftServer server, LootDataManager data, String why, long t0) {
         RegistryAccess registries = server.registryAccess();
         boolean rules = Content.hasRules();
         if (data != walkedFor) { for (StandInHolder h : standingIn) h.divine$setStandIn(null); standingIn.clear(); }
@@ -137,7 +219,7 @@ public final class Loot {
         if (data != walkedFor || Content.epoch() != walkedEpoch) {
             walked = true;
             for (Marked m : marked) m.divine$setLocked(false);
-            marked.clear(); needs.clear(); walkedTables.clear(); tables = 0; entries = 0;
+            marked.clear(); needs.clear(); walkedTables.clear(); tables = 0; entries = 0; builtInCode = 0;
             if (rules) for (ResourceLocation id : data.getKeys(LootDataType.TABLE)) walkTable(data.getElement(new LootDataId<>(LootDataType.TABLE, id)), registries);
             walkedFor = data;
             walkedEpoch = Content.epoch();
@@ -156,32 +238,44 @@ public final class Loot {
         modifiers(server);
         lastMs = (System.nanoTime() - t0) / 1_000_000;
         lastWhy = why;
-        DivineCore.LOG.info("divine_core: loot: {} of {} judged entries left out ({} tables, {} entries looked at{}), {} loot modifier(s) left out, {} table(s) rolling the version without a locked mod; {} ms ({})",
-                locked, marked.size(), tables, entries, walked ? ", " + walkMs + " ms of it judging" : "", modifiersOut.size(), standingIn.size(), lastMs, why);
+        DivineCore.LOG.info("divine_core: loot: {} of {} judged entries left out ({} tables, {} entries looked at{}; {} added by the code of a mod in a stage), {} loot modifier(s) left out, {} table(s) rolling the version without a locked mod; {} ms ({}); entries built in code while loading: {}, {} ms recording whose code built them",
+                locked, marked.size(), tables, entries, walked ? ", " + walkMs + " ms of it judging" : "", builtInCode, modifiersOut.size(), standingIn.size(), lastMs, why,
+                RECORDED.get(), String.format(java.util.Locale.ROOT, "%.1f", RECORD_NANOS.get() / 1e6));
     }
 
     private static void walkTable(LootTable table, RegistryAccess registries) {
         if (table == null || !walkedTables.add(table)) return;
         tables++;
         for (LootPool pool : ((Pools) table).divine$pools())
-            for (LootPoolEntryContainer e : ((Entries) pool).divine$entries()) visit(e, registries);
+            for (LootPoolEntryContainer e : ((Entries) pool).divine$entries()) visit(e, registries, null);
     }
 
-    /** Judges one entry (and what it holds: entries inside alternatives, groups, a container's contents). */
-    private static void visit(LootPoolEntryContainer e, RegistryAccess registries) {
+    /**
+     * Judges one entry (and what it holds: entries inside alternatives, groups, a container's contents). `byCode`:
+     * the stages of the mods whose code built the group it sits in, or null.
+     */
+    private static void visit(LootPoolEntryContainer e, RegistryAccess registries, Set<String> byCode) {
         if (e == null) return;
         entries++;
+        // E-10: an entry a mod's code added (not read from a data file) waits for that mod, whatever it holds
+        Class<?>[] by = ((Built) e).divine$builtBy();
+        if (by != null) {
+            Set<String> s = new TreeSet<>();
+            for (Class<?> c : by) Holds.codeStages(c, s);
+            if (!s.isEmpty()) { builtInCode++; if (byCode != null) s.addAll(byCode); byCode = s; }
+        }
         if (e instanceof CompositeEntryBase c) {
-            for (LootPoolEntryContainer child : ((Children) c).divine$children()) visit(child, registries);
+            for (LootPoolEntryContainer child : ((Children) c).divine$children()) visit(child, registries, byCode);
             return;
         }
         if (!(e instanceof LootPoolSingletonContainer)) return; // a mod's own kind of entry: left as it is (the net after the roll stays)
         Holds.Builder b = new Holds.Builder(registries);
+        if (byCode != null) b.all.addAll(byCode);
         List<Object> inside = new ArrayList<>();
         Holds.search(e, b, LootPoolEntryContainer.class, inside::add);
         Holds.Need need = b.build();
         if (!need.isNothing()) { marked.add((Marked) e); needs.add(need); }
-        for (Object o : inside) visit((LootPoolEntryContainer) o, registries);
+        for (Object o : inside) visit((LootPoolEntryContainer) o, registries, null);
     }
 
     // ------------------------------------------------------------------ during a roll (mixins)
@@ -306,14 +400,21 @@ public final class Loot {
         return fresh;
     }
 
-    /** Loads a table the way the game does (Forge's load event fires, so other mods add their pools to it as usual). */
+    /**
+     * Loads a table the way the game does (Forge's load event fires, so other mods add their pools to it as usual,
+     * and what their code adds records whose it is).
+     */
     private static LootTable load(ResourceLocation id, Resource source) {
+        boolean was = recording;
+        recording = true;
         try (Reader in = source.openAsReader()) {
             JsonElement json = JsonParser.parseReader(in);
             return ForgeHooks.loadLootTable(LootDataType.TABLE.parser(), id, json, false);
         } catch (Exception ex) {
             DivineCore.LOG.warn("divine_core: loot: could not load {} from {}; the locked mod's version stays (the net after the roll stays)", id, source.sourcePackId(), ex);
             return null;
+        } finally {
+            recording = was;
         }
     }
 
@@ -335,7 +436,7 @@ public final class Loot {
     static synchronized String summary() {
         StringBuilder b = new StringBuilder();
         b.append(lockedNow).append(" of ").append(marked.size()).append(" entries that wait for a stage are left out now (").append(tables).append(" tables, ").append(entries)
-                .append(" entries looked at); ").append(modifiersOut.size()).append(" loot modifier(s) left out").append(modifiersOut.isEmpty() ? "" : " " + modifiersOut)
+                .append(" entries looked at; ").append(builtInCode).append(" added by the code of a mod in a stage); ").append(modifiersOut.size()).append(" loot modifier(s) left out").append(modifiersOut.isEmpty() ? "" : " " + modifiersOut)
                 .append("; ").append(standingIn.size()).append(" table(s) rolling the version without a locked mod").append(standInLog.isEmpty() ? "" : " " + standInLog)
                 .append("; last worked out in ").append(lastMs).append(" ms (").append(lastWhy).append(")");
         return b.toString();

@@ -18,14 +18,17 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddPackFindersEvent;
+import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.player.AdvancementEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.slf4j.Logger;
 
@@ -67,7 +70,17 @@ public final class DivineCore {
         FMLJavaModLoadingContext.get().getModEventBus().addListener((AddPackFindersEvent e) -> {
             if (e.getPackType() == PackType.SERVER_DATA) e.addRepositorySource(StageConfig.packSource());
         });
+        // step 4, E-10: loot entries mods build while they load record whose code built them; nothing after that
+        FMLJavaModLoadingContext.get().getModEventBus().addListener((FMLLoadCompleteEvent e) -> Loot.stopRecording());
     }
+
+    /** A datapack load starts (a world opening, /reload): loot entries built in code record whose code built them. */
+    @SubscribeEvent
+    public void onReloadStarts(AddReloadListenerEvent e) { Loot.startRecording(); }
+
+    /** By now the world's loot is worked out (the stages were read when the overworld loaded): nothing to record. */
+    @SubscribeEvent
+    public void onServerStarted(ServerStartedEvent e) { Loot.stopRecording(); }
 
     /** As early as the overworld exists, before a new world's spawn area generates: the stages are read. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -115,11 +128,25 @@ public final class DivineCore {
         if (!e.getEntity().level().isClientSide) Nets.drops(e.getEntity(), e.getDrops());
     }
 
-    /** Step 4's net for equipment given in code when a mob spawns (the owner's answer 3: it spawns without it). */
+    /**
+     * Step 4's nets when something comes into the world: equipment given in code when a mob spawns (the owner's answer
+     * 3: it spawns without it), and an item a mod's code puts into the world itself while a mob dies.
+     */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent e) {
-        if (!e.loadedFromDisk() && !e.getLevel().isClientSide() && e.getEntity() instanceof net.minecraft.world.entity.Mob mob) Nets.equipment(mob);
+        if (e.loadedFromDisk() || e.getLevel().isClientSide()) return;
+        if (e.getEntity() instanceof net.minecraft.world.entity.Mob mob) Nets.equipment(mob);
+        else if (e.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item && Nets.deathItem(item)) e.setCanceled(true);
     }
+
+    /** A mob's death is handed out between these two: items mods' code puts into the world meanwhile are its drops. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onDeathStarts(net.minecraftforge.event.entity.living.LivingDeathEvent e) {
+        if (!e.getEntity().level().isClientSide) Nets.deathStarts(e.getEntity());
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public void onDeathEnds(net.minecraftforge.event.entity.living.LivingDeathEvent e) { Nets.deathEnds(); }
 
     @SubscribeEvent
     public void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
