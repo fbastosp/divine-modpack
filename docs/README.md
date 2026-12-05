@@ -14,8 +14,7 @@ Each topic has exactly one current document.
 | always | `CLAUDE.md` (repo root) | hard rules, platform, repo layout, every tool and its options, definition of done |
 | always | [`workflow.md`](workflow.md) | part 1: roles, the loop, milestones, sessions, access. Part 2: the rules for building, testing and reporting (`E-`, `T-`, `R-` numbers), each with what taught it |
 | always | [`backlog.md`](backlog.md) | open work only, by system and milestone; the owner's items marked **(you)** |
-| for design | [`vision.md`](vision.md) | the owner's pitch and core principles, verbatim; only the owner changes it |
-| for design | [`principles.md`](principles.md) | every philosophy of the pack in one table per theme, each with its source |
+| for design | [`vision.md`](vision.md) | part 1: the owner's pitch and core principles, verbatim. Part 2: every principle he has stated while building (the player never notices a lock, prevent don't block, vanilla stays vanilla, general mechanisms, ...), each with its source. Only the owner decides what goes here |
 | for a decision's reason | [`decisions.md`](decisions.md) | the decision log (`D-###`), append-only, with an index by topic |
 | for the stage core | [`systems/core.md`](systems/core.md) | `divine_core`: what it is, how it works as built, what is planned, measurements, limits, next step |
 | for world generation | [`systems/worldgen.md`](systems/worldgen.md) | `divine_worldgen`: progressive generation and overworld copies, as built, with measurements and limits |
@@ -36,7 +35,7 @@ Outside `docs/`: `analysis/` holds generated reports (regenerable; `analysis/REA
 |---|---|
 | What ships: mods, versions, configs, scripts | `pack/` (instances and servers are built from it) |
 | Our own mods | `mods-src/` |
-| Something the owner says the pack must be or must never do | a decision in `decisions.md`, and a line in `principles.md` |
+| Something the owner says the pack must be or must never do | a decision in `decisions.md`, and a line in `vision.md`, part 2 |
 | A choice between options, made by the owner | `decisions.md` (new id; add it to the topic index) |
 | A rule about how we work, test or report | `workflow.md`, part 2 (new `E-`, `T-` or `R-` number, with what taught it) |
 | Work to do | `backlog.md` |
@@ -52,7 +51,7 @@ Outside `docs/`: `analysis/` holds generated reports (regenerable; `analysis/REA
 
 ## Rules for keeping the docs
 1. **One current document per topic.** Before creating a document, look for the one that already covers it and extend that. A new system gets `systems/<name>.md`; nothing else gets a new top-level file without a reason.
-2. **Current documents describe how things are now,** not how they got there. Dated notes, attempts and comparisons of rejected options go in a worklog in `archive/`.
+2. **Current documents describe how things are now,** not how they got there. Dated notes, attempts and comparisons of rejected options go in a worklog in `archive/`. A mod or option we dropped may still be named in a current document where it explains why things are as they are (the owner, 2026-12-05); what goes to the archive is material *about* it.
 3. **Every current document starts with the same header:** Status, Updated, Scope, Read when (and Code, Decisions where they apply).
 4. **Deprecated means archived.** When a mod, option or design is dropped, its documents move to `archive/` with a banner on top; nothing is deleted.
 5. **At the end of every step or round:** update `systems/<name>.md` in place; move finished items out of `backlog.md` into the round's worklog; record decisions, principles and rules.

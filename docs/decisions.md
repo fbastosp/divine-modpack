@@ -1,7 +1,7 @@
 # Decision log
 
 > **Status:** current · **Scope:** every decision, with its reason, in the order made (`D-###`). Append-only: an entry is never rewritten, only superseded by a new one.
-> **Read when:** you need the reason behind something, or before proposing what may already be decided. Philosophies of the pack are gathered in `docs/principles.md`.
+> **Read when:** you need the reason behind something, or before proposing what may already be decided. Philosophies of the pack are gathered in `docs/vision.md`.
 > Entries name documents by the path they have today; several of those now live in `docs/archive/` because what they compared was decided.
 
 Append-only. Ids are stable; decided entries are never rewritten, only superseded by new entries.
@@ -9,7 +9,7 @@ Format: **id · date · decision.** Why. (Alternatives.)
 
 ## Index by topic
 The entries below stay in the order they were made; this table is only a way in. A decision that states a
-philosophy of the pack is also listed in `docs/principles.md`.
+philosophy of the pack is also listed in `docs/vision.md`.
 
 | Topic | Decisions |
 |---|---|

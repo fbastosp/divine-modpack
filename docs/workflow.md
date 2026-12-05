@@ -5,7 +5,7 @@
 > rules for building, testing and reporting, each with what taught it.
 > **Read when:** starting any work. The rules in part 2 are binding; Claude adds one whenever a mistake or a
 > playtest teaches it, and none is silently dropped.
-> **Related:** `docs/README.md` (where each kind of information lives), `docs/principles.md` (what the pack must be), `CLAUDE.md` (hard rules, tools).
+> **Related:** `docs/README.md` (where each kind of information lives), `docs/vision.md` (what the pack must be), `CLAUDE.md` (hard rules, tools).
 
 # Part 1: the process
 
@@ -61,7 +61,7 @@
 
 # Part 2: the rules for building, testing and reporting
 
-`principles.md` says what the pack must be; these rules say how the work is done so that it gets there without the
+`vision.md` says what the pack must be; these rules say how the work is done so that it gets there without the
 owner finding the problems himself. Numbers are stable: `E-` design, `T-` testing, `R-` reporting.
 
 ## Definition of done (also in `CLAUDE.md`)

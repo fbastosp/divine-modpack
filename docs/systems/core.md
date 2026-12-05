@@ -3,13 +3,13 @@
 > **Status:** current, the one document for this system · **Updated:** 2026-12-05
 > **Scope:** what `divine_core` is, how it works as built, what is planned, what is measured, its limits, what is next.
 > **Read when:** working on stages, triggers, recipes, the recipe viewer (JEI), loot, trades, enchantments, attributes.
-> **Code:** `mods-src/divine_core` · **Decisions:** D-015, D-031, D-032, D-033, D-034 · **Principles:** `docs/principles.md`
+> **Code:** `mods-src/divine_core` · **Decisions:** D-015, D-031, D-032, D-033, D-034 · **Principles:** `docs/vision.md`
 > **Not here:** superseded research and option comparisons (`docs/archive/`, listed at the end), open work (`docs/backlog.md`).
 
 ## 1. What it is
 One small mod of ours that knows which stages the world has unlocked and makes content of a closed stage **not exist** until its stage opens. Every other part of the stack asks it; nothing else keeps a stage list.
 
-Three rules shape every part (full wording in `docs/principles.md`):
+Three rules shape every part (full wording in `docs/vision.md`):
 - **The player never notices a lock (D-031).** Nothing blocks an action, shows an icon or prints a message. Locked things are absent: not generated, not craftable, not in loot or trades, not listed anywhere.
 - **Prevent, don't block (D-033).** Where the game chooses from a set of possibilities, a locked thing is taken out of the set before the choice. Refusing afterwards is only an invisible safety net.
 - **Vanilla stays as players know it (D-032).** The core changes nothing about vanilla content unless the design file names it.

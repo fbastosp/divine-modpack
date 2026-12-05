@@ -5,7 +5,7 @@
 > Claude is the lead developer: research, implementation, testing, documentation.
 
 Before starting work, read `docs/README.md` (the index: every current document, and where each kind of information goes), `docs/workflow.md` (how we work, and the rules for building, testing and reporting) and `docs/backlog.md` (what's next).
-Read `docs/vision.md` and `docs/principles.md` (every philosophy of the pack in one place) before any design-related task, and the system's document (`docs/systems/core.md`, `docs/systems/worldgen.md`) before working on a system.
+Read `docs/vision.md` (the owner's pitch, and every principle of the pack in one place) before any design-related task, and the system's document (`docs/systems/core.md`, `docs/systems/worldgen.md`) before working on a system.
 `docs/archive/` and `docs/reference/` are not current: read them only for why something was decided or what was already tried.
 
 ## Hard rules
@@ -30,7 +30,7 @@ Dev playtests: official Minecraft Launcher profile **"Divine (Dev)"**, game fold
 |---|---|
 | `pack/` | the modpack (packwiz format, pending D-003): `pack.toml`, `mods/*.pw.toml`, `config/`, `kubejs/`, `defaultconfigs/` |
 | `mods-src/` | our own Forge mods (MDK / Gradle projects): `divine_core` (the stage core, D-015; build it before `divine_worldgen`, which needs it), `divine_worldgen`; `divine_probe` (data probe for the balance toolkit) and `divine_testkit` (test player and client driver, `docs/guides/test-tools.md`) are dev-only and never shipped |
-| `docs/` | `README` (the index), `vision`, `principles`, `workflow`, `decisions`, `backlog`, `modlist`; `systems/<name>.md` (one current document per system of ours: `core`, `worldgen`); `progression/` (the game's progression design); `guides/` (how to use our tools); `mods/` (evaluations of mods under consideration); `archive/` (not current: superseded designs, rejected options and mods, worklogs); `reference/` (the owner's old material) |
+| `docs/` | `README` (the index), `vision` (the pitch and the principles), `workflow`, `decisions`, `backlog`, `modlist`; `systems/<name>.md` (one current document per system of ours: `core`, `worldgen`); `progression/` (the game's progression design); `guides/` (how to use our tools); `mods/` (evaluations of mods under consideration); `archive/` (not current: superseded designs, rejected options and mods, worklogs); `reference/` (the owner's old material) |
 | `tools/` | scripts, see below |
 | `analysis/` | generated reports (regenerable) |
 | `.cache/` | gitignored: toolchain, downloads, servers, decompiled sources |
@@ -67,7 +67,7 @@ Java tools print status to stdout and errors to stderr (PowerShell 5.1 treats re
 - Server boot test passes: reaches "Done", with no new ERROR lines attributable to the change.
 - Client-affecting changes are verified by the automated client test (`tools\client-test.ps1`, `docs/guides/test-tools.md`) for what has a yes or no answer, and by the owner in the dev instance for how it looks and feels.
 - What a player does on the server (kills, pickups, travel, advancements) is verified with the test player (`/testkit`, same document).
-- Docs are updated as `docs/README.md` says ("Rules for keeping the docs"): the system's document updated in place, `backlog` (open work only; finished items go to a worklog in `docs/archive/`), `decisions`, `principles` when the owner states a philosophy, `workflow` part 2 when a mistake or playtest teaches a rule, `modlist`.
+- Docs are updated as `docs/README.md` says ("Rules for keeping the docs"): the system's document updated in place, `backlog` (open work only; finished items go to a worklog in `docs/archive/`), `decisions`, `vision` part 2 when the owner states a principle, `workflow` part 2 when a mistake or playtest teaches a rule, `modlist`.
 - The report says what changed, how it was verified, and what the owner should playtest.
 
 ## Conventions

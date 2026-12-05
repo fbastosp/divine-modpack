@@ -3,7 +3,7 @@
 > **Status:** current, the one document for this system · **Updated:** 2026-12-05
 > **Scope:** what `divine_worldgen` is, how it works as built, what is measured, its limits, what is open.
 > **Read when:** working on what generates or spawns, per stage or per dimension; overworld copies; worldgen mods.
-> **Code:** `mods-src/divine_worldgen` (needs `divine_core`: build that first) · **Decisions:** D-022 to D-030 · **Principles:** `docs/principles.md`
+> **Code:** `mods-src/divine_worldgen` (needs `divine_core`: build that first) · **Decisions:** D-022 to D-030 · **Principles:** `docs/vision.md`
 > **Not here:** the original proposal with its comparison of existing mods and dated prototype notes (`docs/archive/worldgen-proposal-2026-11-29.md`), the compatibility test plan (`docs/archive/worldgen-compat-test-plan.md`), open work (`docs/backlog.md`).
 > **Test reports:** `analysis/worldgen/` (regenerable with `tools\worldgen-test.ps1`, `tools\worldgen-1to1.ps1`, `tools\worldgen-compat.ps1`).
 
