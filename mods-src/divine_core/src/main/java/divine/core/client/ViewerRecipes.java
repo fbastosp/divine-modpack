@@ -245,9 +245,11 @@ public final class ViewerRecipes {
         }
         lastOpen = open;
         if (present.size() == before) return;
+        long t1 = System.nanoTime();
         manager.replaceRecipes(present);
         full = everything; // unchanged by this: the game's list grew, everything stayed the same
         long listMs = (System.nanoTime() - t0) / 1_000_000;
+        DivineCore.LOG.info("divine_core: quiet viewer: the list step: {} ms choosing, {} ms the game putting the list in place", (t1 - t0) / 1_000_000, (System.nanoTime() - t1) / 1_000_000);
         // What else the game does when a recipe list arrives, one piece per tick so that no frame carries them all:
         // the recipe book's groups, its search, and the signals other mods wait for.
         int now = present.size();

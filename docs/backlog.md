@@ -40,7 +40,7 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 ## Now: M0, workspace and toolchain (nearly done)
 - [x] Workspace, git repo, docs, reference copies of all notes
 - [x] Content scanner `tools\scan.ps1`; snapshot of the old instance in `analysis/`
-- [x] Decompiler with readable Mojang names, `tools\decompile.ps1` (Vineflower 1.11.2 + SRG→official table, 63,880 names)
+- [x] Decompiler with readable Mojang names, `tools\decompile.ps1` (Vineflower 1.11.2 + SRGâ†’official table, 63,880 names)
 - [x] packwiz built from source (approved via `/permissions`); `tools\pw.ps1`; `pack/` initialised (D-016)
 - [x] `tools\server.ps1` headless test server synced from the pack. Verified: CurseForge fetch with auto-dependency, boot, in-game `/summon` checks, stray-jar cleanup
 - [x] `tools\intake.ps1` one-command mod intake. First run: History Stages + Lootr, 67 s, boot passed with 0 errors
@@ -62,7 +62,8 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 - [x] One stage bringing 65 mods at once in the old instance (2026-12-05, `tests/client/big-all.json`, design `docs/progression/test-design-everything.yaml`): nothing locked visible before, Fabric mods through Sinytra Connector caught like any other (rules go by mod id); 450 locked items outside JEI's list hidden from tag slots; pages coming back 4.2 s -> 0.25 s of work (JEI's removeAll was searching a list per page) and never hurried by a screen opening (the owner hit a 2.9 s freeze)
 - [x] The owner's freeze when opening the inventory right after a big stage (2026-12-05): JEI tells its on-screen list about every entry brought back, one by one, and the list sorts all 22,000 entries each time (3 ms an entry with the inventory open; 3.4 s reproduced). All but one are now taken off JEI's hidden record silently first, so it refreshes once: 0.18 s. The tests had never opened the inventory near the kill; they do now (`big-all-open.json` one second after, `big-all-held.json` already open, right after joining, after /reload), each with a frame limit. Baseline without our mods (`big-join-baseline.json`): the first inventory opening after joining costs 0.41 s in that pack by itself
 - [ ] Rule for every client change: measure with the inventory closed, open, and opened right after, on the large pack, before handing a build to the owner
-- [ ] **Open:** the frame at the kill is still about 0.2 to 0.3 s when a stage brings 65 mods (0.1 s for one mod): judging 9,400 recipes on the client (0.25 s) and on the server (0.27 s). Fix: remember each recipe's stage once, when the rules load, so opening a stage is a lookup
+- [x] Each recipe's stages are worked out once, when the rules or tags load (2026-12-05). In the old instance with 65 mods behind one kill the server's recipe step at the opening went from 0.15-0.27 s to 0.02 s and the client's from 0.26 s to 0.10 s. It did nothing at first: a player in their own world is sent the rules the game already holds, and receiving them threw the memory away; the same rules arriving again now change nothing
+- [ ] The frame at the kill is about 0.3 s when a stage brings 65 mods (0.06 s for one mod): entries back in JEI's list 0.11 s, the client's recipe list 0.10 s, the recipe book 0.05 s. Polish; a real stage is far smaller
 - [ ] **Open:** locking BetterEnd/BetterNether worldgen (Fabric, through Connector) boots and runs, but the Nether and End were not surveyed
 - [ ] Build `divine_core` in the order of `docs/proposals/divine-core.md`: steps 1 (stages), 2 (triggers, generator) and 3 (recipes; server side) done 2026-12-02; next is step 4 (loot and trades)
 - [ ] Reconcile the foundation lists (Foundations mod list, Fantasia Foundations, Performance, Utility, the current instance) into `docs/modlist.md`: one row per mod, with conflicts flagged and a recommendation for each. Known conflicts: Embeddium + Chloride vs Xenon; EMI vs JEI; Connectivity vs Packet Fixer; Recipe Essentials vs Not Enough Recipe Book.
@@ -72,7 +73,7 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 - [ ] Tag `v0.1.0-foundation`
 
 ## Later
-- M2 progression framework: `progression.yaml` → generator → stage files for the chosen core; stage-gating tests
+- M2 progression framework: `progression.yaml` â†’ generator â†’ stage files for the chosen core; stage-gating tests
 - Difficulty scaling choice: L2Hostility vs Majrusz's Progressive Difficulty vs In Control! + KubeJS
 - Headless client boot test (HeadlessMC) to catch client-only crashes without you launching
 - KubeJS API docs/typings (ProbeJS or KubeJS Offline)

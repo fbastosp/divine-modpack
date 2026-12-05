@@ -51,10 +51,12 @@ final class Recipes {
         }
         all = full.size();
         absent = full.size() - present.size();
+        long t1 = System.nanoTime();
         if (present.size() != before || absent > 0) manager.replaceRecipes(present);
         lastNanos = System.nanoTime() - t0;
+        long replaceMs = (System.nanoTime() - t1) / 1_000_000;
         if (present.size() != before) {
-            DivineCore.LOG.info("divine_core: recipes: {} of {} exist now ({} don't yet), rebuilt in {} ms", present.size(), all, absent, lastNanos / 1_000_000);
+            DivineCore.LOG.info("divine_core: recipes: {} of {} exist now ({} don't yet), rebuilt in {} ms ({} ms of it the game putting the list in place)", present.size(), all, absent, lastNanos / 1_000_000, replaceMs);
             // quiet-viewer mode sends nothing here: each client brings its own list up to date from the full one it holds
             if (tellClients && !StageConfig.quietViewer() && !server.getPlayerList().getPlayers().isEmpty()) tellClients(server);
         }
@@ -121,23 +123,76 @@ final class Recipes {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.OnDatapackSyncEvent(players, null));
     }
 
+    /**
+     * What a recipe waits for, worked out once: `all` are stages that must all be open (its id's, what its id is
+     * named after, what it makes); each of `slots` is an ingredient, as the stages each of its options waits for,
+     * and needs one option whose stages are all open. An ingredient with an option that waits for nothing isn't kept.
+     */
+    private record Need(String[] all, String[][][] slots) { }
+
+    private static final Need NOTHING = new Need(new String[0], new String[0][][]);
+    /** by recipe object (identity), forgotten with it; emptied when the rules or the tags change */
+    private static volatile java.util.concurrent.ConcurrentMap<Recipe<?>, Need> needs = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+    private static volatile int needsEpoch = -1;
+
+    /**
+     * Whether a recipe doesn't exist yet. Which stages it waits for is worked out the first time it is seen after
+     * the rules or the tags load (some tens of microseconds: its ingredients are laid out); from then on, and each
+     * time a stage opens, it is a comparison of a few names. With 12,345 recipes that was a quarter of a second at
+     * every stage opening, on the server and again on each player's computer.
+     */
     static boolean absent(Recipe<?> recipe, RegistryAccess registries) {
-        if (Content.locked(recipe.getId()) || Content.namesLocked(recipe.getId())) return true; // by its id, or by what its id is named after
+        if (!Content.hasRules()) return false;
+        int epoch = Content.epoch();
+        if (needsEpoch != epoch) synchronized (Recipes.class) {
+            if (needsEpoch != epoch) { needs = new com.google.common.collect.MapMaker().weakKeys().makeMap(); needsEpoch = epoch; }
+        }
+        java.util.concurrent.ConcurrentMap<Recipe<?>, Need> map = needs;
+        Need need = map.get(recipe);
+        if (need == null) { need = need(recipe, registries); map.put(recipe, need); }
+        for (String stage : need.all()) if (!Content.isOpen(stage)) return true;
+        slots:
+        for (String[][] slot : need.slots()) {
+            options:
+            for (String[] option : slot) {
+                for (String stage : option) if (!Content.isOpen(stage)) continue options;
+                continue slots; // this option exists
+            }
+            return true; // every option waits for a closed stage
+        }
+        return false;
+    }
+
+    private static Need need(Recipe<?> recipe, RegistryAccess registries) {
+        java.util.Set<String> all = new java.util.TreeSet<>();
+        Content.stageOf(recipe.getId(), all);      // by its id,
+        Content.stagesNamed(recipe.getId(), all);  // or by what its id is named after
+        List<String[][]> slots = new ArrayList<>();
         try {
-            ItemStack result = recipe.getResultItem(registries);
-            if (Content.locked(result)) return true;
+            Content.stagesOf(recipe.getResultItem(registries), all);
             for (Ingredient in : ingredients(recipe)) {
                 if (in == null || in.isEmpty()) continue;
                 ItemStack[] options = in.getItems();
                 if (options.length == 0) continue;
-                boolean anyExists = false;
-                for (ItemStack option : options) if (!Content.locked(option)) { anyExists = true; break; }
-                if (!anyExists) return true;
+                java.util.Set<List<String>> waits = new java.util.LinkedHashSet<>();
+                boolean free = false;
+                for (ItemStack option : options) {
+                    java.util.Set<String> of = new java.util.TreeSet<>();
+                    Content.stagesOf(option, of);
+                    if (of.isEmpty()) { free = true; break; }
+                    waits.add(List.copyOf(of));
+                }
+                if (free) continue;
+                String[][] slot = new String[waits.size()][];
+                int i = 0;
+                for (List<String> option : waits) slot[i++] = option.toArray(new String[0]);
+                slots.add(slot);
             }
         } catch (RuntimeException ex) {
             // a mod's recipe that can't say what it makes or needs here: judged by its id alone
         }
-        return false;
+        if (all.isEmpty() && slots.isEmpty()) return NOTHING;
+        return new Need(all.toArray(new String[0]), slots.toArray(new String[0][][]));
     }
 
     /** What a recipe needs. Smithing recipes don't say through the usual question, so their three slots are read directly. */

@@ -50,14 +50,28 @@ public final class Content {
 
     private static volatile State state = new State(List.of(), Set.of(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>());
     private static volatile int version;
+    /** goes up when which stage a thing belongs to may have changed (new rules, new tags): never when a stage opens */
+    private static volatile int epoch;
 
     private Content() { }
 
     /** New rules (the config was read, or the server sent its own to this client). */
-    static void setRules(List<Rule> rules) { state = new State(List.copyOf(rules), state.open(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>()); version++; }
+    static void setRules(List<Rule> rules) {
+        // The same rules again (a player in their own world is sent what this very game already holds, at joining and
+        // at every stage change): nothing to forget. Forgetting here made every recipe be worked out again each time.
+        if (sameRules(rules, state.rules())) return;
+        epoch++; state = new State(List.copyOf(rules), state.open(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>()); version++; }
+
+    /** By stage and text: a rule holds a compiled pattern, which never equals another. */
+    private static boolean sameRules(List<Rule> a, List<Rule> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++)
+            if (!java.util.Objects.equals(a.get(i).stage(), b.get(i).stage()) || !java.util.Objects.equals(a.get(i).text(), b.get(i).text())) return false;
+        return true;
+    }
 
     /** The tags were loaded again: what a rule on a tag covers may have changed. */
-    public static void tagsChanged(boolean tellOthers) { state = new State(state.rules(), state.open(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>()); if (tellOthers) version++; }
+    public static void tagsChanged(boolean tellOthers) { epoch++; state = new State(state.rules(), state.open(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>()); if (tellOthers) version++; }
 
     /** The open stages changed. */
     static void setOpen(Set<String> open) { State s = state; state = new State(s.rules(), Set.copyOf(open), s.itemStage(), s.idStage()); version++; }
@@ -176,6 +190,64 @@ public final class Content {
      */
     public static boolean lockedRecipe(net.minecraft.world.item.crafting.Recipe<?> recipe, net.minecraft.core.RegistryAccess registries) {
         return !state.rules().isEmpty() && Recipes.absent(recipe, registries);
+    }
+
+    // ------------------------------------------------------------------ which stages a thing waits for
+    // Asked once per recipe when the rules or the tags load (Recipes.need); opening a stage then only compares names.
+
+    static int epoch() { return epoch; }
+
+    static boolean hasRules() { return !state.rules().isEmpty(); }
+
+    static boolean isOpen(String stage) { return state.open().contains(stage); }
+
+    /** The stage this plain id belongs to, added to `out` if it has one. */
+    static void stageOf(ResourceLocation id, Set<String> out) {
+        locked(id); // fills the memory
+        String stage = state.idStage().get(id);
+        if (stage == null) { // memory full: worked out directly
+            Rule best = ruleFor(id, null);
+            stage = best == null || best.stage() == null ? "" : best.stage();
+        }
+        if (!stage.isEmpty()) out.add(stage);
+    }
+
+    /** The stages this stack waits for: its item's, and those of everything its data names. */
+    static void stagesOf(ItemStack stack, Set<String> out) {
+        if (stack.isEmpty()) return;
+        Item item = stack.getItem();
+        locked(item); // fills the memory
+        String stage;
+        synchronized (state.itemStage()) { stage = state.itemStage().get(item); }
+        if (stage != null && !stage.isEmpty()) out.add(stage);
+        net.minecraft.nbt.CompoundTag tag = stack.getTag();
+        if (tag != null) carriedStages(tag, 0, out);
+    }
+
+    private static void carriedStages(net.minecraft.nbt.Tag tag, int depth, Set<String> out) {
+        if (depth > 8) return;
+        if (tag instanceof net.minecraft.nbt.StringTag s) {
+            String v = s.getAsString();
+            if (v.length() < 3 || v.length() > 128 || v.indexOf(':') <= 0) return;
+            ResourceLocation id = ResourceLocation.tryParse(v);
+            if (id != null) stageOf(id, out);
+        } else if (tag instanceof net.minecraft.nbt.CompoundTag c) {
+            for (String key : c.getAllKeys()) carriedStages(c.get(key), depth + 1, out);
+        } else if (tag instanceof net.minecraft.nbt.ListTag l) {
+            for (net.minecraft.nbt.Tag e : l) carriedStages(e, depth + 1, out);
+        }
+    }
+
+    /** The stages of what this id is named after (see namesLocked). */
+    static void stagesNamed(ResourceLocation id, Set<String> out) {
+        if (id.getPath().indexOf('/') < 0) return;
+        String[] parts = id.getPath().split("/");
+        for (int i = 0; i + 1 < parts.length; i++) {
+            ResourceLocation named = ResourceLocation.tryBuild(parts[i], parts[i + 1]);
+            if (named == null || "minecraft".equals(named.getNamespace())) continue;
+            if (net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.containsKey(named) || net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(named)
+                    || net.minecraftforge.registries.ForgeRegistries.MOB_EFFECTS.containsKey(named)) stageOf(named, out);
+        }
     }
 
     /** Every item that doesn't exist yet. */
