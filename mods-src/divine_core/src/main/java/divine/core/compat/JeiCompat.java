@@ -43,9 +43,9 @@ import java.util.TreeMap;
  * every potion) are caught. The slower look is for the rest, built on the client from everything
  * installed, with no list of ours behind them: fuel, composting, a mob's page in an add-on. Such a page is hidden when
  * a slot can only show things that don't exist yet, when its own id belongs to a closed stage, or when what it is
- * about does (Subjects). Looking at a page costs about 0.1 ms. Right after JEI starts the whole look is done at once,
- * so that nothing locked can be opened even for a moment; when a stage opens, only the pages hidden before are looked
- * at again, a few milliseconds per game tick. The log says how many pages each
+ * about does (Subjects). Looking at a page costs about 0.1 to 0.2 ms. The look is spread over game ticks, a few
+ * milliseconds each; if a screen that can show JEI opens before it is over, the rest is done at once, so nothing
+ * locked is ever seen. When a stage opens, only the pages hidden before are looked at again. The log says how many pages each
  * category had hidden: a category that shows up there is one whose source isn't right yet.</li>
  * </ul>
  * Not reached: text a page writes among things that exist (one locked enchantment in a list of an item's possible
@@ -55,7 +55,7 @@ import java.util.TreeMap;
 public final class JeiCompat implements IModPlugin {
     private static final ResourceLocation UID = new ResourceLocation(DivineCore.MOD_ID, "jei");
     /** how long one slice of the page pass may take, per game tick */
-    private static final long SLICE_NANOS = 3_000_000;
+    private static final long SLICE_NANOS = 5_000_000;
 
     private static volatile IJeiRuntime runtime;
     /** what was taken out of JEI's lists, by kind, to put back when its stage opens */
@@ -88,7 +88,12 @@ public final class JeiCompat implements IModPlugin {
         if (!listening) {
             listening = true;
             ClientHooks.onChange(JeiCompat::changed);
-            MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> { if (e.phase == TickEvent.Phase.END) tick(); });
+            MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> { if (e.phase == TickEvent.Phase.END) work(false); });
+            // JEI is only ever seen beside an inventory-like screen. If one opens while pages still wait to be looked
+            // at, the rest is done right then, before the screen shows: nothing that doesn't exist yet is ever seen.
+            MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.ScreenEvent.Opening e) -> {
+                if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> && unfinished()) work(true);
+            });
         }
         syncLists(jei);
         if (divine.core.client.ViewerRecipes.quiet()) hideLockedRecipesNow(jei);
@@ -141,11 +146,22 @@ public final class JeiCompat implements IModPlugin {
     /** The stages or their content changed while JEI is running. */
     private static void changed() { listsDirty = true; } // done on the next tick, in a frame of its own
 
-    /** Once per game tick: start the page pass if the state changed since the last one, and do one slice of it. */
-    private static void tick() {
+    /** Whether pages still wait to be looked at (or a look has yet to start). */
+    private static boolean unfinished() {
+        IJeiRuntime jei = runtime;
+        return jei != null && (listsDirty || pass != null || passRuntime != jei || passVersion != Content.version());
+    }
+
+    /**
+     * The look at JEI's pages. Once per game tick it does one slice (starting a new look when the state changed since
+     * the last one). `finishNow`: do all that remains at once, because a screen that can show JEI is about to open.
+     * So the work is spread out and never felt when the player takes a while to open a screen, and it is never seen
+     * unfinished when they don't (the owner's choice, 2026-12-05: nothing locked visible even for a moment).
+     */
+    private static void work(boolean finishNow) {
         IJeiRuntime jei = runtime;
         if (jei == null) return;
-        if (listsDirty) { listsDirty = false; syncLists(jei); return; } // the lists first, alone in their frame
+        if (listsDirty) { listsDirty = false; syncLists(jei); if (!finishNow) return; } // the lists first, alone in their frame
         if (pass == null && (passRuntime != jei || passVersion != Content.version())) {
             passRuntime = jei;
             passVersion = Content.version();
@@ -159,12 +175,12 @@ public final class JeiCompat implements IModPlugin {
         if (pass == null) return;
         if (pass.jei != runtime || pass.version != Content.version()) { pass = null; return; } // out of date: a new one starts next tick
         try {
-            // When something new may need hiding (JEI just started, or the rules changed), the whole look is done now,
-            // in one go, before the player can open a page: nothing that doesn't exist yet is ever shown, at the
-            // price of a longer start (the owner's choice, 2026-12-05; about 2 s in a pack of 176 mods). When stages
-            // only opened, nothing new needs hiding and the look is spread over ticks.
+            long t0 = System.nanoTime();
             boolean finished = pass.slice();
-            while (!finished && !pass.recheckOnly) finished = pass.slice();
+            int before = pass.slices;
+            while (!finished && finishNow) finished = pass.slice();
+            if (finishNow && pass.slices > before)
+                DivineCore.LOG.info("divine_core: JEI pages: a screen opened before the look was over; the rest done at once in {} ms", (System.nanoTime() - t0) / 1_000_000);
             if (finished) {
                 doneRuntime = pass.jei;
                 doneOpen = pass.open;
@@ -359,7 +375,7 @@ public final class JeiCompat implements IModPlugin {
     /** Whether a page shows something that doesn't exist yet: by its own id, what it is about, or a slot that can only show such things. */
     private static <R> boolean absent(IRecipeManager recipes, IIngredientManager manager, IRecipeCategory<R> category, R page, IFocusGroup none) {
         ResourceLocation id = category.getRegistryName(page);
-        if (id != null && (Content.locked(id) || Subjects.namesLocked(id))) return true;
+        if (id != null && (Content.locked(id) || Content.namesLocked(id))) return true;
         if (Subjects.locked(page)) return true; // what the page is about, when that isn't in a slot (a mob, a profession)
         Optional<IRecipeLayoutDrawable<R>> layout = recipes.createRecipeLayoutDrawable(category, page, none);
         if (layout.isEmpty()) return false;

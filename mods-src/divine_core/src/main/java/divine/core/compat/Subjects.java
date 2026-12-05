@@ -28,22 +28,6 @@ final class Subjects {
         catch (ReflectiveOperationException | RuntimeException | LinkageError ex) { return false; }
     }
 
-    /**
-     * Whether a page's own id spells out the id of something that doesn't exist yet. Add-ons name their pages after
-     * what they are about ("breeding/alexsmobs/anaconda/..."): any two neighbouring parts that together are the id of
-     * a mob, an item or an effect are checked.
-     */
-    static boolean namesLocked(ResourceLocation pageId) {
-        String[] parts = pageId.getPath().split("/");
-        for (int i = 0; i + 1 < parts.length; i++) {
-            ResourceLocation named = ResourceLocation.tryBuild(parts[i], parts[i + 1]);
-            if (named == null || "minecraft".equals(named.getNamespace())) continue;
-            if ((ForgeRegistries.ENTITY_TYPES.containsKey(named) || ForgeRegistries.ITEMS.containsKey(named) || ForgeRegistries.MOB_EFFECTS.containsKey(named))
-                    && Content.locked(named)) return true;
-        }
-        return false;
-    }
-
     private static boolean locked(Object o, int depth) throws ReflectiveOperationException {
         if (o == null || depth > 2 || !ours(o.getClass())) return false;
         for (Class<?> k = o.getClass(); k != null && k != Object.class && k != Record.class; k = k.getSuperclass()) {

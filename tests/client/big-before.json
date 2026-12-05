@@ -4,6 +4,9 @@
   "steps": [
     {"waitFor": "jei", "timeout": 4800},
     {"wait": 2},
+    {"open": "inventory"},
+    {"wait": 2},
+    {"close": true},
     {"command": "divine stage list", "expect": "none"},
     {"jei": "before", "expect": {"entries.alexsmobs": "<=1", "pages.minecraft:crafting.alexsmobs": "=0", "pages.minecraft:brewing.alexsmobs": "=0", "pages.justenoughbreeding:breeding.alexsmobs": "=0", "pages.justenoughbreeding:transformation.alexsmobs": "=0"}}
   ]

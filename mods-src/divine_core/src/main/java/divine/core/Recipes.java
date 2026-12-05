@@ -122,7 +122,7 @@ final class Recipes {
     }
 
     static boolean absent(Recipe<?> recipe, RegistryAccess registries) {
-        if (Content.locked(recipe.getId())) return true;
+        if (Content.locked(recipe.getId()) || Content.namesLocked(recipe.getId())) return true; // by its id, or by what its id is named after
         try {
             ItemStack result = recipe.getResultItem(registries);
             if (Content.locked(result)) return true;

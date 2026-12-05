@@ -139,6 +139,23 @@ public final class Content {
     }
 
     /**
+     * Whether an id spells out the id of something that doesn't exist yet. Mods name recipes and pages after what
+     * they are about ("breeding/alexsmobs/anaconda", "cutting/alexsmobs/kangaroo_meat"): any two neighbouring parts
+     * of the path that together are the id of a mob, an item or an effect are checked.
+     */
+    public static boolean namesLocked(ResourceLocation id) {
+        if (state.rules().isEmpty() || id.getPath().indexOf('/') < 0) return false;
+        String[] parts = id.getPath().split("/");
+        for (int i = 0; i + 1 < parts.length; i++) {
+            ResourceLocation named = ResourceLocation.tryBuild(parts[i], parts[i + 1]);
+            if (named == null || "minecraft".equals(named.getNamespace())) continue;
+            if ((net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.containsKey(named) || net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(named)
+                    || net.minecraftforge.registries.ForgeRegistries.MOB_EFFECTS.containsKey(named)) && locked(named)) return true;
+        }
+        return false;
+    }
+
+    /**
      * Whether a recipe doesn't exist yet: its own id belongs to a closed stage, what it makes does, or one of its
      * ingredients can only be things that don't exist yet. The server's list is built with this; a recipe viewer
      * uses it for recipe-shaped pages it makes itself (tipped arrows for every potion).

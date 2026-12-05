@@ -3,7 +3,10 @@
   "timeoutTicks": 14400,
   "steps": [
     {"waitFor": "jei", "timeout": 4800},
-    {"wait": 600},
+    {"wait": 100},
+    {"open": "inventory"},
+    {"wait": 2},
+    {"close": true},
     {"command": "divine stage list", "expect": "none"},
     {"command": "divine recipes"},
     {"jei": "before", "expect": {"entries.alexsmobs": "<=1", "pages.minecraft:crafting.alexsmobs": "=0", "pages.minecraft:brewing.alexsmobs": "=0"}},
