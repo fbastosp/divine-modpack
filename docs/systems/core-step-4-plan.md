@@ -1,6 +1,6 @@
 # `divine_core` step 4: loot, trades and enchantments (plan)
 
-> **Status:** plan, **waiting for the owner's approval; nothing is built** · **Written:** 2026-12-05
+> **Status:** plan, **approved by the owner 2026-12-05 with his answers (section 10); not built yet** · **Written:** 2026-12-05
 > **Scope:** how content of a closed stage is kept out of loot, villager trades and enchanting, the hard cases, the tests, the cost limits, and the questions for the owner.
 > **Read when:** approving or building step 4. Once built, its content is folded into `docs/systems/core.md` and this file moves to `docs/archive/`.
 > **Rules it follows:** D-031 (the player never notices a lock), D-033 (prevent, don't block), D-032 (vanilla stays vanilla), and `docs/workflow.md` part 2 (E-01 to E-08, T-01 to T-10).
@@ -21,6 +21,7 @@ Loot, trades and enchantments are each a choice the game makes from a set. For e
 ### What is built
 | Set | How locked things leave it | When |
 |---|---|---|
+| A vanilla table a locked mod replaced | vanilla's own version (or the next open mod's) is in place while the mod is locked (answer 1) | world load, `/reload`, stage change |
 | A loot table's entries | each table is judged entry by entry after every mod has finished changing it; a filtered copy of each pool's entry list is put in place, the full one kept aside. An entry leaves when the item it gives, or what its functions put on that item (a potion, an enchantment, a map to a structure), belongs to a closed stage. The remaining entries share the weight | world load, `/reload`, stage change |
 | A tag entry ("any item of this tag") | the tag's locked items are skipped when the entry is expanded, by a lookup in the remembered set | at the roll, a lookup per item |
 | A table of a locked mod | nothing to do: its mobs don't spawn and its structures don't generate | |
@@ -66,7 +67,7 @@ The game builds the set of enchantments to pick from in three places, each time 
 ## 5. Hard cases, named up front
 | Case | Mods in the old instance | What happens | Open? |
 |---|---|---|---|
-| **A locked mod replaced one of vanilla's tables** with its own version | 52 vanilla tables replaced: Incendium 21, Quark 17, Born in Chaos 7, Dungeon Now Loading 3, four mods 1 each **[scan]** | its items leave the table, but the table is still the mod's version, not vanilla's. To match "as if not installed", vanilla's own version (or the next mod's) would be loaded for the time the mod is locked, the way `divine_worldgen` does for a mod's worldgen files | **question 1** |
+| **A locked mod replaced one of vanilla's tables** with its own version | 52 vanilla tables replaced: Incendium 21, Quark 17, Born in Chaos 7, Dungeon Now Loading 3, four mods 1 each **[scan]** | **decided (answer 1):** while the mod is locked the table is vanilla's own version (or the next open mod's), read from the data stack without the locked mod, the way `divine_worldgen` does for worldgen files. It is put in place when the world loads, before anyone can play, so from the player's side the table is vanilla's from the start and becomes the mod's when its stage opens | no |
 | **A modifier that reads another table** and adds its result | End Remastered (17 files), probably the Aether family **[scan; one file read]** | the modifier leaves the list with its mod. If its mod is open but the table it reads has locked items, that table is filtered like any other | no |
 | **A modifier of an open mod that adds a locked item in code** | unknown until run | the net after the roll catches it; recorded | no |
 | **Goblin Traders: its own trade system** from its own data files (9 files), not villagers' **[scan]** | not covered by section 3. To read: how it picks; then its lists get the same treatment through one hook aimed at it, or it is left to the net | **to read before building** |
@@ -104,7 +105,7 @@ All on the large pack (T-02), with one mod locked and with 65 locked (T-03).
 ## 8. What it changes in vanilla (D-032)
 - Nothing by default: vanilla's items, trades and enchantments aren't locked unless the design file names them.
 - If the design locks a vanilla item, chests, drops and trades that gave it stop giving it until its stage, and the rest of each pool takes its share.
-- Subject to question 1: while a mod that replaced a vanilla table is locked, that table is vanilla's again.
+- While a mod that replaced a vanilla table is locked, that table is vanilla's own (answer 1).
 
 ## 9. Order of work
 1. The tests and the test player's new abilities; run them on today's build to record what leaks now (the baseline).
@@ -113,8 +114,8 @@ All on the large pack (T-02), with one mod locked and with 65 locked (T-03).
 4. Enchantments: the three places.
 5. Measure against section 7 on the large pack; fold the result into `docs/systems/core.md`; a worklog.
 
-## 10. Questions for the owner
-1. **A locked mod that replaced a vanilla table** (52 tables in the old instance): while it is locked, should the table be vanilla's own version again (what a world without the mod would have), or the mod's version with its items taken out? The first is truer to "as if not installed" and is more work; the second is simple but leaves, for example, Incendium's version of a Nether chest minus Incendium's items. Claude's suggestion: vanilla's own version.
-2. **A chest generated before a stage and opened after it** gets the later loot. That is how vanilla stores chests, so no work either way. Is that what you want, or should a chest's loot be fixed by when its land was generated (the chunk era)? Claude's suggestion: leave it as vanilla does.
-3. **Mobs' equipment given in code** (a difficulty mod handing out modded gear): the net removes a locked item from a mob as it spawns, so the mob spawns without it. Acceptable, or should such a mob get vanilla gear in its place?
-4. **Step 4's other half, "loot rules by stage"** (adding, removing or replacing entries as the game advances): leave it for after the brainstorm on who owns rates and attributes, and build only absence now? Claude's suggestion: yes, only absence now.
+## 10. The owner's answers (2026-12-05)
+1. **A locked mod that replaced a vanilla table:** the table is vanilla's until the mod's stage opens ("it should always be vanilla in the first place unless the stage is unlocked"). Technically the game reads the mod's version at start-up, so our mod puts vanilla's in place at world load; a player never sees the mod's version before its stage.
+2. **A chest generated before a stage and opened after it gets the later loot,** as vanilla stores chests (only the table's name until opened). The owner is fine with either; this is the one chosen, with no extra work. The alternative, not built: fix a chest's loot by the era of its chunk.
+3. **A mob given a locked item as equipment by another mod's code spawns without it.** No vanilla replacement.
+4. **Step 4 builds absence only:** locked things are not in loot, trades or enchanting. *Changing* loot as the game advances (adding, removing or replacing entries, rarity by stage) is not part of this step; it belongs with rates and attributes, a separate task the owner has not designed yet (`docs/systems/core.md`, section 9).

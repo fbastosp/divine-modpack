@@ -18,7 +18,7 @@ philosophy of the pack is also listed in `docs/vision.md`.
 | How we work | D-004, D-005, D-006, D-011, D-012, D-013 |
 | Testing and playtesting | D-007, D-008, D-017, D-020 |
 | Progression design | D-014 (the design format), D-019 (the previous board is a starting point) |
-| The stage core, `divine_core` | D-015 (our own core), D-033, D-034 (the quiet viewer) |
+| The stage core, `divine_core` | D-015 (our own core), D-033, D-034 (the quiet viewer), D-036 (step 4: loot, trades, enchantments) |
 | World generation, `divine_worldgen` | D-022 (the mod, proposed), D-023 (portals), D-024 (chunk eras), D-025 (worldgen mods per dimension), D-026, D-027, D-028, D-029, D-030, D-035 (biomes are not locked by stage, for now) |
 | Open, waiting on the owner | D-022 (full mod), rates and attributes (no id yet) |
 
@@ -95,6 +95,8 @@ philosophy of the pack is also listed in `docs/vision.md`.
   - EMI was tested as an alternative: it cut the freeze to 1.2 s, not enough.
 
 - **D-035 · 2026-12-05 · For now, a mod's biomes are not locked by stage** (the owner: "let's go with A for now"; he wants to brainstorm it further, so this is provisional). Surveyed with BetterNether and BetterEnd locked (`analysis/worldgen/wgnether.md`, `wgend.md`): a stage lock holds back what is placed in a biome (structures, features, mobs) but not the biome or the ground it is made of, so the land came out as the mod's biomes, bare. Until decided otherwise, a mod that adds biomes is either present from the start or kept to a dimension (an overworld copy, or a modded dimension reached later); its items and recipes can still be staged. (Considered: leaving a locked mod's biomes out of the layout and adding them in new land after the stage, which leaves a visible border where new land meets old and needs a hook into each biome framework, BCLib included; leaving things as they are, rejected: bare modded biomes are something a player notices, D-031.)
+
+- **D-036 · 2026-12-05 · Step 4 of `divine_core` approved: loot, trades and enchantments by absence** (`docs/systems/core-step-4-plan.md`). Locked things are taken out of each loot table's entries, each profession's possible trades and the game's lists of enchantments when the world loads or a stage changes; invisible nets for what mods add in code. The owner's answers: (1) a vanilla loot table that a locked mod replaced is vanilla's own until that mod's stage opens; (2) a chest generated before a stage and opened after it gets the later loot, as vanilla stores chests (he is fine with either; fixing loot by chunk era was the alternative); (3) a mob given a locked item as equipment by another mod's code spawns without it; (4) this step builds absence only: changing loot by stage belongs with rates and attributes, a separate task not designed yet.
 
 ## Proposed, waiting on the owner
 - **D-022 · `divine_worldgen`: one custom mod for progressive generation and overworld copies** (`docs/systems/worldgen.md`). Structures, features and natural spawns are gated by dimension and stage at generation time, configurable by mod, id or tag. Stages are read from the chosen core. It also adds vanilla overworld copies with their own seeds and whitelists, plus chunk eras for a player hint. Generation leaves the D-015 comparison; History Stages stays the current pick.

@@ -5,7 +5,7 @@
 > **Not here:** finished work (worklogs in `docs/archive/`; the complete backlog up to 2026-12-05, with every measurement, is `docs/archive/2026-12-05-backlog-snapshot.md`); how each system works and where it stands (`docs/systems/<name>.md`).
 
 ## Next session first
-1. **(you)** Approve the step 4 plan for `divine_core` (loot, trades, enchantments) and answer its four questions: `docs/systems/core-step-4-plan.md`. Nothing is built until then.
+1. Build step 4 of `divine_core` (loot, trades, enchantments) as planned and approved (D-036): `docs/systems/core-step-4-plan.md`, in its order of work, tests first.
 
 ## Waiting on the owner **(you)**
 - Brainstorm: who owns rates and attributes, ours or existing mods or both (`docs/systems/core.md`, section 9).
@@ -17,7 +17,7 @@
 
 ## `divine_core` (the stage core, D-015)
 How it works and where it stands: `docs/systems/core.md`.
-- [ ] Step 4: loot, trades and enchantments, each by taking locked entries out of what the game picks from (D-033). Plan written 2026-12-05 (`docs/systems/core-step-4-plan.md`), waiting for approval. Before building: read how Goblin Traders and the mods with their own merchants (Ice and Fire, Blue Skies, Quark, Rediscovered) pick their trades.
+- [ ] Step 4: loot, trades and enchantments, each by taking locked entries out of what the game picks from (D-033). Plan approved 2026-12-05 (D-036; `docs/systems/core-step-4-plan.md`); not built yet. Before building: read how Goblin Traders and the mods with their own merchants (Ice and Fire, Blue Skies, Quark, Rediscovered) pick their trades.
 - [ ] Steps 5 to 8, in the order of `docs/systems/core.md`: values that change with the stage (attributes, rates), the checker with its leak audit, advancement tabs.
 - [ ] **Open:** Alex's Mobs gives its guide book to new players before its stage (found by the test tools). Starting items of locked mods need handling at the source (D-033); other mods do the same, so it wants a general answer.
 - [ ] The frame at the kill is about 0.3 s when a stage brings 65 mods (0.06 s for one mod): entries back in JEI's list 0.11 s, the client's recipe list 0.10 s, the recipe book 0.05 s. Polish; a real stage is far smaller.

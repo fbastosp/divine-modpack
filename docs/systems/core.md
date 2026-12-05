@@ -20,7 +20,7 @@ Three rules shape every part (full wording in `docs/vision.md`):
 | 1 | Stages: the list, saving, commands, syncing; `divine_worldgen` reads it | done 2026-12-02 |
 | 2 | Triggers: hidden advancements; the generator `tools\progression.ps1` | done 2026-12-02 |
 | 3 | Recipes absent, with JEI and its add-ons, the recipe book and brewing following | done; verified by the client tests and by the owner in the large pack (2026-12-05) |
-| 4 | Loot, trades and enchantments, by taking locked entries out of what the game picks from | **plan written, waiting for the owner's approval:** `docs/systems/core-step-4-plan.md` |
+| 4 | Loot, trades and enchantments, by taking locked entries out of what the game picks from | **plan approved (D-036), not built yet:** `docs/systems/core-step-4-plan.md` |
 | 5 | Attributes: mobs, then items | to do; waits on the owner (section 9) |
 | 6 | Rates by stage in `divine_worldgen`: spawn weights, structure spacing, ore amounts | to do; same |
 | 7 | The checker, with the leak check | to do |
@@ -204,7 +204,7 @@ Known limits:
 - A modded machine that keeps its own copy of the recipe list may not notice a stage change until a reload (assumed, unverified).
 - Fabric mods' world generation under a lock is untested (`docs/systems/worldgen.md`).
 
-**Next: step 4** (loot, trades, enchantments). Its plan is `docs/systems/core-step-4-plan.md`, waiting for the owner's approval. What a step plan must contain:
+**Next: step 4** (loot, trades, enchantments). Its plan is `docs/systems/core-step-4-plan.md`, approved by the owner (D-036); it builds absence only, not loot that changes by stage. What a step plan must contain:
 1. Where each list lives in the game (loot tables, trade lists, enchantment pools), read from the game's code, and where mods add to them in code instead of data.
 2. How locked entries come out of each list and when (world load, stage change), with nothing done during play.
 3. The hard cases named up front: which mods in the old instance build loot or trades in code, and what happens for each.
