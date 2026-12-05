@@ -62,9 +62,6 @@ public final class JeiCompat implements IModPlugin {
     private static final Map<IIngredientType<?>, List<Object>> HIDDEN = new HashMap<>();
     /** the pages hidden, by category */
     private static final Map<RecipeType<?>, List<Object>> HIDDEN_PAGES = new HashMap<>();
-    /** entries of a stage that just opened, still to be put back in JEI's list: one part per tick */
-    private static final java.util.ArrayDeque<Runnable> SHOW_QUEUE = new java.util.ArrayDeque<>();
-    private static final int SHOW_CHUNK = 400;
     /** locked items that JEI's own list never had, hidden so that a slot cycling through a tag doesn't show them */
     private static final java.util.Set<net.minecraft.world.item.Item> UNLISTED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private static boolean listening;
@@ -87,7 +84,6 @@ public final class JeiCompat implements IModPlugin {
     public void onRuntimeAvailable(IJeiRuntime jei) {
         runtime = jei;
         HIDDEN.clear();
-        SHOW_QUEUE.clear();
         UNLISTED.clear();
         HIDDEN_PAGES.clear(); // a new runtime shows everything again
         pass = null;
@@ -169,10 +165,6 @@ public final class JeiCompat implements IModPlugin {
         IJeiRuntime jei = runtime;
         if (jei == null) return;
         if (listsDirty) { listsDirty = false; syncLists(jei); if (!finishNow) return; } // the lists first, alone in their frame
-        if (!SHOW_QUEUE.isEmpty()) { // entries coming back: nothing to hide in them, so never hurried
-            try { SHOW_QUEUE.poll().run(); } catch (RuntimeException ex) { DivineCore.LOG.error("divine_core: could not put entries back in JEI's list", ex); }
-            if (!finishNow) return;
-        }
         if (pass == null && (passRuntime != jei || passVersion != Content.version())) {
             passRuntime = jei;
             passVersion = Content.version();
@@ -266,6 +258,24 @@ public final class JeiCompat implements IModPlugin {
         }
     }
 
+    /** JEI's own record of the entries hidden through its interface (by unique id), or null if this JEI keeps it elsewhere. */
+    @SuppressWarnings("unchecked")
+    private static java.util.Set<String> hiddenRecord() {
+        IJeiRuntime jei = runtime;
+        if (jei == null) return null;
+        try {
+            Object visibility = jei.getIngredientVisibility();
+            java.lang.reflect.Field f = visibility.getClass().getDeclaredField("blacklist");
+            f.setAccessible(true);
+            Object blacklist = f.get(visibility);
+            java.lang.reflect.Field uids = blacklist.getClass().getDeclaredField("uidBlacklist");
+            uids.setAccessible(true);
+            return (java.util.Set<String>) uids.get(blacklist);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            return null;
+        }
+    }
+
     private static <V> void syncList(IIngredientManager manager, IIngredientType<V> type, int[] counts) {
         IIngredientHelper<V> helper = manager.getIngredientHelper(type);
         List<Object> hidden = HIDDEN.computeIfAbsent(type, t -> new ArrayList<>());
@@ -282,13 +292,18 @@ public final class JeiCompat implements IModPlugin {
         }
         hidden.addAll(hide);
         if (!hide.isEmpty()) manager.removeIngredientsAtRuntime(type, hide);
-        if (show.size() <= SHOW_CHUNK) { if (!show.isEmpty()) manager.addIngredientsAtRuntime(type, show); }
-        else for (int i = 0; i < show.size(); i += SHOW_CHUNK) { // a big stage: a few hundred entries per tick, not all in one frame
-            List<V> part = new ArrayList<>(show.subList(i, Math.min(show.size(), i + SHOW_CHUNK)));
-            SHOW_QUEUE.add(() -> {
-                part.removeIf(v -> locked(v, helper)); // locked again meanwhile
-                if (!part.isEmpty()) manager.addIngredientsAtRuntime(type, part);
-            });
+        if (!show.isEmpty()) {
+            // JEI takes each entry off its record of hidden things one by one, and for each one tells its list on
+            // screen, which sorts every entry again: with the inventory open that was 3 ms an entry, 1.2 s for 400
+            // (the owner's freeze of 2026-12-05). So all but one are taken off that record here first, silently; JEI
+            // then finds nothing to announce for them, shows them, and the one left makes it refresh the list once.
+            java.util.Set<String> record = hiddenRecord();
+            if (record != null)
+                for (int i = 1; i < show.size(); i++) {
+                    try { record.remove(helper.getUniqueId(show.get(i), mezz.jei.api.ingredients.subtypes.UidContext.Ingredient)); }
+                    catch (RuntimeException ex) { /* JEI handles this one itself, the slow way */ }
+                }
+            manager.addIngredientsAtRuntime(type, show);
         }
         counts[0] += hide.size();
         counts[1] += show.size();

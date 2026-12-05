@@ -1,0 +1,14 @@
+{
+  "_about": "Baseline for big-all-held.json: the old instance WITHOUT our mods (-NoOwnMods), the inventory opened two ticks after JEI starts. What the first inventory opening costs in that pack by itself.",
+  "timeoutTicks": 14400,
+  "steps": [
+    {"waitFor": "jei", "timeout": 4800},
+    {"wait": 2},
+    {"mark": "inventory right after joining"},
+    {"open": "inventory"},
+    {"wait": 40},
+    {"close": true},
+    {"mark": "end"},
+    {"wait": 20}
+  ]
+}
