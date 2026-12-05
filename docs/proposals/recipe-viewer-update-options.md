@@ -96,7 +96,7 @@ Also measured in the same runs: the server rebuilds its own recipe list in 220 t
 
 **Consequences.** The most to maintain: a JEI patch, a second list, and the background check. In return, the pause is gone whatever the size of the pack, and other mods' screens stay clean.
 
-**Status.** Built behind a switch (`"quiet_viewer": true` in `config/divine_core.json`; off by default) and measured on 2026-12-05.
+**Status.** Chosen by the owner and **on by default since 2026-12-05** (`"quiet_viewer": false` in `config/divine_core.json` goes back to the usual way). Built and measured the same day.
 - Small set (`tests/client/jei-stage-quiet.json`, passes): JEI starts once, the same 3,289 pages and 337 entries of Alex's Mobs appear after the stage as the usual way, no page with a hole, longest frame 81 ms (the usual way: 531).
 - The whole old instance (`tests/client/big-stage.json`): longest frame 248 ms (the usual way: 4,197). 12,345 recipes; 156 kept aside for the viewer; 247 recipe pages hidden in JEI at its start, in 93 to 198 ms.
 - Found in the first large run, fixed and run again the same day: JEI was rebuilt one extra time at joining because the same set arrived twice (now two starts, as the usual way has in this pack); our update step re-judged every recipe (224 ms) where only the 156 that didn't exist need it (now 84 ms). What is left at the opening is three frames of 120 to 182 ms: the update, JEI putting 366 entries back in its list, and slices of the background look that ran over (one of 156 ms).
