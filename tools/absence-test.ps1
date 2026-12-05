@@ -42,6 +42,7 @@ param(
   [int]$Enchant = 20,
   [switch]$Reload,                 # rules world: also time a /reload (the step's cost at a datapack reload)
   [switch]$BeforeOnly,             # rules world: only the tests before the stage (a baseline of what leaks)
+  [switch]$MapLevels,              # villagers: also raise levels whose trades make maps (a small set, where the map search is quick)
   [string]$Memory = '5G'           # the server's heap: 5 GB peaked at 4.5 GB used and left 4 GB of this PC free (T-09)
 )
 $ErrorActionPreference = 'Stop'
@@ -150,7 +151,7 @@ foreach ($w in $Worlds) {
         if ($list -notmatch "\b$Stage\b") { Write-Output "   (the kill did not open $Stage; opening it by command)"; Write-Output "   $(Send "divine stage unlock $Stage")" }
       }
       $lab = "$w-$ph"
-      $cmds = @("testkit loot Tester $Rolls $lab all", "testkit kills Tester $Kills $lab all $except", "testkit villagers Tester $Villagers $lab")
+      $cmds = @("testkit loot Tester $Rolls $lab all", "testkit kills Tester $Kills $lab all $except", "testkit villagers Tester $Villagers $lab$(if ($MapLevels) { ' maps' })")
       foreach ($m in $Merchants) { $cmds += "testkit merchants Tester $m $Wanderers $lab" }
       $cmds += "testkit enchanting Tester $Enchant $lab"
       foreach ($c in $cmds) {

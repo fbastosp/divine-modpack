@@ -419,9 +419,10 @@ public final class Absence {
      * the offers each level adds. A level whose possible trades make maps is not reached, nor any above it: making a
      * map searches the world for a structure (one cartographer took over 15 minutes in a large pack, and a single
      * search can't be cut short). Those levels are listed as not raised; /divine trades checks their lists directly.
-     * Any profession still gets a time budget: no new villager of it once 15 s are spent.
+     * With `maps` (for a world where the search is quick, a small set of mods), every level is raised. Any profession
+     * still gets a time budget: no new villager of it once 15 s are spent (120 s with `maps`).
      */
-    public static String villagers(ServerPlayer player, int count, String label) {
+    public static String villagers(ServerPlayer player, int count, String label, boolean maps) {
         ServerLevel level = player.serverLevel();
         if (updateTrades == null) updateTrades = ObfuscationReflectionHelper.findMethod(Villager.class, "m_7604_");
         Map<String, Tally> out = new TreeMap<>();
@@ -437,7 +438,7 @@ public final class Absence {
             for (int lv = 1; lv <= 5; lv++) byLevel[lv] = new Tally();
             int top = 5; // the highest level raised: below the first whose trades make maps
             var lists = net.minecraft.world.entity.npc.VillagerTrades.TRADES.get(prof);
-            if (lists != null) {
+            if (lists != null && !maps) {
                 for (int lv = 1; lv <= 5 && top == 5; lv++) {
                     var arr = lists.get(lv);
                     if (arr == null) continue;
@@ -447,8 +448,9 @@ public final class Absence {
             for (int lv = top + 1; lv <= 5; lv++) byLevel[lv].note = "not raised: trades at level " + (top + 1) + " make maps (a world search per offer)";
             if (top < 5) notRaised.add(id + "@" + (top + 1) + "-5");
             long p0 = System.nanoTime();
+            long budget = maps ? 120_000_000_000L : 15_000_000_000L;
             for (int i = 0; i < n && top >= 1; i++) {
-                if (i > 0 && System.nanoTime() - p0 > 15_000_000_000L) {
+                if (i > 0 && System.nanoTime() - p0 > budget) {
                     byLevel[1].note = "slow: " + i + " villagers in " + (System.nanoTime() - p0) / 1_000_000 + " ms, stopped there";
                     break;
                 }
