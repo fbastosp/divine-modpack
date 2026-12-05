@@ -17,6 +17,7 @@ Each topic has exactly one current document.
 | for design | [`vision.md`](vision.md) | part 1: the owner's pitch and core principles, verbatim. Part 2: every principle he has stated while building (the player never notices a lock, prevent don't block, vanilla stays vanilla, general mechanisms, ...), each with its source. Only the owner decides what goes here |
 | for a decision's reason | [`decisions.md`](decisions.md) | the decision log (`D-###`), append-only, with an index by topic |
 | for the stage core | [`systems/core.md`](systems/core.md) | `divine_core`: what it is, how it works as built, what is planned, measurements, limits, next step |
+| for the next step | [`systems/core-step-4-plan.md`](systems/core-step-4-plan.md) | the plan for loot, trades and enchantments: waiting for the owner's approval, nothing built |
 | for world generation | [`systems/worldgen.md`](systems/worldgen.md) | `divine_worldgen`: progressive generation and overworld copies, as built, with measurements and limits |
 | for the game's progression | [`progression/README.md`](progression/README.md) | the design file format, the test designs, the previous Miro board (a starting point, D-019) |
 | for mods | [`modlist.md`](modlist.md), [`mods/`](mods/) | the mod list (why each mod earns its place) and one evaluation per mod under consideration |
