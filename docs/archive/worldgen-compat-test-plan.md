@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-12-05. Not current.** The plan was carried out on 2026-12-02; results are in `analysis/worldgen/compat-summary.md` and `compat-matrix.md`.
+
 # Plan: test Eyes of Divine's worldgen mods against `divine_worldgen`
 
 Status: **run 2026-12-01 to 2026-12-02; results in `analysis/worldgen/compat-summary.md`. Fixes wait on the owner.** Asked for by the owner: "make a plan for testing the major mods currently planned in Eyes of Divine; I want to see if they would work off the bat."

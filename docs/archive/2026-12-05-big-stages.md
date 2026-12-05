@@ -1,8 +1,10 @@
+> **ARCHIVED 2026-12-05. Not current.** A worklog: what was tried and measured. The result is in `docs/systems/core.md`.
+
 # Worklog: the stage-opening performance round (2026-12-04 to 2026-12-05)
 
 System: `divine_core`, step 3 (recipes and the recipe viewer). Decision that came out of it: D-034.
-Rules it taught: E-01 to E-08, T-01 to T-10, R-01 to R-04 in `docs/engineering.md`.
-The options compared, with their measurements: `docs/systems/core/recipe-viewer.md`.
+Rules it taught: E-01 to E-08, T-01 to T-10, R-01 to R-04 in `docs/workflow.md`.
+The options compared, with their measurements: `docs/archive/core-recipe-viewer-options.md`.
 
 ## What the owner asked for
 - The pause when a stage opens should not be felt, and the approach must be "effective and dynamic": decided from the beginning, not checked as the game goes.

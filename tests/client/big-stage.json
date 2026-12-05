@@ -1,5 +1,5 @@
 {
-  "_about": "A stage opening in a large pack (the old instance's mods): what JEI shows of Alex's Mobs before and after, how many times JEI starts, and the frame times around the opening. Run once with the usual config and once with quiet_viewer on, and compare (docs/systems/core/recipe-viewer.md).",
+  "_about": "A stage opening in a large pack (the old instance's mods): what JEI shows of Alex's Mobs before and after, how many times JEI starts, and the frame times around the opening. Run once with the usual config and once with quiet_viewer on, and compare (docs/archive/core-recipe-viewer-options.md).",
   "timeoutTicks": 14400,
   "steps": [
     {"waitFor": "jei", "timeout": 4800},

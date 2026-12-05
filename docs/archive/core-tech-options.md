@@ -1,6 +1,8 @@
+> **ARCHIVED 2026-12-05. Not current.** The first survey of tech options; superseded by D-015 (our own core). None of the stage mods here is used.
+
 # Progression tech: all the options (D-015, decided 2026-12-02: our own core)
 
-> **Decided:** our own `divine_core`. See `docs/systems/core/requirements.md`, `docs/systems/core/stage-mods-survey.md` and `docs/systems/core/design.md`. The rest of this document is the earlier survey, kept for reference.
+> **Decided:** our own `divine_core`. See `docs/systems/core.md`, `docs/archive/core-stage-mods-survey.md` and `docs/systems/core.md`. The rest of this document is the earlier survey, kept for reference.
 
 Researched 2026-11-28 on Modrinth, CurseForge and GitHub, for Forge 1.20.1 only.
 Goal: one consistent toolset with one owner per job, data-driven and versioned in `pack/`.

@@ -1,5 +1,8 @@
 # Mod intake: how a new mod gets evaluated
 
+> **Status:** current · **Scope:** how a new mod is evaluated with `tools\intake.ps1`, and the report template.
+> **Read when:** the owner proposes a mod. Reports go in `docs/mods/`; a rejected mod's report moves to `docs/archive/mods/`.
+
 You name a mod (a CurseForge or Modrinth link, or just its name). I run it through this pipeline and come back with a report and a proposal for where it fits. Nothing enters `pack/` until you approve it.
 
 **One command runs steps 1 to 6 and writes the report skeleton:** `tools\intake.ps1 <link | cf:slug | mr:slug> ... [-Batch <name>] [-Commands '<console command>', ...]`.

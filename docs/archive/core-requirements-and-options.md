@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-12-05. Not current.** The requirements are now section 16 of `docs/systems/core.md`; the scoring of History Stages and AStages led to D-015 (our own core) and neither mod is used.
+
 | 7 | Modded dimensions out of reach for an in-world reason; vanilla's stay reachable as in vanilla (D-032) | the Nether's progression is in its content |
 # Progression stack: what it must do
 

@@ -1,15 +1,15 @@
 # Backlog
 
-Open work only. Finished work lives in `docs/history/` (the complete backlog up to 2026-12-05, with every
-measurement, is `docs/history/2026-12-05-backlog-snapshot.md`). Each system's own state is on its status page
-(`docs/systems/<name>/README.md`). Items marked **(you)** are the owner's; everything else is Claude's.
+> **Status:** current · **Updated:** 2026-12-05
+> **Scope:** open work only, by system and milestone. Items marked **(you)** are the owner's; everything else is Claude's.
+> **Not here:** finished work (worklogs in `docs/archive/`; the complete backlog up to 2026-12-05, with every measurement, is `docs/archive/2026-12-05-backlog-snapshot.md`); how each system works and where it stands (`docs/systems/<name>.md`).
 
 ## Next session first
-1. Write the step 4 plan for `divine_core` (loot, trades, enchantments) in `docs/systems/core/`, for the owner's approval before anything is built. What it must contain: `docs/systems/core/README.md`, "Next".
+1. Write the step 4 plan for `divine_core` (loot, trades, enchantments) as `docs/systems/core-step-4-plan.md`, for the owner's approval before anything is built. What it must contain: `docs/systems/core.md`, section 15.
 2. Before relying on locking BetterNether and BetterEnd: survey the Nether and the End with them locked (see `divine_worldgen` below).
 
 ## Waiting on the owner **(you)**
-- Brainstorm: who owns rates and attributes, ours or existing mods or both (`docs/systems/core/design.md`, last section; question 4 of the design).
+- Brainstorm: who owns rates and attributes, ours or existing mods or both (`docs/systems/core.md`, section 9).
 - Brainstorm: the guidance system (minimalist; postponed by the owner 2026-12-02).
 - Progression revision sessions: draft `docs/progression/progression.yaml` and its map from the previous board, then iterate together. Claude brings alternative ideas (D-013, D-019).
 - Mod-list decisions that the stage work depends on: EMI or JEI; which JEI version (the quiet viewer's patch is tied to JEI 15.20; Just Enough Breeding 3.1.2 needs a newer JEI).
@@ -17,16 +17,16 @@ measurement, is `docs/history/2026-12-05-backlog-snapshot.md`). Each system's ow
 - Sign in to GitHub once: `gh auth login` (the steps are in the session handoff).
 
 ## `divine_core` (the stage core, D-015)
-Status page: `docs/systems/core/README.md`.
+How it works and where it stands: `docs/systems/core.md`.
 - [ ] Step 4: loot, trades and enchantments, each by taking locked entries out of what the game picks from (D-033). Plan first.
-- [ ] Steps 5 to 8, in the order of `docs/systems/core/design.md`: values that change with the stage (attributes, rates), the checker with its leak audit, advancement tabs.
+- [ ] Steps 5 to 8, in the order of `docs/systems/core.md`: values that change with the stage (attributes, rates), the checker with its leak audit, advancement tabs.
 - [ ] **Open:** Alex's Mobs gives its guide book to new players before its stage (found by the test tools). Starting items of locked mods need handling at the source (D-033); other mods do the same, so it wants a general answer.
 - [ ] The frame at the kill is about 0.3 s when a stage brings 65 mods (0.06 s for one mod): entries back in JEI's list 0.11 s, the client's recipe list 0.10 s, the recipe book 0.05 s. Polish; a real stage is far smaller.
 - [ ] On a dedicated server's players, the memory of each recipe's stages is still dropped at every stage change (our own "tags updated" signal reaches the tag listener). Correct, only slower; not yet measured on a dedicated server.
 - [ ] The quiet viewer's patch and the two places that reach into JEI's hidden record are tied to JEI 15.20 (D-034); redo and re-test for whichever JEI version the pack settles on.
 
 ## `divine_worldgen` (progressive generation and overworld copies, D-022)
-Status page: `docs/systems/worldgen/README.md`.
+How it works and where it stands: `docs/systems/worldgen.md`.
 - [ ] **Open:** locking BetterEnd and BetterNether worldgen (Fabric, through Sinytra Connector) boots and runs, but the Nether and the End were not surveyed: are their biomes and structures really held back before the stage, and do they appear in new land after it?
 - [ ] **Postponed by the owner (2026-12-02), to pick up later:** the full-instance regression after the five fixes (also the only test of the Waystones fix), a regression pass over mods that passed before, the second pass for 35 mods whose content wasn't at the test places, and the open items in `analysis/worldgen/compat-summary.md` (Dungeons Plus tower, single spawn-list differences).
 - [ ] Mods that generate in code (D-027): a left-out mod's blocks and creatures are kept out by what is placed, and a copy answers "the overworld" to its allowed mods' own rules. Limits still open: vanilla blocks a left-out mod's code places aren't caught.

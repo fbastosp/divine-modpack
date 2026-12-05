@@ -1,5 +1,8 @@
 # Mod list
 
+> **Status:** current (empty until the foundation list is reconciled; see `docs/backlog.md`, M1) · **Updated:** 2026-12-05
+> **Scope:** every mod in `pack/`, with why it earns its place. Evaluations of mods under consideration: `docs/mods/`; of rejected ones: `docs/archive/mods/`.
+
 Every mod in `pack/` has a row here. If a mod can't justify itself against `docs/vision.md`, it doesn't ship.
 **Status:** candidate → approved → in pack. **Side:** both / client / server.
 

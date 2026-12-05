@@ -26,7 +26,7 @@ import java.util.Map;
 
 /**
  * The recipe viewer without a restart when a stage opens ("quiet viewer", option D of
- * docs/systems/core/recipe-viewer.md). Client side.
+ * docs/archive/core-recipe-viewer-options.md). Client side.
  * <p>
  * The game's recipe list on this client holds only the recipes that exist, so every mod that looks sees only those.
  * The recipes that don't exist yet arrive separately and are kept here, out of the game's list. Only while the recipe

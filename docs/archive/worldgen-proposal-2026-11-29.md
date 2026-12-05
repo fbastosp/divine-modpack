@@ -1,7 +1,9 @@
+> **ARCHIVED 2026-12-05. Not current.** Replaced by `docs/systems/worldgen.md`. Kept for the comparison with existing mods and the dated notes of what was built. Its talk of History Stages and AStages as the stage core is obsolete (D-015).
+
 # Proposal: `divine_worldgen`, progressive generation and overworld copies
 
 > Status: **prototype approved and built** (2026-11-29); the full mod is still D-022, proposed. Researched 2026-11-29.
-> The current state is on the status page `docs/systems/worldgen/README.md`.
+> The current state is on the status page `docs/systems/worldgen.md`.
 
 The owner's two ideas, which match two roadmap items in `vision.md` ("structure/mod generation progression mod", "alternate dimension mod"):
 1. **Progressive generation:** structures, ores and mobs from a mod (or specific ones) appear only after a stage unlocks, configurable by mod or by id.
@@ -34,7 +36,7 @@ Owner's answers (2026-11-29): unlocks are world-wide (friends on one server shar
 | Per-dimension seed | none for Forge 1.20.1 (Just Enough Dimensions has no 1.20.1 Forge build; Seeded Dimensions and PandaPerWorldSeed are Fabric) | | | | | |
 | KubeJS | can only add or remove features per biome at load time; can't gate at generation, and hot-path scripts cost performance | | | | | |
 
-Verified in code: History Stages (decompiled, `StructureGenerationMixin`, `StructureGenerationGate`, `SpawnControlGate`), AStages (public repo, no generation mixins), Dimension Separator (intake: `docs/mods/dimension-separator.md`, boot test passed).
+Verified in code: History Stages (decompiled, `StructureGenerationMixin`, `StructureGenerationGate`, `SpawnControlGate`), AStages (public repo, no generation mixins), Dimension Separator (intake: `docs/archive/mods/dimension-separator.md`, boot test passed).
 
 ## Proposal: one small mod, `divine_worldgen`
 Config and KubeJS can't gate generation, so a custom mod is justified (CLAUDE.md rule 8). Both ideas are the same question asked at the same hooks: *may this thing generate or spawn here (dimension) and now (stage)?* So they belong in one engine:

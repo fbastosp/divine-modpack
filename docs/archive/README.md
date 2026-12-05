@@ -1,0 +1,40 @@
+# Archive: not current
+
+> **Status:** archive · **Updated:** 2026-12-05
+> Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
+> Read the archive for the reason behind a decision, or to check whether something was already tried.
+> Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
+
+## Superseded designs and research
+| File | What it was | Replaced by |
+|---|---|---|
+| `core-design-2026-12-02.md` | the `divine_core` design as the owner approved it, with dated notes of steps 1 to 3 as they were built | `docs/systems/core.md` |
+| `core-requirements-and-options.md` | the progression requirements, with History Stages and AStages scored against them | `docs/systems/core.md`, section 16 (D-015: neither mod is used) |
+| `core-stage-mods-survey.md` | existing stage mods against our vision: Game Stages family, AStages, History Stages, OtherStage, Decursio Stages, NoreStages | D-015: our own core; none of these mods is used |
+| `core-tech-options.md` | the first survey of all tech options for progression (History Stages, AStages, KubeJS only, Game Stages, Decursio, our own) | D-015 |
+| `core-recipe-viewer-options.md` | how the recipe viewer catches up when a stage opens: options A to F with measurements | D-034 chose D (the quiet viewer); `docs/systems/core.md`, section 8 |
+| `worldgen-proposal-2026-11-29.md` | the `divine_worldgen` proposal: comparison with History Stages, AStages and Dimension Separator, then dated notes of everything built | `docs/systems/worldgen.md` |
+| `worldgen-compat-test-plan.md` | the plan for testing the old instance's worldgen mods (carried out 2026-12-02) | results: `analysis/worldgen/compat-summary.md`, `compat-matrix.md` |
+| `progression-format-proposal-2026-11-28.md` | the proposal for the progression design format (D-014), written when History Stages was the expected core; also suggests Obsidian for reading the docs | `docs/progression/README.md` |
+
+## Mods evaluated and not used (`mods/`)
+| File | Why it is here |
+|---|---|
+| `mods/history-stages.md` | a stage mod; D-015 chose our own core |
+| `mods/lootr.md` | came in as History Stages' dependency |
+| `mods/dimension-separator.md` | reference only: its approach to per-dimension gating is what `divine_worldgen` reuses with stages added |
+
+## Worklogs: what was done, tried and measured
+| File | What |
+|---|---|
+| `2026-12-05-backlog-snapshot.md` | the complete backlog from the start of the project to 2026-12-05: M0 (workspace and toolchain), the `divine_worldgen` work, the test tools, step 3 of the core, with every measurement |
+| `2026-12-05-big-stages.md` | the stage-opening performance round (D-034): 19 things tried, what each measured, what was kept |
+
+## Writing a worklog, when a round of work ends
+One file, `YYYY-MM-DD-<topic>.md` (the day it ended):
+1. **Header:** the system, the decisions that came out of it, the rules it taught.
+2. **What the owner asked for**, in his words where possible.
+3. **What was tried, in order:** a table of attempt, result with numbers, kept or not. Dropped attempts stay in: they are what stops us trying them again.
+4. **Where it ended:** the final measurements, and the owner's verdict if he tried it.
+5. **Found on the way:** facts about the game or other mods worth keeping.
+6. **Left open:** pointing at `docs/backlog.md`.

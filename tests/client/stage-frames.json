@@ -1,5 +1,5 @@
 {
-  "_about": "How long the game freezes when a stage opens, whatever recipe viewer is installed (docs/systems/core/recipe-viewer.md). With the test design: a real kill of a zombie opens first_blood; frame times are recorded around it. Screenshots of the inventory before and after show the viewer.",
+  "_about": "How long the game freezes when a stage opens, whatever recipe viewer is installed (docs/archive/core-recipe-viewer-options.md). With the test design: a real kill of a zombie opens first_blood; frame times are recorded around it. Screenshots of the inventory before and after show the viewer.",
   "timeoutTicks": 9600,
   "steps": [
     {"wait": 400},

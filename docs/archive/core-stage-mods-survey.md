@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-12-05. Not current.** Research that led to D-015 (our own core). None of the mods surveyed here is used.
+
 # Stage mods for Forge 1.20.1 against our vision
 
 Researched 2026-12-02 for the owner ("there are still a few mods out there and I want to understand their limitations regarding our vision, for instance Game Stages and more"). Judged against `requirements.md`, above all the two rules: **the player never notices a lock** (D-031) and **vanilla stays as players know it** (D-032), plus world-wide stages.

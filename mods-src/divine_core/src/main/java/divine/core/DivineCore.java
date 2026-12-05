@@ -33,7 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Divine Core (D-015): the stage core, docs/systems/core/design.md.
+ * Divine Core (D-015): the stage core, docs/systems/core.md.
  * Step 1: the world's stage list, saved with the world and sent to clients. Step 2: what opens a stage (hidden
  * advancements written from config/divine_core.json, which tools\progression.ps1 generates from the design file).
  * Admin commands (op level 2):  /divine stage list | info NAME | unlock NAME | fire NAME | lock NAME | reset |

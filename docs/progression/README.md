@@ -1,33 +1,42 @@
-# Progression design: format (proposal, D-014)
+# The game's progression design
 
-> **Update 2026-12-05.** This folder holds the game's progression design. The format below was approved (D-014). Since it was written, the core became our own mod (D-015): the generator `toolsprogression.ps1` turns a design file into `config/divine_core.json` and a map, not into History Stages files. The test designs here (`test-design.yaml`, `test-design-everything.yaml`) are in that format. The requirements and the survey of stage mods that used to be in this folder are now with the core: `docs/systems/core/`.
+> **Status:** current · **Updated:** 2026-12-05
+> **Scope:** the files that describe the pack's progression (which stage opens what, and how), and their format.
+> **Read when:** designing or changing the progression, or writing a test design.
+> **Decisions:** D-014 (the format), D-019 (the previous board is a starting point, not the plan), D-015 (our own core reads it).
+> **Related:** how stages work in the game: `docs/systems/core.md`.
 
-Miro is retired (D-012). The progression design lives here, locally, in git, and cheap for Claude to read.
-
-## Recommended
-1. **`progression.yaml`, the spec.** Acts → stages, and for each stage: how it unlocks (boss, advancement, quest) and what it opens (dimensions, structures, mobs, items, recipes). One line per fact. The whole pack's progression fits in a few thousand tokens; one read of a Miro board costs tens of thousands.
-2. **`map.md`, the picture.** Generated from the YAML as a Mermaid flowchart; you never edit it. It renders in IntelliJ's Markdown preview (already installed), on GitHub, and in Obsidian.
-3. **The same spec drives the pack.** A generator turns `progression.yaml` into History Stages stage files, and later into FTB Quests skeletons. The design you read is exactly what's implemented (see `../systems/core/tech-options.md`).
-
-How you use it: tell me changes in chat ("move the Aether after the Nether"), or edit the YAML yourself. I regenerate the map and the stage files, then boot-test.
-
-## Optional
-- **Obsidian** (free, local): open the `Divine/` folder as a vault to read and edit all the docs in a Notion-like app. It renders the Mermaid map, and its **Canvas** is there for freeform sketching when you want to think visually. Canvases are small JSON files that I can read cheaply and fold into the YAML.
-
-## Spec sketch
-Illustrative only. The real content comes from the old Miro board plus your direction.
-
-```yaml
-acts:
-  - id: act1
-    name: Early game
-    stages:
-      - id: undergarden_cleared
-        unlock: { kill: undergarden:forgotten_guardian }
-        opens:
-          dimensions: [minecraft:the_nether]
-```
+**The real progression is not designed yet.** It will be `progression.yaml` in this folder, drafted from the previous
+board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the design lives here, in git.
 
 ## Files
-- `previous-board.md`: transcription of the old Miro board. One-time import, next session.
-- `progression.yaml` and `map.md`: created once you approve this format.
+| File | What | State |
+|---|---|---|
+| `progression.yaml` | the pack's progression: the only place a rule is written | not written yet |
+| `previous-board.md` | transcription of the owner's old Miro board (597 items), imported 2026-11-28 | input, not a decision (D-019) |
+| `previous-board-stages.yaml` | the previous board as stages for the balance toolkit (`tools\balance.ps1 -Stages`), to measure its difficulty curve against the old instance's mods | input for `analysis/balance/` only |
+| `test-design.yaml`, `test-design-map.md` | a small test design: Alex's Mobs behind a zombie kill, plus trigger examples; and its generated map | used by the tests |
+| `test-design-everything.yaml` | a stress-test design: 65 content mods of the old instance behind one zombie kill | used by `tests/client/big-all*.json` |
+
+## How it is used
+1. The owner says what he wants in chat ("move the Aether after the Nether"), or edits the YAML.
+2. `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_core.json` (what `divine_core` reads) and `<Out>\map.md` (a Mermaid picture, never edited by hand). It writes nothing on an error.
+3. Boot test, then the test player and the client tests (`docs/guides/test-tools.md`).
+
+## Format
+One stage per entry. The full reference is the header of `tools\Progression.java`.
+
+```yaml
+stages:
+  - id: first_blood              # the stage's name
+    name: "First blood"          # for the map
+    requires: [other_stage]      # stages that must be open first (optional)
+    unlock: { kill: minecraft:zombie }   # what opens it
+    opens: [alexsmobs, "othermod:some_item", "othermod:*_egg", "#forge:ores/silver"]
+    commands: ["say hello"]      # run once when it opens (optional)
+always: ["alexsmobs:banana"]     # never locked, whatever their mod's stage
+```
+
+- **`unlock`:** `kill`, `enter_dimension`, `enter_biome`, `enter_structure`, `obtain`, `advancement`, raw `criteria`, combined with `any` / `all`.
+- **`opens`:** a whole mod, one id, a pattern with `*`, or a `#tag`; the most specific rule wins.
+- Planned, not in the format yet: values by stage (mob attributes, spawn weights, structure spacing, loot), and what `divine_worldgen` reads (its `config/divine_worldgen.json` is still written by hand).

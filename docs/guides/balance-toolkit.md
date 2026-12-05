@@ -1,5 +1,8 @@
 # Balance toolkit
 
+> **Status:** current · **Scope:** how `tools\balance.ps1` measures mobs, gear, loot and bosses, its reports, the stage file format, its limits.
+> **Read when:** measuring difficulty or loot of a mod set.
+
 Checks balance and progression from a gameplay point of view: what every mob and boss can take and deal, what gear exists, what bosses drop and what that crafts into, and whether the gear available at a stage can beat the bosses there.
 
 **One command:** `tools\balance.ps1 -Name <id> (-Instance <dir> | -Pack <dir>) [-Stages <stage file>]` → reports in `analysis\balance\<id>\`.

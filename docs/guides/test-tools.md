@@ -1,5 +1,8 @@
 # Test tools: a player and a game client that test by themselves
 
+> **Status:** current · **Scope:** how to use the test player (`/testkit`) and the automated client test (`tools\client-test.ps1`), the script format, their limits.
+> **Read when:** before verifying anything a player does or sees, and before asking the owner for a run (`docs/workflow.md`, T-01 to T-10).
+
 Built 2026-12-04, asked for by the owner ("why can't you run these tests yourself, can't you mimic a player"). Before them, anything that needed a real player or a game window was a run by the owner. Both tools live in the dev-only mod `mods-src/divine_testkit`, which is never shipped.
 
 | Tool | For | Needs a window | Time |

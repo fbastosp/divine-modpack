@@ -14,7 +14,7 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
- * Which stage a thing belongs to (docs/systems/core/design.md, "What belongs to a stage"). The design gives each
+ * Which stage a thing belongs to (docs/systems/core.md, "What belongs to a stage"). The design gives each
  * stage what it opens: a whole mod by default, and single ids, patterns and tags placed independently of their mod.
  * The most specific rule wins: an exact id, then a pattern, then a tag, then the whole mod. "always" rules use the
  * same scale and mean "never locked". Anything no rule names is always available: vanilla stays as it is (D-032).

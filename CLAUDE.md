@@ -4,8 +4,9 @@
 > A Forge **1.20.1** adventure-RPG modpack. Owner and creative director: Francisco ("Kico").
 > Claude is the lead developer: research, implementation, testing, documentation.
 
-Before starting work, read `docs/README.md` (the map of the docs and where each kind of information goes), `docs/workflow.md` (how we work), `docs/engineering.md` (how we build and test: the rules learned) and `docs/backlog.md` (what's next).
-Read `docs/vision.md` and `docs/principles.md` (every philosophy of the pack in one place) before any design-related task, and the system's status page (`docs/systems/<name>/README.md`) before working on a system.
+Before starting work, read `docs/README.md` (the index: every current document, and where each kind of information goes), `docs/workflow.md` (how we work, and the rules for building, testing and reporting) and `docs/backlog.md` (what's next).
+Read `docs/vision.md` and `docs/principles.md` (every philosophy of the pack in one place) before any design-related task, and the system's document (`docs/systems/core.md`, `docs/systems/worldgen.md`) before working on a system.
+`docs/archive/` and `docs/reference/` are not current: read them only for why something was decided or what was already tried.
 
 ## Hard rules
 1. **`pack/` is the only source of truth for what ships.** Game instances and servers are disposable outputs built from it.
@@ -29,7 +30,7 @@ Dev playtests: official Minecraft Launcher profile **"Divine (Dev)"**, game fold
 |---|---|
 | `pack/` | the modpack (packwiz format, pending D-003): `pack.toml`, `mods/*.pw.toml`, `config/`, `kubejs/`, `defaultconfigs/` |
 | `mods-src/` | our own Forge mods (MDK / Gradle projects): `divine_core` (the stage core, D-015; build it before `divine_worldgen`, which needs it), `divine_worldgen`; `divine_probe` (data probe for the balance toolkit) and `divine_testkit` (test player and client driver, `docs/guides/test-tools.md`) are dev-only and never shipped |
-| `docs/` | `README` (the map), `vision`, `principles`, `workflow`, `engineering`, `decisions`, `backlog`, `modlist`; `systems/<name>/` (status page, design and documents of each system of ours: `core`, `worldgen`); `progression/` (the game's progression design); `guides/` (how to use our tools); `mods/` (mod evaluations); `history/` (finished work, worklogs); `reference/` (the owner's old material) |
+| `docs/` | `README` (the index), `vision`, `principles`, `workflow`, `decisions`, `backlog`, `modlist`; `systems/<name>.md` (one current document per system of ours: `core`, `worldgen`); `progression/` (the game's progression design); `guides/` (how to use our tools); `mods/` (evaluations of mods under consideration); `archive/` (not current: superseded designs, rejected options and mods, worklogs); `reference/` (the owner's old material) |
 | `tools/` | scripts, see below |
 | `analysis/` | generated reports (regenerable) |
 | `.cache/` | gitignored: toolchain, downloads, servers, decompiled sources |
@@ -55,7 +56,7 @@ Dev playtests: official Minecraft Launcher profile **"Divine (Dev)"**, game fold
 | `tools\sync-client.ps1 [-Pack <dir>] [-ProfileOnly] [-ExtraMods <jar>...] [-ExtraConfig <file>...]` | sync the pack (client side, incremental) into the owner's dev client; creates or repairs the launcher profile. Refuses while the game is running. `-ExtraMods`: dev-only jars (prototypes) on top of the pack, removed again by the next sync without them; `-ExtraConfig`: dev-only config files |
 | `.cache\toolchain\gh\bin\gh.exe` | GitHub CLI (portable). Remote `origin` = public repo `divine-modpack` (D-018) |
 
-Key docs beyond the basics: `docs/systems/core/README.md` and `docs/systems/worldgen/README.md` (what is built, measured, limited and next in each system), `docs/guides/test-tools.md` (the test player and the automated client test: use them before asking the owner for a run), `docs/systems/core/tech-options.md` (which tool owns which job), `docs/guides/mod-intake.md` (how mods get evaluated), `docs/progression/` (the design), `docs/guides/balance-toolkit.md` (balance data: how it's measured, the stage file format, limits).
+Key docs beyond the basics: `docs/systems/core.md` and `docs/systems/worldgen.md` (how each system works, what is measured, limited and next), `docs/guides/test-tools.md` (the test player and the automated client test: use them before asking the owner for a run), `docs/guides/mod-intake.md` (how mods get evaluated), `docs/progression/` (the design), `docs/guides/balance-toolkit.md` (balance data: how it's measured, the stage file format, limits).
 Java single-file tools run on Java 17, which reads source as Windows-1252: keep them pure ASCII (escape anything else as `\uXXXX`).
 
 Reading a mod's code: prefer its public repo (clone into `.cache\src\repos\`), otherwise `tools\decompile.ps1`.
@@ -66,7 +67,7 @@ Java tools print status to stdout and errors to stderr (PowerShell 5.1 treats re
 - Server boot test passes: reaches "Done", with no new ERROR lines attributable to the change.
 - Client-affecting changes are verified by the automated client test (`tools\client-test.ps1`, `docs/guides/test-tools.md`) for what has a yes or no answer, and by the owner in the dev instance for how it looks and feels.
 - What a player does on the server (kills, pickups, travel, advancements) is verified with the test player (`/testkit`, same document).
-- Docs are updated as `docs/README.md` says ("Keeping the docs"): the system's status page, `backlog` (open work only; finished items go to a worklog in `docs/history/`), `decisions`, `principles` when the owner states a philosophy, `engineering` when a mistake or playtest teaches a rule, `modlist`.
+- Docs are updated as `docs/README.md` says ("Rules for keeping the docs"): the system's document updated in place, `backlog` (open work only; finished items go to a worklog in `docs/archive/`), `decisions`, `principles` when the owner states a philosophy, `workflow` part 2 when a mistake or playtest teaches a rule, `modlist`.
 - The report says what changed, how it was verified, and what the owner should playtest.
 
 ## Conventions
@@ -80,4 +81,4 @@ Java tools print status to stdout and errors to stderr (PowerShell 5.1 treats re
 - Sessions run in auto mode. If the safety check blocks an action, **don't retry blindly** (3 blocks in a row pause auto mode). Tell him: `/permissions` → **Recently blocked** → approve, then retry the exact same command.
 - Don't suggest `--dangerously-skip-permissions` on this PC: the project constantly reads third-party mod text and code, a prompt-injection surface.
 - At the start of a session, check `docs/backlog.md` for "next session first" items.
-- Nothing in the docs is deleted: superseded text is kept and marked. When a document moves, fix every reference to it (docs, code comments, tools, tests).
+- One current document per topic: extend it, don't add a new one. What is no longer how things are moves to `docs/archive/` with a banner; nothing is deleted. When a document moves, fix every reference to it (docs, code comments, tools, tests).

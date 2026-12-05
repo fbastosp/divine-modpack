@@ -17,9 +17,9 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 4. Progression revision sessions with the owner: draft `docs/progression/progression.yaml` + map from the board, then iterate together. Claude brings alternative ideas (D-013, D-019)
 
 5. [x] Balance toolkit (`tools\balance.ps1`, `docs/guides/balance-toolkit.md`, D-020) and the first report on the previous board: `analysis/balance/previous-board-report.md` (2026-11-29)
-6. [x] The owner's 2 mod ideas (progressive generation, vanilla overworld copies): research and proposal `docs/systems/worldgen/design.md` (D-022). The prototype is built and passes (`analysis/worldgen/wgtest.md`, 2026-11-29)
+6. [x] The owner's 2 mod ideas (progressive generation, vanilla overworld copies): research and proposal `docs/systems/worldgen.md` (D-022). The prototype is built and passes (`analysis/worldgen/wgtest.md`, 2026-11-29)
 7. **Next, `divine_worldgen`:**
-   - [x] spawn design fixed (the owner's catch): while a mod is locked, spawn lists are rebuilt as if it weren't installed, before the pick; verified equal to an uninstalled world in all 10 biomes tested (`docs/systems/worldgen/design.md`, "Spawn design"; 2026-11-29);
+   - [x] spawn design fixed (the owner's catch): while a mod is locked, spawn lists are rebuilt as if it weren't installed, before the pick; verified equal to an uninstalled world in all 10 biomes tested (`docs/systems/worldgen.md`, "Spawn design"; 2026-11-29);
    - [x] bug fixed: the rules loaded after Minecraft generated a new world's spawn area, so the land where players start ignored every lock. They now load at "server about to start", and the stages when the overworld loads; tested on a fresh world's spawn area (`analysis/worldgen/wgtest-spawn-area.md`, 2026-11-29). The spawn-list rebuild costs about 1.4 ms per biome;
    - performance phase note: with the old instance's mods, a new world's spawn area takes 69 s to generate on this PC;
    - [x] a locked structure appears after its unlock, in new land; locked structures are hidden from `/locate`, maps and eyes of ender, whose searches would otherwise erase their future spots (`analysis/worldgen/wgtest-structures.md`, 2026-11-29);
@@ -27,7 +27,7 @@ Items marked **(you)** are the owner's; everything else is Claude's.
    - [x] copies, the rest: whitelisting a TerraBlender biome mod per mod (BWG without Quark), vanilla structures with vanilla's own biome rules (mansions, villages), mobs that generation brings in filtered in every dimension; `/divineworldgen structure <id>` explains a structure's presence (2026-11-29). Known limit: blocks in vanilla structure pieces a mod rewrote;
    - [x] chunk eras (D-024): recorded per chunk, shown on F3; server side tested (`analysis/worldgen/wgtest-eras.md`). **(you)** check the F3 line in the dev client;
    - [x] portals (D-023) on Custom Portal API Reforged (intake: `docs/mods/custom-portal-api-reforged.md`): one per copy, frame and igniter and colour from config, lit in the overworld; tested on the server (2026-11-29). **(you)** try one in the dev client;
-   - [x] worldgen mods per dimension (D-025; the owner's request: a Tectonic copy, a Terralith copy, a main overworld with neither; "most worldgen mods"), handled by mechanism (`docs/systems/worldgen/design.md`, "Worldgen mods per dimension"; `analysis/worldgen/wgtest-terrain.md`, 2026-11-30):
+   - [x] worldgen mods per dimension (D-025; the owner's request: a Tectonic copy, a Terralith copy, a main overworld with neither; "most worldgen mods"), handled by mechanism (`docs/systems/worldgen.md`, "Worldgen mods per dimension"; `analysis/worldgen/wgtest-terrain.md`, 2026-11-30):
      - data rewrites (Terralith, Tectonic);
      - TerraBlender regions and Blueprint slices;
      - biomes added in code (Galosphere);
@@ -43,7 +43,7 @@ Items marked **(you)** are the owner's; everything else is Claude's.
      - Lithostitched's additions in Tectonic's copy (unchecked);
      - explorer maps and `/locate` in copies follow the shared structure tags and mods' command redirects;
      - existing worlds untested;
-   - then wire in the core's stages after D-015 (now a three-way bake-off: History Stages, AStages, our own core; `docs/systems/core/tech-options.md`).
+   - then wire in the core's stages after D-015 (now a three-way bake-off: History Stages, AStages, our own core; `docs/archive/core-tech-options.md`).
 
 ## Now: M0, workspace and toolchain (nearly done)
 - [x] Workspace, git repo, docs, reference copies of all notes
@@ -56,15 +56,15 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 - [x] GitHub CLI 2.104.0 ready (portable)
 - [x] Balance toolkit: client-only detection (`tools/Sides.java`), probe mod `divine_probe` (stats, loot, recipes, spawns, boss arena and kill trials, datapack bosses), analyzer `tools/Balance.java`, stage files. First run on the old instance: 150 server jars, 1,049 living entities, 143 boss trials, 0 crashes
 - [x] MDK workspace: portable Gradle 8.8 + ForgeGradle 6, `tools\build-mod.ps1`, caches in `.cache\gradle-home` (D-021)
-- [x] Progression design format approved (D-014); all tech options surveyed in `docs/systems/core/tech-options.md`
+- [x] Progression design format approved (D-014); all tech options surveyed in `docs/archive/core-tech-options.md`
 - [ ] **(you)** Sign in to GitHub once: `gh auth login` (the steps are in the session handoff)
 - [x] Progression core picked (D-015, 2026-12-02): our own `divine_core`
-- [x] Design `docs/systems/core/design.md` approved by the owner (2026-12-02); question 4 (who owns rates and attributes) stays open, to brainstorm
+- [x] Design `docs/systems/core.md` approved by the owner (2026-12-02); question 4 (who owns rates and attributes) stays open, to brainstorm
 
 ## Next: M1, foundation
 - [x] Test tools (2026-12-04, `docs/guides/test-tools.md`): a test player for the headless server and an automated client test with JEI inspection, screenshots and frame times. First scripted test: `tests/client/jei-stage.json` (passes)
 - [ ] **Open:** Alex's Mobs gives its guide book to new players before its stage (found by the test tools). Starting items of locked mods need handling at the source (D-033)
-- [x] The pause when a stage opens (2026-12-05): measured in the old instance at 4.2 s the usual way; the quiet viewer (option D, `docs/systems/core/recipe-viewer.md`) brings it to 0.1 s. Built behind `"quiet_viewer": true`, chosen by the owner as the way forward. Tied to JEI 15.20's start-up code
+- [x] The pause when a stage opens (2026-12-05): measured in the old instance at 4.2 s the usual way; the quiet viewer (option D, `docs/archive/core-recipe-viewer-options.md`) brings it to 0.1 s. Built behind `"quiet_viewer": true`, chosen by the owner as the way forward. Tied to JEI 15.20's start-up code
 - [x] The stray brewing page in the old instance (2026-12-05): it was the background check not having reached it yet; closed by finishing the check when a screen opens. The trace also found 55 Just Enough Breeding pages showing, fixed
 - [x] Opening the inventory right after joining a large world waited up to 4.3 s for the JEI page check (2026-12-05): JEI's own pages are now judged without laying each one out; 0.35 s in the old instance
 - [x] One stage bringing 65 mods at once in the old instance (2026-12-05, `tests/client/big-all.json`, design `docs/progression/test-design-everything.yaml`): nothing locked visible before, Fabric mods through Sinytra Connector caught like any other (rules go by mod id); 450 locked items outside JEI's list hidden from tag slots; pages coming back 4.2 s -> 0.25 s of work (JEI's removeAll was searching a list per page) and never hurried by a screen opening (the owner hit a 2.9 s freeze)
@@ -73,7 +73,7 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 - [x] Each recipe's stages are worked out once, when the rules or tags load (2026-12-05). In the old instance with 65 mods behind one kill the server's recipe step at the opening went from 0.15-0.27 s to 0.02 s and the client's from 0.26 s to 0.10 s. It did nothing at first: a player in their own world is sent the rules the game already holds, and receiving them threw the memory away; the same rules arriving again now change nothing
 - [ ] The frame at the kill is about 0.3 s when a stage brings 65 mods (0.06 s for one mod): entries back in JEI's list 0.11 s, the client's recipe list 0.10 s, the recipe book 0.05 s. Polish; a real stage is far smaller
 - [ ] **Open:** locking BetterEnd/BetterNether worldgen (Fabric, through Connector) boots and runs, but the Nether and End were not surveyed
-- [ ] Build `divine_core` in the order of `docs/systems/core/design.md`: steps 1 (stages), 2 (triggers, generator) and 3 (recipes; server side) done 2026-12-02; next is step 4 (loot and trades)
+- [ ] Build `divine_core` in the order of `docs/systems/core.md`: steps 1 (stages), 2 (triggers, generator) and 3 (recipes; server side) done 2026-12-02; next is step 4 (loot and trades)
 - [ ] Reconcile the foundation lists (Foundations mod list, Fantasia Foundations, Performance, Utility, the current instance) into `docs/modlist.md`: one row per mod, with conflicts flagged and a recommendation for each. Known conflicts: Embeddium + Chloride vs Xenon; EMI vs JEI; Connectivity vs Packet Fixer; Recipe Essentials vs Not Enough Recipe Book.
 - [ ] **(you)** Approve the list
 - [ ] Add the mods to `pack/`, mark client/server sides, boot-test the server, sync the client

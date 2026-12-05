@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-12-05. Not current.** D-034 chose option D (the quiet viewer); how it works now is section 8 of `docs/systems/core.md`. Kept for the options not chosen and their measurements.
+
 # When a stage opens: how the recipe viewer catches up
 
 Status: **options for the owner, 2026-12-05. Nothing here is decided.** Asked for by the owner: "build me a document with all the options, explain how they work, their limitations and consequences."

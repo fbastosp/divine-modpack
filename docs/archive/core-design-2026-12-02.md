@@ -1,10 +1,12 @@
+> **ARCHIVED 2026-12-05. Not current.** Replaced by `docs/systems/core.md`. Kept for the dated notes of how steps 1 to 3 were built. (The first lines below, part of the commands table, were misplaced at the top of the file by an editing slip and are left as they were.)
+
 | `/divine recipes` | how many recipes exist now and how many don't yet |
 | `/divine leaks` || `/divine stage list`, `unlock <id>`, `lock <id>`, `reset` | see and change the stages |
 | `/divine stage info <id>` | open or not, what it requires, whether its trigger is loaded |
 | `/divine stage fire <id>` | as if its trigger fired: opens it if what it requires is open, otherwise it waits (for quests and scripts) |
 | `/divine stage simulate kill <mob>` | as if a player killed that mob: which stages open, wait, or need more |# `divine_core`: design and spec
 
-Status: **approved by the owner 2026-12-02. Steps 1 to 3 built and verified (step 3's client side by the automated client tests and by the owner in the large pack, 2026-12-05); steps 4 to 8 to do.** The current state, with measurements, is on the status page `docs/systems/core/README.md`. (Earlier status, 2026-12-02: steps 1 and 2 built and tested the same day; step 3 built and tested on the server, its client side waiting on the owner's playtest.) The owner chose our own core (D-015) after the survey in `docs/systems/core/stage-mods-survey.md`. Requirements: `docs/systems/core/requirements.md`.
+Status: **approved by the owner 2026-12-02. Steps 1 to 3 built and verified (step 3's client side by the automated client tests and by the owner in the large pack, 2026-12-05); steps 4 to 8 to do.** The current state, with measurements, is on the status page `docs/systems/core.md`. (Earlier status, 2026-12-02: steps 1 and 2 built and tested the same day; step 3 built and tested on the server, its client side waiting on the owner's playtest.) The owner chose our own core (D-015) after the survey in `docs/archive/core-stage-mods-survey.md`. Requirements: `docs/systems/core.md`.
 
 ## What it is
 One small mod that knows which stages the world has unlocked and makes locked content **not exist** until its stage. Everything else in the stack asks it.
@@ -65,7 +67,7 @@ At the unlock nothing is shown by default. The core fires an event and can run c
 ## Prevent, don't block (D-033)
 The owner's principle, 2026-12-04. Wherever the game chooses from a set of possibilities, a locked thing leaves the set before the choice; the game then chooses from what remains, exactly as it would without the mod. Nothing is refused, removed or emptied after the choice.
 
-Why it matters: a choice that lands on a locked thing and is thrown away is a wasted choice. With spawns it meant fewer mobs (the owner's first catch, measured in `docs/systems/worldgen/design.md`). With loot it would mean emptier chests; with trades, villagers missing a trade.
+Why it matters: a choice that lands on a locked thing and is thrown away is a wasted choice. With spawns it meant fewer mobs (the owner's first catch, measured in `docs/systems/worldgen.md`). With loot it would mean emptier chests; with trades, villagers missing a trade.
 
 | Where | The set the game chooses from | Follows the principle? |
 |---|---|---|
@@ -155,9 +157,9 @@ Each step ends with a server test and a report; nothing is built ahead of your a
 To verify while building (assumed, not yet tested): that JEI and EMI refresh on their own when the server sends a new recipe list, and that machines from the big tech and magic mods read recipes through the game's recipe list.
 
 ## Open: the pause when a stage opens (the recipe viewer's restart)
-> **Closed 2026-12-05 by D-034** (the quiet viewer): 4.2 s became about 0.1 s in the old instance. The full comparison is `docs/systems/core/recipe-viewer.md`, the round's worklog `docs/history/2026-12-05-big-stages.md`. What follows is kept as written while it was open.
+> **Closed 2026-12-05 by D-034** (the quiet viewer): 4.2 s became about 0.1 s in the old instance. The full comparison is `docs/archive/core-recipe-viewer-options.md`, the round's worklog `docs/archive/2026-12-05-big-stages.md`. What follows is kept as written while it was open.
 
-**All the options, with how they work, their limitations and consequences: `docs/systems/core/recipe-viewer.md`** (2026-12-05). The notes below are the earlier, shorter version.
+**All the options, with how they work, their limitations and consequences: `docs/archive/core-recipe-viewer-options.md`** (2026-12-05). The notes below are the earlier, shorter version.
 
 Left open by the owner on 2026-12-04 ("it's still noticeable ... leave it as open").
 
@@ -198,7 +200,7 @@ The owner's worry: attributes and generation rates are not easy, and mods alread
 | Mob attributes at spawn | **In Control!** | health, damage, speed, armour, toughness, attack speed, follow range, knockback: set, multiply or add, by mob, mod, dimension, biome and more. **It is dynamic:** it has world-wide "phases", switched by a command or by its own events (a mob killed), and rules can depend on a phase. It evaluates its rules on every spawn | the same mechanism (attribute changes when the mob spawns); a small amount of code |
 | Mob attributes, fixed | **AttributeSetter** | default attributes of mobs and items from datapack files; server side. Not by stage | covered by the row above |
 | | **Custom Entity Attributes** | by dimension, biome, time. On Forge it needs a Fabric compatibility layer: not for us | |
-| Mob spawning | **In Control!** | allows or denies a spawn after the game has picked the mob, which wastes the pick: the "empty world" problem measured in `docs/systems/worldgen/design.md`. It can also add spawns with its own spawner. No spawn weights | already better: lists are rebuilt before the pick. Weights by stage are a small extension |
+| Mob spawning | **In Control!** | allows or denies a spawn after the game has picked the mob, which wastes the pick: the "empty world" problem measured in `docs/systems/worldgen.md`. It can also add spawns with its own spawner. No spawn weights | already better: lists are rebuilt before the pick. Weights by stage are a small extension |
 | Structure spacing | **Structurify** | spacing, separation, biomes, flatness and overlap checks per structure set, with an in-game screen. Mature: it carries special handling for mods with their own placement (Cataclysm, Repurposed Structures, YUNG's, Structure Gel, Lithostitched). **Pack-wide and fixed:** not by dimension, not by stage | spacing by stage and dimension for ordinary structures is easy; matching its special cases is a long tail and not worth redoing |
 | Features and ores | **Featurify** | early development: switches features and biomes on or off and edits their biome lists. **No amounts** | on and off is done; amounts by stage are a medium job (new land only) |
 | Loot | KubeJS with LootJS | scripts; can check a condition at each roll | one filter plus rules by stage |
