@@ -19,7 +19,7 @@ philosophy of the pack is also listed in `docs/vision.md`.
 | Testing and playtesting | D-007, D-008, D-017, D-020 |
 | Progression design | D-014 (the design format), D-019 (the previous board is a starting point) |
 | The stage core, `divine_core` | D-015 (our own core), D-033, D-034 (the quiet viewer) |
-| World generation, `divine_worldgen` | D-022 (the mod, proposed), D-023 (portals), D-024 (chunk eras), D-025 (worldgen mods per dimension), D-026, D-027, D-028, D-029, D-030 |
+| World generation, `divine_worldgen` | D-022 (the mod, proposed), D-023 (portals), D-024 (chunk eras), D-025 (worldgen mods per dimension), D-026, D-027, D-028, D-029, D-030, D-035 (biomes are not locked by stage, for now) |
 | Open, waiting on the owner | D-022 (full mod), rates and attributes (no id yet) |
 
 ## Decided
@@ -93,6 +93,8 @@ philosophy of the pack is also listed in `docs/vision.md`.
   - **Prices accepted:** a patch in JEI's start-up code, checked against JEI 15.20 only and to be redone for another JEI version; the locked recipes' data is on the player's computer, never displayed.
   - **Information pages** (mob drops, anvil, fuel...) are checked in the background and finished the moment an inventory-like screen opens, so nothing locked is ever seen (the owner: "let's try choice 2", then keep it in the background with the check made cheaper): at most 0.35 s, once, in the old instance.
   - EMI was tested as an alternative: it cut the freeze to 1.2 s, not enough.
+
+- **D-035 · 2026-12-05 · For now, a mod's biomes are not locked by stage** (the owner: "let's go with A for now"; he wants to brainstorm it further, so this is provisional). Surveyed with BetterNether and BetterEnd locked (`analysis/worldgen/wgnether.md`, `wgend.md`): a stage lock holds back what is placed in a biome (structures, features, mobs) but not the biome or the ground it is made of, so the land came out as the mod's biomes, bare. Until decided otherwise, a mod that adds biomes is either present from the start or kept to a dimension (an overworld copy, or a modded dimension reached later); its items and recipes can still be staged. (Considered: leaving a locked mod's biomes out of the layout and adding them in new land after the stage, which leaves a visible border where new land meets old and needs a hook into each biome framework, BCLib included; leaving things as they are, rejected: bare modded biomes are something a player notices, D-031.)
 
 ## Proposed, waiting on the owner
 - **D-022 · `divine_worldgen`: one custom mod for progressive generation and overworld copies** (`docs/systems/worldgen.md`). Structures, features and natural spawns are gated by dimension and stage at generation time, configurable by mod, id or tag. Stages are read from the chosen core. It also adds vanilla overworld copies with their own seeds and whitelists, plus chunk eras for a player hint. Generation leaves the D-015 comparison; History Stages stays the current pick.

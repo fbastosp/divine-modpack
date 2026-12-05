@@ -6,7 +6,6 @@
 
 ## Next session first
 1. Write the step 4 plan for `divine_core` (loot, trades, enchantments) as `docs/systems/core-step-4-plan.md`, for the owner's approval before anything is built. What it must contain: `docs/systems/core.md`, section 15.
-2. The owner's choice on biome mods under a stage lock (see `divine_worldgen` below); surveyed 2026-12-05.
 
 ## Waiting on the owner **(you)**
 - Brainstorm: who owns rates and attributes, ours or existing mods or both (`docs/systems/core.md`, section 9).
@@ -27,7 +26,8 @@ How it works and where it stands: `docs/systems/core.md`.
 
 ## `divine_worldgen` (progressive generation and overworld copies, D-022)
 How it works and where it stands: `docs/systems/worldgen.md`.
-- [ ] **Waiting on the owner:** a stage lock doesn't remove a mod's biomes, only what is placed in them (surveyed 2026-12-05 with BetterNether and BetterEnd: `analysis/worldgen/wgnether.md`, `wgend.md`; details in `docs/systems/worldgen.md`, section 13). Choose how a biome mod behaves under a stage: not lockable by stage (present from the start, or kept to a dimension), or its biomes left out of the layout until the stage and added in new land (seams where new land meets old; a hook into each biome framework, BCLib included).
+- [ ] **(you)** Brainstorm: biome mods and stages. For now a mod's biomes are not locked by stage (D-035, provisional): the mod is present from the start or kept to a dimension. The alternative, biomes left out of the layout until the stage and added in new land, leaves a border where new land meets old (`docs/systems/worldgen.md`, section 13; surveys `analysis/worldgen/wgnether.md`, `wgend.md`).
+- [ ] The design checker (step 7 of the core) should refuse a design that puts a biome-adding mod's world generation behind a stage, while D-035 stands.
 - [ ] **Postponed by the owner (2026-12-02), to pick up later:** the full-instance regression after the five fixes (also the only test of the Waystones fix), a regression pass over mods that passed before, the second pass for 35 mods whose content wasn't at the test places, and the open items in `analysis/worldgen/compat-summary.md` (Dungeons Plus tower, single spawn-list differences).
 - [ ] Mods that generate in code (D-027): a left-out mod's blocks and creatures are kept out by what is placed, and a copy answers "the overworld" to its allowed mods' own rules. Limits still open: vanilla blocks a left-out mod's code places aren't caught.
 - [ ] Lithostitched's additions in Tectonic's copy (unchecked).
