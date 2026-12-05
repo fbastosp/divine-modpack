@@ -44,6 +44,10 @@ final class StageConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static volatile Map<String, Stage> stages = Map.of();
     private static volatile String problem;
+    /** quiet viewer (option D of docs/proposals/recipe-viewer-update-options.md): off unless the config turns it on */
+    private static volatile boolean quietViewer;
+
+    static boolean quietViewer() { return quietViewer; }
 
     private StageConfig() { }
 
@@ -79,10 +83,11 @@ final class StageConfig {
             for (Stage s : out.values())
                 for (String need : s.requires()) if (!out.containsKey(need)) throw new IllegalArgumentException(s.id() + " requires an unknown stage: " + need);
             stages = Map.copyOf(out);
+            quietViewer = root.has("quiet_viewer") && root.get("quiet_viewer").getAsBoolean();
             Content.setRules(rules);
             problem = null;
             long withTrigger = out.values().stream().filter(s -> s.criteria() != null || !s.advancements().isEmpty()).count();
-            return out.size() + " stage(s), " + withTrigger + " with a trigger, " + rules.size() + " rule(s) on what belongs to them";
+            return out.size() + " stage(s), " + withTrigger + " with a trigger, " + rules.size() + " rule(s) on what belongs to them" + (quietViewer ? ", quiet viewer" : "");
         } catch (Exception ex) {
             problem = ex.getMessage();
             DivineCore.LOG.error("divine_core: could not read {}; keeping the previous stages", file, ex);

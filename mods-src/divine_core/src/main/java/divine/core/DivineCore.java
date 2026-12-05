@@ -55,7 +55,11 @@ public final class DivineCore {
             Content.setOpen(open);
             MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
             Brewing.apply();
-            if (server != null) { Recipes.apply(server, true); Recipes.restoreBooks(server); }
+            if (server != null) {
+                Recipes.apply(server, true);              // the usual way sends the game's recipe list here; the quiet way sends nothing
+                StageNetwork.sendToAll(server, false);    // then the stages: a quiet client brings its own list up to date from this
+                Recipes.restoreBooks(server);             // then what goes into each player's recipe book
+            }
         });
         // the stage triggers' datapack, offered whenever the server builds its datapack list (the config is read then)
         FMLJavaModLoadingContext.get().getModEventBus().addListener((AddPackFindersEvent e) -> {
@@ -86,7 +90,17 @@ public final class DivineCore {
 
     @SubscribeEvent
     public void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) { StageNetwork.sendTo(p); Recipes.restoreBook(p); }
+        if (e.getEntity() instanceof ServerPlayer p) Recipes.restoreBook(p);
+    }
+
+    /**
+     * The game's own recipe list just went out to a player (joining) or to everyone (a datapack reload): our part
+     * follows it. The stages and rules, and in quiet-viewer mode the recipes that don't exist yet, for the viewer.
+     */
+    @SubscribeEvent
+    public void onDatapackSync(net.minecraftforge.event.OnDatapackSyncEvent e) {
+        if (e.getPlayer() != null) StageNetwork.sendTo(e.getPlayer(), true);
+        else StageNetwork.sendToAll(e.getPlayerList().getServer(), true);
     }
 
     /** Any player earning a stage's hidden advancement fires that stage for the whole world. */
@@ -105,7 +119,7 @@ public final class DivineCore {
                     StageConfig.writePack();
                     Brewing.apply();
                     Recipes.apply(c.getSource().getServer(), true);
-                    StageNetwork.sendToAll(c.getSource().getServer());
+                    StageNetwork.sendToAll(c.getSource().getServer(), true);
                     return say(c, "design: " + summary + "; " + Recipes.summary() + ". Changed triggers need /reload to take effect");
                 }))
                 .then(Commands.literal("recipes").executes(c -> say(c, Recipes.summary())))

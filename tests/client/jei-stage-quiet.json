@@ -1,0 +1,33 @@
+{
+  "_about": "The quiet viewer (option D): the same as jei-stage.json, but JEI must not restart when the stage opens, and no frame may be long. Config: the test design with quiet_viewer on. Step 3 in a real client (docs/test-tools.md): with the test design, nothing of Alex's Mobs shows in JEI before the stage first_blood, a real kill of a zombie opens it, and everything shows after. Frame times around the opening are recorded. Mods: JEI 15.20, Alex's Mobs, Citadel, JER, JEP, JEED. Config: the generated test design and a worldgen lock of alexsmobs behind first_blood.",
+  "timeoutTicks": 9600,
+  "steps": [
+    {"waitFor": "jei", "timeout": 2400},
+    {"wait": 200},
+    {"command": "divine stage list", "expect": "none"},
+    {"command": "divine recipes"},
+    {"jei": "before", "expect": {"entries.alexsmobs": "<=1", "pages.jeresources:mob.alexsmobs": "=0", "pages.minecraft:crafting.alexsmobs": "=0", "pages.minecraft:brewing.alexsmobs": "=0", "pages.jeed:effect_info.alexsmobs": "=0", "blank": "=0", "starts": "=1"}},
+    {"open": "inventory"},
+    {"jeiSearch": "@alexsmobs"},
+    {"wait": 20},
+    {"screenshot": "before-stage"},
+    {"jeiSearch": ""},
+    {"close": true},
+    {"wait": 40},
+    {"mark": "the stage opens"},
+    {"command": "testkit kill - minecraft:zombie"},
+    {"wait": 100},
+    {"mark": "after the stage"},
+    {"command": "divine stage list", "expect": "first_blood"},
+    {"wait": 200},
+    {"jei": "after", "expect": {"entries.alexsmobs": ">100", "pages.jeresources:mob.alexsmobs": ">10", "pages.minecraft:crafting.alexsmobs": ">=80", "pages.minecraft:brewing.alexsmobs": ">=40", "blank": "=0", "starts": "=1"}},
+    {"open": "inventory"},
+    {"jeiSearch": "@alexsmobs"},
+    {"wait": 20},
+    {"screenshot": "after-stage"},
+    {"jeiSearch": ""},
+    {"close": true},
+    {"wait": 20},
+    {"expectFrames": {"mark": "the stage opens", "maxFrameMs": 150}}
+  ]
+}

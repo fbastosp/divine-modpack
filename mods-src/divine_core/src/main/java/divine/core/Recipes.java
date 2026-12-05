@@ -55,8 +55,51 @@ final class Recipes {
         lastNanos = System.nanoTime() - t0;
         if (present.size() != before) {
             DivineCore.LOG.info("divine_core: recipes: {} of {} exist now ({} don't yet), rebuilt in {} ms", present.size(), all, absent, lastNanos / 1_000_000);
-            if (tellClients && !server.getPlayerList().getPlayers().isEmpty()) tellClients(server);
+            // quiet-viewer mode sends nothing here: each client brings its own list up to date from the full one it holds
+            if (tellClients && !StageConfig.quietViewer() && !server.getPlayerList().getPlayers().isEmpty()) tellClients(server);
         }
+    }
+
+    /**
+     * The recipes that don't exist now, in the game's own recipe format, cut into pieces small enough to send
+     * (quiet-viewer mode). They go to the client's viewer only, never into the client's recipe list.
+     */
+    static synchronized List<byte[]> absentPieces(MinecraftServer server) {
+        RecipeManager manager = server.getRecipeManager();
+        List<Recipe<?>> full = FULL.get(manager);
+        List<byte[]> pieces = new ArrayList<>();
+        if (full == null) return pieces;
+        java.util.Set<net.minecraft.resources.ResourceLocation> present = new java.util.HashSet<>();
+        for (Recipe<?> r : manager.getRecipes()) present.add(r.getId());
+        net.minecraft.network.FriendlyByteBuf buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        List<byte[]> one = new ArrayList<>();
+        int count = 0, size = 0;
+        for (Recipe<?> r : full) {
+            if (present.contains(r.getId())) continue;
+            buf.clear();
+            try { net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket.toNetwork(buf, r); }
+            catch (RuntimeException ex) { DivineCore.LOG.warn("divine_core: recipe {} could not be written for the viewer", r.getId(), ex); continue; }
+            byte[] bytes = new byte[buf.readableBytes()];
+            buf.readBytes(bytes);
+            if (size + bytes.length > 600_000 && count > 0) { pieces.add(join(one, count)); one.clear(); count = 0; size = 0; }
+            one.add(bytes);
+            count++;
+            size += bytes.length;
+        }
+        if (count > 0) pieces.add(join(one, count));
+        buf.release();
+        return pieces;
+    }
+
+    /** A piece: how many recipes, then each one. */
+    private static byte[] join(List<byte[]> recipes, int count) {
+        net.minecraft.network.FriendlyByteBuf out = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        out.writeVarInt(count);
+        for (byte[] r : recipes) out.writeBytes(r);
+        byte[] bytes = new byte[out.readableBytes()];
+        out.readBytes(bytes);
+        out.release();
+        return bytes;
     }
 
     /**

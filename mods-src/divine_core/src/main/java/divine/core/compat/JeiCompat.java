@@ -85,8 +85,45 @@ public final class JeiCompat implements IModPlugin {
             MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> { if (e.phase == TickEvent.Phase.END) tick(); });
         }
         syncLists(jei);
+        if (divine.core.client.ViewerRecipes.quiet()) hideLockedRecipesNow(jei);
         // the pages start on a later tick: inside this call JEI can't lay out its own pages yet (each attempt fails
         // with an error and a stack trace: a ten-second freeze, measured 2026-12-04)
+    }
+
+    /**
+     * Quiet-viewer mode: JEI was just built from every recipe, existing or not, so that it never has to be rebuilt.
+     * The recipes that don't exist yet are hidden here, before anyone can open a page. They are recipe objects,
+     * judged as the server judges them, with no page to lay out.
+     */
+    private static void hideLockedRecipesNow(IJeiRuntime jei) {
+        long t0 = System.nanoTime();
+        int hiddenNow = 0, judged = 0;
+        try {
+            net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+            if (level == null) return;
+            IRecipeManager recipes = jei.getRecipeManager();
+            for (IRecipeCategory<?> category : recipes.createRecipeCategoryLookup().includeHidden().get().toList()) {
+                int[] n = hideLockedRecipes(recipes, category, level.registryAccess());
+                judged += n[0];
+                hiddenNow += n[1];
+            }
+        } catch (RuntimeException ex) {
+            DivineCore.LOG.error("divine_core: could not hide the recipes that don't exist yet in JEI", ex);
+        }
+        DivineCore.LOG.info("divine_core: JEI (quiet viewer): {} recipes judged, {} that don't exist yet hidden; {} ms", judged, hiddenNow, (System.nanoTime() - t0) / 1_000_000);
+    }
+
+    private static <R> int[] hideLockedRecipes(IRecipeManager recipes, IRecipeCategory<R> category, net.minecraft.core.RegistryAccess registries) {
+        RecipeType<R> type = category.getRecipeType();
+        List<R> pages = recipes.createRecipeLookup(type).get().toList();
+        if (pages.isEmpty() || !(pages.get(0) instanceof net.minecraft.world.item.crafting.Recipe<?>)) return new int[] { 0, 0 };
+        List<R> hide = new ArrayList<>();
+        for (R page : pages) if (page instanceof net.minecraft.world.item.crafting.Recipe<?> r && Content.lockedRecipe(r, registries)) hide.add(page);
+        if (!hide.isEmpty()) {
+            HIDDEN_PAGES.computeIfAbsent(type, t -> new ArrayList<>()).addAll(hide);
+            recipes.hideRecipes(type, hide);
+        }
+        return new int[] { pages.size(), hide.size() };
     }
 
     @Override

@@ -20,7 +20,7 @@
     {"mark": "after the stage"},
     {"command": "divine stage list", "expect": "first_blood"},
     {"wait": 200},
-    {"jei": "after", "expect": {"entries.alexsmobs": ">100", "pages.jeresources:mob.alexsmobs": ">10", "pages.minecraft:crafting.alexsmobs": ">10", "blank": "=0"}},
+    {"jei": "after", "expect": {"entries.alexsmobs": ">100", "pages.jeresources:mob.alexsmobs": ">10", "pages.minecraft:crafting.alexsmobs": ">=80", "pages.minecraft:brewing.alexsmobs": ">=40", "blank": "=0"}},
     {"open": "inventory"},
     {"jeiSearch": "@alexsmobs"},
     {"wait": 20},

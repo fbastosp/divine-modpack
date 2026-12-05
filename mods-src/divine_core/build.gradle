@@ -2,6 +2,7 @@
 plugins {
     id 'idea'
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.+'
 }
 
 version = mod_version
@@ -33,12 +34,18 @@ minecraft {
     }
 }
 
+mixin {
+    add sourceSets.main, "${mod_id}.refmap.json"
+    config "${mod_id}.mixins.json"
+}
+
 repositories {
     maven { name = 'Jared (JEI)'; url = 'https://maven.blamejared.com/' }
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     // JEI's API, to keep its item list in step with the stages (compat/JeiCompat); JEI itself stays optional
     compileOnly "mezz.jei:jei-1.20.1-common-api:15.20.0.118"
     compileOnly "mezz.jei:jei-1.20.1-forge-api:15.20.0.118"
@@ -66,7 +73,8 @@ tasks.named('jar', Jar).configure {
                 'Specification-Version'   : '1',
                 'Implementation-Title'    : project.name,
                 'Implementation-Version'  : project.jar.archiveVersion,
-                'Implementation-Vendor'   : mod_authors
+                'Implementation-Vendor'   : mod_authors,
+                'MixinConfigs'            : "${mod_id}.mixins.json"
         ])
     }
     finalizedBy 'reobfJar'
@@ -74,4 +82,6 @@ tasks.named('jar', Jar).configure {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    // Mixin writes its name table from the classes compiled in this run: always compile everything (see divine_worldgen)
+    options.incremental = false
 }

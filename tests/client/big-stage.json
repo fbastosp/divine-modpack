@@ -1,0 +1,26 @@
+{
+  "_about": "A stage opening in a large pack (the old instance's mods): what JEI shows of Alex's Mobs before and after, how many times JEI starts, and the frame times around the opening. Run once with the usual config and once with quiet_viewer on, and compare (docs/proposals/recipe-viewer-update-options.md).",
+  "timeoutTicks": 14400,
+  "steps": [
+    {"waitFor": "jei", "timeout": 4800},
+    {"wait": 600},
+    {"command": "divine stage list", "expect": "none"},
+    {"command": "divine recipes"},
+    {"jei": "before", "expect": {"entries.alexsmobs": "<=1", "pages.minecraft:crafting.alexsmobs": "=0", "pages.minecraft:brewing.alexsmobs": "=0"}},
+    {"wait": 40},
+    {"mark": "the stage opens"},
+    {"command": "testkit kill - minecraft:zombie"},
+    {"wait": 400},
+    {"mark": "after the stage"},
+    {"command": "divine stage list", "expect": "first_blood"},
+    {"wait": 400},
+    {"jei": "after", "expect": {"entries.alexsmobs": ">100", "pages.minecraft:crafting.alexsmobs": ">=80", "pages.minecraft:brewing.alexsmobs": ">=40"}},
+    {"open": "inventory"},
+    {"jeiSearch": "@alexsmobs"},
+    {"wait": 20},
+    {"screenshot": "after-stage"},
+    {"jeiSearch": ""},
+    {"close": true},
+    {"wait": 20}
+  ]
+}

@@ -85,8 +85,7 @@ public final class Stages {
         boolean changed = opened ? data.stages.add(stage) : data.stages.remove(stage);
         if (!changed) return false;
         data.setDirty();
-        publish(Set.copyOf(new TreeSet<>(data.stages)), stage, opened);
-        StageNetwork.sendToAll(server);
+        publish(Set.copyOf(new TreeSet<>(data.stages)), stage, opened); // the core's own listener tells the players
         Triggers.changed(server, stage, opened); // its commands, and the stages that were waiting for it
         return true;
     }
@@ -102,7 +101,6 @@ public final class Stages {
         data.stages.clear();
         data.setDirty();
         publish(Set.of(), null, false);
-        StageNetwork.sendToAll(server);
         return n;
     }
 

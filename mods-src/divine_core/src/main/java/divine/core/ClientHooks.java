@@ -14,6 +14,13 @@ public final class ClientHooks {
 
     public static void onChange(Runnable listener) { LISTENERS.add(listener); }
 
+    /**
+     * The recipe viewer is about to build itself in quiet-viewer mode (true), or has just finished (false). While it
+     * builds, every list it reads holds everything, existing or not, so that it never has to be rebuilt; right after,
+     * the lists are back to what exists.
+     */
+    public static void viewerBuilding(boolean on) { Brewing.viewerBuilding(on); }
+
     static void changed() {
         for (Runnable r : LISTENERS) {
             try { r.run(); }

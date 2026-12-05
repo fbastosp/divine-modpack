@@ -24,6 +24,8 @@ The longest frame when the stage opens, on the owner's PC:
 | small test set | EMI, with JEI, JER, JEP, JEED | 243 ms, then 125 ms | JEI (81 ms) and EMI's main-thread part |
 | **the whole old instance (176 jars)** | **JEI** | **4,197 ms** | JEI rebuilding (3.98 s) |
 | the whole old instance | EMI added | 1,200 ms, then 128, 266, 163 ms | JEI (1.03 s), then EMI's main-thread part; EMI's own rebuild took 6.3 s in the background |
+| small test set | JEI, **option D** | 81 ms | no rebuild; JEI started once |
+| **the whole old instance** | **JEI, option D** | **248 ms**, then 108, 135 ms | no rebuild; 224 ms was our own update step, since made cheaper (not re-measured) |
 
 So with a pack the size of the old instance, **option A freezes the game for about 4 seconds at every stage opening.** **EMI (option F) cuts that to about 1.2 seconds but doesn't remove it:** with JEI installed beside it for the add-ons, JEI still rebuilds on the main thread, and EMI itself does part of its work there.
 
@@ -94,7 +96,13 @@ Also measured in the same runs: the server rebuilds its own recipe list in 220 t
 
 **Consequences.** The most to maintain: a JEI patch, a second list, and the background check. In return, the pause is gone whatever the size of the pack, and other mods' screens stay clean.
 
-**Status.** Not built. Based on reading JEI's code, not on a test.
+**Status.** Built behind a switch (`"quiet_viewer": true` in `config/divine_core.json`; off by default) and measured on 2026-12-05.
+- Small set (`tests/client/jei-stage-quiet.json`, passes): JEI starts once, the same 3,289 pages and 337 entries of Alex's Mobs appear after the stage as the usual way, no page with a hole, longest frame 81 ms (the usual way: 531).
+- The whole old instance (`tests/client/big-stage.json`): longest frame 248 ms (the usual way: 4,197). 12,345 recipes; 156 kept aside for the viewer; 247 recipe pages hidden in JEI at its start, in 93 to 198 ms.
+- Found in the large run and fixed, **not yet run again**: JEI was rebuilt one extra time at joining because the same set arrived twice; our update step re-judged every recipe (224 ms) where only the 156 that didn't exist need it.
+- Found and open: one brewing page mentioning Alex's Mobs was visible before the stage in the large pack. In the large pack the background look at the other pages (22,388 of them) is 2 s of work spread over about 30 s after JEI starts, with one slice of 112 ms.
+- The patch is in JEI's start-up (`JeiStarterMixin`), checked against JEI 15.20.0.118 only. JEI's start-up code is written differently in 15.75, so the patch would need redoing for a newer JEI.
+
 
 ### E. Tell JEI only about the new recipes
 **How it works.** As in A, but without the "recipes changed" signal. The new recipes are added to the game's list quietly, and handed to JEI through its official "add these recipes" door.
@@ -132,7 +140,7 @@ Also measured in the same runs: the server rebuilds its own recipe list in 220 t
 | JEI complete after an unlock | yes | yes, after the calm moment | yes | yes | no, until the next session | yes |
 | Depends on JEI's inner code | no | no | no | yes | no | no |
 | Work to keep it running | none | little | a lot (chasing leaks) | most (a patch per JEI version) | some | an EMI counterpart |
-| Tested | yes | no | no | no | no | no |
+| Tested | yes | no | no | yes, small set and large pack | no | yes |
 
 ## What isn't known
 - How long JEI's rebuild takes with the final mod list. The old instance suggests seconds.

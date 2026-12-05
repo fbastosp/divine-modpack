@@ -71,6 +71,22 @@ final class Brewing {
         }
     }
 
+    /** Quiet-viewer mode: every potion recipe in place while the viewer builds itself (true), what exists again afterwards (false). */
+    static synchronized void viewerBuilding(boolean on) {
+        if (failed) return;
+        if (!on) { apply(); return; }
+        try {
+            if (vanillaLive == null) apply(); // first use: finds the lists
+            if (vanillaLive == null) return;
+            vanillaLive.clear();
+            vanillaLive.addAll(vanillaFull);
+            forgeLive.clear();
+            forgeLive.addAll(forgeFull);
+        } catch (RuntimeException ex) {
+            DivineCore.LOG.error("divine_core: could not put every potion recipe in place for the viewer", ex);
+        }
+    }
+
     private static boolean absent(PotionBrewing.Mix<Potion> mix) {
         return lockedPotion(mix.from.get()) || lockedPotion(mix.to.get()) || allLocked(mix.ingredient.getItems());
     }
