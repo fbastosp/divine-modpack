@@ -33,6 +33,7 @@ param(
   [switch]$KeepWorld,
   [switch]$KeepRunning,
   [string]$Rcon,
+  [int]$RconTimeoutSec = 120,   # how long -Rcon waits for an answer (long test commands)
   [switch]$Stop,
   [int]$TimeoutSec = 900,
   [string]$Memory = '6G',
@@ -55,7 +56,7 @@ function Invoke-Rcon([string]$Command) {
   $client = New-Object Net.Sockets.TcpClient('127.0.0.1', $RconPort)
   try {
     $stream = $client.GetStream()
-    $stream.ReadTimeout = 120000
+    $stream.ReadTimeout = $RconTimeoutSec * 1000
     $send = {
       param([int]$id, [int]$type, [string]$body)
       $payload = [Text.Encoding]::UTF8.GetBytes($body)

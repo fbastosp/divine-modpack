@@ -1,0 +1,177 @@
+<#
+.SYNOPSIS
+  Test that locked content is absent from loot, mob drops, trades and enchanting (step 4 of divine_core, D-036).
+.DESCRIPTION
+  Boots the headless test server with an instance's mods (client-only jars left out, its configs), our mods and the
+  test player, and has the test player do what a player does to get things (divine_testkit's Absence):
+    loot        roll every loot table (chests, fishing, bartering, archaeology, gifts, block drops) -Rolls times
+    kills       kill -Kills of every mob that exists, through the game's own death path
+    villagers   raise -Villagers villagers of every profession through levels 1 to 5
+    merchants   meet -Wanderers merchants of each kind in -Merchants (the wandering trader; mods' own merchants)
+                through the real trading screen
+    enchanting  ask the enchanting table's choice -Enchant times per enchantable item and level
+    bench       the average time of one loot roll
+  in up to three fresh worlds with the same seed:
+    rules       the design's rules in force; the tests run, then the stage opens by a real zombie kill
+                (-Stage; the design's first stage by default) and they run again
+    yardstick   the locked mods not installed at all, no rules: what "as full as without them" means
+    norules     every mod installed, no rules: what the world holds once everything is open
+  tools\Absence.java compares them: nothing locked may come out before the stage; every source must give as much
+  as in the yardstick; after the stage, as much and the same things as with no rules. The records go to
+  .cache\absence\<Name>\<Label>\, the report to analysis\core\<Name>-<Label>.md. Exit code 0 = PASS.
+.EXAMPLE
+  tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Design docs\progression\test-design-everything.yaml -Name all65
+.EXAMPLE
+  tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Lock quark -Name quark -Core .cache\step4\jars\divine_core-step3.jar -Label baseline
+#>
+param(
+  [Parameter(Mandatory)][string]$Instance,
+  [string]$Design,                 # a design file; or -Lock for a quick one
+  [string[]]$Lock,                 # quick design: these mods behind one stage "test", opened by killing a zombie
+  [string]$Stage,                  # the stage the "after" phase opens (default: the design's first)
+  [string]$Name = 'absence',
+  [string]$Label = 'run',
+  [string]$Core,                   # a divine_core jar to test instead of building mods-src\divine_core
+  [string]$Worldgen,               # a divine_worldgen jar instead of building mods-src\divine_worldgen
+  [string[]]$Worlds = @('rules', 'yardstick', 'norules'),
+  [int]$Rolls = 100,
+  [int]$Kills = 20,
+  [int]$Villagers = 20,
+  [int]$Wanderers = 200,
+  [string[]]$Merchants = @('minecraft:wandering_trader'),
+  [int]$Enchant = 20,
+  [switch]$Reload,                 # rules world: also time a /reload (the step's cost at a datapack reload)
+  [switch]$BeforeOnly,             # rules world: only the tests before the stage (a baseline of what leaks)
+  [string]$Memory = '6G'
+)
+$ErrorActionPreference = 'Stop'
+$ws = Split-Path -Parent $PSScriptRoot
+$server = Join-Path $PSScriptRoot 'server.ps1'
+$srvName = "abs-$Name"
+$srvDir = Join-Path $ws ".cache\servers\$srvName"
+$runDir = Join-Path $ws ".cache\absence\$Name\$Label"
+$utf8 = New-Object Text.UTF8Encoding($false)
+
+function Invoke-Native([scriptblock]$Block) {
+  $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { $o = & $Block 2>&1 | ForEach-Object { "$_" }; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $old }
+  [pscustomobject]@{ Out = ($o -join "`n"); Code = $code }
+}
+function Send([string]$cmd) { (& $server -Name $srvName -Rcon $cmd -RconTimeoutSec 900) -join ' ' }
+function Build([string]$project) {
+  $r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') $project }
+  if ($r.Code -ne 0) { throw "build of $project failed:`n$($r.Out)" }
+  ($r.Out -split "`n" | Where-Object { $_ -match "$project-.*\.jar$" } | Select-Object -Last 1).Trim()
+}
+
+New-Item -ItemType Directory -Force -Path $runDir | Out-Null
+Get-ChildItem -LiteralPath $runDir -File | Remove-Item
+
+Write-Output '== builds'
+if (-not $Core) { $Core = Build 'divine_core' }
+if (-not $Worldgen) { $Worldgen = Build 'divine_worldgen' }
+$testkit = Build 'divine_testkit'
+Write-Output "   core: $Core`n   worldgen: $Worldgen`n   testkit: $testkit"
+
+Write-Output '== the design'
+$cfgDir = Join-Path $runDir 'config'
+if ($Lock) {
+  $Design = Join-Path $runDir 'design.yaml'
+  [IO.File]::WriteAllText($Design, "stages:`n  - id: test`n    unlock: { kill: minecraft:zombie }`n    opens: [$($Lock -join ', ')]`n", $utf8)
+}
+if (-not $Design) { throw 'give -Design or -Lock' }
+$r = Invoke-Native { & (Join-Path $PSScriptRoot 'progression.ps1') -Design $Design -Out $cfgDir }
+if ($r.Code -ne 0) { throw "the design has a problem:`n$($r.Out)" }
+$coreCfg = Join-Path $cfgDir 'config\divine_core.json'
+$coreJson = Get-Content -LiteralPath $coreCfg -Raw -Encoding UTF8 | ConvertFrom-Json
+if (-not $Stage) { $Stage = $coreJson.stages[0].id }
+# divine_worldgen keeps the same things out of world generation (mods by id, as the design's rules name them)
+$locks = @($coreJson.stages | ForEach-Object { [ordered]@{ stage = $_.id; match = @($_.content) } })
+$wgCfg = Join-Path $cfgDir 'divine_worldgen.json'
+[IO.File]::WriteAllText($wgCfg, (([ordered]@{ locks = $locks; dimensions = @{}; copies = @() }) | ConvertTo-Json -Depth 6), $utf8)
+$lockedMods = @($coreJson.stages | ForEach-Object { $_.content } | Where-Object { $_ -notmatch '[:#*]' } | Sort-Object -Unique)
+# the mobs whose kill opens a stage: never killed by the tests (that would open the stage before its time); the
+# "after" phase opens -Stage by killing its own trigger mob, the real way, or by command when it has none
+$triggerMobs = @(); $stageMob = $null
+foreach ($s in $coreJson.stages) {
+  if (-not $s.unlock) { continue }
+  foreach ($c in $s.unlock.criteria.PSObject.Properties) {
+    if ($c.Value.trigger -ne 'minecraft:player_killed_entity') { continue }
+    foreach ($e in @($c.Value.conditions.entity)) { if ($e.predicate.type) { $triggerMobs += $e.predicate.type; if ($s.id -eq $Stage -and -not $stageMob) { $stageMob = $e.predicate.type } } }
+  }
+}
+$except = (@($triggerMobs | Sort-Object -Unique) | ForEach-Object { "!$_" }) -join ' '
+Write-Output "   stage opened in the 'after' phase: $Stage ($(if ($stageMob) { "by killing $stageMob" } else { 'by command' })); $($lockedMods.Count) whole mods locked; never killed by the tests: $(if ($except) { $except } else { 'none' })"
+
+Write-Output '== which jars are client-only'
+$inst = (Resolve-Path -LiteralPath $Instance).Path
+$sidesOut = Join-Path $ws ".cache\absence\$Name\sides"
+$r = Invoke-Native { & java (Join-Path $PSScriptRoot 'Sides.java') (Join-Path $inst 'mods') $sidesOut }
+if ($r.Code -ne 0) { throw "Sides.java failed:`n$($r.Out)" }
+$sides = Get-Content -LiteralPath (Join-Path $sidesOut 'sides.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$clientJars = @($sides | Where-Object { $_.side -eq 'client' } | ForEach-Object { $_.file })
+$lockedJars = @($sides | Where-Object { @($_.modIds | Where-Object { $lockedMods -contains $_ }).Count -gt 0 } | ForEach-Object { $_.file })
+
+foreach ($w in $Worlds) {
+  Write-Output "== world '$w'"
+  $args1 = @{ Name = $srvName; ModsFrom = (Join-Path $inst 'mods'); ConfigFrom = $inst; ExtraMods = @($Core, $Worldgen, $testkit); KeepRunning = $true; Memory = $Memory; ExcludeJars = $clientJars }
+  if ($w -eq 'rules') { $args1.ExtraConfig = @($coreCfg, $wgCfg) }
+  if ($w -eq 'yardstick') { $args1.ExcludeJars = $clientJars + $lockedJars; Write-Output "   not installed: $($lockedJars.Count) jars" }
+  $r = Invoke-Native { & $server @args1 }
+  Write-Output ($r.Out -split "`n" | Select-Object -First 3)
+  if ($r.Code -ne 0) { & $server -Name $srvName -Stop | Out-Null; throw "the server did not boot for world $w" }
+  Remove-Item -LiteralPath (Join-Path $srvDir 'divine_testkit') -Recurse -Force -ErrorAction SilentlyContinue
+  try {
+    Write-Output "   $(Send 'testkit player spawn Tester')"
+    $phases = if ($w -eq 'rules' -and -not $BeforeOnly) { @('before', 'after') } else { @('before') }
+    foreach ($ph in $phases) {
+      if ($ph -eq 'after') {
+        if ($stageMob) { Write-Output "   $(Send "testkit kill Tester $stageMob")" }
+        $list = Send 'divine stage list'
+        Write-Output "   $list"
+        if ($list -notmatch "\b$Stage\b") { Write-Output "   (the kill did not open $Stage; opening it by command)"; Write-Output "   $(Send "divine stage unlock $Stage")" }
+      }
+      $lab = "$w-$ph"
+      $cmds = @("testkit loot Tester $Rolls $lab all", "testkit kills Tester $Kills $lab all $except", "testkit villagers Tester $Villagers $lab")
+      foreach ($m in $Merchants) { $cmds += "testkit merchants Tester $m $Wanderers $lab" }
+      $cmds += "testkit enchanting Tester $Enchant $lab"
+      foreach ($c in $cmds) {
+        $t0 = Get-Date
+        $ans = Send $c
+        Write-Output ("   [{0,4:N0} s] {1}" -f ((Get-Date) - $t0).TotalSeconds, $ans)
+      }
+      $nets = Send 'divine nets'
+      [IO.File]::WriteAllText((Join-Path $runDir "$w-$ph-nets.txt"), ($nets -replace ' \| ', "`n") + "`n", $utf8)
+      if ($ph -eq 'before') {
+        # the cost of a roll with the rules in force (before the stage), against the same in the other worlds
+        $bench = Send 'testkit bench Tester 30'
+        Write-Output "   $bench"
+        [IO.File]::WriteAllText((Join-Path $runDir "$w-bench.txt"), "$bench`n", $utf8)
+        if ($Reload -and $w -eq 'rules') {
+          # step 4's share of a datapack reload, with the rules in force: divine_core logs it
+          $t0 = Get-Date
+          Write-Output "   $(Send 'reload')"
+          Start-Sleep -Seconds 30
+          Write-Output ("   /reload: {0:N1} s until the next command" -f ((Get-Date) - $t0).TotalSeconds)
+          Write-Output "   $(Send 'divine loot')"
+        }
+      }
+    }
+  } finally {
+    & $server -Name $srvName -Stop | Out-Null
+  }
+  foreach ($f in Get-ChildItem -LiteralPath (Join-Path $srvDir 'divine_testkit') -Filter *.json -File -ErrorAction SilentlyContinue) { Copy-Item -LiteralPath $f.FullName -Destination $runDir -Force }
+  $log = Join-Path $srvDir 'logs\latest.log'
+  if (Test-Path -LiteralPath $log) {
+    $lines = Get-Content -LiteralPath $log -Encoding UTF8 | Where-Object { $_ -match 'divine_core: (step 4|loot|trades|enchant|nets|recipes|stage|open stages|potion)' -or $_ -match 'Done \(' }
+    [IO.File]::WriteAllText((Join-Path $runDir "$w-log.txt"), (($lines | ForEach-Object { $_ -replace '^\[[^\]]*\] \[[^\]]*\] ', '' }) -join "`n") + "`n", $utf8)
+  }
+}
+
+Write-Output '== compare'
+$out = Join-Path $ws 'analysis\core'
+New-Item -ItemType Directory -Force -Path $out | Out-Null
+$md = Join-Path $out "$Name-$Label.md"
+$r = Invoke-Native { & java (Join-Path $PSScriptRoot 'Absence.java') $runDir $md "$Name ($Label)" }
+Write-Output $r.Out
+exit $r.Code

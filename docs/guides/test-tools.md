@@ -33,6 +33,33 @@ tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\di
 
 `PLAYER` is a test player's name, a person's name, or `-` for whoever is online (the person, in a client test).
 
+### What a player can get (step 4 of `divine_core`)
+Commands that do what a player does to get things, many times, and count what came out. Each writes `divine_testkit/LABEL-KIND.json` in the server folder (per source: rolls, stacks, the spread, every item with how often it came out, and anything locked, as `divine_core` judges it at that moment).
+
+| Command | Does |
+|---|---|
+| `testkit loot PLAYER ROLLS LABEL WHICH` | rolls loot tables the way the game does (pools, Forge's loot modifiers, what other mods attach to the roll). `WHICH`: `all` (every table but mobs'), a prefix (`minecraft:chests/`) or one id. Block tables get a fifth of the rolls; a table that makes treasure maps (a world search per roll) gets a 250 ms budget. Tables of things that don't exist yet are left out |
+| `testkit kills PLAYER COUNT LABEL WHICH` | kills `COUNT` of each mob through the game's own death path, each first made ready as in a natural spawn (its equipment); counts what drops. `WHICH`: `all`, a namespace or one id, then `!id` for mobs never to kill (a stage's trigger). `all` leaves out bosses (the `forge:bosses` tag, or a mob that can't change dimension) |
+| `testkit villagers PLAYER COUNT LABEL` | raises `COUNT` villagers of every profession through levels 1 to 5 (the game's own `updateTrades`); cartographers at most 3, since their maps search the world |
+| `testkit merchants PLAYER MOB COUNT LABEL` | meets `COUNT` merchants of a kind (the wandering trader, a mod's goblin...) through the real trading screen: it lives one tick in the world, then the test player opens its screen. Records the offers before the screen (`#set`) and as sent to the player (`#seen`) |
+| `testkit enchanting PLAYER COUNT LABEL` | asks the enchanting table's choice for every enchantable item, levels 1 to 30, with and without treasure |
+| `testkit bench PLAYER ROUNDS` | the average time of one roll over every chest-like table (tables that make maps left out, named in the answer) |
+
+`tools\absence-test.ps1` runs them in up to three fresh worlds with the same seed and compares them with `tools/Absence.java`:
+
+```
+tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Design docs\progression\test-design-everything.yaml -Name all65 -Reload
+tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Lock quark -Name quark -Merchants minecraft:wandering_trader, goblintraders:goblin_trader
+```
+
+| World | What it is |
+|---|---|
+| `rules` | the design's rules in force: the tests run, then the stage opens by killing its trigger mob (the real way) and they run again |
+| `yardstick` | the locked mods not installed at all: what "as full as without them" means |
+| `norules` | every mod, no rules: what the world holds once everything is open |
+
+Checks: nothing locked comes out before the stage; every loot table, mob, profession level and merchant gives as much as in the yardstick (4.5 standard errors); after the stage, as much and the same things as with no rules. The record of `divine_core`'s safety nets (`/divine nets`), the roll bench and the step's timings are in the report. Records in `.cache\absence\<Name>\<Label>\`, the report in `analysis\core\<Name>-<Label>.md`; exit code 0 = PASS. `-BeforeOnly` runs only the first half of the `rules` world (a baseline of what leaks); `-Core`/`-Worldgen` test given jars instead of building `mods-src`.
+
 ## The client test
 `tools\client-test.ps1` starts the installed Forge client by itself (the same one the launcher starts), as an offline player "DivineTest", in a game folder of its own: `.cache\client\<Name>\`. It never touches the owner's dev client or the launcher's profiles; from `%APPDATA%\.minecraft` it only reads. The testkit mod then drives the game from a script: it makes a new world (the test server's seed), runs the steps, writes a result and closes the game.
 

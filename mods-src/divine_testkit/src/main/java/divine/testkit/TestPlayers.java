@@ -105,11 +105,21 @@ public final class TestPlayers {
     // ------------------------------------------------------------------ what a player does
 
     /** The player kills a mob of this type, made next to them: the game credits the kill to the player. */
-    public static String kill(ServerPlayer player, EntityType<?> type) {
+    public static String kill(ServerPlayer player, EntityType<?> type) { return kill(player, type, false); }
+
+    /**
+     * `natural`: the mob is first made ready the way the game does when one spawns in the world (finalizeSpawn: its
+     * equipment, its variant, a rider), so what it wears and holds is what a player would meet.
+     */
+    public static String kill(ServerPlayer player, EntityType<?> type, boolean natural) {
         ServerLevel level = player.serverLevel();
         Entity entity = type.create(level);
         if (entity == null) return "that mob can't be made here";
         entity.moveTo(player.getX() + 2, player.getY(), player.getZ(), 0, 0);
+        if (natural && entity instanceof Mob mob) {
+            try { mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), net.minecraft.world.entity.MobSpawnType.NATURAL, null, null); }
+            catch (RuntimeException ex) { DivineTestkit.LOG.warn("divine_testkit: {} could not be made ready as in a natural spawn", EntityType.getKey(type), ex); }
+        }
         if (entity instanceof Mob mob) mob.setNoAi(true);
         if (!level.addFreshEntity(entity)) return EntityType.getKey(type) + " was not let into the world (a rule kept it out)";
         if (!(entity instanceof LivingEntity living)) { entity.discard(); return "not a living thing"; }

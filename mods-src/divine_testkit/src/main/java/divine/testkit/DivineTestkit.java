@@ -34,6 +34,9 @@ import java.util.function.Function;
  * Commands (op level 2): /testkit player spawn NAME | remove NAME, and for a player (a test player's name, a person's
  * name, or "-" for whoever is online): kill PLAYER MOB | give PLAYER ITEM [COUNT] | tp PLAYER X Y Z [DIMENSION] |
  * advancements PLAYER PREFIX | inventory PLAYER.</li>
+ * <li><b>What a player can get</b> (Absence, step 4 of divine_core): loot PLAYER ROLLS LABEL WHICH | kills PLAYER COUNT
+ * LABEL WHICH | villagers PLAYER COUNT LABEL | merchants PLAYER MOB COUNT LABEL | enchanting PLAYER COUNT LABEL |
+ * bench PLAYER ROUNDS. Each writes divine_testkit/LABEL-KIND.json.</li>
  * <li><b>The client driver</b> (client/ClientDriver): on a game client started by tools\client-test.ps1, runs the
  * script in divine_testkit/script.json and writes divine_testkit/result.json.</li>
  * </ul>
@@ -82,7 +85,32 @@ public final class DivineTestkit {
                                 })))))))
                 .then(Commands.literal("advancements").then(Commands.argument("player", StringArgumentType.word())
                         .then(Commands.argument("prefix", StringArgumentType.greedyString()).executes(c -> with(c, p -> TestPlayers.advancements(p, StringArgumentType.getString(c, "prefix")))))))
-                .then(Commands.literal("inventory").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::inventory)))));
+                .then(Commands.literal("inventory").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::inventory))))
+                // step 4 of divine_core: what a player can get from loot, mobs, merchants and the enchanting table (Absence)
+                .then(Commands.literal("loot").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("rolls", IntegerArgumentType.integer(1, 100000)).then(Commands.argument("label", StringArgumentType.word())
+                                .then(Commands.argument("which", StringArgumentType.greedyString()).executes(c -> with(c, p -> Absence.loot(p,
+                                        StringArgumentType.getString(c, "which"), IntegerArgumentType.getInteger(c, "rolls"), StringArgumentType.getString(c, "label")))))))))
+                .then(Commands.literal("kills").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("count", IntegerArgumentType.integer(1, 10000)).then(Commands.argument("label", StringArgumentType.word())
+                                .then(Commands.argument("which", StringArgumentType.greedyString()).executes(c -> with(c, p -> Absence.kills(p,
+                                        StringArgumentType.getString(c, "which"), IntegerArgumentType.getInteger(c, "count"), StringArgumentType.getString(c, "label")))))))))
+                .then(Commands.literal("villagers").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("count", IntegerArgumentType.integer(1, 10000)).then(Commands.argument("label", StringArgumentType.word())
+                                .executes(c -> with(c, p -> Absence.villagers(p, IntegerArgumentType.getInteger(c, "count"), StringArgumentType.getString(c, "label"))))))))
+                .then(Commands.literal("merchants").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("mob", ResourceArgument.resource(e.getBuildContext(), Registries.ENTITY_TYPE))
+                                .then(Commands.argument("count", IntegerArgumentType.integer(1, 10000)).then(Commands.argument("label", StringArgumentType.word())
+                                        .executes(c -> {
+                                            EntityType<?> type = ResourceArgument.getEntityType(c, "mob").value();
+                                            return with(c, p -> Absence.merchants(p, type, IntegerArgumentType.getInteger(c, "count"), StringArgumentType.getString(c, "label")));
+                                        }))))))
+                .then(Commands.literal("enchanting").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("count", IntegerArgumentType.integer(1, 10000)).then(Commands.argument("label", StringArgumentType.word())
+                                .executes(c -> with(c, p -> Absence.enchanting(p, IntegerArgumentType.getInteger(c, "count"), StringArgumentType.getString(c, "label"))))))))
+                .then(Commands.literal("bench").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("rounds", IntegerArgumentType.integer(1, 10000))
+                                .executes(c -> with(c, p -> Absence.bench(p, IntegerArgumentType.getInteger(c, "rounds"))))))));
     }
 
     private static String give(CommandContext<CommandSourceStack> c, ServerPlayer p, int count) {
