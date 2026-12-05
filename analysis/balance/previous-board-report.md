@@ -1,6 +1,6 @@
 # Balance report: the previous progression board (first pass)
 
-> **What this is.** The previous Miro board (`docs/progression/previous-board.md`) checked against the real numbers of the old "Eyes of Divine" mods. They were measured on the test server with the balance toolkit (`docs/balance-toolkit.md`) on 2026-11-29: 150 server jars, the old configs, **Normal** difficulty (the old world's). The board is input, not the plan (D-019), and the old instance is a reference (D-006). Read this as "what the numbers say about that design", not as a verdict on the final pack.
+> **What this is.** The previous Miro board (`docs/progression/previous-board.md`) checked against the real numbers of the old "Eyes of Divine" mods. They were measured on the test server with the balance toolkit (`docs/guides/balance-toolkit.md`) on 2026-11-29: 150 server jars, the old configs, **Normal** difficulty (the old world's). The board is input, not the plan (D-019), and the old instance is a reference (D-006). Read this as "what the numbers say about that design", not as a verdict on the final pack.
 > Stage file: `docs/progression/previous-board-stages.yaml`. Generated tables: `analysis/balance/eyes-of-divine/`: `curve.md` has every boss and fight; `boss-loot.md` has drops and what they craft into; `progression-items.md` has how each eye and key is obtained.
 
 ## The short answer

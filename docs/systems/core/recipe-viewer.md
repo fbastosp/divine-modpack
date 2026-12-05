@@ -152,7 +152,7 @@ Also measured in the same runs: the server rebuilds its own recipe list in 220 t
 - Whether EMI, with JEI installed beside it for the add-ons, avoids the freeze (F).
 - Whether a newer JEI version rebuilds faster.
 
-All four can be measured with the automated client test (`docs/test-tools.md`): it reports the longest frame when a stage opens, whether JEI restarted, what of a locked mod is visible before its stage, and pages left with a hole.
+All four can be measured with the automated client test (`docs/guides/test-tools.md`): it reports the longest frame when a stage opens, whether JEI restarted, what of a locked mod is visible before its stage, and pages left with a hole.
 
 ## Claude's view
 - **A alone won't do** for a large pack.

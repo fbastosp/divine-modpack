@@ -7,7 +7,7 @@
   (..\Divine Dev) or the launcher's profiles; from %APPDATA%\.minecraft it only reads (the Forge install, the
   libraries, the assets).
 
-  The dev-only mod divine_testkit drives the game from a script (-Script, JSON; format in docs\test-tools.md): it
+  The dev-only mod divine_testkit drives the game from a script (-Script, JSON; format in docs\guides\test-tools.md): it
   makes a new world, runs the steps (commands, waiting, looking at JEI, screenshots, frame timing), writes
   <game folder>\divine_testkit\result.json and closes the game. This tool then prints a summary. A game window
   opens on this PC while it runs.

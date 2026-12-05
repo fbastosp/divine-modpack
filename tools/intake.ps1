@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Mod intake (docs/mod-intake.md) in one command: fetch mods + their dependencies into a scratch copy of the
+  Mod intake (docs/guides/mod-intake.md) in one command: fetch mods + their dependencies into a scratch copy of the
   pack, map their content, decompile them, boot-test them, and write a report skeleton per mod.
 .DESCRIPTION
   Accepts CurseForge or Modrinth links, or "cf:<slug>" / "mr:<slug>". Prefer links or slugs: a bare name

@@ -1,5 +1,5 @@
 {
-  "_about": "The quiet viewer (option D): the same as jei-stage.json, but JEI must not restart when the stage opens, and no frame may be long. Config: the test design with quiet_viewer on. Step 3 in a real client (docs/test-tools.md): with the test design, nothing of Alex's Mobs shows in JEI before the stage first_blood, a real kill of a zombie opens it, and everything shows after. Frame times around the opening are recorded. Mods: JEI 15.20, Alex's Mobs, Citadel, JER, JEP, JEED. Config: the generated test design and a worldgen lock of alexsmobs behind first_blood.",
+  "_about": "The quiet viewer (option D): the same as jei-stage.json, but JEI must not restart when the stage opens, and no frame may be long. Config: the test design with quiet_viewer on. Step 3 in a real client (docs/guides/test-tools.md): with the test design, nothing of Alex's Mobs shows in JEI before the stage first_blood, a real kill of a zombie opens it, and everything shows after. Frame times around the opening are recorded. Mods: JEI 15.20, Alex's Mobs, Citadel, JER, JEP, JEED. Config: the generated test design and a worldgen lock of alexsmobs behind first_blood.",
   "timeoutTicks": 9600,
   "steps": [
     {"waitFor": "jei", "timeout": 2400},

@@ -33,7 +33,7 @@ import java.util.stream.Stream;
  * What the design says about each stage: config/divine_core.json, generated from the design file
  * (tools\progression.ps1); nobody edits it by hand.
  * <p>
- * A stage opens when any player earns a hidden advancement tied to it (step 2 of docs/proposals/divine-core.md).
+ * A stage opens when any player earns a hidden advancement tied to it (step 2 of docs/systems/core/design.md).
  * Those advancements are written from the config into a datapack of our own, offered to the server with the other
  * packs: they have no display, so no toast, no chat line and no place in the advancement screen (D-031).
  */
@@ -44,7 +44,7 @@ final class StageConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static volatile Map<String, Stage> stages = Map.of();
     private static volatile String problem;
-    /** quiet viewer (option D of docs/proposals/recipe-viewer-update-options.md): on, unless the config says "quiet_viewer": false */
+    /** quiet viewer (option D of docs/systems/core/recipe-viewer.md): on, unless the config says "quiet_viewer": false */
     private static volatile boolean quietViewer = true;
 
     static boolean quietViewer() { return quietViewer; }

@@ -28,7 +28,7 @@ import org.slf4j.Logger;
 import java.util.function.Function;
 
 /**
- * Divine Testkit: dev-only test tools, never shipped (docs/test-tools.md).
+ * Divine Testkit: dev-only test tools, never shipped (docs/guides/test-tools.md).
  * <ul>
  * <li><b>Test players</b> (TestPlayers): real players with nobody behind them, for the headless test server.
  * Commands (op level 2): /testkit player spawn NAME | remove NAME, and for a player (a test player's name, a person's

@@ -38,7 +38,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Drives a game client from a script, with nobody at the keyboard (docs/test-tools.md). Active only when the game
+ * Drives a game client from a script, with nobody at the keyboard (docs/guides/test-tools.md). Active only when the game
  * folder holds divine_testkit/script.json, which tools\client-test.ps1 puts there; in any other game it does nothing.
  * It waits for the title screen, makes a new world (fixed seed, cheats on), runs the script's steps one after the
  * other, writes divine_testkit/result.json and closes the game.

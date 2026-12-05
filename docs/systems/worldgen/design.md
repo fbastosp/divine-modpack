@@ -1,6 +1,7 @@
 # Proposal: `divine_worldgen`, progressive generation and overworld copies
 
 > Status: **prototype approved and built** (2026-11-29); the full mod is still D-022, proposed. Researched 2026-11-29.
+> The current state is on the status page `docs/systems/worldgen/README.md`.
 
 The owner's two ideas, which match two roadmap items in `vision.md` ("structure/mod generation progression mod", "alternate dimension mod"):
 1. **Progressive generation:** structures, ores and mobs from a mod (or specific ones) appear only after a stage unlocks, configurable by mod or by id.
@@ -148,7 +149,7 @@ Known limits:
 1. ~~**Prototype:** the rule engine and the hooks, with a test command standing in for stages.~~ Done 2026-11-29 (above): spawn design fixed, rules in place before the spawn area, structures shown appearing after the unlock and hidden from searches while locked.
 2. ~~**Copies:** config → frozen vanilla dimension, per-dimension seed, whitelist. Test with an "Ice and Fire + vanilla" copy.~~ Prototype done 2026-11-29 (above). Left: vanilla structures in copies, a copy whitelisting a TerraBlender biome mod.
 3. ~~**Chunk eras** and the player hint.~~ Done 2026-11-29, below; the F3 line is for the owner to see in the dev client.
-4. **Wire in the core's stages** after D-015.
+4. ~~**Wire in the core's stages** after D-015.~~ Done 2026-12-02: the mod reads its stages from `divine_core`.
 5. ~~**Portals:** designed with the owner (D-023).~~ Built 2026-11-29 (below); walking through is for the owner to try in the dev client.
 
 ## Worldgen mods per dimension (2026-11-29, extended 2026-11-30; D-025)

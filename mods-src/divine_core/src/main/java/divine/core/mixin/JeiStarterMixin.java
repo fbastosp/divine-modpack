@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * JEI builds everything it knows in one call, and tears it down in another. For the quiet viewer (option D of
- * docs/proposals/recipe-viewer-update-options.md) three things happen around them, decided in ViewerRecipes:
+ * docs/systems/core/recipe-viewer.md) three things happen around them, decided in ViewerRecipes:
  * the build can be held back until the server has sent what it needs; the full recipe list is in place exactly while
  * JEI builds, so only JEI ever sees it; and during our own quiet update JEI is neither torn down nor rebuilt.
  * <p>

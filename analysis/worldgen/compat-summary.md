@@ -1,6 +1,6 @@
 # Worldgen compatibility run: summary (2026-12-02)
 
-Plan: `docs/proposals/worldgen-compat-test-plan.md`. Per-mod table: `compat-matrix.md`. Full instance: `wgfull.md`, `wgfull-terrain.md`, `wgfull-copies.md`. Baselines: `onetoone-environmental.md`, `onetoone-prehistoricfauna.md`, `onetoone-caverns_and_chasms.md`.
+Plan: `docs/systems/worldgen/compat-test-plan.md`. Per-mod table: `compat-matrix.md`. Full instance: `wgfull.md`, `wgfull-terrain.md`, `wgfull-copies.md`. Baselines: `onetoone-environmental.md`, `onetoone-prehistoricfauna.md`, `onetoone-caverns_and_chasms.md`.
 
 No fixes were written during the run. 54 mods were run, each alone with what it needs; 51 gave a result. Then the whole instance (150 jars) together.
 
