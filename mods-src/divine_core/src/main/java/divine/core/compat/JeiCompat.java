@@ -62,6 +62,8 @@ public final class JeiCompat implements IModPlugin {
     private static final Map<IIngredientType<?>, List<Object>> HIDDEN = new HashMap<>();
     /** the pages hidden, by category */
     private static final Map<RecipeType<?>, List<Object>> HIDDEN_PAGES = new HashMap<>();
+    /** locked items that JEI's own list never had, hidden so that a slot cycling through a tag doesn't show them */
+    private static final java.util.Set<net.minecraft.world.item.Item> UNLISTED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private static boolean listening;
 
     /** the page pass under way, or null */
@@ -82,6 +84,7 @@ public final class JeiCompat implements IModPlugin {
     public void onRuntimeAvailable(IJeiRuntime jei) {
         runtime = jei;
         HIDDEN.clear();
+        UNLISTED.clear();
         HIDDEN_PAGES.clear(); // a new runtime shows everything again
         pass = null;
         passRuntime = null;
@@ -200,10 +203,31 @@ public final class JeiCompat implements IModPlugin {
         try {
             IIngredientManager manager = jei.getIngredientManager();
             for (IIngredientType<?> type : manager.getRegisteredIngredientTypes()) syncList(manager, type, counts);
+            hideUnlisted(manager, counts);
         } catch (RuntimeException ex) {
             DivineCore.LOG.error("divine_core: could not bring JEI's lists in line with the stages", ex);
         }
         DivineCore.LOG.info("divine_core: JEI lists: {} entries hidden, {} shown again; {} ms", counts[0], counts[1], (System.nanoTime() - t0) / 1_000_000);
+    }
+
+    /**
+     * Items that exist in the game but not in JEI's list (their mod keeps them out of the creative tabs: switched-off
+     * features, technical items) can still be in a tag, and a slot showing "any planks" cycles through the whole tag.
+     * The locked ones are hidden too, so no slot shows them. They are left hidden when their stage opens: putting
+     * them back would add them to JEI's list, where their own mod never wanted them.
+     */
+    private static void hideUnlisted(IIngredientManager manager, int[] counts) {
+        java.util.Set<net.minecraft.world.item.Item> listed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (ItemStack s : manager.getAllIngredients(mezz.jei.api.constants.VanillaTypes.ITEM_STACK)) listed.add(s.getItem());
+        List<Object> ours = HIDDEN.get(mezz.jei.api.constants.VanillaTypes.ITEM_STACK);
+        if (ours != null) for (Object o : ours) if (o instanceof ItemStack s) listed.add(s.getItem());
+        List<ItemStack> extra = new ArrayList<>();
+        for (net.minecraft.world.item.Item item : Content.lockedItems())
+            if (!listed.contains(item) && UNLISTED.add(item)) extra.add(new ItemStack(item));
+        if (extra.isEmpty()) return;
+        manager.removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, extra);
+        counts[0] += extra.size();
+        DivineCore.LOG.info("divine_core: JEI lists: {} locked item(s) that were never in JEI's list hidden from its slots too", extra.size());
     }
 
     private static <V> void syncList(IIngredientManager manager, IIngredientType<V> type, int[] counts) {

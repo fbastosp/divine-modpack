@@ -166,6 +166,7 @@ public final class JeiProbe implements IModPlugin {
             for (R page : recipes.createRecipeLookup(category.getRecipeType()).get().toList()) {
                 shown++;
                 Set<String> mods = new TreeSet<>();
+                Map<String, String> firstOf = new TreeMap<>(); // per mod, the first thing seen that counts for it
                 java.util.List<String> seen = new java.util.ArrayList<>();
                 ResourceLocation id = category.getRegistryName(page);
                 if (id != null) seen.add("page " + id);
@@ -185,6 +186,7 @@ public final class JeiProbe implements IModPlugin {
                                 Set<String> of = new TreeSet<>();
                                 String name = typedName(manager, shownIngredient, of);
                                 mods.addAll(of);
+                                for (String m : of) firstOf.putIfAbsent(m, name);
                                 if (seen.size() < 14 && !seen.contains(name)) seen.add(name);
                             }
                             if (any && !anyVisible) blankSlot = true; // a slot with nothing left to show: a page with a hole
@@ -195,7 +197,7 @@ public final class JeiProbe implements IModPlugin {
                     byMod.merge(mod, 1, Integer::sum);
                     if (mod.equals("minecraft")) continue;
                     java.util.List<String> ex = examples.computeIfAbsent(mod, k -> new java.util.ArrayList<>());
-                    if (ex.size() < 4) ex.add(String.join(" | ", seen));
+                    if (ex.size() < 4) ex.add((firstOf.containsKey(mod) ? "[" + firstOf.get(mod) + "] " : "") + String.join(" | ", seen));
                 }
             }
         } catch (RuntimeException ex) {

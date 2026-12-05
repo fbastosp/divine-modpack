@@ -1,0 +1,29 @@
+{
+  "_about": "One stage that brings every content mod of the old instance at once (61 mods; the owner's trial of 2026-12-05). The heaviest stage opening we can make: what JEI shows before and after, and the frame times around the opening. Config: .cache/progression/all (design.yaml there).",
+  "timeoutTicks": 14400,
+  "steps": [
+    {"waitFor": "jei", "timeout": 4800},
+    {"wait": 2},
+    {"open": "inventory"},
+    {"wait": 2},
+    {"close": true},
+    {"command": "divine stage list", "expect": "none"},
+    {"command": "divine recipes"},
+    {"jei": "before", "expect": {"entries.alexsmobs": "=0", "entries.twilightforest": "=0", "entries.cataclysm": "=0", "entries.aether": "=0", "entries.quark": "=0", "pages.minecraft:crafting.alexsmobs": "=0", "pages.minecraft:crafting.twilightforest": "=0", "pages.minecraft:crafting.quark": "=0"}},
+    {"wait": 100},
+    {"mark": "the stage opens"},
+    {"command": "testkit kill - minecraft:zombie"},
+    {"wait": 400},
+    {"mark": "after the stage"},
+    {"command": "divine stage list", "expect": "first_blood"},
+    {"wait": 400},
+    {"jei": "after", "expect": {"entries.alexsmobs": ">100", "entries.twilightforest": ">100", "entries.cataclysm": ">50", "entries.aether": ">100", "entries.quark": ">100", "pages.minecraft:crafting.alexsmobs": ">=80", "pages.minecraft:crafting.twilightforest": ">=100", "pages.minecraft:crafting.quark": ">=100"}},
+    {"open": "inventory"},
+    {"jeiSearch": "@twilightforest"},
+    {"wait": 20},
+    {"screenshot": "after-stage"},
+    {"jeiSearch": ""},
+    {"close": true},
+    {"wait": 20}
+  ]
+}
