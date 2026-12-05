@@ -14,10 +14,10 @@
   in up to three fresh worlds with the same seed:
     rules       the design's rules in force; the tests run, then the stage opens by a real zombie kill
                 (-Stage; the design's first stage by default) and they run again
-    yardstick   the locked mods not installed at all, no rules: what "as full as without them" means
+    yardstick   the locked mods not installed at all, no rules: what "as without them" means
     norules     every mod installed, no rules: what the world holds once everything is open
   tools\Absence.java compares them: nothing locked may come out before the stage; every source must give as much
-  as in the yardstick; after the stage, as much and the same things as with no rules. The records go to
+  and the same things as in the yardstick; after the stage, as much and the same things as with no rules. The records go to
   .cache\absence\<Name>\<Label>\, the report to analysis\core\<Name>-<Label>.md. Exit code 0 = PASS.
 .EXAMPLE
   tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Design docs\progression\test-design-everything.yaml -Name all65
@@ -42,7 +42,7 @@ param(
   [int]$Enchant = 20,
   [switch]$Reload,                 # rules world: also time a /reload (the step's cost at a datapack reload)
   [switch]$BeforeOnly,             # rules world: only the tests before the stage (a baseline of what leaks)
-  [string]$Memory = '6G'
+  [string]$Memory = '5G'           # the server's heap: 5 GB peaked at 4.5 GB used and left 4 GB of this PC free (T-09)
 )
 $ErrorActionPreference = 'Stop'
 $ws = Split-Path -Parent $PSScriptRoot
@@ -136,6 +136,10 @@ foreach ($w in $Worlds) {
   if ($r.Code -ne 0) { throw "the server did not boot for world $w" }
   Remove-Item -LiteralPath (Join-Path $srvDir 'divine_testkit') -Recurse -Force -ErrorAction SilentlyContinue
   try {
+    # the test player stands on the world spawn itself in every world, not somewhere within 10 blocks of it: what
+    # a mob is and drops, and some loot, follow the biome under it (Ice and Fire's trolls), and a few blocks can
+    # cross a biome's edge
+    Send 'gamerule spawnRadius 0' | Out-Null
     Write-Output "   $(Send 'testkit player spawn Tester')"
     $phases = if ($w -eq 'rules' -and -not $BeforeOnly) { @('before', 'after') } else { @('before') }
     foreach ($ph in $phases) {
@@ -158,7 +162,7 @@ foreach ($w in $Worlds) {
       [IO.File]::WriteAllText((Join-Path $runDir "$w-$ph-nets.txt"), ($nets -replace ' \| ', "`n") + "`n", $utf8)
       if ($ph -eq 'before') {
         # the cost of a roll with the rules in force (before the stage), against the same in the other worlds
-        $bench = Send 'testkit bench Tester 30'
+        $bench = Send 'testkit bench Tester 200'
         Write-Output "   $bench"
         [IO.File]::WriteAllText((Join-Path $runDir "$w-bench.txt"), "$bench`n", $utf8)
         if ($Reload -and $w -eq 'rules') {

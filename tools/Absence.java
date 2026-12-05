@@ -24,8 +24,10 @@ import java.util.TreeSet;
  *
  * Checks, as in the plan (docs/systems/core.md, step 4):
  *  1. Leaks: anything locked that came out in "rules" before the stage.
- *  2. Fullness: per source (loot table, mob, profession level, merchant), the average number of stacks (or offers)
- *     per roll in "rules" before the stage against "yardstick". A difference beyond 4.5 standard errors fails.
+ *  2. As without the locked mods: per source (loot table, mob, profession level, merchant), the average number of
+ *     stacks (or offers) per roll in "rules" before the stage against "yardstick", and per item how often it comes
+ *     out. A difference beyond 4.5 standard errors per source, or 5.0 (and 2 points of rate) per item, fails: a
+ *     locked mod's addition of vanilla things (a pool of ghast tears) must be gone as well as its own things.
  *  3. After the stage: "rules" after against "norules", per source and per item (how often an item comes out). A
  *     difference beyond 4.5 standard errors (and 2 points of rate) fails: the stage's things must come back as often.
  * Pure ASCII (Java 17 reads source files as Windows-1252).
@@ -100,9 +102,9 @@ public class Absence {
         out.add("");
 
         // ---------------------------------------------------------------- 2. fullness against the yardstick
-        out.add("## 2. As full as without the locked mods: `rules` before the stage against `yardstick`");
+        out.add("## 2. As without the locked mods: `rules` before the stage against `yardstick` (as much, and the same things)");
         out.add("");
-        compare(out, failures, runs, kinds, "rules-before-", "yardstick-before-", false);
+        compare(out, failures, runs, kinds, "rules-before-", "yardstick-before-", true);
 
         // ---------------------------------------------------------------- 3. after the stage against no rules
         out.add("## 3. After the stage, as in a world with no rules: `rules` after against `norules`");

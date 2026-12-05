@@ -322,12 +322,21 @@ public final class Absence {
         }
         left.sort(null);
         DivineTestkit.LOG.info("divine_testkit: bench leaves out {}", left);
+        // each round timed on its own: the median round is what a roll costs, free of the odd garbage-collection pause
         long stacks = 0, t0 = System.nanoTime();
-        for (int r = 0; r < rounds; r++)
+        long[] round = new long[Math.max(1, rounds)];
+        for (int r = 0; r < rounds; r++) {
+            long r0 = System.nanoTime();
             for (int i = 0; i < tables.size(); i++) stacks += tables.get(i).getRandomItems(params.get(i)).size();
+            round[r] = System.nanoTime() - r0;
+        }
         long ns = System.nanoTime() - t0;
         long n = (long) rounds * tables.size();
-        return String.format(java.util.Locale.ROOT, "bench: %d tables x %d rounds = %d rolls, %.2f us per roll, %d stacks (%d tables that make maps left out: %s)", tables.size(), rounds, n, ns / 1000.0 / Math.max(1, n), stacks, slow, String.join(" ", left));
+        long[] sorted = round.clone();
+        java.util.Arrays.sort(sorted);
+        double per = 1000.0 * Math.max(1, tables.size());
+        return String.format(java.util.Locale.ROOT, "bench: %d tables x %d rounds = %d rolls, %.2f us per roll (median round %.2f, fastest %.2f), %d stacks (%d tables that make maps left out: %s)",
+                tables.size(), rounds, n, ns / 1000.0 / Math.max(1, n), sorted[sorted.length / 2] / per, sorted[0] / per, stacks, slow, String.join(" ", left));
     }
 
     // ------------------------------------------------------------------ mob drops
@@ -407,13 +416,16 @@ public final class Absence {
     /**
      * Raises `count` villagers of every profession that exists now through levels 1 to 5, the way a villager levels
      * up (its data says the new level, then the game's own updateTrades picks from the profession's list), and counts
-     * the offers each level adds. A profession whose trades are slow to make (a cartographer's maps search the world
-     * for a structure: minutes in a large pack) gets a time budget: no new villager of it once 15 s are spent.
+     * the offers each level adds. A level whose possible trades make maps is not reached, nor any above it: making a
+     * map searches the world for a structure (one cartographer took over 15 minutes in a large pack, and a single
+     * search can't be cut short). Those levels are listed as not raised; /divine trades checks their lists directly.
+     * Any profession still gets a time budget: no new villager of it once 15 s are spent.
      */
     public static String villagers(ServerPlayer player, int count, String label) {
         ServerLevel level = player.serverLevel();
         if (updateTrades == null) updateTrades = ObfuscationReflectionHelper.findMethod(Villager.class, "m_7604_");
         Map<String, Tally> out = new TreeMap<>();
+        List<String> notRaised = new ArrayList<>();
         int skipped = 0;
         long t0 = System.nanoTime();
         for (VillagerProfession prof : ForgeRegistries.VILLAGER_PROFESSIONS) {
@@ -423,10 +435,21 @@ public final class Absence {
             int n = count;
             Tally[] byLevel = new Tally[6];
             for (int lv = 1; lv <= 5; lv++) byLevel[lv] = new Tally();
+            int top = 5; // the highest level raised: below the first whose trades make maps
+            var lists = net.minecraft.world.entity.npc.VillagerTrades.TRADES.get(prof);
+            if (lists != null) {
+                for (int lv = 1; lv <= 5 && top == 5; lv++) {
+                    var arr = lists.get(lv);
+                    if (arr == null) continue;
+                    for (var l : arr) if (l != null && makesMaps(l.getClass())) { top = lv - 1; break; }
+                }
+            }
+            for (int lv = top + 1; lv <= 5; lv++) byLevel[lv].note = "not raised: trades at level " + (top + 1) + " make maps (a world search per offer)";
+            if (top < 5) notRaised.add(id + "@" + (top + 1) + "-5");
             long p0 = System.nanoTime();
-            for (int i = 0; i < n; i++) {
+            for (int i = 0; i < n && top >= 1; i++) {
                 if (i > 0 && System.nanoTime() - p0 > 15_000_000_000L) {
-                    byLevel[1].note = "slow: " + i + " villagers in " + (System.nanoTime() - p0) / 1_000_000 + " ms (maps searching the world?), stopped there";
+                    byLevel[1].note = "slow: " + i + " villagers in " + (System.nanoTime() - p0) / 1_000_000 + " ms, stopped there";
                     break;
                 }
                 Villager v = EntityType.VILLAGER.create(level);
@@ -434,7 +457,7 @@ public final class Absence {
                 v.moveTo(player.getX(), player.getY(), player.getZ());
                 v.getOffers(); // the game makes the offer list on first use, picking for the level it has then: done now, as a jobless villager (nothing)
                 int before = 0;
-                for (int lv = 1; lv <= 5; lv++) {
+                for (int lv = 1; lv <= top; lv++) {
                     v.setVillagerData(v.getVillagerData().setProfession(prof).setLevel(lv));
                     try { updateTrades.invoke(v); }
                     catch (ReflectiveOperationException | RuntimeException ex) { byLevel[lv].note = "failed: " + ex; break; }
@@ -450,8 +473,34 @@ public final class Absence {
         JsonObject extra = new JsonObject();
         extra.addProperty("skipped", skipped);
         extra.addProperty("ms", ms);
+        extra.addProperty("notRaised", String.join(" ", notRaised));
         String file = write(player.getServer(), label, "villagers", out, extra);
-        return summary("villagers", out, file) + " (" + skipped + " locked professions skipped, " + ms + " ms)";
+        return summary("villagers", out, file) + " (" + skipped + " locked professions skipped; levels not raised, their trades make maps: "
+                + (notRaised.isEmpty() ? "none" : String.join(" ", notRaised)) + "; " + ms + " ms)";
+    }
+
+    private static final Map<Class<?>, Boolean> MAKES_MAPS = new java.util.IdentityHashMap<>();
+
+    /**
+     * Whether a trade's code makes maps (it calls the game's structure search or makes a map item): read from its
+     * class file; for a lambda, from the class that wrote it (as divine_core's Trades does). Unreadable: no.
+     */
+    private static boolean makesMaps(Class<?> c) {
+        return MAKES_MAPS.computeIfAbsent(c, k -> {
+            String name = k.getName();
+            int lambda = name.indexOf("$$Lambda");
+            if (lambda > 0) name = name.substring(0, lambda);
+            ClassLoader loader = k.getClassLoader();
+            if (loader == null) return false;
+            try (java.io.InputStream in = loader.getResourceAsStream(name.replace('.', '/') + ".class")) {
+                if (in == null) return false;
+                String bytes = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
+                return bytes.contains("m_215011_") || bytes.contains("m_223037_") || bytes.contains("m_42886_") || bytes.contains("findNearestMapStructure")
+                        || bytes.contains("MapItemSavedData");
+            } catch (Exception ex) {
+                return false;
+            }
+        });
     }
 
     /**
