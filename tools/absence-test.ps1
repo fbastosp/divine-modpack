@@ -65,7 +65,8 @@ function Build([string]$project) {
 }
 
 New-Item -ItemType Directory -Force -Path $runDir | Out-Null
-Get-ChildItem -LiteralPath $runDir -File | Remove-Item
+# only the records of the worlds this run makes are cleared: a rerun of one world keeps the others'
+foreach ($w in $Worlds) { Get-ChildItem -LiteralPath $runDir -File -Filter "$w-*" | Remove-Item }
 
 Write-Output '== builds'
 if (-not $Core) { $Core = Build 'divine_core' }
@@ -117,9 +118,22 @@ foreach ($w in $Worlds) {
   $args1 = @{ Name = $srvName; ModsFrom = (Join-Path $inst 'mods'); ConfigFrom = $inst; ExtraMods = @($Core, $Worldgen, $testkit); KeepRunning = $true; Memory = $Memory; ExcludeJars = $clientJars }
   if ($w -eq 'rules') { $args1.ExtraConfig = @($coreCfg, $wgCfg) }
   if ($w -eq 'yardstick') { $args1.ExcludeJars = $clientJars + $lockedJars; Write-Output "   not installed: $($lockedJars.Count) jars" }
-  $r = Invoke-Native { & $server @args1 }
-  Write-Output ($r.Out -split "`n" | Select-Object -First 3)
-  if ($r.Code -ne 0) { & $server -Name $srvName -Stop | Out-Null; throw "the server did not boot for world $w" }
+  for ($attempt = 1; $attempt -le 6; $attempt++) {
+    $r = Invoke-Native { & $server @args1 }
+    Write-Output ($r.Out -split "`n" | Select-Object -First 3)
+    if ($r.Code -eq 0) { break }
+    & $server -Name $srvName -Stop | Out-Null
+    # without the locked mods, a mod that needs one of them can't load either: leave it out too, and try again
+    $log = Get-Content -LiteralPath (Join-Path $srvDir 'logs\latest.log') -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+    # Minecraft's colour marks (a section sign and one letter) come out of the log as a section sign or, in the
+    # system's code page, as a replacement character: both are stripped before reading "Mod X requires Y"
+    $needs = @([regex]::Matches(($log -replace "[$([char]0x00A7)$([char]0xFFFD)].", ''), 'Mod (\S+) requires (\S+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $more = @($sides | Where-Object { @($_.modIds | Where-Object { $needs -contains $_ }).Count -gt 0 } | ForEach-Object { $_.file } | Where-Object { $args1.ExcludeJars -notcontains $_ })
+    if ($w -ne 'yardstick' -or -not $more) { throw "the server did not boot for world $w" }
+    $args1.ExcludeJars = @($args1.ExcludeJars) + $more
+    Write-Output "   also not installed (they need a locked mod): $($more -join ', ')"
+  }
+  if ($r.Code -ne 0) { throw "the server did not boot for world $w" }
   Remove-Item -LiteralPath (Join-Path $srvDir 'divine_testkit') -Recurse -Force -ErrorAction SilentlyContinue
   try {
     Write-Output "   $(Send 'testkit player spawn Tester')"

@@ -152,7 +152,7 @@ public final class Absence {
             for (Map.Entry<String, Integer> e : locked.entrySet()) lk.addProperty(e.getKey(), e.getValue());
             o.add("locked", lk);
             if (note != null) o.addProperty("note", note);
-            if (nanos > 0) o.addProperty("ms", nanos / 1_000_000);
+            if (nanos > 0) { o.addProperty("ms", nanos / 1_000_000); o.addProperty("us", nanos / 1_000); }
             return o;
         }
     }
@@ -250,7 +250,7 @@ public final class Absence {
                     t.add(table.getRandomItems(params));
                     t.nanos += System.nanoTime() - r0;
                     // a table that makes a treasure map searches the world for a structure at every roll: a time budget per table
-                    if (i >= 3 && t.nanos > 250_000_000L && i + 1 < n) { t.note = "slow: " + (t.nanos / 1_000_000 / (i + 1)) + " ms per roll (a map searching the world?), " + (i + 1) + " rolls only"; break; }
+                    if (i >= 1 && t.nanos > 250_000_000L && i + 1 < n) { t.note = "slow: " + (t.nanos / 1_000_000 / (i + 1)) + " ms per roll (a map searching the world?), " + (i + 1) + " rolls only"; break; }
                 }
             } catch (RuntimeException ex) {
                 failed++;
@@ -287,8 +287,9 @@ public final class Absence {
     }
 
     /**
-     * How long a roll takes, on average, over every chest-like table (rolled `rounds` times each), for comparing a
-     * world with the rules against one without.
+     * How long a roll takes, on average, over vanilla's chest-like tables (rolled `rounds` times each): the same set in
+     * every world, for comparing a world with the rules against one without (mods add to these tables, and step 4
+     * filters them).
      */
     public static String bench(ServerPlayer player, int rounds) {
         MinecraftServer server = player.getServer();
@@ -300,7 +301,8 @@ public final class Absence {
             LootContextParamSet set = t.getParamSet();
             if (set != LootContextParamSets.CHEST && set != LootContextParamSets.ARCHAEOLOGY && set != LootContextParamSets.FISHING && set != LootContextParamSets.GIFT
                     && set != LootContextParamSets.PIGLIN_BARTER) continue;
-            if (locked(id)) continue;
+            // vanilla's own tables only: the same set in every world, with or without the rules and the mods
+            if (!"minecraft".equals(id.getNamespace()) || locked(id)) continue;
             try { params.add(params(level, player, set, null)); tables.add(t); } catch (RuntimeException ignored) { }
         }
         // warm up; tables that make treasure maps (a world search per roll) are left out: they would be all that is measured
@@ -430,6 +432,7 @@ public final class Absence {
                 Villager v = EntityType.VILLAGER.create(level);
                 if (v == null) break;
                 v.moveTo(player.getX(), player.getY(), player.getZ());
+                v.getOffers(); // the game makes the offer list on first use, picking for the level it has then: done now, as a jobless villager (nothing)
                 int before = 0;
                 for (int lv = 1; lv <= 5; lv++) {
                     v.setVillagerData(v.getVillagerData().setProfession(prof).setLevel(lv));

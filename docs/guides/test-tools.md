@@ -55,10 +55,10 @@ tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Lock quark -Name qu
 | World | What it is |
 |---|---|
 | `rules` | the design's rules in force: the tests run, then the stage opens by killing its trigger mob (the real way) and they run again |
-| `yardstick` | the locked mods not installed at all: what "as full as without them" means |
+| `yardstick` | the locked mods not installed at all: what "as full as without them" means (a mod that needs a locked one is left out too: found from the failed boot's "requires" line, then booted again) |
 | `norules` | every mod, no rules: what the world holds once everything is open |
 
-Checks: nothing locked comes out before the stage; every loot table, mob, profession level and merchant gives as much as in the yardstick (4.5 standard errors); after the stage, as much and the same things as with no rules. The record of `divine_core`'s safety nets (`/divine nets`), the roll bench and the step's timings are in the report. Records in `.cache\absence\<Name>\<Label>\`, the report in `analysis\core\<Name>-<Label>.md`; exit code 0 = PASS. `-BeforeOnly` runs only the first half of the `rules` world (a baseline of what leaks); `-Core`/`-Worldgen` test given jars instead of building `mods-src`.
+Checks: nothing locked comes out before the stage; every loot table, mob, profession level and merchant gives as much as in the yardstick (4.5 standard errors); after the stage, as much and the same things as with no rules. The record of `divine_core`'s safety nets (`/divine nets`), the roll bench and the step's timings are in the report. Records in `.cache\absence\<Name>\<Label>\`, the report in `analysis\core\<Name>-<Label>.md`; exit code 0 = PASS. `-Worlds` reruns some worlds and keeps the others' records; `-BeforeOnly` runs only the first half of the `rules` world (a baseline of what leaks); `-Core`/`-Worldgen` test given jars instead of building `mods-src`. A full run on the old instance takes about 40 minutes: rolling every table with every mod open is the slow part (tables that make maps render a biome preview per roll).
 
 ## The client test
 `tools\client-test.ps1` starts the installed Forge client by itself (the same one the launcher starts), as an offline player "DivineTest", in a game folder of its own: `.cache\client\<Name>\`. It never touches the owner's dev client or the launcher's profiles; from `%APPDATA%\.minecraft` it only reads. The testkit mod then drives the game from a script: it makes a new world (the test server's seed), runs the steps, writes a result and closes the game.
