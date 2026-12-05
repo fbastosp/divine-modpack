@@ -68,6 +68,11 @@ public final class JeiCompat implements IModPlugin {
     /** the state the last pass was started for: the runtime, and what was locked then */
     private static IJeiRuntime passRuntime;
     private static int passVersion = -1;
+    private static boolean listsDirty;
+    /** the state the last finished pass was for: when only stages opened since, nothing new needs hiding */
+    private static IJeiRuntime doneRuntime;
+    private static java.util.Set<String> doneOpen;
+    private static int doneRules;
 
     @Override
     public ResourceLocation getPluginUid() { return UID; }
@@ -133,25 +138,32 @@ public final class JeiCompat implements IModPlugin {
     }
 
     /** The stages or their content changed while JEI is running. */
-    private static void changed() {
-        IJeiRuntime jei = runtime;
-        if (jei != null) syncLists(jei);
-    }
+    private static void changed() { listsDirty = true; } // done on the next tick, in a frame of its own
 
     /** Once per game tick: start the page pass if the state changed since the last one, and do one slice of it. */
     private static void tick() {
         IJeiRuntime jei = runtime;
         if (jei == null) return;
+        if (listsDirty) { listsDirty = false; syncLists(jei); return; } // the lists first, alone in their frame
         if (pass == null && (passRuntime != jei || passVersion != Content.version())) {
             passRuntime = jei;
             passVersion = Content.version();
-            try { pass = new PagePass(jei); }
+            // Since the last finished pass, did stages only open (same viewer, same rules)? Then every page shown is
+            // still right and nothing new needs hiding: only the pages hidden before are looked at again.
+            java.util.Set<String> open = java.util.Set.copyOf(divine.core.Stages.clientOpen());
+            boolean onlyOpened = doneRuntime == jei && doneRules == Content.rulesSignature() && doneOpen != null && open.containsAll(doneOpen);
+            try { pass = new PagePass(jei, onlyOpened, open); }
             catch (RuntimeException ex) { DivineCore.LOG.error("divine_core: could not start looking at JEI's pages", ex); }
         }
         if (pass == null) return;
         if (pass.jei != runtime || pass.version != Content.version()) { pass = null; return; } // out of date: a new one starts next tick
         try {
-            if (pass.slice()) pass = null;
+            if (pass.slice()) {
+                doneRuntime = pass.jei;
+                doneOpen = pass.open;
+                doneRules = pass.rules;
+                pass = null;
+            }
         } catch (RuntimeException ex) {
             DivineCore.LOG.error("divine_core: could not bring JEI's pages in line with the stages", ex);
             pass = null;
@@ -213,12 +225,20 @@ public final class JeiCompat implements IModPlugin {
         int skipped, looked, hidden, shown, slices;
         long nanos, worst;
 
-        PagePass(IJeiRuntime jei) {
+        final boolean recheckOnly;
+        final java.util.Set<String> open;
+        final int rules = Content.rulesSignature();
+
+        PagePass(IJeiRuntime jei, boolean recheckOnly, java.util.Set<String> open) {
+            this.recheckOnly = recheckOnly;
+            this.open = open;
             this.jei = jei;
             this.recipes = jei.getRecipeManager();
             this.manager = jei.getIngredientManager();
             this.none = jei.getJeiHelpers().getFocusFactory().getEmptyFocusGroup();
-            this.categories = recipes.createRecipeCategoryLookup().includeHidden().get().toList().iterator();
+            List<IRecipeCategory<?>> all = recipes.createRecipeCategoryLookup().includeHidden().get().toList();
+            if (recheckOnly) all = all.stream().filter(c -> { List<Object> h = HIDDEN_PAGES.get(c.getRecipeType()); return h != null && !h.isEmpty(); }).toList();
+            this.categories = all.iterator();
         }
 
         /** Works for a few milliseconds. Returns true when the pass is finished. */
@@ -241,6 +261,11 @@ public final class JeiCompat implements IModPlugin {
 
         private <R> Category<R> open(IRecipeCategory<R> category) {
             try {
+                if (recheckOnly) { // only what was hidden before is looked at; the shown pages are left alone
+                    List<Object> hiddenPages = HIDDEN_PAGES.get(category.getRecipeType());
+                    boolean recipeShaped = hiddenPages != null && !hiddenPages.isEmpty() && hiddenPages.get(0) instanceof net.minecraft.world.item.crafting.Recipe<?>;
+                    return new Category<>(category, List.of(), recipeShaped);
+                }
                 List<R> pages = recipes.createRecipeLookup(category.getRecipeType()).get().toList();
                 // Pages that are recipe objects are judged as the server judges a recipe (a few microseconds, no page
                 // to lay out). The ones the server sent all exist; this is for the ones the viewer makes itself in the
@@ -257,8 +282,8 @@ public final class JeiCompat implements IModPlugin {
             long spent = System.nanoTime() - t0;
             nanos += spent;
             worst = Math.max(worst, spent);
-            DivineCore.LOG.info("divine_core: JEI pages: {} are recipes (judged as the server judges them), {} looked at, {} hidden {}, {} shown again; {} ms of work in {} slices, the longest {} ms",
-                    skipped, looked, hidden, byCategory, shown, nanos / 1_000_000, slices, String.format(java.util.Locale.ROOT, "%.1f", worst / 1e6));
+            DivineCore.LOG.info("divine_core: JEI pages{}: {} are recipes (judged as the server judges them), {} looked at, {} hidden {}, {} shown again; {} ms of work in {} slices, the longest {} ms",
+                    recheckOnly ? " (stages only opened: only the hidden ones)" : "", skipped, looked, hidden, byCategory, shown, nanos / 1_000_000, slices, String.format(java.util.Locale.ROOT, "%.1f", worst / 1e6));
         }
     }
 
@@ -268,7 +293,9 @@ public final class JeiCompat implements IModPlugin {
         final RecipeType<R> type;
         final Iterator<R> pages;
         final List<Object> hiddenBefore;
-        boolean rechecked;
+        /** the pages hidden earlier in this runtime, looked at again a few at a time: their stage may have opened since */
+        final Iterator<Object> recheck;
+        final List<R> show = new ArrayList<>();
 
         final boolean direct;
 
@@ -278,6 +305,7 @@ public final class JeiCompat implements IModPlugin {
             this.type = category.getRecipeType();
             this.pages = pages.iterator();
             this.hiddenBefore = HIDDEN_PAGES.computeIfAbsent(type, t -> new ArrayList<>());
+            this.recheck = new ArrayList<>(hiddenBefore).iterator();
         }
 
         private boolean absent(PagePass pass, R page) {
@@ -290,20 +318,21 @@ public final class JeiCompat implements IModPlugin {
 
         /** Looks at one page (some are slow: an add-on may build a mob to draw it), so the slice can stop in time. Returns false when the category is done. */
         boolean step(PagePass pass) {
-            if (!rechecked) { // pages hidden earlier in this runtime whose stage has opened since
-                rechecked = true;
-                List<R> show = new ArrayList<>();
-                for (Object o : hiddenBefore) {
-                    @SuppressWarnings("unchecked") R page = (R) o;
+            if (recheck.hasNext()) {
+                for (int i = 0; i < (direct ? 64 : 1) && recheck.hasNext(); i++) {
+                    @SuppressWarnings("unchecked") R page = (R) recheck.next();
+                    if (direct) pass.skipped++; else pass.looked++;
                     if (!absent(pass, page)) show.add(page);
                 }
-                if (!show.isEmpty()) {
+                if (!show.isEmpty() && (show.size() >= 48 || !recheck.hasNext())) { // shown again in batches, not one call a page
                     hiddenBefore.removeAll(show);
                     pass.recipes.unhideRecipes(type, show);
                     pass.shown += show.size();
+                    show.clear();
                 }
-                return true;
+                return recheck.hasNext() || !pass.recheckOnly;
             }
+            if (pass.recheckOnly) return false;
             List<R> hide = new ArrayList<>();
             for (int i = 0; i < (direct ? 64 : 1) && pages.hasNext(); i++) {
                 R page = pages.next();

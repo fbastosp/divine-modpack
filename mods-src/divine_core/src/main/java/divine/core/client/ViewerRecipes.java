@@ -57,6 +57,8 @@ public final class ViewerRecipes {
     private static int waited;
     private static boolean updating;
     private static boolean listening;
+    /** what remains to do after a quiet update, one per tick */
+    private static final List<Runnable> JOBS = new ArrayList<>();
     /** the stages that were open when the game's list was last brought up to date here */
     private static java.util.Set<String> lastOpen;
 
@@ -75,7 +77,12 @@ public final class ViewerRecipes {
         // the game's own recipe list arrived (joining, or a datapack reload on the server): "everything" has to be worked out again
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RecipesUpdatedEvent e) -> { if (!updating) full = null; });
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> {
-            if (e.phase != TickEvent.Phase.END || deferredStart == null) return;
+            if (e.phase != TickEvent.Phase.END) return;
+            if (!JOBS.isEmpty()) { // one follow-up of a quiet update per tick
+                try { JOBS.remove(0).run(); }
+                catch (RuntimeException ex) { DivineCore.LOG.error("divine_core: a follow-up of the quiet recipe update failed", ex); }
+            }
+            if (deferredStart == null) return;
             if (++waited > 200) { // the server never said, or never finished: start the viewer as usual rather than leave the player without it
                 DivineCore.LOG.warn("divine_core: the server didn't finish saying how to keep the recipe viewer up to date; starting it the usual way");
                 known = true;
@@ -240,13 +247,37 @@ public final class ViewerRecipes {
         if (present.size() == before) return;
         manager.replaceRecipes(present);
         full = everything; // unchanged by this: the game's list grew, everything stayed the same
-        // what the game does when a recipe list arrives: the recipe book's groups and its search
-        ClientRecipeBook book = mc.player.getRecipeBook();
-        book.setupCollections(manager.getRecipes(), mc.level.registryAccess());
-        mc.populateSearchTree(SearchRegistry.RECIPE_COLLECTIONS, book.getCollections());
-        signal(mc, manager, true);
-        DivineCore.LOG.info("divine_core: quiet viewer: {} recipes exist now (was {}), brought up to date in {} ms without restarting the viewer",
-                present.size(), before, (System.nanoTime() - t0) / 1_000_000);
+        long listMs = (System.nanoTime() - t0) / 1_000_000;
+        // What else the game does when a recipe list arrives, one piece per tick so that no frame carries them all:
+        // the recipe book's groups, its search, and the signals other mods wait for.
+        int now = present.size();
+        long[] ms = new long[3];
+        JOBS.clear();
+        JOBS.add(() -> {
+            long t = System.nanoTime();
+            Minecraft m = Minecraft.getInstance();
+            if (m.player == null || m.level == null) return;
+            ClientRecipeBook book = m.player.getRecipeBook();
+            book.setupCollections(manager.getRecipes(), m.level.registryAccess());
+            book.getCollections().forEach(c -> c.updateKnownRecipes(book));
+            ms[0] = (System.nanoTime() - t) / 1_000_000;
+        });
+        JOBS.add(() -> {
+            long t = System.nanoTime();
+            Minecraft m = Minecraft.getInstance();
+            if (m.player == null) return;
+            m.populateSearchTree(SearchRegistry.RECIPE_COLLECTIONS, m.player.getRecipeBook().getCollections());
+            ms[1] = (System.nanoTime() - t) / 1_000_000;
+        });
+        JOBS.add(() -> {
+            long t = System.nanoTime();
+            Minecraft m = Minecraft.getInstance();
+            if (m.level == null) return;
+            signal(m, manager, true);
+            ms[2] = (System.nanoTime() - t) / 1_000_000;
+            DivineCore.LOG.info("divine_core: quiet viewer: {} recipes exist now (was {}), without restarting the viewer; over four ticks: the list {} ms, the recipe book {} ms, its search {} ms, other mods' own refresh {} ms",
+                    now, before, listMs, ms[0], ms[1], ms[2]);
+        });
     }
 
     /** The viewer was built without the latest extras (they arrived after a datapack reload's rebuild): one more rebuild, the usual way. */

@@ -1,0 +1,26 @@
+{
+  "_about": "The quiet viewer (option D) and a datapack reload in the middle of a session. /reload makes JEI rebuild, as it always does; afterwards nothing of Alex's Mobs may show before the stage, and everything must still show after it. Config: the test design with quiet_viewer on. Mods: JEI 15.20, Alex's Mobs, Citadel, JER, JEP, JEED.",
+  "timeoutTicks": 12000,
+  "steps": [
+    {"waitFor": "jei", "timeout": 2400},
+    {"wait": 200},
+    {"jei": "start", "expect": {"entries.alexsmobs": "<=1", "pages.minecraft:crafting.alexsmobs": "=0", "pages.minecraft:brewing.alexsmobs": "=0", "pages.jeresources:mob.alexsmobs": "=0", "blank": "=0"}},
+    {"mark": "reload before the stage"},
+    {"command": "reload"},
+    {"wait": 400},
+    {"jei": "after-reload", "expect": {"entries.alexsmobs": "<=1", "pages.minecraft:crafting.alexsmobs": "=0", "pages.minecraft:brewing.alexsmobs": "=0", "pages.jeresources:mob.alexsmobs": "=0", "blank": "=0"}},
+    {"command": "divine stage list", "expect": "none"},
+    {"mark": "the stage opens"},
+    {"command": "testkit kill - minecraft:zombie"},
+    {"wait": 200},
+    {"command": "divine stage list", "expect": "first_blood"},
+    {"mark": "the test looks at JEI (not part of the opening)"},
+    {"jei": "after-stage", "expect": {"entries.alexsmobs": ">100", "pages.minecraft:crafting.alexsmobs": ">=80", "pages.minecraft:brewing.alexsmobs": ">=40", "pages.jeresources:mob.alexsmobs": ">10", "blank": "=0"}},
+    {"mark": "reload after the stage"},
+    {"command": "reload"},
+    {"wait": 400},
+    {"jei": "after-stage-reload", "expect": {"entries.alexsmobs": ">100", "pages.minecraft:crafting.alexsmobs": ">=80", "pages.minecraft:brewing.alexsmobs": ">=40", "pages.jeresources:mob.alexsmobs": ">10", "blank": "=0"}},
+    {"command": "divine recipes"},
+    {"expectFrames": {"mark": "the stage opens", "maxFrameMs": 150}}
+  ]
+}

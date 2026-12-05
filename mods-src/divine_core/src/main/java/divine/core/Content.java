@@ -56,6 +56,13 @@ public final class Content {
 
     static List<Rule> rules() { return state.rules(); }
 
+    /** A number that changes when the rules do (not when stages open). */
+    public static int rulesSignature() {
+        int h = 17;
+        for (Rule r : state.rules()) h = 31 * h + java.util.Objects.hash(r.stage(), r.text());
+        return h;
+    }
+
     /** Goes up whenever what is locked may have changed. */
     public static int version() { return version; }
 
