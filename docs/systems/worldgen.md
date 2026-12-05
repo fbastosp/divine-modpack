@@ -157,12 +157,14 @@ Also fixed on the way: Blueprint's slice order changed at every restart (now sor
 | Generation per chunk with the old instance's mods (the mods, not the gate) | 270 to 490 ms; 61 to 65 ms in a vanilla copy; 122 to 132 ms in a main overworld without Terralith and Tectonic against 610 with |
 | A new world's spawn area with the old instance's mods | 69 s |
 | Locked: eight mods in 625 chunks | 0 structures, 0 blocks, 0 mobs |
+| Locked: BetterNether in 625 Nether chunks; BetterEnd in 625 End chunks | features, structures and mobs held back; its biomes and their ground not (231,158 and 115,232 blocks) |
 | Quark left out, in new land | 0 blocks (was 113,392) |
 | Chaos Persists left out of the overworld | 69,468 placements refused, none of its blocks there |
 | Caverns & Chasms copy against its own world | 0.118% of blocks differ (its own world twice: 0.064%) |
 
 ## 13. Limits
-- **Fabric mods through Sinytra Connector:** locking BetterEnd and BetterNether boots and runs, but the Nether and the End were never surveyed. Whether their biomes and structures are held back is unknown.
+- **A stage lock does not remove a mod's biomes** (found 2026-12-05; `analysis/worldgen/wgnether.md`, `wgend.md`). It holds back what is placed in a biome (structures, features, mobs), not the biome or the ground it is made of. With BetterNether locked, 9 of the 12 biomes in fresh Nether land were its own, with 231,158 of its blocks and nothing growing in them (93,791 feature placements and 3 structure kinds refused); with BetterEnd locked, 4 of 5 biomes in the End, 115,232 blocks. The same was seen earlier with Biomes We've Gone alone (159,456 blocks while locked). Keeping a biome mod out of a *dimension* works; keeping it out by *stage* is not built. **Waiting on the owner's choice** (`docs/backlog.md`).
+- **BetterNether and BetterEnd (Fabric, through Sinytra Connector)** lay biomes out through their library, BCLib, which replaces the whole biome source of the Nether and of the End with its own (a map drawn from a set of biomes, `BCLBiomeSource`). None of our biome mechanisms (vanilla's layout, TerraBlender, Blueprint) reaches it. Their structures, features and mobs do follow the rules like any mod's.
 - Vanilla blocks placed by a left-out mod's own code (a pond, a stone dungeon) aren't caught.
 - A biome's colours and weather are shared by all dimensions, as are structure pieces a mod rewrote (village houses).
 - Pack-wide settings stay pack-wide: Structurify's settings, structure tags a mod rewrote, mods' `/locate` redirects.
