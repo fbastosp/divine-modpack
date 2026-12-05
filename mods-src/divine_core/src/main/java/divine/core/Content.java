@@ -199,6 +199,34 @@ public final class Content {
 
     static boolean hasRules() { return !state.rules().isEmpty(); }
 
+    /**
+     * Whether anything at all doesn't exist yet: some rule names a stage that isn't open. When nothing is locked the
+     * step-4 hooks (loot, trades, enchanting, the nets) step aside at once.
+     */
+    public static boolean anyLocked() {
+        int v = version;
+        if (anyLockedVersion != v) {
+            State s = state;
+            boolean any = false;
+            for (Rule r : s.rules()) if (r.stage() != null && !s.open().contains(r.stage())) { any = true; break; }
+            anyLockedValue = any;
+            anyLockedVersion = v;
+        }
+        return anyLockedValue;
+    }
+
+    private static volatile int anyLockedVersion = -1;
+    private static volatile boolean anyLockedValue;
+
+    /**
+     * Whether a mod as a whole doesn't exist yet: its namespace belongs to a closed stage (a design's "opens: [mod]").
+     * Its data packs then count as not installed where the game picks a file from the stack (a loot table it replaced).
+     */
+    public static boolean modLocked(String modId) {
+        ResourceLocation probe = ResourceLocation.tryBuild(modId, "divine_core/whole_mod");
+        return probe != null && locked(probe);
+    }
+
     static boolean isOpen(String stage) { return state.open().contains(stage); }
 
     /** The stage this plain id belongs to, added to `out` if it has one. */
@@ -224,7 +252,7 @@ public final class Content {
         if (tag != null) carriedStages(tag, 0, out);
     }
 
-    private static void carriedStages(net.minecraft.nbt.Tag tag, int depth, Set<String> out) {
+    static void carriedStages(net.minecraft.nbt.Tag tag, int depth, Set<String> out) {
         if (depth > 8) return;
         if (tag instanceof net.minecraft.nbt.StringTag s) {
             String v = s.getAsString();

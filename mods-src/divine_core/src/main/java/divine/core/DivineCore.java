@@ -38,8 +38,9 @@ import java.util.List;
  * advancements written from config/divine_core.json, which tools\progression.ps1 generates from the design file).
  * Admin commands (op level 2):  /divine stage list | info NAME | unlock NAME | fire NAME | lock NAME | reset |
  * simulate kill MOB, /divine why ID, /divine recipes and /divine reload.
- * Step 3: recipes that don't exist yet (Content, Recipes).| info NAME | unlock NAME | fire NAME | lock NAME | reset |
- * simulate kill MOB, and /divine reload.
+ * Step 3: recipes that don't exist yet (Content, Recipes, Brewing, the quiet viewer).
+ * Step 4: loot, trades and enchantments by absence (Loot, Trades, Enchants, Holds, the safety nets in Nets), with
+ * /divine loot, /divine trades [PROFESSION LEVEL] and /divine nets [reset].
  * Nothing here shows the player anything (D-031): the commands answer only whoever runs them.
  */
 @Mod(DivineCore.MOD_ID)
@@ -59,6 +60,7 @@ public final class DivineCore {
                 Recipes.apply(server, true);              // the usual way sends the game's recipe list here; the quiet way sends nothing
                 StageNetwork.sendToAll(server, false);    // then the stages: a quiet client brings its own list up to date from this
                 Recipes.restoreBooks(server);             // then what goes into each player's recipe book
+                absence(server, "stages");                // step 4: loot, trades, enchantments
             }
         });
         // the stage triggers' datapack, offered whenever the server builds its datapack list (the config is read then)
@@ -86,11 +88,38 @@ public final class DivineCore {
         }
         Content.tagsChanged(true);
         MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-        if (server != null && Stages.loaded(server)) Recipes.apply(server, false);
+        if (server != null && Stages.loaded(server)) {
+            Recipes.apply(server, false);
+            absence(server, "datapack reload"); // new loot tables and modifiers; what each thing waits for may have changed with the tags
+        }
+    }
+
+    /**
+     * Step 4 (D-036): locked things are not among what loot, villagers and the enchanting table pick from. Worked out
+     * here, when the stages are read or change and after a datapack reload; never while a player plays.
+     */
+    static void absence(MinecraftServer server, String why) {
+        long t0 = System.nanoTime();
+        try { Enchants.apply(); } catch (RuntimeException ex) { LOG.error("divine_core: enchantments could not follow the stages", ex); }
+        try { Loot.apply(server, why); } catch (RuntimeException | LinkageError ex) { LOG.error("divine_core: loot could not follow the stages (the net after the roll stays)", ex); }
+        try { Trades.apply(server, why); } catch (RuntimeException | LinkageError ex) { LOG.error("divine_core: trades could not follow the stages (the net at the trading screen stays)", ex); }
+        LOG.info("divine_core: step 4 (loot, trades, enchantments) followed the stages in {} ms ({})", (System.nanoTime() - t0) / 1_000_000, why);
     }
 
     @SubscribeEvent
-    public void onServerStopped(ServerStoppedEvent e) { Stages.forget(); }
+    public void onServerStopped(ServerStoppedEvent e) { Stages.forget(); Loot.forget(); Trades.forget(); Nets.reset(); }
+
+    /** Step 4's net for drops added in code when a mob dies: last of all, just before they land. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onDrops(net.minecraftforge.event.entity.living.LivingDropsEvent e) {
+        if (!e.getEntity().level().isClientSide) Nets.drops(e.getEntity(), e.getDrops());
+    }
+
+    /** Step 4's net for equipment given in code when a mob spawns (the owner's answer 3: it spawns without it). */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent e) {
+        if (!e.loadedFromDisk() && !e.getLevel().isClientSide() && e.getEntity() instanceof net.minecraft.world.entity.Mob mob) Nets.equipment(mob);
+    }
 
     @SubscribeEvent
     public void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
@@ -124,9 +153,17 @@ public final class DivineCore {
                     Brewing.apply();
                     Recipes.apply(c.getSource().getServer(), true);
                     StageNetwork.sendToAll(c.getSource().getServer(), true);
+                    absence(c.getSource().getServer(), "/divine reload");
                     return say(c, "design: " + summary + "; " + Recipes.summary() + ". Changed triggers need /reload to take effect");
                 }))
                 .then(Commands.literal("recipes").executes(c -> say(c, Recipes.summary())))
+                .then(Commands.literal("loot").executes(c -> say(c, "loot: " + Loot.summary() + ". " + Enchants.summary())))
+                .then(Commands.literal("trades").executes(c -> say(c, "trades: " + Trades.summary()))
+                        .then(Commands.argument("profession", StringArgumentType.string()).then(Commands.argument("level", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 5))
+                                .executes(c -> say(c, "trades of " + StringArgumentType.getString(c, "profession") + " at level " + com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "level") + ": "
+                                        + Trades.detail(StringArgumentType.getString(c, "profession"), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "level")))))))
+                .then(Commands.literal("nets").executes(c -> say(c, "nets: " + Nets.summary()))
+                        .then(Commands.literal("reset").executes(c -> { Nets.reset(); return say(c, "nets: the record is empty"); })))
                 .then(Commands.literal("why").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id()).executes(DivineCore::why)))
                 .then(Commands.literal("stage")
                         .then(Commands.literal("list").executes(c -> say(c, "open stages: " + shown())))
