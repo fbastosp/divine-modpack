@@ -374,6 +374,8 @@ public final class JeiCompat implements IModPlugin {
 
     /** Whether a page shows something that doesn't exist yet: by its own id, what it is about, or a slot that can only show such things. */
     private static <R> boolean absent(IRecipeManager recipes, IIngredientManager manager, IRecipeCategory<R> category, R page, IFocusGroup none) {
+        Boolean own = jeiOwnPage(manager, page);
+        if (own != null) return own;
         ResourceLocation id = category.getRegistryName(page);
         if (id != null && (Content.locked(id) || Content.namesLocked(id))) return true;
         if (Subjects.locked(page)) return true; // what the page is about, when that isn't in a slot (a mob, a profession)
@@ -388,6 +390,35 @@ public final class JeiCompat implements IModPlugin {
             if (any && !anyExists) return true;
         }
         return false;
+    }
+
+    /**
+     * JEI's own kinds of page (anvil combinations, fuel, composting, brewing, information) say what they hold when
+     * asked, so they are judged from that, with no page to lay out: the same rule (a slot that can only show things
+     * that don't exist yet), a few hundred times faster. In a large pack these are most of the pages: 15,726 anvil
+     * combinations out of 23,030 pages in the old instance. Returns null for any other page.
+     */
+    private static Boolean jeiOwnPage(IIngredientManager manager, Object page) {
+        if (page instanceof mezz.jei.api.recipe.vanilla.IJeiAnvilRecipe r)
+            return allLocked(r.getLeftInputs()) || allLocked(r.getRightInputs()) || allLocked(r.getOutputs());
+        if (page instanceof mezz.jei.api.recipe.vanilla.IJeiFuelingRecipe r) return allLocked(r.getInputs());
+        if (page instanceof mezz.jei.api.recipe.vanilla.IJeiCompostingRecipe r) return allLocked(r.getInputs());
+        if (page instanceof mezz.jei.api.recipe.vanilla.IJeiBrewingRecipe r)
+            return allLocked(r.getPotionInputs()) || allLocked(r.getIngredients()) || Content.locked(r.getPotionOutput());
+        if (page instanceof mezz.jei.api.recipe.vanilla.IJeiIngredientInfoRecipe r) {
+            List<ITypedIngredient<?>> shown = r.getIngredients();
+            if (shown.isEmpty()) return false;
+            for (ITypedIngredient<?> i : shown) if (!lockedTyped(manager, i)) return false;
+            return true;
+        }
+        return null;
+    }
+
+    /** Whether a slot holding these can only show things that don't exist yet. */
+    private static boolean allLocked(List<ItemStack> stacks) {
+        if (stacks.isEmpty()) return false;
+        for (ItemStack s : stacks) if (!Content.locked(s)) return false;
+        return true;
     }
 
     private static <V> boolean lockedTyped(IIngredientManager manager, ITypedIngredient<V> shown) {
