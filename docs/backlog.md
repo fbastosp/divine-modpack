@@ -56,7 +56,8 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 ## Next: M1, foundation
 - [x] Test tools (2026-12-04, `docs/test-tools.md`): a test player for the headless server and an automated client test with JEI inspection, screenshots and frame times. First scripted test: `tests/client/jei-stage.json` (passes)
 - [ ] **Open:** Alex's Mobs gives its guide book to new players before its stage (found by the test tools). Starting items of locked mods need handling at the source (D-033)
-- [ ] **Open:** the pause when a stage opens. It is JEI restarting (0.4 s with the small test set); measure it with a large mod set, then decide (`docs/proposals/divine-core.md`, "Open: the pause when a stage opens")
+- [x] The pause when a stage opens (2026-12-05): measured in the old instance at 4.2 s the usual way; the quiet viewer (option D, `docs/proposals/recipe-viewer-update-options.md`) brings it to 0.1 s. Built behind `"quiet_viewer": true`, chosen by the owner as the way forward. Tied to JEI 15.20's start-up code
+- [ ] **Open:** one brewing page mentioning Alex's Mobs shows before its stage in the old instance (not in the small set); find which mod's brewing recipe it is
 - [ ] Build `divine_core` in the order of `docs/proposals/divine-core.md`: steps 1 (stages), 2 (triggers, generator) and 3 (recipes; server side) done 2026-12-02; next is step 4 (loot and trades)
 - [ ] Reconcile the foundation lists (Foundations mod list, Fantasia Foundations, Performance, Utility, the current instance) into `docs/modlist.md`: one row per mod, with conflicts flagged and a recommendation for each. Known conflicts: Embeddium + Chloride vs Xenon; EMI vs JEI; Connectivity vs Packet Fixer; Recipe Essentials vs Not Enough Recipe Book.
 - [ ] **(you)** Approve the list
