@@ -405,7 +405,8 @@ public final class Absence {
     /**
      * Raises `count` villagers of every profession that exists now through levels 1 to 5, the way a villager levels
      * up (its data says the new level, then the game's own updateTrades picks from the profession's list), and counts
-     * the offers each level adds. Cartographers make maps, which search the world: at most 3 of them.
+     * the offers each level adds. A profession whose trades are slow to make (a cartographer's maps search the world
+     * for a structure: minutes in a large pack) gets a time budget: no new villager of it once 15 s are spent.
      */
     public static String villagers(ServerPlayer player, int count, String label) {
         ServerLevel level = player.serverLevel();
@@ -417,10 +418,15 @@ public final class Absence {
             ResourceLocation id = ForgeRegistries.VILLAGER_PROFESSIONS.getKey(prof);
             if (prof == VillagerProfession.NONE || prof == VillagerProfession.NITWIT) continue;
             if (locked(id)) { skipped++; continue; }
-            int n = prof == VillagerProfession.CARTOGRAPHER ? Math.min(3, count) : count;
+            int n = count;
             Tally[] byLevel = new Tally[6];
             for (int lv = 1; lv <= 5; lv++) byLevel[lv] = new Tally();
+            long p0 = System.nanoTime();
             for (int i = 0; i < n; i++) {
+                if (i > 0 && System.nanoTime() - p0 > 15_000_000_000L) {
+                    byLevel[1].note = "slow: " + i + " villagers in " + (System.nanoTime() - p0) / 1_000_000 + " ms (maps searching the world?), stopped there";
+                    break;
+                }
                 Villager v = EntityType.VILLAGER.create(level);
                 if (v == null) break;
                 v.moveTo(player.getX(), player.getY(), player.getZ());
