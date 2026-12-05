@@ -5,12 +5,9 @@
 > **Not here:** finished work (worklogs in `docs/archive/`; the complete backlog up to 2026-12-05, with every measurement, is `docs/archive/2026-12-05-backlog-snapshot.md`); how each system works and where it stands (`docs/systems/<name>.md`).
 
 ## Next session first
-1. **Finish step 4's tests**, once the owner says to rerun them (a run was stopped for low memory, T-09), one at a time, with nothing else heavy open:
-   - `tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Lock quark -Name quark -Label step4 -Reload -Merchants minecraft:wandering_trader, goblintraders:goblin_trader, goblintraders:vein_goblin_trader` (all three worlds again: the stopped run's after-stage half is partial; about 40 minutes)
-   - `tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Design docs\progression\test-design-everything.yaml -Name all65 -Label step4 -Worlds rules -Reload` (the code-owner rule, E-10; check `/divine trades "minecraft:cartographer" 2`)
-   - the client tests `tests\client\jei-stage-quiet.json` (small set) and `big-all.json` (the old instance, `-Memory 6G`)
-2. **(you)** The decisions step 4 left (`docs/systems/core.md`, section 15): merchants that keep their own trade lists, and the version of a table that stands in for a locked mod's.
-3. Then the next step of the core that doesn't wait on a brainstorm: step 7 (the checker, with the leak check) or step 8 (advancement tabs of locked mods), the owner's pick.
+1. **(you)** The decisions step 4 left (`docs/systems/core.md`, section 15): merchants that keep their own trade lists, and the version of a table that stands in for a locked mod's.
+2. Then the next step of the core that doesn't wait on a brainstorm: step 7 (the checker, with the leak check) or step 8 (advancement tabs of locked mods), the owner's pick.
+3. **(you)** How to playtest step 4: the dev client holds the old instance's jars, which `tools\sync-client.ps1` would remove as strays (they aren't the pack's). Either wait for content in `pack/`, or let Claude give the sync a way to bring the old instance's mods with a test design.
 
 ## Waiting on the owner **(you)**
 - Brainstorm: who owns rates and attributes, ours or existing mods or both (`docs/systems/core.md`, section 9).
@@ -23,7 +20,9 @@
 ## `divine_core` (the stage core, D-015)
 How it works and where it stands: `docs/systems/core.md`.
 - [ ] **(you)** Merchants that keep their own trade lists (Goblin Traders, Ice and Fire's myrmex, Rediscovered's pigmen, Blue Skies' Gatekeeper): today the net at the trading screen removes a locked offer, so such a merchant can show one offer fewer than without the locked mod. Taking locked trades out of their lists before the pick needs one hook aimed at each mod (an exception to E-05, the owner's call). Their lists hold only their own and vanilla items in the old instance, so nothing is caught today.
-- [ ] **(you)** Answer 1's stand-in table gets what other mods add through Forge's load event, but not changes made outside it (KubeJS editing table files, PuzzlesLib's and Blueprint's own loot changes). Accept, or look for a general way (`docs/systems/core.md`, section 15).
+- [ ] **(you)** Answer 1's stand-in table gets what other mods add through Forge's load event, but not changes made outside it (KubeJS editing table files, PuzzlesLib's and Blueprint's own loot changes, what open Fabric mods add through Fabric's loot event, which runs once when the tables load). Accept, or look for a general way (`docs/systems/core.md`, section 15). In the old instance it makes no difference: the stand-ins match a world without the locked mods item by item (Quark's 17 glass tables, the 65-mod design's 22 tables), and its KubeJS scripts change no loot.
+- [ ] The absence test: put the test player on fixed coordinates in every world, not on each world's spawn (which sat 3 blocks apart between worlds whose mods differ, T-14). Every comparison passed as it is.
+- [ ] Trades a locked mod's code builds from vanilla's own kinds of trade with vanilla items: the record of whose code built a thing (used for loot entries since 2026-12-05, E-10) could tell them apart too. Not built: no mod in the old instance does it, and vanilla builds its own trade lists in code, which needs care.
 - [ ] Steps 5 to 8, in the order of `docs/systems/core.md`: values that change with the stage (attributes, rates), the checker with its leak audit, advancement tabs.
 - [ ] Dungeon spawners: Forge lets mods add their mobs to vanilla dungeon spawners (`DungeonHooks`); no mod in the old instance does (checked 2026-12-05). If a mod in the pack ever does, its mob would appear in vanilla dungeons while locked: a check for the checker (step 7), and a fix in `divine_worldgen`'s spawn handling.
 - [ ] A locked mod's villager profession whose job block is a vanilla block could still be taken by villagers (none in the old instance: Blue Skies, Ice and Fire and Prehistoric Fauna use their own blocks). For the checker (step 7) to flag.

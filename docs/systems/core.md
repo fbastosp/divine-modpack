@@ -20,7 +20,7 @@ Three rules shape every part (full wording in `docs/vision.md`):
 | 1 | Stages: the list, saving, commands, syncing; `divine_worldgen` reads it | done 2026-12-02 |
 | 2 | Triggers: hidden advancements; the generator `tools\progression.ps1` | done 2026-12-02 |
 | 3 | Recipes absent, with JEI and its add-ons, the recipe book and brewing following | done; verified by the client tests and by the owner in the large pack (2026-12-05) |
-| 4 | Loot, trades and enchantments, by taking locked entries out of what the game picks from | built 2026-12-05 (D-036); the absence test passed on the large pack with 65 mods locked and, before the stage, with Quark alone; the rest of the tests wait for a rerun (section 7.1; section 15 lists what is left) |
+| 4 | Loot, trades and enchantments, by taking locked entries out of what the game picks from | built 2026-12-05 (D-036); every absence check passed on the large pack with 65 mods locked and with Quark alone, and both client tests in single player (section 7.1); not yet played by the owner (section 15) |
 | 5 | Attributes: mobs, then items | to do; waits on the owner (section 9) |
 | 6 | Rates by stage in `divine_worldgen`: spawn weights, structure spacing, ore amounts | to do; same |
 | 7 | The checker, with the leak check | to do |
@@ -77,10 +77,10 @@ If a locked item turns up anyway (a route we missed), nothing is done to the pla
 | Brewing | vanilla's and Forge's potion recipe lists; a recipe written as a mod's code is tried once to learn what it takes and gives | rebuilt | built |
 | The recipe book | recipes of advancements a player already earned are given when they come to exist, and at login | | built |
 | JEI and its add-ons | section 8 | | built |
-| Loot | every entry of every loot table: a marked entry isn't among what a roll picks from, so a chest is as full as without the locked mods; their loot modifiers; a table a locked mod replaced rolls the version without it (section 7.1) | marks recomputed | built |
+| Loot | every entry of every loot table, those a locked mod's code added included: a marked entry isn't among what a roll picks from, so a chest holds as much, and the same things, as without the locked mods; their loot modifiers; a table a locked mod replaced rolls the version without it (section 7.1) | marks recomputed | built |
 | Trades | each profession's and the wandering trader's possible trades, so a villager never picks a locked one. Existing villagers keep what they have | possible again | built |
 | Enchantments | what the enchanting table, a loot roll or a librarian picks from | can be picked | built |
-| Mob equipment, drops and offers added by a mod's code | nothing to take them from: invisible nets remove them before anyone sees them, and record each catch (`/divine nets`) | | built (nets) |
+| Mob equipment, drops and offers added by a mod's code (also items its code puts into the world as a mob dies) | nothing to take them from: invisible nets remove them before anyone sees them, and record each catch (`/divine nets`). A player's own items are never touched | | built (nets) |
 | Advancements | a locked mod's tabs aren't sent | they appear | step 8 |
 | Guide books and starting items given by mods | to handle at the source; open (Alex's Mobs gives its book at joining) | | open |
 | Modded dimensions | open from the start when their portal is made of vanilla materials (the owner, 2026-12-02); otherwise the item that opens them is itself locked. The Nether is not gated (D-032) | | design rule |
@@ -90,10 +90,11 @@ If a locked item turns up anyway (a route we missed), nothing is done to the pla
 ### 7.1 Loot, trades and enchantments (step 4, D-036)
 Built 2026-12-05 from the approved plan (`docs/archive/core-step-4-plan.md`) with the owner's four answers. Absence only: changing loot as the game advances belongs with rates and attributes (section 9). Everything is worked out when the world loads, when stages change and after a datapack reload; a roll, a trade or an enchanting pick reads what was worked out and costs nothing else.
 
-**How a thing is judged** (`Holds`, no mod named): the object (a loot entry with its functions, a possible trade, a loot modifier) is searched for what it holds: items, stacks and the ids their data names, ingredients, potions, enchantments, effects, mobs, ids, and tags (a choice among their members). **Whose code it is counts too:** a trade, loot function or modifier whose class comes from a locked mod's jar doesn't exist yet, whatever it holds (a mod's map trade to its own structure holds nothing readable: its code picks the structure). The answer is what it waits for: stages that must all be open, and choices that need one open option (a tag; a list of enchantments to pick one from; the structures a map may point to; an item per villager type). Worked out once per thing until the rules or tags change; a stage opening only compares names.
+**How a thing is judged** (`Holds`, no mod named): the object (a loot entry with its functions, a possible trade, a loot modifier) is searched for what it holds: items, stacks and the ids their data names, ingredients, potions, enchantments, effects, mobs, ids, and tags (a choice among their members). **Whose code it is counts too** (E-10): a trade, loot function or modifier whose class comes from a locked mod's jar doesn't exist yet, whatever it holds (a mod's map trade to its own structure holds nothing readable: its code picks the structure); nor does a loot entry a locked mod's code added to a table, whatever it gives (BetterEnd's code adds a pool with a ghast tear to the End city's treasure). The answer is what it waits for: stages that must all be open, and choices that need one open option (a tag; a list of enchantments to pick one from; the structures a map may point to; an item per villager type). Worked out once per thing until the rules or tags change; a stage opening only compares names.
 
 **Loot** (`Loot`):
 - Every entry of every loot table (9,930 tables in the old instance) is judged once, after every mod has finished changing the tables. Each entry carries a mark; the game asks each entry "can you run?" when a pool expands its candidates, and a marked entry answers no. So it isn't a candidate and its weight isn't counted: the roll picks among the rest, at any depth (inside alternatives, groups, a shulker box's contents). A pool rolls as often as before; a pool with nothing left gives nothing, as in a world without those mods. (The plan's "filtered copy of each pool's entry list", built as a mark: same result and timing, and it reaches nested entries a copy of the top-level list would miss.)
+- **Entries a mod's code added** (E-10): while the tables load (a world opening, `/reload`), every entry built in code rather than read from a data file records the mods' code on the way from it to the loader (Forge's and Fabric's loot events, a library's helpers). An entry built by a mod in a stage waits for that stage, whatever it gives, so a locked mod's pool of vanilla things is gone with it. Forge notes per thread when it is reading a table file, so telling a file's entry from a built one is a lookup; nothing is recorded during play.
 - Tag entries ("any item of this tag"): the tag's locked items are left out when the roll expands it (remembered per tag until the stages change).
 - Forge's loot modifiers: one of a locked mod, or one that adds something locked, is taken out of the list a roll runs.
 - **A table a locked mod replaced** (answer 1): while the mod is locked, the version below it in the data stack (vanilla's own, or the next open mod's) rolls instead, loaded the way the game loads tables (Forge's load event fires, so other mods add their pools as usual). The installed table is left whole, so what other mods read of it (JER's loot pages) is the table as installed; those pages follow the recipe viewer's rules (section 8).
@@ -103,7 +104,7 @@ Built 2026-12-05 from the approved plan (`docs/archive/core-step-4-plan.md`) wit
 
 **Enchantments** (`Enchants`): the enchanting table's choice (also enchanted loot and villagers' enchanted items), loot with one random enchantment (any, or from a table's list) and the librarian's book each pick from the enchantments that exist: the game is handed the open ones instead of every one installed. If a design ever locked every tradeable enchantment, the librarian's book trade gives nothing instead of failing.
 
-**Nets** (`Nets`, invisible, each catch recorded, `/divine nets`): what a roll produced after every loot modifier ran (Forge's, and those Balm and Majrusz's library run at the end of a roll); a mob's drops just before they land; what a mob wears and holds when it comes into the world (answer 3: it spawns without it); a merchant's offers as its trading screen opens (merchants of mods that keep their own lists: Goblin Traders, Ice and Fire's myrmex, Rediscovered's pigmen, Blue Skies' Gatekeeper; offers mods add in code, like Quark's pathfinder quill on every wandering trader).
+**Nets** (`Nets`, invisible, each catch recorded, `/divine nets`): what a roll produced after every loot modifier ran (Forge's, and those Balm and Majrusz's library run at the end of a roll); a mob's drops just before they land; an item a mod's code puts straight into the world while a mob dies, outside its drops (Born in Chaos's Easter eggs from rabbits); what a mob wears and holds when it comes into the world (answer 3: it spawns without it); a merchant's offers as its trading screen opens (merchants of mods that keep their own lists: Goblin Traders, Ice and Fire's myrmex, Rediscovered's pigmen, Blue Skies' Gatekeeper; offers mods add in code, like Quark's pathfinder quill on every wandering trader). A player's own items are never touched: a player's death drops and items someone threw pass as they are.
 
 Commands: `/divine loot` (entries left out, modifiers left out, tables rolling another version, timings), `/divine trades [PROFESSION LEVEL]` (with a profession and level: each possible trade, what it waits for, in or out), `/divine nets [reset]`.
 
@@ -112,12 +113,12 @@ Commands: `/divine loot` (entries left out, modifiers left out, tables rolling a
 | | 65 mods behind one zombie kill | Quark alone |
 |---|---|---|
 | Leaked before step 4 (`*-baseline.md`) | 4,506 items from 94 loot tables; 102 from 9 mobs' drops; 160 in 21 villager levels; 594 from wandering traders; 1,015 locked enchantments from the table | 1,387 items from 64 loot tables; 75 in librarians; Quark's quill on 400 of 400 wandering traders |
-| With step 4, before the stage | **nothing locked** from loot (2,604 tables, 66,900 rolls), drops (87 mobs), villagers (70 levels) or enchanting; quills only before the trading screen, taken by the net | **nothing locked** from loot (7,843 tables, 217,027 rolls), drops (939 mobs), villagers (110 levels), goblin traders or enchanting; quills taken by the net |
-| As full as without the mods (`yardstick`) | **pass** on every loot table, mob, profession level, the wandering trader and every enchantable item (worst 2.6 standard errors; drops and enchanting identical roll for roll) | not run (stopped for low memory) |
-| After the stage, as with no rules | **pass** (worst 3.2) | not run (stopped for low memory) |
-| Caught by the nets | Ice and Fire's witherbones on wither skeletons, Critters and Companions' clam on drowned, Rediscovered's plate armour on zombies, Quark's quill on wandering traders: all added in those mods' code | Quark's quills |
+| With step 4, before the stage | **nothing locked** from loot (2,604 tables, 66,895 rolls), drops (87 mobs, 1,740 kills), villagers (70 profession levels) or enchanting (124 items, 17,360 picks); quills only before the trading screen, taken by the net | **nothing locked** from loot (7,843 tables, 217,034 rolls), drops (939 mobs, 18,280 kills), villagers (110 profession levels), goblin traders (800 met) or enchanting (1,798 items, 251,720 picks); quills taken by the net |
+| As without the mods (`yardstick`): as much, and the same things item by item | **pass** on every loot table, mob, profession level, the wandering trader and every enchantable item (worst 3.3 standard errors) | **pass** (worst 3.1), Quark's 17 stand-in glass tables included |
+| After the stage, as with no rules | **pass** (worst 3.6) | **pass** (worst 3.3) |
+| Caught by the nets | Ice and Fire's witherbones on wither skeletons, Rediscovered's plate armour on skeletons, Quark's quill on wandering traders (in other runs also Critters and Companions' clam on drowned, Born in Chaos's Easter eggs from rabbits): all added in those mods' code | Quark's quills |
 
-The 65-mod run was made before the code-owner rule (E-10) existed; the Quark run includes it.
+These are the final runs (the evening of 2026-12-05), on the final build, every world made the same way: the test player on its world's spawn itself (within 3 blocks across the worlds), villagers not raised to a level whose trades make maps (the cartographer from level 2, Blue Skies' stargazer from 3; `/divine trades` checks those lists). The first item-by-item comparison found what the count-only one had passed: BetterEnd's ghast tears in the End city's treasure (fixed: entries a locked mod's code added, E-10); and one run found a Born in Chaos Easter egg from a rabbit (fixed: the net for items put into the world as a mob dies). The worklog has the whole sequence.
 
 ## 8. The recipe viewer: the "quiet viewer" (D-034)
 The problem: JEI rebuilds itself whenever the recipe list changes, which froze the game for 4.2 s at every stage opening in a 175-mod pack.
@@ -202,7 +203,7 @@ always: [alexsmobs:banana]
 | `client/ViewerRecipes`, `mixin/JeiStarterMixin` | the quiet viewer |
 | `compat/JeiCompat`, `compat/Subjects` | JEI's lists and pages |
 | `Holds` | step 4: what a loot entry, a possible trade or a loot modifier holds, and the stages it waits for |
-| `Loot`, mixins `LootPoolSingletonContainerMixin`, `TagEntryMixin`, `LootTableMixin`, `LootPoolMixin`, `CompositeEntryBaseMixin`, `ForgeHooksMixin`, `LootModifierManagerMixin` | loot entries' marks, tag entries, loot modifiers, the version without a locked mod (answer 1) |
+| `Loot`, mixins `LootPoolSingletonContainerMixin`, `LootPoolEntryContainerMixin`, `TagEntryMixin`, `LootTableMixin`, `LootPoolMixin`, `CompositeEntryBaseMixin`, `ForgeHooksMixin`, `LootModifierManagerMixin` | loot entries' marks, whose code built an entry, tag entries, loot modifiers, the version without a locked mod (answer 1) |
 | `Trades` | the villagers' and the wandering trader's possible trades |
 | `Enchants`, mixins `EnchantmentHelperMixin`, `EnchantRandomlyFunctionMixin`, `EnchantBookForEmeraldsMixin` | the three enchantment picks |
 | `Nets`, mixin `ServerPlayerMixin` | the safety nets: after a roll, drops, equipment, a merchant's offers |
@@ -226,14 +227,14 @@ Dev-only companions: `mods-src/divine_testkit` (the test player and the client d
 | The whole look at 23,000 information pages, in the background | 0.4 to 0.6 s of work |
 | Working out what every recipe waits for, once at world load | 0.2 to 0.5 s |
 
-Step 4 on the server (the same instance and design: 9,952 loot tables, 23,020 entries judged, 755 possible trades, 83 enchantments):
+Step 4 on the server (the same instance and design: 9,952 loot tables, 23,020 entries judged, 75 of them added by a locked mod's code, 755 possible trades, 83 enchantments; the final build, a 5 GB server):
 
 | Moment | Step 4's cost | Limit set before building |
 |---|---:|---:|
-| A stage opening | 5 ms with 65 mods at once (loot 2 ms); 1 ms with Quark alone | 100 ms |
-| A `/reload` | 199 ms (Quark locked: loot 190, trades 8); 279 ms on the first build (65 mods), before the stand-in villager was reused | 1 s |
-| World load | 612 to 627 ms (65 mods; two boots), 608 ms (Quark): loot about 210, trades about 380 (most of it the first asking of every trade: classes loading) | 1 s |
-| A loot roll | 11.0 us over vanilla's 71 chest-like tables with Quark locked; **not yet compared** with the same bench in the worlds without the rules (the run stopped for low memory, section 15) | no measurable change |
+| A stage opening | 3 ms with 65 mods at once (loot 2 ms); 1 ms with Quark alone | 100 ms |
+| A `/reload` | 260 ms (65 mods), 233 ms (Quark: loot 224, trades 7) | 1 s |
+| World load | 669 to 701 ms (65 mods; three boots), 642 ms (Quark): loot about 250 (recording whose code built the entries mods' code added: 4 ms of work while the tables load), trades about 400 (most of it the first asking of every trade: classes loading) | 1 s |
+| A loot roll | over vanilla's 71 chest-like tables, the median of 200 timed rounds: **9.1 us with Quark locked, 10.7 without Quark installed, 10.5 with no rules** (10.4 in a second no-rules run: runs agree within about 1%). With 65 mods locked 5.2 us (73 tables: Born in Chaos keeps 7 chest tables under Minecraft's name, empty while it is locked), 8.8 without the mods installed (66 tables). The rolls with the rules in force are not slower: what is left out isn't rolled | no measurable change |
 | The player's computer | nothing: all of step 4 runs on the server (in single player, the built-in server) | nothing |
 
 Tests (`tests/client/`): `jei-stage-quiet.json`, `jei-reload-quiet.json` (small set); `big-all.json` (inventory closed), `big-all-open.json` (opened a second after the kill), `big-all-held.json` (joining, reload, stage opening with the inventory open), `big-join-baseline.json` (without our mods). What was tried on the way and dropped: `docs/archive/2026-12-05-big-stages.md`.
@@ -247,7 +248,7 @@ Tests (`tests/client/`): `jei-stage-quiet.json`, `jei-reload-quiet.json` (small 
 | JEI | hides what doesn't exist yet |
 | loot entries, loot modifiers, villagers' and the wandering trader's possible trades, the three enchantment picks | none by default: only what the design names is left out. If the design locks a vanilla item, chests, drops and trades that gave it stop giving it until its stage, and the rest of each pool takes its share |
 | a vanilla loot table that a locked mod replaced | rolls vanilla's own version while that mod is locked (answer 1) |
-| the nets (after a roll, drops, mob equipment, a merchant's offers) | none by default: they only remove what doesn't exist yet |
+| the nets (after a roll, drops, items put into the world as a mob dies, mob equipment, a merchant's offers) | none by default: they only remove what doesn't exist yet, and never a player's own items |
 | planned: mob attributes at spawn | only where the design file names something of vanilla's |
 
 ## 15. Limits, and what is next
@@ -258,17 +259,19 @@ Known limits:
 - A modded machine that keeps its own copy of the recipe list may not notice a stage change until a reload (assumed, unverified).
 - Fabric mods' world generation under a lock is untested (`docs/systems/worldgen.md`).
 
-**Step 4, not yet tested** (a test run was stopped because the PC ran low on memory, 2026-12-05; rerunning waits for the owner, T-09):
-- Quark alone locked: "as full as without Quark" and "after the stage, as with no rules" (the yardstick and no-rules worlds).
-- 65 mods locked with the code-owner rule (E-10): its effect on the cartographer's list (Illager Invasion's and Prehistoric Fauna's map trades), and the full comparison again.
-- The roll cost against the worlds without the rules, with the same bench (vanilla's tables).
-- A client: neither the small recipe-viewer test nor the large one (`big-all.json`) was run with step 4 in single player; no playtest by the owner yet.
-- A dedicated server with several players.
+**Step 4, tested** (the final runs, the evening of 2026-12-05; reports `analysis/core/all65-step4.md`, `quark-step4.md`): both designs, every check, on the large pack (section 7.1); the roll cost against the worlds without the rules; the cartographer's lists with 65 mods locked (`/divine trades`: Blue Skies', Illager Invasion's and Prehistoric Fauna's map trades out, vanilla's in); the net for items put into the world as a mob dies, directly (500 rabbits with Born in Chaos locked: 9 Easter eggs stopped, none out; with no rules, 8 came out); in single player, the small recipe-viewer test and the large one (`big-all.json`, 65 mods behind one kill), both passing.
+
+**Step 4, not yet tested:**
+- A villager raised to a level whose trades make maps (the cartographer from level 2, Blue Skies' stargazer from 3): the villager test stops below it, since a map search took over 15 minutes in the old instance; those lists are checked with `/divine trades` instead.
+- The test player stands on each world's own spawn, which can sit a few blocks apart when the worlds' mods differ (3 blocks in these runs): biome-dependent drops are compared on nearly, not exactly, the same ground. Every comparison passed.
+- A dedicated server with several players; no playtest by the owner yet.
 
 Step 4's limits (loot, trades, enchantments):
 - **Merchants that keep their own trade lists** (Goblin Traders, Ice and Fire's myrmex, Rediscovered's pigmen, Blue Skies' Gatekeeper) aren't reached before the pick: the net at the trading screen removes a locked offer, so such a merchant can show one offer fewer than it would without the locked mod. In the old instance their lists hold only their own and vanilla items. Reaching their lists needs one hook aimed at each mod (an exception to E-05): **the owner's call**.
 - **The version standing in for a table a locked mod replaced** (answer 1) is loaded with Forge's load event, so mods that add pools there add them as usual; changes other mods make outside that event (KubeJS editing table files, PuzzlesLib's and Blueprint's own loot changes) aren't on it. Also: a locked mod's built-in data packs (inside its jar, registered separately) aren't recognised as that mod's.
-- **A trade is judged by whose code it is, what it holds and what it gives when asked**; a trade whose code makes maps can't be asked. Left uncovered: an open mod's map trade that points to a locked mod's structure chosen in its code (it would be a wasted pick: the structure doesn't generate yet), and a locked mod's trade built from vanilla's own kinds of trade with vanilla items (it can't be told apart from vanilla's).
+- **A trade is judged by whose code it is, what it holds and what it gives when asked**; a trade whose code makes maps can't be asked. Left uncovered: an open mod's map trade that points to a locked mod's structure chosen in its code (it would be a wasted pick: the structure doesn't generate yet), and a locked mod's trade built from vanilla's own kinds of trade with vanilla items (the record of whose code built a thing, which loot entries now use, could tell it apart; not built for trades: no mod in the old instance does it, and vanilla builds its own trade lists in code too, which would need care).
+- **A loot entry built in code is credited to every mod in a stage whose code is on the way from it to the loader.** A library building entries for a locked mod is right that way (the entry waits for that mod); a locked mod's code handing out an open mod's additions would hold them back too (none seen). Functions or conditions a locked mod's code adds to an open entry aren't recorded (none seen).
+- **The net for items put into the world in code covers a mob's death** (between the first and last handler of its death event); a mod putting a locked item into the world at another moment isn't caught (none seen).
 - A sequence entry (`sequence` in a loot table, rare) treats a locked child as failed, so the sequence stops there; without the mod the sequence would go on to the next child.
 - A loot entry of a kind a mod defines itself (not a single item, tag, table or group entry) isn't judged; the net after the roll stays.
 - The nets record catches but don't tell the player anything (by design); the record is lost when the server stops.
