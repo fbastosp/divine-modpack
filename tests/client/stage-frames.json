@@ -1,0 +1,23 @@
+{
+  "_about": "How long the game freezes when a stage opens, whatever recipe viewer is installed (docs/proposals/recipe-viewer-update-options.md). With the test design: a real kill of a zombie opens first_blood; frame times are recorded around it. Screenshots of the inventory before and after show the viewer.",
+  "timeoutTicks": 9600,
+  "steps": [
+    {"wait": 400},
+    {"command": "divine stage list", "expect": "none"},
+    {"open": "inventory"},
+    {"wait": 40},
+    {"screenshot": "before-stage"},
+    {"close": true},
+    {"wait": 60},
+    {"mark": "the stage opens"},
+    {"command": "testkit kill - minecraft:zombie"},
+    {"wait": 300},
+    {"mark": "after the stage"},
+    {"command": "divine stage list", "expect": "first_blood"},
+    {"open": "inventory"},
+    {"wait": 40},
+    {"screenshot": "after-stage"},
+    {"close": true},
+    {"wait": 100}
+  ]
+}

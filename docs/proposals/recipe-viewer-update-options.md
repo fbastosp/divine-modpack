@@ -14,6 +14,21 @@ What is measured:
 
 So the freeze grows with the mod list, and a stage usually opens at the worst moment: when a boss dies.
 
+## Measured, 2026-12-05 (automated client test, `tests/client/stage-frames.json`)
+The longest frame when the stage opens, on the owner's PC:
+
+| Mods | Viewer | Longest frame | What it was |
+|---|---|---:|---|
+| small test set (10 jars) | JEI | 555 ms | JEI rebuilding (393 ms) |
+| small test set | EMI alone | 165 ms | EMI's part on the main thread |
+| small test set | EMI, with JEI, JER, JEP, JEED | 243 ms, then 125 ms | JEI (81 ms) and EMI's main-thread part |
+| **the whole old instance (176 jars)** | **JEI** | **4,197 ms** | JEI rebuilding (3.98 s) |
+| the whole old instance | EMI added | 1,200 ms, then 128, 266, 163 ms | JEI (1.03 s), then EMI's main-thread part; EMI's own rebuild took 6.3 s in the background |
+
+So with a pack the size of the old instance, **option A freezes the game for about 4 seconds at every stage opening.** **EMI (option F) cuts that to about 1.2 seconds but doesn't remove it:** with JEI installed beside it for the add-ons, JEI still rebuilds on the main thread, and EMI itself does part of its work there.
+
+Also measured in the same runs: the server rebuilds its own recipe list in 220 to 560 ms for 12,345 recipes. That is on the server's thread, not a frame freeze, but it is far more than the 5 microseconds a recipe estimated earlier (about 30), and should be made cheaper by remembering each recipe's stage once.
+
 ## Two facts everything below rests on
 1. **JEI rebuilds itself whenever the game tells it "the recipes changed".** It has no "here are a few more" mode for other mods' pages: each mod's JEI part builds its own pages once, when JEI starts.
 2. **JEI's rebuild happens in one block on the game's main thread.** It can't be spread out or moved to the background from outside JEI.
@@ -106,7 +121,7 @@ So the freeze grows with the mod list, and a stage usually opens at the worst mo
 
 **Consequences.** If it worked, it would solve the problem at its root with the simplest approach (A). It needs a test before it can be counted on.
 
-**Status.** An idea to test.
+**Status.** Tested 2026-12-05 (table above): it helps, it doesn't solve.
 
 ## Side by side
 | | A | B | C | D | E | F |
@@ -132,6 +147,6 @@ All four can be measured with the automated client test (`docs/test-tools.md`): 
 - **C is the one to avoid:** fast, but it gives up the principle in a way that gets worse with every mod.
 - **D is the only option that is both instant and clean,** at the price of a patch inside JEI.
 - **B is the safe fallback,** and B2 could even feel deliberate ("the world changes while you sleep"), but that is a design choice for the owner.
-- **F deserves one test** before anything else is built, because if it holds, the simplest approach is enough.
+- **F was tested and isn't enough on its own:** about 1.2 s left with a large pack. It could still be combined with another option.
 
-Proposed order: test F (an hour), then build D behind a switch and measure it against A with the client test, keeping B as the fallback.
+Next: build D behind a switch and measure it against A with the client test, on the small set and on the whole old instance; B stays the fallback.
