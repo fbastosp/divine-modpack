@@ -11,12 +11,15 @@
   tools\sync-client.ps1                 # sync pack\ into the dev client
   tools\sync-client.ps1 -ProfileOnly    # only (re)create the launcher profile
   tools\sync-client.ps1 -ExtraMods .cache\mods-build\divine_worldgen-1.0.0.jar   # plus dev-only jars (prototypes)
+  tools\sync-client.ps1 -ExtraMods (old instance's jars + ours) -ConfigFrom "..\Eyes of Divine (Copy)" -ExtraConfig ...
+                                        # a playtest of another instance's mods, with that instance's settings
 #>
 param(
   [string]$Pack,
   [switch]$ProfileOnly,
   [string]$Memory = '8G',
   [string[]]$ExtraMods = @(),   # dev-only jars on top of the pack; the next sync without them removes them again
+  [string]$ConfigFrom,          # an instance folder: its config\ and defaultconfigs\ are copied in (its mods' settings)
   [string[]]$ExtraConfig = @()  # dev-only config files into the game folder's config\ (kept until replaced)
 )
 $ErrorActionPreference = 'Stop'
@@ -84,6 +87,19 @@ foreach ($jar in Get-ChildItem -LiteralPath $modsDir -Filter *.jar -File) {
 foreach ($x in $ExtraMods) {
   Copy-Item -LiteralPath (Resolve-Path -LiteralPath $x).Path -Destination $modsDir -Force
   Write-Output "dev-only jar added: $(Split-Path -Leaf $x)"
+}
+if ($ConfigFrom) {
+  # another instance's settings (read only from there): config\ and defaultconfigs\ (the server settings a new
+  # world starts with); files only the game folder has are kept, and ExtraConfig below still goes on top
+  $inst = (Resolve-Path -LiteralPath $ConfigFrom).Path
+  foreach ($d in 'config', 'defaultconfigs') {
+    $from = Join-Path $inst $d
+    if (-not (Test-Path -LiteralPath $from)) { continue }
+    & robocopy $from (Join-Path $gameDir $d) /E /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "copying $from failed (robocopy exit $LASTEXITCODE)" }
+    $global:LASTEXITCODE = 0 # robocopy's 1 to 7 mean files were copied: not an error
+    Write-Output "settings copied from the instance: $d\ ($(@(Get-ChildItem -LiteralPath $from -Recurse -File).Count) files)"
+  }
 }
 foreach ($x in $ExtraConfig) {
   New-Item -ItemType Directory -Force -Path (Join-Path $gameDir 'config') | Out-Null

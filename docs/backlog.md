@@ -7,7 +7,7 @@
 ## Next session first
 1. **(you)** The decisions step 4 left (`docs/systems/core.md`, section 15): merchants that keep their own trade lists, and the version of a table that stands in for a locked mod's.
 2. Then the next step of the core that doesn't wait on a brainstorm: step 7 (the checker, with the leak check) or step 8 (advancement tabs of locked mods), the owner's pick.
-3. **(you)** How to playtest step 4: the dev client holds the old instance's jars, which `tools\sync-client.ps1` would remove as strays (they aren't the pack's). Either wait for content in `pack/`, or let Claude give the sync a way to bring the old instance's mods with a test design.
+3. **(you)** Playtest step 4's trades in the dev client (set up 2026-12-05: the old instance's 173 jars and settings, our build, the 65-mod design: `tools\sync-client.ps1 -ExtraMods <the old instance's jars and ours> -ConfigFrom "..\Eyes of Divine (Copy)" -ExtraConfig .cache\progression\all\config\divine_core.json, .cache\progression\all\divine_worldgen.json`). In a new world with cheats on: `/divine trades "minecraft:cartographer" 2` and `5` (each possible trade, in or out), villagers and wandering traders summoned before and after a zombie kill opens `first_blood`, `/divine nets`. Avoid cartographers at levels 2 and 3 there: their map search can freeze the game for minutes (the open problem in the performance phase).
 
 ## Waiting on the owner **(you)**
 - Brainstorm: who owns rates and attributes, ours or existing mods or both (`docs/systems/core.md`, section 9).
