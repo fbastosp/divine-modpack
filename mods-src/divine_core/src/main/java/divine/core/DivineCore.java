@@ -80,7 +80,11 @@ public final class DivineCore {
      */
     @SubscribeEvent
     public void onTagsUpdated(net.minecraftforge.event.TagsUpdatedEvent e) {
-        if (e.getUpdateCause() != net.minecraftforge.event.TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) return;
+        if (e.getUpdateCause() != net.minecraftforge.event.TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
+            if (e.shouldUpdateStaticData()) Content.tagsChanged(false); // a player on a server: the tags it sent
+            return;
+        }
+        Content.tagsChanged(true);
         MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server != null && Stages.loaded(server)) Recipes.apply(server, false);
     }

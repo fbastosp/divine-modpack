@@ -41,18 +41,26 @@ public final class Content {
     }
 
     /** The rules in force and the open stages they are judged by; replaced as a whole when either changes. */
-    private record State(List<Rule> rules, Set<String> open, Map<Item, Boolean> lockedItems) { }
+    /**
+     * `itemStage`, `idStage`: the stage each item and each plain id belongs to ("" for none), remembered until the
+     * rules or the tags change. Which stage a thing belongs to doesn't depend on which stages are open, so opening a
+     * stage costs nothing here: with 65 rules and thousands of items, working it out again was a third of a second.
+     */
+    private record State(List<Rule> rules, Set<String> open, Map<Item, String> itemStage, Map<ResourceLocation, String> idStage) { }
 
-    private static volatile State state = new State(List.of(), Set.of(), new IdentityHashMap<>());
+    private static volatile State state = new State(List.of(), Set.of(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>());
     private static volatile int version;
 
     private Content() { }
 
     /** New rules (the config was read, or the server sent its own to this client). */
-    static void setRules(List<Rule> rules) { state = new State(List.copyOf(rules), state.open(), new IdentityHashMap<>()); version++; }
+    static void setRules(List<Rule> rules) { state = new State(List.copyOf(rules), state.open(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>()); version++; }
+
+    /** The tags were loaded again: what a rule on a tag covers may have changed. */
+    public static void tagsChanged(boolean tellOthers) { state = new State(state.rules(), state.open(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>()); if (tellOthers) version++; }
 
     /** The open stages changed. */
-    static void setOpen(Set<String> open) { state = new State(state.rules(), Set.copyOf(open), new IdentityHashMap<>()); version++; }
+    static void setOpen(Set<String> open) { State s = state; state = new State(s.rules(), Set.copyOf(open), s.itemStage(), s.idStage()); version++; }
 
     static List<Rule> rules() { return state.rules(); }
 
@@ -82,9 +90,15 @@ public final class Content {
     /** Whether something with this id doesn't exist yet: it belongs to a stage that isn't open. For things without tags. */
     public static boolean locked(ResourceLocation id) {
         State s = state;
-        Rule best = null;
-        for (Rule r : s.rules()) if ((best == null || r.weight() > best.weight()) && r.matches(id, null)) best = r;
-        return best != null && best.stage() != null && !s.open().contains(best.stage());
+        if (s.rules().isEmpty()) return false;
+        String stage = s.idStage().get(id);
+        if (stage == null) {
+            Rule best = null;
+            for (Rule r : s.rules()) if ((best == null || r.weight() > best.weight()) && r.matches(id, null)) best = r;
+            stage = best == null || best.stage() == null ? "" : best.stage();
+            if (s.idStage().size() < 200_000) s.idStage().put(id, stage);
+        }
+        return !stage.isEmpty() && !s.open().contains(stage);
     }
 
     /** Whether this item doesn't exist yet. Remembered per item until the rules or the stages change. */
@@ -92,18 +106,18 @@ public final class Content {
     public static boolean locked(Item item) {
         State s = state;
         if (s.rules().isEmpty()) return false;
-        Boolean known;
-        synchronized (s.lockedItems()) { known = s.lockedItems().get(item); }
-        if (known != null) return known;
+        String known;
+        synchronized (s.itemStage()) { known = s.itemStage().get(item); }
+        if (known != null) return !known.isEmpty() && !s.open().contains(known);
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         var holder = item.builtInRegistryHolder();
         Rule best = null;
         for (Rule r : s.rules())
             if ((best == null || r.weight() > best.weight())
                     && r.matches(id, tag -> holder.tags().anyMatch(t -> t.location().toString().equals(tag)))) best = r;
-        boolean locked = best != null && best.stage() != null && !s.open().contains(best.stage());
-        synchronized (s.lockedItems()) { s.lockedItems().put(item, locked); }
-        return locked;
+        String stage = best == null || best.stage() == null ? "" : best.stage();
+        synchronized (s.itemStage()) { s.itemStage().put(item, stage); }
+        return !stage.isEmpty() && !s.open().contains(stage);
     }
 
     /**

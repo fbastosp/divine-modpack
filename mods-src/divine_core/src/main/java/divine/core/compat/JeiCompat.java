@@ -62,6 +62,9 @@ public final class JeiCompat implements IModPlugin {
     private static final Map<IIngredientType<?>, List<Object>> HIDDEN = new HashMap<>();
     /** the pages hidden, by category */
     private static final Map<RecipeType<?>, List<Object>> HIDDEN_PAGES = new HashMap<>();
+    /** entries of a stage that just opened, still to be put back in JEI's list: one part per tick */
+    private static final java.util.ArrayDeque<Runnable> SHOW_QUEUE = new java.util.ArrayDeque<>();
+    private static final int SHOW_CHUNK = 400;
     /** locked items that JEI's own list never had, hidden so that a slot cycling through a tag doesn't show them */
     private static final java.util.Set<net.minecraft.world.item.Item> UNLISTED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private static boolean listening;
@@ -84,6 +87,7 @@ public final class JeiCompat implements IModPlugin {
     public void onRuntimeAvailable(IJeiRuntime jei) {
         runtime = jei;
         HIDDEN.clear();
+        SHOW_QUEUE.clear();
         UNLISTED.clear();
         HIDDEN_PAGES.clear(); // a new runtime shows everything again
         pass = null;
@@ -165,6 +169,10 @@ public final class JeiCompat implements IModPlugin {
         IJeiRuntime jei = runtime;
         if (jei == null) return;
         if (listsDirty) { listsDirty = false; syncLists(jei); if (!finishNow) return; } // the lists first, alone in their frame
+        if (!SHOW_QUEUE.isEmpty()) { // entries coming back: nothing to hide in them, so never hurried
+            try { SHOW_QUEUE.poll().run(); } catch (RuntimeException ex) { DivineCore.LOG.error("divine_core: could not put entries back in JEI's list", ex); }
+            if (!finishNow) return;
+        }
         if (pass == null && (passRuntime != jei || passVersion != Content.version())) {
             passRuntime = jei;
             passVersion = Content.version();
@@ -181,7 +189,9 @@ public final class JeiCompat implements IModPlugin {
             long t0 = System.nanoTime();
             boolean finished = pass.slice();
             int before = pass.slices;
-            while (!finished && finishNow) finished = pass.slice();
+            // Hurried only when something may still need hiding. When stages only opened, every page left to look at
+            // is one coming back: opening a screen meanwhile shows nothing wrong, the last pages just arrive a moment later.
+            while (!finished && finishNow && !pass.recheckOnly) finished = pass.slice();
             if (finishNow && pass.slices > before)
                 DivineCore.LOG.info("divine_core: JEI pages: a screen opened before the look was over; the rest done at once in {} ms", (System.nanoTime() - t0) / 1_000_000);
             if (finished) {
@@ -204,6 +214,7 @@ public final class JeiCompat implements IModPlugin {
             IIngredientManager manager = jei.getIngredientManager();
             for (IIngredientType<?> type : manager.getRegisteredIngredientTypes()) syncList(manager, type, counts);
             hideUnlisted(manager, counts);
+            showUnlisted(jei, manager);
         } catch (RuntimeException ex) {
             DivineCore.LOG.error("divine_core: could not bring JEI's lists in line with the stages", ex);
         }
@@ -213,8 +224,9 @@ public final class JeiCompat implements IModPlugin {
     /**
      * Items that exist in the game but not in JEI's list (their mod keeps them out of the creative tabs: switched-off
      * features, technical items) can still be in a tag, and a slot showing "any planks" cycles through the whole tag.
-     * The locked ones are hidden too, so no slot shows them. They are left hidden when their stage opens: putting
-     * them back would add them to JEI's list, where their own mod never wanted them.
+     * The locked ones are hidden too, so no slot shows them. When their stage opens they must be seen in slots again
+     * (a mob-drops page would have a hole) without entering JEI's list, where their own mod never wanted them: JEI's
+     * interface has no call for that, so its own record of hidden things is reached directly (showUnlisted).
      */
     private static void hideUnlisted(IIngredientManager manager, int[] counts) {
         java.util.Set<net.minecraft.world.item.Item> listed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -230,6 +242,30 @@ public final class JeiCompat implements IModPlugin {
         DivineCore.LOG.info("divine_core: JEI lists: {} locked item(s) that were never in JEI's list hidden from its slots too", extra.size());
     }
 
+    /** The unlisted items whose stage opened: taken off JEI's record of hidden things, without adding them to its list. */
+    private static void showUnlisted(IJeiRuntime jei, IIngredientManager manager) {
+        List<net.minecraft.world.item.Item> back = new ArrayList<>();
+        for (net.minecraft.world.item.Item item : UNLISTED) if (!Content.locked(item)) back.add(item);
+        if (back.isEmpty()) return;
+        try {
+            Object visibility = jei.getIngredientVisibility();
+            java.lang.reflect.Field f = visibility.getClass().getDeclaredField("blacklist");
+            f.setAccessible(true);
+            Object blacklist = f.get(visibility);
+            java.lang.reflect.Method remove = blacklist.getClass().getMethod("removeIngredientFromBlacklist", ITypedIngredient.class, IIngredientHelper.class);
+            IIngredientHelper<ItemStack> helper = manager.getIngredientHelper(mezz.jei.api.constants.VanillaTypes.ITEM_STACK);
+            for (net.minecraft.world.item.Item item : back) {
+                Optional<ITypedIngredient<ItemStack>> typed = manager.createTypedIngredient(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, new ItemStack(item));
+                if (typed.isPresent()) remove.invoke(blacklist, typed.get(), helper);
+            }
+            back.forEach(UNLISTED::remove);
+            DivineCore.LOG.info("divine_core: JEI lists: {} item(s) that were never in JEI's list can be seen in its slots again", back.size());
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            back.forEach(UNLISTED::remove); // not tried again every tick
+            DivineCore.LOG.warn("divine_core: {} item(s) outside JEI's list stay hidden from its slots until JEI next starts (this JEI version keeps its hidden record elsewhere)", back.size(), ex);
+        }
+    }
+
     private static <V> void syncList(IIngredientManager manager, IIngredientType<V> type, int[] counts) {
         IIngredientHelper<V> helper = manager.getIngredientHelper(type);
         List<Object> hidden = HIDDEN.computeIfAbsent(type, t -> new ArrayList<>());
@@ -239,10 +275,21 @@ public final class JeiCompat implements IModPlugin {
             @SuppressWarnings("unchecked") V ingredient = (V) o;
             if (!locked(ingredient, helper)) show.add(ingredient);
         }
-        hidden.removeAll(show);
+        if (!show.isEmpty()) { // by identity, in one go: a list asked to remove a list searches itself once per entry
+            java.util.Set<Object> back = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            back.addAll(show);
+            hidden.removeIf(back::contains);
+        }
         hidden.addAll(hide);
         if (!hide.isEmpty()) manager.removeIngredientsAtRuntime(type, hide);
-        if (!show.isEmpty()) manager.addIngredientsAtRuntime(type, show);
+        if (show.size() <= SHOW_CHUNK) { if (!show.isEmpty()) manager.addIngredientsAtRuntime(type, show); }
+        else for (int i = 0; i < show.size(); i += SHOW_CHUNK) { // a big stage: a few hundred entries per tick, not all in one frame
+            List<V> part = new ArrayList<>(show.subList(i, Math.min(show.size(), i + SHOW_CHUNK)));
+            SHOW_QUEUE.add(() -> {
+                part.removeIf(v -> locked(v, helper)); // locked again meanwhile
+                if (!part.isEmpty()) manager.addIngredientsAtRuntime(type, part);
+            });
+        }
         counts[0] += hide.size();
         counts[1] += show.size();
     }
@@ -270,7 +317,7 @@ public final class JeiCompat implements IModPlugin {
         Category<?> current;
         final Map<String, Integer> byCategory = new TreeMap<>();
         int skipped, looked, hidden, shown, slices;
-        long nanos, worst;
+        long nanos, worst, unhideNanos;
 
         final boolean recheckOnly;
         final java.util.Set<String> open;
@@ -329,8 +376,8 @@ public final class JeiCompat implements IModPlugin {
             long spent = System.nanoTime() - t0;
             nanos += spent;
             worst = Math.max(worst, spent);
-            DivineCore.LOG.info("divine_core: JEI pages{}: {} are recipes (judged as the server judges them), {} looked at, {} hidden {}, {} shown again; {} ms of work in {} slices, the longest {} ms",
-                    recheckOnly ? " (stages only opened: only the hidden ones)" : "", skipped, looked, hidden, byCategory, shown, nanos / 1_000_000, slices, String.format(java.util.Locale.ROOT, "%.1f", worst / 1e6));
+            DivineCore.LOG.info("divine_core: JEI pages{}: {} are recipes (judged as the server judges them), {} looked at, {} hidden {}, {} shown again; {} ms of work in {} slices, the longest {} ms; {} ms of it in JEI's own call to show pages again",
+                    recheckOnly ? " (stages only opened: only the hidden ones)" : "", skipped, looked, hidden, byCategory, shown, nanos / 1_000_000, slices, String.format(java.util.Locale.ROOT, "%.1f", worst / 1e6), unhideNanos / 1_000_000);
         }
     }
 
@@ -371,9 +418,16 @@ public final class JeiCompat implements IModPlugin {
                     if (direct) pass.skipped++; else pass.looked++;
                     if (!absent(pass, page)) show.add(page);
                 }
-                if (!show.isEmpty() && (show.size() >= 48 || !recheck.hasNext())) { // shown again in batches, not one call a page
-                    hiddenBefore.removeAll(show);
-                    pass.recipes.unhideRecipes(type, show);
+                if (!show.isEmpty() && !recheck.hasNext()) { // shown again in one call per category: JEI's call is what costs, not the page
+                    long u0 = System.nanoTime();
+                    // As a set that tells pages apart by identity: JEI removes them from its own set with removeAll, which
+                    // asks the collection it is given "do you hold this?" for every page; a list answers by searching
+                    // itself (3.7 s for 34,000 pages), and a page's own equals can be slow.
+                    java.util.Set<R> back = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                    back.addAll(show);
+                    hiddenBefore.removeIf(back::contains);
+                    pass.recipes.unhideRecipes(type, back);
+                    pass.unhideNanos += System.nanoTime() - u0;
                     pass.shown += show.size();
                     show.clear();
                 }

@@ -1,0 +1,10 @@
+# A TEST design for the old instance's mods: one stage, opened by killing a zombie, that brings every content mod at
+# once (the owner's request, 2026-12-05: try the larger pack himself). Not the pack's progression.
+# Includes the Fabric mods that run through Sinytra Connector (BetterEnd, BetterNether, Frostiful, Wetlands).
+# Left out on purpose: libraries and tools, and the mods that shape the land itself (Terralith, Incendium, Nullscape,
+# Biomes We've Gone, Atmospheric, Environmental), so that the world looks whole before the kill.
+stages:
+  - id: first_blood
+    name: "Everything"
+    unlock: { kill: minecraft:zombie }
+    opens: [aether, aether_villages, alexsmobs, ancient_aether, ba_bt, betterdeserttemples, betterdungeons, betterendisland, betterfortresses, betterjungletemples, bettermineshafts, betteroceanmonuments, betterstrongholds, betterwitchhuts, biomemakeover, blue_skies, born_in_chaos_v1, brutalbosses, cataclysm, caverns_and_chasms, charmofundying, conjurer_illager, creeperoverhaul, crittersandcompanions, deep_aether, dungeonnowloading, dungeons_arise, dungeons_arise_seven_seas, dungeons_plus, endermanoverhaul, endrem, explorerscompass, eyesoficeandfire, galosphere, goblintraders, iceandfire, illagerinvasion, legendary_monsters, lost_aether_content, majruszsdifficulty, map_atlases, mowzies_cataclysm, mowziesmobs, naturalist, naturescompass, pet_cemetery, prehistoricfauna, quark, rediscovered, ribbits, species, stalwart_dungeons, t_and_t, twilightforest, ultris_mr, undergarden, unearthed_journey, unusualfishmod, voidtotem, waystones, xpbook, betterend, betternether, frostiful, wetlands]
