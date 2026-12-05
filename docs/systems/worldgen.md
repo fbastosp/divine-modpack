@@ -174,7 +174,28 @@ Also fixed on the way: Blueprint's slice order changed at every restart (now sor
 - Existing worlds are untested: a change to what a dimension allows applies to land generated after it.
 - Postponed by the owner (2026-12-02): the full-instance regression after the five fixes, a regression pass over mods that passed, the second pass for 35 mods whose content wasn't at the test places, the Dungeons Plus tower and single spawn-list differences (`analysis/worldgen/compat-summary.md`).
 
-## 14. Where the code is
+## 14. Biomes and stages: why a biome can't simply be locked (postponed by the owner, 2026-12-05)
+The rule for now is D-035: a mod's biomes are not locked by stage. This section keeps the reasoning for when the owner returns to it.
+
+When a chunk generates, the game (1) decides the biome of each spot from a map laid out over the whole dimension, (2) shapes the ground for that biome, (3) places things in it: ores, plants, structures, then animals. **A lock works at step 3**, where each thing is picked from a list, so a locked thing is taken out of the list and nothing is missing. Step 1 is different:
+
+- **A biome isn't added to the land; it is the land.** Every spot must have one. "Taking a biome out" means deciding what goes there instead, which changes the map.
+- **The map is drawn as a whole.** Each mod's biomes are part of one pattern; remove some and the others shift. The world before the stage and the world after are two different maps.
+- **Two maps meet at a line.** Land generated before the stage follows the old map, land after it the new one. Where they meet, a biome can stop dead along a chunk edge; with mods that also change the terrain's shape it could be a wall or a cliff. Old land can't be redrawn, so no code removes this.
+- **Every mod adds biomes its own way,** and each way needs its own hook:
+
+| How the biomes are added | Mods | Left out per dimension | Left out by stage |
+|---|---|---|---|
+| Through TerraBlender | Biomes We've Gone, Quark | built | not built |
+| Through Blueprint | Atmospheric, Environmental | built | not built |
+| In the mod's own code | Galosphere | built | not built |
+| By replacing the dimension's whole biome map | BetterNether, BetterEnd (through BCLib's `BCLBiomeSource`, a map drawn from a set of biomes) | no hook yet | no hook yet |
+
+The options put to the owner: (A, chosen for now) biome mods aren't locked by stage: present from the start, or kept to a dimension; (B) a locked mod's biomes are left out of the layout and appear in new land after the stage, with the border above, and a hook per framework made to follow stages; (C) leave it as surveyed, rejected because bare modded biomes are noticed (D-031).
+
+The question for the brainstorm: is such a border acceptable in some form (far from where players have been; only in the Nether and the End, where terrain shape doesn't change and it is milder), or do biome mods simply belong to places the player reaches later?
+
+## 15. Where the code is
 | File (`mods-src/divine_worldgen/src/main/java/divine/worldgen/`) | What |
 |---|---|
 | `DivineWorldgen` | set-up and commands |
