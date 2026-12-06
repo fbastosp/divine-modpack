@@ -33,7 +33,9 @@
     "WorldGenRegionMixin",
     "ZetaGeneratorMixin",
     "StructureTemplatePoolMixin",
-    "SinglePoolElementAccessor"
+    "SinglePoolElementAccessor",
+    "PlacedFeatureMixin",
+    "PlacedFeatureInvoker"
   ],
   "injectors": {
     "defaultRequire": 1

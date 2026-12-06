@@ -54,11 +54,38 @@ public abstract class ChunkGeneratorMixin {
                                       ChunkPos chunkPos, SectionPos sectionPos, CallbackInfoReturnable<Boolean> cir) {
         Holder<Structure> holder = entry.structure();
         Optional<ResourceKey<Structure>> key = holder.unwrapKey();
-        ResourceKey<Level> dim = Rules.active() ? Dimensions.of((ChunkGenerator) (Object) this) : null;
-        if (dim != null && key.isPresent() && Rules.blocked(Rules.Kind.STRUCTURE, dim, key.get().location(),
+        ResourceKey<Level> dim = Rules.active() || divine.worldgen.Rates.hasStructureRules() ? Dimensions.of((ChunkGenerator) (Object) this) : null;
+        if (dim != null && key.isPresent() && Rules.active() && Rules.blocked(Rules.Kind.STRUCTURE, dim, key.get().location(),
                 () -> holder.tags().map(t -> t.location().toString()).toList())) {
             cir.setReturnValue(false);
             return;
+        }
+        // Rarity by stage (step 6): a structure takes its share of its spots, by a fixed draw per spot. A spot it gives
+        // up goes to the rest of its set (the game's own loop tries them, as when this one's biome isn't there); the
+        // set's spots don't move, so searches still find what old land holds.
+        divine.worldgen.Rates.StructureRate rate = divine.worldgen.Rates.structure(dim, holder.value());
+        if (rate != null) {
+            long t0 = System.nanoTime();
+            rate.tried();
+            boolean takes = divine.worldgen.Rates.available(rate, seed, chunkPos);
+            if (!takes) {
+                rate.givenUp();
+                // test surveys only: could it have been here? (the check the game's own search makes)
+                if (divine.worldgen.Rates.recording()) {
+                    Structure s = holder.value();
+                    ChunkGenerator gen = (ChunkGenerator) (Object) this;
+                    HolderSet<Biome> biomes = CopyTags.structureBiomes(dim, s);
+                    try {
+                        if (s.findValidGenerationPoint(new Structure.GenerationContext(registryAccess, gen, gen.getBiomeSource(), randomState,
+                                templateManager, seed, chunkPos, chunk, biomes::contains)).isPresent()) rate.givenUpWhereValid();
+                    } catch (RuntimeException ignored) { /* a structure whose check needs more than a context: not counted */ }
+                }
+            }
+            divine.worldgen.Rates.NANOS.add(System.nanoTime() - t0);
+            if (!takes) {
+                cir.setReturnValue(false);
+                return;
+            }
         }
         TectonicCompat.enter(dim);
         divine.worldgen.ModScope.enterLayout(dim); // pools are read without the pieces of mods kept out of this dimension
@@ -73,6 +100,10 @@ public abstract class ChunkGeneratorMixin {
         TectonicCompat.exit();
         divine.worldgen.ModScope.exitLayout();
         divine.worldgen.ModScope.exitScope();
+        if (cir.getReturnValueZ() && divine.worldgen.Rates.hasStructureRules()) { // counted for /divineworldgen rates and the test
+            divine.worldgen.Rates.StructureRate rate = divine.worldgen.Rates.structure(Dimensions.of((ChunkGenerator) (Object) this), entry.structure().value());
+            if (rate != null) rate.placed();
+        }
     }
 
     /** A chunk's ores, plants and structure pieces are placed now: its era is the stages unlocked at this moment. */
@@ -137,7 +168,7 @@ public abstract class ChunkGeneratorMixin {
     @Inject(method = "getMobsAt", at = @At("RETURN"), cancellable = true)
     private void divine$filterMobsAt(Holder<Biome> biome, StructureManager structureManager, MobCategory category, BlockPos pos,
                                      CallbackInfoReturnable<WeightedRandomList<MobSpawnSettings.SpawnerData>> cir) {
-        if (!Rules.active()) return;
+        if (!Rules.active() && !divine.worldgen.Rates.hasSpawnRules()) return;
         WeightedRandomList<MobSpawnSettings.SpawnerData> list = cir.getReturnValue();
         Holder<Biome> owner = list == biome.value().getMobSettings().getMobs(category) ? biome : null;
         WeightedRandomList<MobSpawnSettings.SpawnerData> out = SpawnFilter.filtered(list, Dimensions.of((ChunkGenerator) (Object) this), owner, category);

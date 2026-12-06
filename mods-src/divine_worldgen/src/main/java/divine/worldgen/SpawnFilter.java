@@ -60,6 +60,17 @@ public final class SpawnFilter {
     static void clear() {
         cache = new ConcurrentHashMap<>();
         lockedOwners = new ConcurrentHashMap<>();
+        BUILDS.reset();
+        BUILD_NANOS.reset();
+    }
+
+    /** Lists worked out since the last change, and the time it took (the cost of a change, paid as each list is next used). */
+    static final LongAdder BUILDS = new LongAdder(), BUILD_NANOS = new LongAdder();
+
+    /** A structure's own list (a fortress's, a witch hut's) after the rules, not counted in the statistics: for the dump. */
+    static WeightedRandomList<SpawnerData> structureList(WeightedRandomList<SpawnerData> list, ResourceKey<Level> dim, MobCategory category) {
+        Result r = lookup(list, dim, null, category);
+        return r == null ? list : r.list();
     }
 
     /**
@@ -96,14 +107,17 @@ public final class SpawnFilter {
 
     /** null when spawns aren't being filtered at all */
     private static Result lookup(WeightedRandomList<SpawnerData> list, ResourceKey<Level> dim, Holder<Biome> biome, MobCategory category) {
-        if (!Rules.active() || !Rules.filterSpawns()) return null;
+        if ((!Rules.active() && !Rates.hasSpawnRules()) || !Rules.filterSpawns()) return null;
         var c = cache;
         Object dimKey = dim == null ? Rules.NO_DIMENSION : dim;
         Map<WeightedRandomList<SpawnerData>, Result> byList = c.get(dimKey);
         if (byList == null) byList = c.computeIfAbsent(dimKey, k -> new ConcurrentHashMap<>());
         Result r = byList.get(list);
         if (r == null) {
+            long t0 = System.nanoTime();
             r = build(list, dim, biome, category); // outside the map's lock: it may run other mods' code
+            BUILD_NANOS.add(System.nanoTime() - t0);
+            BUILDS.increment();
             Result first = byList.putIfAbsent(list, r);
             if (first != null) r = first;
         }
@@ -119,10 +133,13 @@ public final class SpawnFilter {
         }
         List<SpawnerData> keep = new ArrayList<>();
         for (SpawnerData d : source) if (!blocked(d.type, dim, false)) keep.add(d);
-        if (sameEntries(keep, list.unwrap())) return new Result(list, false, false);
+        // the values by stage (step 6): each mob's weight times its factor here, still before the pick; a structure's
+        // own list (biome null here) gets the rules without biomes
+        List<SpawnerData> rated = Rates.reweigh(keep, dim, biome);
+        if (rated == keep && sameEntries(keep, list.unwrap())) return new Result(list, false, false);
         boolean restored = false;
         for (SpawnerData d : keep) if (!containsSame(list.unwrap(), d)) { restored = true; break; }
-        return new Result(WeightedRandomList.create(keep), true, restored);
+        return new Result(WeightedRandomList.create(rated), true, restored);
     }
 
     private static Set<String> lockedOwners(ResourceKey<Level> dim) {
@@ -172,11 +189,15 @@ public final class SpawnFilter {
         List<SpawnerData> now = biome.value().getMobSettings().getMobs(category).unwrap();
         List<SpawnerData> after = biomeList(biome, category, dim).unwrap();
         StringBuilder sb = new StringBuilder();
+        boolean rated = false;
         for (SpawnerData d : list.unwrap()) {
             if (!sb.isEmpty()) sb.append(", ");
             sb.append(ForgeRegistries.ENTITY_TYPES.getKey(d.type)).append(' ').append(d.getWeight().asInt());
-            if (!containsSame(now, d) && containsSame(after, d)) sb.append(" (given back)");
+            // by mob, not by weight: the rates change weights (step 6)
+            if (now.stream().noneMatch(e -> e.type == d.type) && after.stream().anyMatch(e -> e.type == d.type)) sb.append(" (given back)");
+            double f = Rates.spawnFactor(dim, biome, d.type);
+            if (f != 1) { sb.append(" (x").append(f).append(')'); rated = true; }
         }
-        return sb.toString();
+        return (rated ? "weights in hundredths where a rate applies: " : "") + sb;
     }
 }

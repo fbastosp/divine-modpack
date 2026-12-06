@@ -1,0 +1,191 @@
+<#
+.SYNOPSIS
+  Test rates by stage (divine_worldgen, step 6, D-043) with a design: every rule checked before and after each stage.
+.DESCRIPTION
+  Generates the design's settings (tools\Progression.java), boots a server with nothing but our mods (vanilla's mobs,
+  structures and features) or with an instance's mods (-Instance), and in each phase dumps what divine_worldgen has in
+  force (/divineworldgen rates dump: every spawn list of every biome and structure, the rates of every structure and
+  feature, the game's facts the checks need) and surveys fresh land: a square of the overworld and one of the Nether
+  generated in full (blocks, animals placed with it, what the rates did), and a large square of the overworld only as
+  far as structure starts (structures counted, cheaply). The phases:
+    norules       the design's stages, no rates (the yardstick for land)
+    norules_open  every stage open, no rates: dump only (the yardstick for spawn lists, with every mob in them)
+    base          the rates read in game (/divine reload, as when tuning), no stage open: only those from the start
+    <stage>       each stage of the design opened by command, in the design's order, one more per phase
+    locked        every stage locked again: as base
+    reloaded      every stage open again, then a datapack reload (/reload): as the last stage's phase
+  Then tools\RatesTest.java works every rate out again from the design, by itself, and checks the spawn lists exactly,
+  the rates the mod reports, what the rates did while land generated, what came out in the land, and the log.
+  Report: analysis\worldgen\rates-<Name>.md; the dumps, surveys, phases and server log stay in .cache\rates-test\<Name>\.
+  Exit 0 = every check held. Vanilla: 3 GB, a few minutes. -Instance: its jars but the client-only ones (found by
+  tools\Sides.java) and its settings, 6 GB, smaller squares by default; one test at a time on this PC (T-09).
+  -CheckOnly: no server; the last run checked again against -Design (with a design that claims what didn't happen, to
+  see the checks fail: T-15); the report goes to .cache\rates-test\<Name>\check.md.
+.EXAMPLE
+  tools\rates-test.ps1
+  tools\rates-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Name old-instance
+  tools\rates-test.ps1 -CheckOnly -Design docs\progression\test-design-rates-wrong.yaml
+#>
+param(
+  [string]$Design,
+  [string]$Name = 'test',
+  [string]$Instance,
+  [int]$LandRadius = -1,     # full surveys: (2r+1)^2 chunks of the overworld per phase
+  [int]$NetherRadius = -1,   # and of the Nether
+  [int]$StartsRadius = -1,   # structure starts only: (2r+1)^2 chunks per phase
+  [string]$Memory,
+  [switch]$CheckOnly
+)
+$ErrorActionPreference = 'Stop'
+if (-not $Memory) { $Memory = if ($Instance) { '6G' } else { '3G' } }
+if ($LandRadius -lt 0) { $LandRadius = if ($Instance) { 6 } else { 8 } }
+if ($NetherRadius -lt 0) { $NetherRadius = if ($Instance) { 4 } else { 5 } }
+if ($StartsRadius -lt 0) { $StartsRadius = if ($Instance) { 40 } else { 64 } }
+$ws = Split-Path -Parent $PSScriptRoot
+if (-not $Design) { $Design = Join-Path $ws 'docs\progression\test-design-rates.yaml' }
+$Design = (Resolve-Path -LiteralPath $Design).Path
+$server = Join-Path $PSScriptRoot 'server.ps1'
+$srvName = "rt-$Name"
+$srvDir = Join-Path $ws ".cache\servers\$srvName"
+$runDir = Join-Path $ws ".cache\rates-test\$Name"
+$utf8 = New-Object Text.UTF8Encoding($false)
+
+function Invoke-Native([scriptblock]$Block) {
+  $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { $o = & $Block 2>&1 | ForEach-Object { "$_" }; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $old }
+  [pscustomobject]@{ Out = ($o -join "`n"); Code = $code }
+}
+function Send([string]$cmd) { (& $server -Name $srvName -Rcon $cmd -RconTimeoutSec 600) -join ' ' }
+function Build([string]$project) {
+  $r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') $project }
+  if ($r.Code -ne 0) { throw "build of $project failed:`n$($r.Out)" }
+  ($r.Out -split "`n" | Where-Object { $_ -match "$project-.*\.jar$" } | Select-Object -Last 1).Trim()
+}
+
+if ($CheckOnly) {
+  if (-not (Test-Path -LiteralPath (Join-Path $runDir 'phases.txt'))) { throw "no finished run to check again in $runDir" }
+} else {
+  if (Test-Path -LiteralPath $runDir) { Remove-Item -LiteralPath $runDir -Recurse -Force }
+  New-Item -ItemType Directory -Force -Path $runDir | Out-Null
+  Write-Output '== our mods (divine_stage first: the others compile against it)'
+  $stageJar = Build 'divine_stage'
+  $worldgenJar = Build 'divine_worldgen'
+  $toolsJar = Build 'divine_tools'
+}
+
+Write-Output "== the design's settings: $Design"
+$gen = Join-Path $runDir $(if ($CheckOnly) { 'generated-check' } else { 'generated' })
+$r = Invoke-Native { & java (Join-Path $PSScriptRoot 'Progression.java') $Design $gen }
+Write-Output $r.Out
+if ($r.Code -ne 0) { throw 'the design has errors (above); nothing tested' }
+[IO.File]::WriteAllText((Join-Path $gen 'design.txt'), $Design.Replace($ws + '\', '').Replace('\', '/'), $utf8)
+$stageCfg = Join-Path $gen 'config\divine_stage.json'
+$worldgenCfg = Join-Path $gen 'config\divine_worldgen.json'
+$stageDoc = Get-Content -LiteralPath $stageCfg -Raw -Encoding UTF8 | ConvertFrom-Json
+$order = @($stageDoc.stages | ForEach-Object { $_.id })
+
+if (-not $CheckOnly) {
+$noRates = Join-Path $runDir 'norules'
+New-Item -ItemType Directory -Force -Path $noRates | Out-Null
+$emptyWorldgen = Join-Path $noRates 'divine_worldgen.json'
+[IO.File]::WriteAllText($emptyWorldgen, "{ `"_about`": `"tools\\rates-test.ps1: the norules phases`" }`n", $utf8)
+$bootArgs = @{ Name = $srvName; ExtraMods = @($stageJar, $worldgenJar, $toolsJar); ExtraConfig = @($stageCfg, $emptyWorldgen); KeepRunning = $true; Memory = $Memory }
+if ($Instance) {
+  $inst = (Resolve-Path -LiteralPath $Instance).Path
+  Write-Output "== the server ($inst's mods, its settings, and ours), no rates at first"
+  $sidesOut = Join-Path $runDir 'sides'
+  $r = Invoke-Native { & java (Join-Path $PSScriptRoot 'Sides.java') (Join-Path $inst 'mods') $sidesOut }
+  if ($r.Code -ne 0) { throw "Sides.java failed:`n$($r.Out)" }
+  $sides = Get-Content -LiteralPath (Join-Path $sidesOut 'sides.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  $bootArgs.ModsFrom = Join-Path $inst 'mods'
+  $bootArgs.ConfigFrom = $inst
+  $bootArgs.ExcludeJars = @($sides | Where-Object { $_.side -eq 'client' } | ForEach-Object { $_.file })
+  $serverDesc = "the mods of ``$(Split-Path -Leaf $inst)`` but its client-only ones, with its settings, and ``divine_stage``, ``divine_worldgen`` and ``divine_tools``"
+} else {
+  Write-Output '== the server (vanilla and our mods), no rates at first'
+  $noMods = Join-Path $runDir 'no-mods'
+  New-Item -ItemType Directory -Force -Path $noMods | Out-Null
+  $bootArgs.ModsFrom = $noMods
+  $serverDesc = 'vanilla 1.20.1 with `divine_stage`, `divine_worldgen` and `divine_tools` only'
+}
+$serverDesc += "; squares: overworld radius $LandRadius, Nether $NetherRadius, structure starts $StartsRadius (chunks)"
+[IO.File]::WriteAllText((Join-Path $runDir 'server.txt'), $serverDesc, $utf8)
+$r = Invoke-Native { & $server @bootArgs }
+Write-Output ($r.Out -split "`n" | Select-Object -First 3)
+if ($r.Code -ne 0) { & $server -Name $srvName -Stop | Out-Null; throw 'the server did not boot' }
+$outDir = Join-Path $srvDir 'divine_worldgen'
+Get-ChildItem -LiteralPath $outDir -Filter '*.json' -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'survey-*' -or $_.Name -like 'rates-*' } | Remove-Item -Force
+
+$phases = New-Object System.Collections.Generic.List[string]
+$t0Run = Get-Date
+function Wait-File([string]$file, [int]$minutes) {
+  $deadline = (Get-Date).AddMinutes($minutes)
+  while (-not (Test-Path -LiteralPath $file)) {
+    if ((Get-Date) -gt $deadline) { throw "timed out waiting for $file" }
+    Start-Sleep -Seconds 2
+  }
+  Start-Sleep -Milliseconds 500
+}
+function Phase([string]$phase, [string[]]$open, [int]$i, [switch]$DumpOnly) {
+  Write-Output "   [$phase] $(Send "divineworldgen rates dump $phase")"
+  if (-not $DumpOnly) {
+    # fresh land for every phase, far from every other phase's
+    $x = 2000 + 5000 * $i
+    Write-Output "   [$phase] $(Send "divineworldgen survey $phase-land $x 2000 $LandRadius")"
+    Write-Output "   [$phase] $(Send "execute in minecraft:the_nether run divineworldgen survey $phase-nether $(4000 * $i) 0 $NetherRadius")"
+    Write-Output "   [$phase] $(Send "divineworldgen survey $phase-starts $x -6000 $StartsRadius starts")"
+    $t = Get-Date
+    Wait-File (Join-Path $outDir "survey-$phase-starts.json") 60
+    Write-Output ("   [$phase] surveyed in {0:N0} s" -f ((Get-Date) - $t).TotalSeconds)
+  }
+  $phases.Add("$phase|$(@($open) -join ',')")
+}
+
+try {
+  Phase 'norules' @() 0
+  foreach ($s in $order) { Send "divine stage unlock $s" | Out-Null }
+  Phase 'norules_open' $order 0 -DumpOnly
+  for ($i = $order.Count - 1; $i -ge 0; $i--) { Send "divine stage lock $($order[$i])" | Out-Null }
+  # the rates read in game, the way the owner tries a change without restarting
+  Copy-Item -LiteralPath $worldgenCfg -Destination (Join-Path $srvDir 'config\divine_worldgen.json') -Force
+  Write-Output "   $(Send 'divine reload')"
+  Write-Output "   $(Send 'divineworldgen rates')"
+  $i = 1
+  Phase 'base' @() $i
+  $open = @()
+  foreach ($s in $order) {
+    $open += $s; $i++
+    Write-Output "   $(Send "divine stage unlock $s")"
+    Phase $s $open $i
+  }
+  for ($k = $order.Count - 1; $k -ge 0; $k--) { Send "divine stage lock $($order[$k])" | Out-Null }
+  Write-Output "   $(Send 'divine stage list')"
+  $i++
+  Phase 'locked' @() $i
+  foreach ($s in $order) { Send "divine stage unlock $s" | Out-Null }
+  Write-Output "   $(Send 'reload')"
+  # the reload finishes over the next ticks: go on once divine_worldgen says it followed it
+  $done = $false
+  for ($k = 0; $k -lt 90 -and -not $done; $k++) { Start-Sleep -Seconds 2; $done = (Send 'divineworldgen rates') -match 'last change: datapack reload' }
+  if (-not $done) { throw 'after /reload, divine_worldgen never said it followed the datapack reload (180 s)' }
+  $i++
+  Phase 'reloaded' $order $i
+} finally {
+  & $server -Name $srvName -Stop | Out-Null
+}
+Write-Output ("== surveyed in {0:N0} s; checking" -f ((Get-Date) - $t0Run).TotalSeconds)
+$data = Join-Path $runDir 'data'
+New-Item -ItemType Directory -Force -Path $data | Out-Null
+foreach ($f in Get-ChildItem -LiteralPath $outDir -Filter *.json -File -ErrorAction SilentlyContinue) {
+  if ($f.Name -like 'survey-*' -or $f.Name -like 'rates-*') { Copy-Item -LiteralPath $f.FullName -Destination $data -Force }
+}
+[IO.File]::WriteAllText((Join-Path $runDir 'phases.txt'), (($phases -join "`n") + "`n"), $utf8)
+$srvLog = Join-Path $srvDir 'logs\latest.log'
+if (Test-Path -LiteralPath $srvLog) { Copy-Item -LiteralPath $srvLog -Destination (Join-Path $runDir 'server.log') -Force }
+}
+
+if ($CheckOnly) { $report = Join-Path $runDir 'check.md' }
+else { $reportDir = Join-Path $ws 'analysis\worldgen'; New-Item -ItemType Directory -Force -Path $reportDir | Out-Null; $report = Join-Path $reportDir "rates-$Name.md" }
+$r = Invoke-Native { & java (Join-Path $PSScriptRoot 'RatesTest.java') $runDir $gen $report $Name }
+Write-Output $r.Out
+exit $r.Code

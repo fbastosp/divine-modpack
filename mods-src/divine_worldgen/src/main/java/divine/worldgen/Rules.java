@@ -50,6 +50,9 @@ public final class Rules {
             if (glob != null) return glob.matcher(id.toString()).matches();
             return tags.get().contains(tag);
         }
+
+        /** How precisely it names a thing, as divine_stage ranks "opens": an id 4, a pattern 3, a #tag 2, a whole mod 1. */
+        int rank() { return exact != null ? 4 : glob != null ? 3 : tag != null ? 2 : 1; }
     }
 
     record DimFilter(boolean whitelist, List<Matcher> match, Set<Kind> kinds) { }
@@ -158,6 +161,7 @@ public final class Rules {
         unlocked = Set.copyOf(stages);
         clearCache();
         Copies.rulesChanged(); // what a locked mod removed from vanilla's biomes is back until its stage unlocks (D-030)
+        Rates.setOpen(stages); // the values by stage (step 6); the spawn lists dropped above are worked out again with them
     }
 
     public static Set<String> unlocked() { return unlocked; }
@@ -201,9 +205,10 @@ public final class Rules {
             config = new Config(Map.copyOf(dims), filter);
             clearCache();
             Copies.rulesChanged();
+            String rates = Rates.load(root); // the values by stage (step 6), from the same file
             return divine.stage.Content.rules().size() + " rule(s) on what belongs to a stage (divine_stage), " + dims.size() + " dimension filter(s) ("
                     + copies.size() + " for overworld copies), spawns " + (filter ? "filtered before the pick" : "checked after the pick")
-                    + (oldLocks ? "; the old \"locks\" in this file are no longer read" : "");
+                    + "; " + rates + (oldLocks ? "; the old \"locks\" in this file are no longer read" : "");
         } catch (Exception ex) {
             DivineWorldgen.LOG.error("divine_worldgen: could not read {}; keeping the previous rules", file, ex);
             return "error: " + ex.getMessage() + " (previous rules kept)";
@@ -257,7 +262,9 @@ public final class Rules {
                 "  \\"portal\\": {\\"frame\\": \\"minecraft:dirt\\", \\"igniter\\": \\"minecraft:flint_and_steel\\", \\"color\\": \\"#C4A484\\"}: built like a",
                 "  nether portal, in any dimension; each copy needs its own frame block; color is optional (light brown).",
                 "  Copies and portals are added or removed at restart; the allow lists reload with the rules.",
-                "Reload in game: /divineworldgen reload"
+                "rates: how often mobs spawn, how many of their spots structures take, how many times features are placed,",
+                "  from the world's start and from each stage on; written by the generator from the design file (step 6).",
+                "Reload in game: /divineworldgen reload (or /divine reload)"
               ],
               "dimensions": {},
               "copies": []

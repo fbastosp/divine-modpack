@@ -36,8 +36,20 @@ final class Survey {
     private final String name;
     private final ServerLevel level;
     private final int cx0, cz0, radius, total;
+    /**
+     * Only as far as structure starts (no terrain, no decorations): a large square cheaply, for counting structures. A
+     * structure's spot is decided at that point, so the land then keeps it.
+     */
+    private final boolean startsOnly;
+    private boolean started;
     private int index;
     private long genNanos;
+    /** every block in the land, by block, by the biome it stands in and by height in bands of 16 (full surveys) */
+    private final Map<net.minecraft.world.level.block.Block, long[]> blockIds = new java.util.IdentityHashMap<>();
+    private final Map<Holder<Biome>, Map<net.minecraft.world.level.block.Block, long[]>> blocksInBiome = new java.util.IdentityHashMap<>();
+    private final Map<Integer, Map<net.minecraft.world.level.block.Block, long[]>> blocksInBand = new TreeMap<>();
+    /** biome, then height band: an ore follows both (coal high in the mountains, more gold in the basalt deltas) */
+    private final Map<Holder<Biome>, Map<Integer, Map<net.minecraft.world.level.block.Block, long[]>>> blocksInCell = new java.util.IdentityHashMap<>();
     private final long[] checks0 = new long[3], blocked0 = new long[3];
     private final long nanos0;
     private final Map<String, Integer> structures = new TreeMap<>(), blocks = new TreeMap<>(), mobs = new TreeMap<>();
@@ -50,12 +62,13 @@ final class Survey {
     private long surfaceSum;
     boolean done;
 
-    Survey(String name, ServerLevel level, int blockX, int blockZ, int radius) {
+    Survey(String name, ServerLevel level, int blockX, int blockZ, int radius, boolean startsOnly) {
         this.name = name;
         this.level = level;
         this.cx0 = blockX >> 4;
         this.cz0 = blockZ >> 4;
         this.radius = radius;
+        this.startsOnly = startsOnly;
         this.total = (2 * radius + 1) * (2 * radius + 1);
         for (int k = 0; k < 3; k++) { checks0[k] = Rules.CHECKS[k].sum(); blocked0[k] = Rules.BLOCKED[k].sum(); }
         nanos0 = Rules.NANOS.sum();
@@ -83,17 +96,40 @@ final class Survey {
 
     /** One tick of work: generate and count up to ~40 ms of chunks. */
     void tick() {
+        if (!started) {
+            // what the rates (step 6) did is counted from here: surveys run one at a time
+            started = true;
+            Rates.resetCounters();
+            Rates.recording = true;
+        }
         long deadline = System.nanoTime() + 40_000_000L;
         while (index < total && System.nanoTime() < deadline) {
             int side = 2 * radius + 1;
             int cx = cx0 - radius + index % side, cz = cz0 - radius + index / side;
             long t0 = System.nanoTime();
-            LevelChunk chunk = level.getChunk(cx, cz); // generates to FULL if new
-            genNanos += System.nanoTime() - t0;
-            count(chunk);
+            if (startsOnly) {
+                var chunk = level.getChunk(cx, cz, net.minecraft.world.level.chunk.ChunkStatus.STRUCTURE_STARTS, true);
+                genNanos += System.nanoTime() - t0;
+                countStarts(chunk);
+            } else {
+                LevelChunk chunk = level.getChunk(cx, cz); // generates to FULL if new
+                genNanos += System.nanoTime() - t0;
+                count(chunk);
+            }
             index++;
         }
-        if (index >= total && !done) { done = true; write(); }
+        if (index >= total && !done) { done = true; Rates.recording = false; write(); }
+    }
+
+    private void countStarts(net.minecraft.world.level.chunk.ChunkAccess chunk) {
+        var reg = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        for (Map.Entry<Structure, StructureStart> e : chunk.getAllStarts().entrySet()) {
+            if (!e.getValue().isValid()) continue;
+            ResourceLocation id = reg.getKey(e.getKey());
+            if (id == null) continue;
+            structures.merge(id.getNamespace(), 1, Integer::sum);
+            structureIds.merge(id.toString(), 1, Integer::sum);
+        }
     }
 
     private void count(LevelChunk chunk) {
@@ -115,11 +151,24 @@ final class Survey {
             structures.merge(id.getNamespace(), 1, Integer::sum);
             structureIds.merge(id.toString(), 1, Integer::sum);
         }
-        for (LevelChunkSection section : chunk.getSections()) {
+        LevelChunkSection[] sections = chunk.getSections();
+        for (int si = 0; si < sections.length; si++) {
+            LevelChunkSection section = sections[si];
             if (section.hasOnlyAir()) continue;
+            int bandY = chunk.getSectionYFromSectionIndex(si) * 16;
+            Map<net.minecraft.world.level.block.Block, long[]> band = blocksInBand.computeIfAbsent(bandY, k -> new java.util.IdentityHashMap<>());
             for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
                 BlockState st = section.getBlockState(x, y, z);
-                ResourceLocation id = ForgeRegistries.BLOCKS.getKey(st.getBlock());
+                if (st.isAir()) continue;
+                net.minecraft.world.level.block.Block b = st.getBlock();
+                // every block by id, by the biome it stands in and by height (what the rates of ores and features change:
+                // an ore's amount follows the rock at its own heights and in its own biomes)
+                blockIds.computeIfAbsent(b, k -> new long[1])[0]++;
+                band.computeIfAbsent(b, k -> new long[1])[0]++;
+                Holder<Biome> at = section.getNoiseBiome(x >> 2, y >> 2, z >> 2);
+                blocksInBiome.computeIfAbsent(at, k -> new java.util.IdentityHashMap<>()).computeIfAbsent(b, k -> new long[1])[0]++;
+                blocksInCell.computeIfAbsent(at, k -> new TreeMap<>()).computeIfAbsent(bandY, k -> new java.util.IdentityHashMap<>()).computeIfAbsent(b, k -> new long[1])[0]++;
+                ResourceLocation id = ForgeRegistries.BLOCKS.getKey(b);
                 if (id != null && !"minecraft".equals(id.getNamespace())) blocks.merge(id.getNamespace(), 1, Integer::sum);
             }
         }
@@ -192,6 +241,30 @@ final class Survey {
         o.add("structures", map(structureIds));
         o.add("blocksByMod", map(blocks));
         o.add("entitiesByMod", map(mobs));
+        o.addProperty("startsOnly", startsOnly);
+        // the values by stage (step 6): what they did while this land generated, and the rates in force here
+        o.add("rates", Rates.countersJson());
+        o.add("ratesNow", Rates.describe(level.dimension()));
+        if (!startsOnly) {
+            o.add("blocks", blockMap(blockIds));
+            JsonObject byBiome2 = new JsonObject();
+            Map<String, JsonObject> sorted = new TreeMap<>();
+            blocksInBiome.forEach((b, m) -> sorted.put(b.unwrapKey().map(k -> k.location().toString()).orElse("?"), blockMap(m)));
+            sorted.forEach(byBiome2::add);
+            o.add("blocksByBiome", byBiome2);
+            JsonObject byBand = new JsonObject();
+            blocksInBand.forEach((y, m) -> byBand.add("y" + y, blockMap(m)));
+            o.add("blocksByHeight", byBand);
+            // "biome|band": both at once, what the rates test compares two lands by (T-16)
+            JsonObject byCell = new JsonObject();
+            Map<String, JsonObject> cells = new TreeMap<>();
+            blocksInCell.forEach((b, bands) -> {
+                String biome = b.unwrapKey().map(k -> k.location().toString()).orElse("?");
+                bands.forEach((y, m) -> cells.put(biome + "|y" + y, blockMap(m)));
+            });
+            cells.forEach(byCell::add);
+            o.add("blocksByBiomeAndHeight", byCell);
+        }
         try {
             Path dir = FMLPaths.GAMEDIR.get().resolve("divine_worldgen");
             Files.createDirectories(dir);
@@ -228,6 +301,14 @@ final class Survey {
     private static JsonObject map(Map<String, Integer> m) {
         JsonObject o = new JsonObject();
         m.forEach(o::addProperty);
+        return o;
+    }
+
+    private static JsonObject blockMap(Map<net.minecraft.world.level.block.Block, long[]> m) {
+        Map<String, Long> sorted = new TreeMap<>();
+        m.forEach((b, n) -> sorted.put(String.valueOf(ForgeRegistries.BLOCKS.getKey(b)), n[0]));
+        JsonObject o = new JsonObject();
+        sorted.forEach(o::addProperty);
         return o;
     }
 }

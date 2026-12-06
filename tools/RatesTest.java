@@ -1,0 +1,702 @@
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
+
+/**
+ * Checks a run of tools\rates-test.ps1 (rates by stage, step 6 of divine_worldgen, D-043) against a design, and
+ * writes the report.
+ *
+ * Usage: java tools/RatesTest.java RUN_DIR CONFIG_DIR OUT_MD [TITLE]
+ *
+ * RUN_DIR holds phases.txt (one line per phase: NAME|stage,stage), data\ (per phase: rates-PHASE.json, the dump of
+ * /divineworldgen rates dump; survey-PHASE-land.json, survey-PHASE-nether.json, survey-PHASE-starts.json) and
+ * server.log. CONFIG_DIR is the generator's output for the design being checked: config\divine_worldgen.json (the
+ * rates), config\divine_stage.json (the stages and what belongs to each) and test.json (the design's test section).
+ *
+ * The rates are worked out here again from the design, independently of the mod (the same rules: within a section the
+ * rule naming a thing most precisely wins, sections multiply), with the game's own facts from the dump (tag members,
+ * structure sets, what each placed feature places). Checks, in every phase but the yardsticks:
+ *  1. Spawn lists, exactly: every list of every biome (and every structure's own list) of every dimension, against the
+ *     same list with every stage open and no rates (phase norules_open): each mob's share is its weight times its
+ *     factor over the list's; a mob a stage still keeps out (step 4) is not there.
+ *  2. The rates the mod reports in force for every structure and feature, against the ones worked out here.
+ *  3. What the rates did while land generated (the mod's counters): the share of a structure's spots it took, of the
+ *     spots it could have been at; the share of the places a feature's placement picked that were kept. Within 4.5
+ *     standard errors; 0 and 1 exactly.
+ *  4. What came out in the land: structures counted in fresh land (none for a factor of 0; clearly fewer for 0.5 or
+ *     less; within half to double for 1), the blocks of the features the test section names (per rock: none, or the
+ *     factor within 0.6 to 1.6 of it; by biome where a rule names biomes), and animals placed with new land (none of a
+ *     mob at 0).
+ *  5. The log: no ERROR from our mods; every rule naming nothing names a mod that isn't installed.
+ * Pure ASCII (Java 17 reads source files as Windows-1252).
+ */
+public class RatesTest {
+    static final double Z = 4.5;
+
+    // ------------------------------------------------------------------ the rules, as the design wrote them
+    static final class M {
+        String ns, exact, tag, text;
+        Pattern glob;
+
+        static M parse(String s) {
+            M m = new M();
+            m.text = s = s.trim();
+            if (s.startsWith("#")) m.tag = s.substring(1);
+            else if (s.contains("*")) m.glob = Pattern.compile(Pattern.quote(s).replace("*", "\\E.*\\Q"));
+            else if (s.contains(":")) m.exact = s;
+            else m.ns = s;
+            return m;
+        }
+
+        int rank() { return exact != null ? 4 : glob != null ? 3 : tag != null ? 2 : 1; }
+
+        boolean matches(String id, Set<String> tagsOfId) {
+            if (ns != null) return id.startsWith(ns + ":");
+            if (exact != null) return exact.equals(id);
+            if (glob != null) return glob.matcher(id).matches();
+            return tagsOfId.contains(tag);
+        }
+    }
+
+    record Rule(M target, List<M> biomes, Set<String> dims, double factor, int order) {
+        int place() { return (biomes.isEmpty() ? 0 : 2) + (dims.isEmpty() ? 0 : 1); }
+
+        boolean before(Rule o) {
+            if (target.rank() != o.target.rank()) return target.rank() > o.target.rank();
+            if (place() != o.place()) return place() > o.place();
+            return order > o.order;
+        }
+    }
+
+    record Section(String stage, Map<String, List<Rule>> byKind) { }
+
+    static final List<Section> SECTIONS = new ArrayList<>();
+    /** opens: rule -> stage; always: rules */
+    static final List<String[]> OPENS = new ArrayList<>();
+    static final List<M> ALWAYS = new ArrayList<>();
+    /** the facts of the game, from a dump: tag -> kind -> members */
+    static Map<String, Map<String, Set<String>>> TAGS = new HashMap<>();
+    static Map<String, List<String>> STRUCTURE_SETS = new HashMap<>();
+    static Map<String, String> PLACED = new HashMap<>();
+    static Set<String> MODS = new TreeSet<>();
+
+    static Set<String> tagsOf(String kind, String id) {
+        Set<String> out = new TreeSet<>();
+        for (Map.Entry<String, Map<String, Set<String>>> e : TAGS.entrySet())
+            if (e.getValue().getOrDefault(kind, Set.of()).contains(id)) out.add(e.getKey().substring(1));
+        return out;
+    }
+
+    static double effective(String kind, Set<String> open, String dim, Predicate<M> names, Predicate<M> inBiome) {
+        double f = 1;
+        for (Section s : SECTIONS) {
+            if (s.stage != null && !open.contains(s.stage)) continue;
+            Rule best = null;
+            for (Rule r : s.byKind.getOrDefault(kind, List.of())) {
+                if (!r.dims.isEmpty() && (dim == null || !r.dims.contains(dim))) continue;
+                if (!r.biomes.isEmpty()) {
+                    if (inBiome == null) continue;
+                    boolean any = false;
+                    for (M b : r.biomes) if (inBiome.test(b)) { any = true; break; }
+                    if (!any) continue;
+                }
+                if (!names.test(r.target)) continue;
+                if (best == null || r.before(best)) best = r;
+            }
+            if (best != null) f *= best.factor;
+        }
+        return f;
+    }
+
+    static Predicate<M> mob(String id) { Set<String> t = tagsOf("entity_type", id); return m -> m.matches(id, t); }
+
+    static Predicate<M> biome(String id) { Set<String> t = tagsOf("biome", id); return m -> m.matches(id, t); }
+
+    static Predicate<M> structure(String id) {
+        Set<String> t = tagsOf("structure", id);
+        List<String> sets = STRUCTURE_SETS.getOrDefault(id, List.of());
+        return m -> m.matches(id, t) || (m.tag == null && sets.stream().anyMatch(s -> m.matches(s, Set.of())));
+    }
+
+    static Predicate<M> feature(String id) {
+        Set<String> t = tagsOf("placed_feature", id);
+        String configured = PLACED.getOrDefault(id, "");
+        return m -> m.matches(id, t) || (m.tag == null && !configured.isEmpty() && m.matches(configured, Set.of()));
+    }
+
+    /** step 4: the stage a mob waits for (the most precise "opens" rule), or null when nothing keeps it out */
+    static String lockStage(String id) {
+        for (M a : ALWAYS) if (a.matches(id, tagsOf("entity_type", id))) return null;
+        String best = null;
+        int rank = 0;
+        for (String[] o : OPENS) {
+            M m = M.parse(o[0]);
+            if (m.rank() > rank && m.matches(id, tagsOf("entity_type", id))) { best = o[1]; rank = m.rank(); }
+        }
+        return best;
+    }
+
+    // ------------------------------------------------------------------ the checks
+    record Check(String phase, String what, boolean ok, String text) { }
+
+    static final List<Check> CHECKS = new ArrayList<>();
+    static final List<String> NOTES = new ArrayList<>();
+
+    static void check(String phase, String what, boolean ok, String text) { CHECKS.add(new Check(phase, what, ok, text)); }
+
+    public static void main(String[] args) throws Exception {
+        Path run = Paths.get(args[0]), cfg = Paths.get(args[1]), out = Paths.get(args[2]);
+        String title = args.length > 3 ? args[3] : run.getFileName().toString();
+        readDesign(cfg);
+        List<String[]> phases = new ArrayList<>();
+        for (String line : Files.readAllLines(run.resolve("phases.txt"), StandardCharsets.UTF_8)) {
+            if (line.isBlank()) continue;
+            String[] p = line.trim().split("\\|", -1);
+            phases.add(new String[]{p[0], p.length > 1 ? p[1] : ""});
+        }
+        Path data = run.resolve("data");
+        Map<String, Object> ref = json(data.resolve("rates-norules_open.json"));
+        if (ref == null) throw new IllegalStateException("no rates-norules_open.json: the yardstick with every stage open is missing");
+        // the game's facts: the same in every dump, but a dump lists the members of the tags its rules name, and the
+        // yardsticks have no rules: every dump's tags together
+        try (var files = Files.list(data)) {
+            for (Path p : files.filter(f -> f.getFileName().toString().startsWith("rates-")).sorted().toList()) readFacts(json(p));
+        }
+        Map<String, Object> refLand = json(data.resolve("survey-norules-land.json"));
+        Map<String, Object> refNether = json(data.resolve("survey-norules-nether.json"));
+        Map<String, Object> refStarts = json(data.resolve("survey-norules-starts.json"));
+        Map<String, Map<String, Object>> test = testSection(cfg);
+
+        StringBuilder costs = new StringBuilder();
+        List<String> phaseRows = new ArrayList<>();
+        for (String[] ph : phases) {
+            String name = ph[0];
+            Set<String> open = new TreeSet<>();
+            for (String s : ph[1].split(",")) if (!s.isBlank()) open.add(s.trim());
+            phaseRows.add("| " + name + " | " + (open.isEmpty() ? "-" : String.join(", ", open)) + " |");
+            if (name.startsWith("norules")) continue;
+            Map<String, Object> dump = json(data.resolve("rates-" + name + ".json"));
+            if (dump == null) { check(name, "dump", false, "no dump for this phase"); continue; }
+            checkSpawnLists(name, open, ref, dump);
+            checkReported(name, open, dump);
+            Map<String, Object> land = json(data.resolve("survey-" + name + "-land.json"));
+            Map<String, Object> nether = json(data.resolve("survey-" + name + "-nether.json"));
+            Map<String, Object> starts = json(data.resolve("survey-" + name + "-starts.json"));
+            checkStructures(name, open, starts, refStarts);
+            checkFeatureCounters(name, open, land, "minecraft:overworld");
+            checkFeatureCounters(name, open, nether, "minecraft:the_nether");
+            checkBlocks(name, open, land, refLand, "minecraft:overworld", test);
+            checkBlocks(name, open, nether, refNether, "minecraft:the_nether", test);
+            checkAnimals(name, open, land, refLand, "minecraft:overworld");
+            costs.append("| ").append(name).append(" | ").append(str(path(dump, "cost", "lastChange"))).append(" | ")
+                    .append(fmt(num(path(dump, "cost", "spawnListsMsByThisDump")))).append(" ms (").append((long) num(path(dump, "cost", "spawnListsWorkedOutByThisDump"))).append(" lists) | ")
+                    .append(surveyCost(land)).append(" | ").append(surveyCost(starts)).append(" |\n");
+        }
+        checkLog(run.resolve("server.log"));
+
+        // ------------------------------------------------------------------ the report
+        long failed = CHECKS.stream().filter(c -> !c.ok).count();
+        String result = failed == 0 ? "PASS: all " + CHECKS.size() + " checks held" : "FAIL: " + failed + " of " + CHECKS.size() + " checks failed";
+        StringBuilder md = new StringBuilder();
+        md.append("# Rates by stage: test `").append(title).append("`\n\n");
+        String server = Files.exists(run.resolve("server.txt")) ? Files.readString(run.resolve("server.txt"), StandardCharsets.UTF_8).trim() : "";
+        md.append("> Generated by `tools\\rates-test.ps1` (`tools/RatesTest.java`). Design: `").append(cfg.resolve("design.txt").toFile().exists() ? Files.readString(cfg.resolve("design.txt")).trim() : cfg.toString())
+                .append("`. Server: ").append(server).append(".\n\n");
+        md.append("**").append(result).append(".**\n\n");
+        md.append("## Phases\n\n| phase | stages open |\n|---|---|\n");
+        for (String r : phaseRows) md.append(r).append('\n');
+        md.append("\n`norules`: the design's stages, no rates (the yardstick for land); `norules_open`: every stage open, no rates (the yardstick for spawn lists, with every mob there).\n\n");
+        md.append("## Checks\n");
+        Map<String, List<Check>> byPhase = new LinkedHashMap<>();
+        for (Check c : CHECKS) byPhase.computeIfAbsent(c.phase, k -> new ArrayList<>()).add(c);
+        for (Map.Entry<String, List<Check>> e : byPhase.entrySet()) {
+            md.append("\n### ").append(e.getKey()).append("\n\n");
+            for (Check c : e.getValue()) md.append("- ").append(c.ok ? "PASS" : "**FAIL**").append(" ").append(c.what).append(": ").append(c.text).append('\n');
+        }
+        if (!NOTES.isEmpty()) {
+            md.append("\n## Not checked\n\n");
+            for (String n : new TreeSet<>(NOTES)) md.append("- ").append(n).append('\n');
+        }
+        md.append("\n## Cost\n\n| phase | the rates at the change | spawn lists worked out by the dump | land: per chunk, the rates' own time | structure starts: per chunk, the rates' own time |\n|---|---|---|---|---|\n").append(costs);
+        Files.createDirectories(out.toAbsolutePath().getParent());
+        Files.writeString(out, md.toString(), StandardCharsets.UTF_8);
+        for (Check c : CHECKS) if (!c.ok) System.out.println("   FAIL [" + c.phase + "] " + c.what + ": " + c.text);
+        System.out.println("== " + result + " -> " + out);
+        System.exit(failed == 0 ? 0 : 1);
+    }
+
+    static String surveyCost(Map<String, Object> s) {
+        if (s == null) return "-";
+        double ms = num(s.get("msPerChunk")), chunks = num(s.get("chunks")), decide = num(path(s, "rates", "decideMs"));
+        return fmt(ms) + " ms over " + (long) chunks + " chunks; " + fmt(decide) + " ms in all";
+    }
+
+    // ------------------------------------------------------------------ 1. spawn lists, exactly
+    /** per mob: [lists it is in or should be in, lists with a rate on it, lists where it is off]; examples of what is off */
+    static void checkSpawnLists(String phase, Set<String> open, Map<String, Object> ref, Map<String, Object> dump) {
+        Map<String, Object> refDims = map(ref.get("dimensions")), dims = map(dump.get("dimensions"));
+        int lists = 0, entries = 0, changed = 0;
+        Map<String, int[]> byMob = new TreeMap<>();
+        Map<String, List<String>> offByMob = new TreeMap<>();
+        Map<String, TreeSet<String>> factorsByMob = new TreeMap<>();
+        for (String dim : dims.keySet()) {
+            Map<String, Object> r = map(refDims.get(dim)), d = map(dims.get(dim));
+            if (r.isEmpty()) continue;
+            for (String which : List.of("spawnLists", "structureLists")) {
+                Map<String, Object> refLists = map(r.get(which)), nowLists = map(d.get(which));
+                for (String owner : refLists.keySet()) {
+                    Map<String, Object> refCats = map(refLists.get(owner)), nowCats = map(nowLists.get(owner));
+                    Predicate<M> inBiome = which.equals("spawnLists") ? biome(owner) : null;
+                    Set<String> cats = new TreeSet<>(refCats.keySet());
+                    cats.addAll(nowCats.keySet());
+                    for (String cat : cats) {
+                        Map<String, Object> rw = map(refCats.get(cat)), nw = map(nowCats.get(cat));
+                        Map<String, Double> expected = new LinkedHashMap<>();
+                        boolean anyRate = false;
+                        for (String id : rw.keySet()) {
+                            String lock = lockStage(id);
+                            boolean locked = lock != null && !open.contains(lock);
+                            double f = locked ? 0 : effective("spawns", open, dim, mob(id), inBiome);
+                            if (f != 1) anyRate = true;
+                            if (f > 0) expected.put(id, num(rw.get(id)) * f);
+                            factorsByMob.computeIfAbsent(id, k -> new TreeSet<>()).add(locked ? "kept out (step 4)" : "x" + trim(f));
+                        }
+                        lists++;
+                        if (anyRate) changed++;
+                        double se = expected.values().stream().mapToDouble(x -> x).sum(), sn = 0;
+                        for (Object v : nw.values()) sn += num(v);
+                        for (String id : new TreeSet<>(union(union(expected.keySet(), nw.keySet()), rw.keySet()))) {
+                            entries++;
+                            int[] c = byMob.computeIfAbsent(id, k -> new int[3]);
+                            c[0]++;
+                            if (expected.containsKey(id) && Math.abs(expected.get(id) - num(rw.get(id))) > 1e-9 || !expected.containsKey(id)) c[1]++;
+                            double e = se == 0 ? 0 : expected.getOrDefault(id, 0.0) / se, n = sn == 0 ? 0 : num(nw.get(id)) / sn;
+                            if (Math.abs(e - n) > 1e-3 || (e == 0) != (n == 0)) {
+                                c[2]++;
+                                List<String> off = offByMob.computeIfAbsent(id, k -> new ArrayList<>());
+                                if (off.size() < 4) off.add(dim + " " + owner + " " + cat + ": " + pct(n) + " of the list, expected " + pct(e));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // one check per mob with a rate or a lock somewhere in this phase (or found off), one for all the others
+        int quiet = 0;
+        for (Map.Entry<String, int[]> e : byMob.entrySet()) {
+            int[] c = e.getValue();
+            if (c[1] == 0 && c[2] == 0) { quiet++; continue; }
+            check(phase, "spawns " + e.getKey(), c[2] == 0, String.format(Locale.ROOT, "in %d lists, factor %s: its share as its weight times its factor in %d%s",
+                    c[0], String.join(" or ", factorsByMob.getOrDefault(e.getKey(), new TreeSet<>())), c[0] - c[2], c[2] == 0 ? "" : "; off in " + c[2] + ", e.g. " + String.join("; ", offByMob.get(e.getKey()))));
+        }
+        check(phase, "spawn lists", true, lists + " lists (" + changed + " with a rate in force), " + entries + " entries; " + quiet + " mobs with no rate here, each as with no rates");
+    }
+
+    static String trim(double f) { return f == Math.rint(f) ? String.valueOf((long) f) : String.valueOf(f); }
+
+    // ------------------------------------------------------------------ 2. the rates the mod reports
+    static void checkReported(String phase, Set<String> open, Map<String, Object> dump) {
+        Map<String, Object> dims = map(dump.get("dimensions"));
+        int quiet = 0;
+        Set<String> universeBiomes = new TreeSet<>();
+        for (String dim : dims.keySet()) universeBiomes.addAll(map(map(dims.get(dim)).get("spawnLists")).keySet());
+        for (String dim : dims.keySet()) {
+            Map<String, Object> rates = map(map(dims.get(dim)).get("rates"));
+            Map<String, Object> rs = map(rates.get("structures")), capped = map(rates.get("capped")), rf = map(rates.get("features"));
+            for (String id : STRUCTURE_SETS.keySet()) {
+                double f = effective("structures", open, dim, structure(id), null);
+                double want = Math.min(1, f), got = rs.containsKey(id) ? num(rs.get(id)) : 1;
+                boolean cappedOk = (f > 1 + 1e-9) == capped.containsKey(id);
+                if (want == 1 && got == 1 && cappedOk && f <= 1 + 1e-9) { quiet++; continue; }
+                check(phase, "rate of structure " + id + " in " + dim, Math.abs(want - got) <= 1e-9 && cappedOk,
+                        "the mod has " + trim(got) + (capped.containsKey(id) ? " (asked " + capped.get(id) + ", kept at 1)" : "") + "; worked out here: " + trim(want) + (f > 1 + 1e-9 ? " (asked " + trim(f) + ", kept at 1)" : ""));
+            }
+            for (String id : PLACED.keySet()) {
+                Predicate<M> names = feature(id);
+                double flat = effective("features", open, dim, names, null);
+                Map<String, Double> byBiome = new TreeMap<>();
+                double max = flat;
+                boolean biomeRule = false;
+                for (Section s : SECTIONS)
+                    if (s.stage == null || open.contains(s.stage))
+                        for (Rule r : s.byKind.getOrDefault("features", List.of()))
+                            if (!r.biomes.isEmpty() && (r.dims.isEmpty() || r.dims.contains(dim)) && names.test(r.target)) biomeRule = true;
+                if (biomeRule) for (String b : universeBiomes) {
+                    double fb = effective("features", open, dim, names, biome(b));
+                    if (fb != flat) byBiome.put(b, fb);
+                    max = Math.max(max, fb);
+                }
+                boolean rated = flat != 1 || !byBiome.isEmpty();
+                if (!rated && !rf.containsKey(id)) { quiet++; continue; }
+                Map<String, Object> got = map(rf.get(id));
+                List<String> bad = new ArrayList<>();
+                if (rated != rf.containsKey(id)) bad.add(rated ? "none reported" : "reported " + got + " where none is expected");
+                else {
+                    if (Math.abs(num(got.get("factor")) - flat) > 1e-9) bad.add("factor " + got.get("factor"));
+                    int runs = (int) Math.max(1, Math.ceil(max - 1e-9));
+                    if ((long) num(got.get("runs")) != runs) bad.add(got.get("runs") + " runs, expected " + runs);
+                    Map<String, Object> gb = map(got.get("byBiome"));
+                    for (Map.Entry<String, Double> e : byBiome.entrySet())
+                        if (!gb.containsKey(e.getKey()) || Math.abs(num(gb.get(e.getKey())) - e.getValue()) > 1e-9) bad.add("in " + e.getKey() + " " + gb.get(e.getKey()) + ", expected " + e.getValue());
+                    for (String b : gb.keySet())
+                        if (universeBiomes.contains(b) && !byBiome.containsKey(b)) bad.add("in " + b + " " + gb.get(b) + ", expected " + flat);
+                }
+                check(phase, "rate of feature " + id + " in " + dim, bad.isEmpty(), "worked out here: " + trim(flat) + (byBiome.isEmpty() ? "" : ", by biome " + byBiome)
+                        + (bad.isEmpty() ? "; the mod has the same" : "; the mod: " + String.join(", ", bad)));
+            }
+        }
+        check(phase, "rates in force", true, quiet + " other structures and features over " + dims.size() + " dimensions at 1, here and in the mod");
+    }
+
+    // ------------------------------------------------------------------ 3 and 4: structures
+    static void checkStructures(String phase, Set<String> open, Map<String, Object> starts, Map<String, Object> refStarts) {
+        if (starts == null || refStarts == null) { check(phase, "structures", false, "no structure-starts survey for this phase or for norules"); return; }
+        String dim = "minecraft:overworld";
+        Map<String, Object> counts = map(path(starts, "rates", "structure", dim));
+        Map<String, Object> now = map(starts.get("structures")), was = map(refStarts.get("structures"));
+        double scale = num(refStarts.get("chunks")) / Math.max(1, num(starts.get("chunks")));
+        Set<String> ids = new TreeSet<>(union(now.keySet(), was.keySet()));
+        for (String id : STRUCTURE_SETS.keySet()) if (effective("structures", open, dim, structure(id), null) != 1) ids.add(id);
+        for (String id : ids) {
+            double f = Math.min(1, effective("structures", open, dim, structure(id), null));
+            Map<String, Object> c = map(counts.get(id));
+            long placed = (long) num(c.get("placed")), validGivenUp = (long) num(c.get("givenUpWhereValid")), tried = (long) num(c.get("tried"));
+            long n = placed + validGivenUp;
+            double before = num(was.get(id)) / scale, after = num(now.get(id));
+            String counted = String.format(Locale.ROOT, "%s: %d in this land, %.0f in as much land with no rates", id, (long) after, before);
+            if (f < 1) {
+                if (n == 0) { NOTES.add(phase + ": " + id + " (rate " + f + ") was never at a spot it could take in the land surveyed (tried " + tried + ")"); continue; }
+                // a share between 0 and 1 is judged from 10 spots on (fewer pass whatever happens: T-15); a rate of 0 from one
+                if (f > 0 && n < 10) { NOTES.add(phase + ": " + id + " (rate " + f + ") took " + placed + " of the " + n + " spots it could have been at: too few to judge a share"); continue; }
+                double share = placed / (double) n;
+                boolean ok = f == 0 ? placed == 0 : Math.abs(share - f) <= Z * Math.sqrt(f * (1 - f) / n) + 1e-9;
+                check(phase, "structure " + id, ok, String.format(Locale.ROOT, "took %d of the %d spots it could have been at (%s), rate %s", placed, n, pct(share), f));
+                if (f == 0) check(phase, "structure " + id, after == 0, counted + "; rate 0: none");
+                else if (f <= 0.5 && before >= 20) check(phase, "structure " + id, after <= 0.8 * before, counted + "; rate " + f + ": clearly fewer");
+            } else if (!counts.containsKey(id) || n == 0) {
+                if (before >= 20) check(phase, "structure " + id, after >= 0.5 * before && after <= 2 * before, counted + "; no rate in force: within half to double");
+            } else check(phase, "structure " + id, false, "counted as rated (" + c + ") but its rate is 1");
+        }
+    }
+
+    // ------------------------------------------------------------------ 3: features, counters
+    static void checkFeatureCounters(String phase, Set<String> open, Map<String, Object> survey, String dim) {
+        if (survey == null) { check(phase, "features in " + dim, false, "no survey of " + dim + " for this phase"); return; }
+        Map<String, Object> counts = map(path(survey, "rates", "feature", dim));
+        for (String id : new TreeSet<>(counts.keySet())) {
+            Map<String, Object> c = map(counts.get(id));
+            double flat = effective("features", open, dim, feature(id), null);
+            boolean byBiome = false;
+            for (Section s : SECTIONS)
+                for (Rule r : s.byKind.getOrDefault("features", List.of()))
+                    if (!r.biomes.isEmpty() && (s.stage == null || open.contains(s.stage)) && feature(id).test(r.target)) byBiome = true;
+            long picked = (long) num(c.get("picked")), kept = (long) num(c.get("kept")), calls = (long) num(c.get("calls")), placed = (long) num(c.get("placedSomething"));
+            if (byBiome) { NOTES.add(phase + ": " + id + " in " + dim + ": its rate follows biomes; its counters mix them (" + kept + " of " + picked + " places kept); checked by its blocks"); continue; }
+            if (picked == 0) { NOTES.add(phase + ": " + id + " in " + dim + ": called " + calls + " time(s), but its placement picked no place in this land (its biome or height wasn't there)"); continue; }
+            int runs = (int) Math.max(1, Math.ceil(flat - 1e-9));
+            double p = flat / runs;
+            boolean ok = picked > 0 && (p >= 1 ? kept == picked : p <= 0 ? kept == 0 : Math.abs(kept / (double) picked - p) <= Z * Math.sqrt(p * (1 - p) / picked));
+            check(phase, "feature " + id + " in " + dim, ok, String.format(Locale.ROOT, "rate %s: %d calls, its placement run %d time(s) each, %d places picked, %d kept (%s; expected %s), placed something in %d run(s)",
+                    flat, calls, runs, picked, kept, pct(picked == 0 ? 0 : kept / (double) picked), pct(p), placed));
+        }
+    }
+
+    // ------------------------------------------------------------------ 4: features, the blocks
+    static final Map<String, Set<String>> ROCK = Map.of(
+            "minecraft:overworld", Set.of("minecraft:stone", "minecraft:deepslate", "minecraft:granite", "minecraft:diorite", "minecraft:andesite", "minecraft:tuff"),
+            "minecraft:the_nether", Set.of("minecraft:netherrack"));
+
+    static void checkBlocks(String phase, Set<String> open, Map<String, Object> survey, Map<String, Object> ref, String dim, Map<String, Map<String, Object>> test) {
+        if (survey == null || ref == null) return;
+        Map<String, Object> blocks = test.getOrDefault("blocks", Map.of());
+        for (String key : blocks.keySet()) {
+            List<String> ids = strs(blocks.get(key));
+            M km = M.parse(key);
+            if (!MODS.contains(namespaceOf(key))) { NOTES.add(key + ": its mod isn't installed here"); continue; }
+            // the factor of the features this key names, here (every rule of the design names them by this key)
+            String some = null;
+            for (String pf : PLACED.keySet()) if (feature(pf).test(km)) { some = pf; break; }
+            if (some == null) { NOTES.add(key + ": names no placed feature here"); continue; }
+            final String feat = some;
+            double flat = effective("features", open, dim, feature(feat), null);
+            Map<String, Double> factor = new TreeMap<>();
+            for (String b : union(map(survey.get("blocksByBiome")).keySet(), map(ref.get("blocksByBiome")).keySet()))
+                factor.put(b, effective("features", open, dim, feature(feat), biome(b)));
+            boolean followsBiomes = factor.values().stream().anyMatch(f -> f != flat);
+            if (!followsBiomes) blockCheck(phase, key + " in " + dim, flat, expect(survey, ref, ids, dim, null));
+            else {
+                // grouped by the factor each biome gets
+                Map<Double, Set<String>> byFactor = new TreeMap<>();
+                factor.forEach((b, f) -> byFactor.computeIfAbsent(f, k -> new TreeSet<>()).add(b));
+                for (Map.Entry<Double, Set<String>> e : byFactor.entrySet())
+                    blockCheck(phase, key + " in " + dim + ", biomes at " + trim(e.getKey()) + " (" + String.join(", ", e.getValue()) + ")", e.getKey(), expect(survey, ref, ids, dim, e.getValue()));
+            }
+        }
+    }
+
+    /** how the two lands are cut into parts, finest first: [the survey's key, what the report calls it] */
+    static final String[][] PARTITIONS = {
+            {"blocksByBiomeAndHeight", "biome and height"}, {"blocksByHeight", "height"}, {"blocksByBiome", "biome"}, {"blocks", "the whole land"}};
+
+    /**
+     * [the blocks counted in this land, the blocks this land would hold with no rates, the blocks the yardstick had,
+     * the partition used]. Ores follow the rock they sit in, at their own heights and in their own biomes (coal high in
+     * the mountains, gold and quartz twice as dense in the basalt deltas), so the yardstick's density is taken part by
+     * part and weighed by this land's rock in each part (T-16). Two lands rarely share every biome: the finest cut whose
+     * shared parts hold most (60%) of this land's rock is used: biome and height, then height alone, then biome alone,
+     * then the whole land. {@code biomes}: only parts in these biomes (a rule that names biomes); height alone then
+     * doesn't apply.
+     */
+    static Object[] expect(Map<String, Object> survey, Map<String, Object> ref, List<String> ids, String dim, Set<String> biomes) {
+        for (String[] p : PARTITIONS) {
+            if (biomes != null && p[0].equals("blocksByHeight")) continue;
+            Map<String, Object> now, was;
+            if (p[0].equals("blocks")) {
+                if (biomes != null) continue;
+                now = Map.of("all", survey.get("blocks"));
+                was = Map.of("all", ref.get("blocks"));
+            } else {
+                now = map(survey.get(p[0]));
+                was = map(ref.get(p[0]));
+            }
+            double observed = 0, predicted = 0, refBlocks = 0, shared = 0, all = 0;
+            for (String part : union(now.keySet(), was.keySet())) {
+                if (biomes != null && !biomes.contains(part.contains("|") ? part.substring(0, part.indexOf('|')) : part)) continue;
+                double[] n = density(map(now.get(part)), ids, dim), r = density(map(was.get(part)), ids, dim);
+                all += n[1];
+                if (n[1] < 1000 || r[1] < 1000) continue;
+                shared += n[1];
+                observed += n[0];
+                predicted += r[0] / r[1] * n[1];
+                refBlocks += r[0];
+            }
+            if (all > 0 && shared >= 0.5 * all) return new Object[]{observed, predicted, refBlocks, p[1]};
+        }
+        return new Object[]{0.0, 0.0, 0.0, "nothing shared"};
+    }
+
+    /** [the blocks counted, the rock they sit in] */
+    static double[] density(Map<String, Object> counts, List<String> ids, String dim) {
+        double b = 0, rock = 0;
+        for (String id : ids) b += num(counts.get(id));
+        Set<String> host = ROCK.get(dim);
+        for (Map.Entry<String, Object> e : counts.entrySet()) if (host == null || host.contains(e.getKey())) rock += num(e.getValue());
+        return new double[]{b, rock};
+    }
+
+    static void blockCheck(String phase, String what, double f, Object[] e) {
+        double observed = (Double) e[0], predicted = (Double) e[1], refBlocks = (Double) e[2];
+        if (refBlocks < 50 || predicted < 30) { NOTES.add(phase + ": " + what + ": too few of these blocks to judge (" + (long) refBlocks + " in the yardstick's shared parts, " + Math.round(predicted) + " expected here; cut by " + e[3] + ")"); return; }
+        double ratio = observed / predicted;
+        String text = String.format(Locale.ROOT, "%d blocks, against %.0f this land would hold with no rates (the yardstick's density per block of rock, part by part by %s, in this land's rock): %.2f times, rate %s", (long) observed, predicted, e[3], ratio, trim(f));
+        if (f == 0) check(phase, "blocks of " + what, ratio <= 0.15, text + ": none (a vein placed across a biome's edge aside)");
+        else if (!String.valueOf(e[3]).contains("biome"))
+            // the two lands share too few biomes: by height alone, an ore that follows the biome can't be judged (in the
+            // old instance Caverns & Chasms puts silver in place of gold in cold biomes); a rate of 0 is judged anyway
+            NOTES.add(phase + ": blocks of " + what + ": " + text + "; not judged: the two lands share too few biomes for a rate other than 0 (T-16)");
+        else check(phase, "blocks of " + what, ratio >= 0.6 * f && ratio <= 1.6 * f, text + ": within 0.6 to 1.6 of it");
+    }
+
+    // ------------------------------------------------------------------ 4: animals placed with new land
+    static void checkAnimals(String phase, Set<String> open, Map<String, Object> land, Map<String, Object> ref, String dim) {
+        if (land == null || ref == null) return;
+        Map<String, Object> now = map(land.get("entities")), was = map(ref.get("entities"));
+        for (String id : was.keySet()) {
+            String lock = lockStage(id);
+            double f = lock != null && !open.contains(lock) ? 0 : effective("spawns", open, dim, mob(id), null);
+            boolean biomeRules = false;
+            for (Section s : SECTIONS) for (Rule r : s.byKind.getOrDefault("spawns", List.of())) if (!r.biomes.isEmpty() && mob(id).test(r.target)) biomeRules = true;
+            if (f == 0 && !biomeRules && num(was.get(id)) >= 3)
+                check(phase, "animals placed with new land", num(now.get(id)) == 0, id + ": " + (long) num(now.get(id)) + " (no rates: " + (long) num(was.get(id)) + "), rate 0: none");
+        }
+    }
+
+    // ------------------------------------------------------------------ 5: the log
+    static void checkLog(Path log) throws Exception {
+        if (!Files.exists(log)) { check("log", "server log", false, "no server log"); return; }
+        List<String> lines = Files.readAllLines(log, StandardCharsets.ISO_8859_1);
+        List<String> errors = new ArrayList<>(), typos = new ArrayList<>();
+        Set<String> notInstalled = new TreeSet<>();
+        Pattern ours = Pattern.compile("divine\\.(stage|unlocks|worldgen|tools)\\b|divine_(stage|unlocks|worldgen|tools)\\.mixins");
+        Pattern nothing = Pattern.compile("divine_worldgen: rates: .*?: (\\S+) names nothing the game has");
+        for (String l : lines) {
+            if (l.contains("/ERROR]") && ours.matcher(l).find()) errors.add(l.trim());
+            var m = nothing.matcher(l);
+            if (m.find()) {
+                String ns = namespaceOf(m.group(1));
+                if (MODS.contains(ns)) typos.add(l.substring(l.indexOf("rates: ") + 7).trim());
+                else notInstalled.add(m.group(1));
+            }
+        }
+        check("log", "server log", errors.isEmpty(), errors.isEmpty() ? "no ERROR lines from our mods" : errors.size() + " ERROR lines from our mods, e.g. " + errors.get(0));
+        check("log", "server log", typos.isEmpty(), typos.isEmpty() ? "every rule naming nothing names a mod not installed here" + (notInstalled.isEmpty() ? "" : " (" + String.join(", ", notInstalled) + ")") : "rules naming nothing of an installed mod: " + new TreeSet<>(typos));
+        if (!notInstalled.isEmpty()) NOTES.add("rules for mods not installed here, left unchecked: " + String.join(", ", notInstalled));
+    }
+
+    // ------------------------------------------------------------------ reading
+    @SuppressWarnings("unchecked")
+    static void readDesign(Path cfg) throws Exception {
+        Map<String, Object> wg = json(cfg.resolve("config").resolve("divine_worldgen.json"));
+        Map<String, Object> rates = map(wg == null ? null : wg.get("rates"));
+        SECTIONS.add(section(null, map(rates.get("from_start"))));
+        for (Map.Entry<String, Object> e : map(rates.get("by_stage")).entrySet()) SECTIONS.add(section(e.getKey(), map(e.getValue())));
+        Map<String, Object> st = json(cfg.resolve("config").resolve("divine_stage.json"));
+        for (String a : strs(st.get("always"))) ALWAYS.add(M.parse(a));
+        for (Object o : (List<Object>) st.getOrDefault("stages", List.of())) {
+            Map<String, Object> s = map(o);
+            for (String c : strs(s.get("content"))) OPENS.add(new String[]{c, String.valueOf(s.get("id"))});
+        }
+    }
+
+    static Section section(String stage, Map<String, Object> o) {
+        Map<String, List<Rule>> byKind = new LinkedHashMap<>();
+        for (String kind : List.of("spawns", "structures", "features")) {
+            List<Rule> rules = new ArrayList<>();
+            int order = 0;
+            for (Object x : list(o.get(kind))) {
+                Map<String, Object> r = map(x);
+                order++;
+                List<M> biomes = new ArrayList<>();
+                for (String b : strs(r.get("biomes"))) biomes.add(M.parse(b));
+                rules.add(new Rule(M.parse(String.valueOf(r.get("match"))), biomes, new TreeSet<>(strs(r.get("dimensions"))), num(r.get("factor")), order));
+            }
+            byKind.put(kind, rules);
+        }
+        return new Section(stage, byKind);
+    }
+
+    static void readFacts(Map<String, Object> dump) {
+        if (dump == null) return;
+        Map<String, Object> f = map(dump.get("facts"));
+        for (Map.Entry<String, Object> e : map(f.get("tags")).entrySet()) {
+            Map<String, Set<String>> kinds = TAGS.computeIfAbsent(e.getKey(), k -> new HashMap<>());
+            for (Map.Entry<String, Object> k : map(e.getValue()).entrySet()) kinds.computeIfAbsent(k.getKey(), x -> new TreeSet<>()).addAll(strs(k.getValue()));
+        }
+        for (Map.Entry<String, Object> e : map(f.get("structureSets")).entrySet()) STRUCTURE_SETS.put(e.getKey(), strs(e.getValue()));
+        for (Map.Entry<String, Object> e : map(f.get("placedFeatures")).entrySet()) PLACED.put(e.getKey(), String.valueOf(e.getValue()));
+        MODS.addAll(strs(f.get("mods")));
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Map<String, Object>> testSection(Path cfg) throws Exception {
+        Map<String, Object> t = json(cfg.resolve("test.json"));
+        Map<String, Map<String, Object>> out = new HashMap<>();
+        if (t != null) for (Map.Entry<String, Object> e : t.entrySet()) out.put(e.getKey(), map(e.getValue()));
+        return out;
+    }
+
+    static String namespaceOf(String rule) {
+        String s = rule.startsWith("#") ? rule.substring(1) : rule;
+        int i = s.indexOf(':');
+        return i < 0 ? s : s.substring(0, i);
+    }
+
+    // ------------------------------------------------------------------ small helpers
+    static <T> Set<T> union(Collection<T> a, Collection<T> b) { Set<T> s = new TreeSet<>(a); s.addAll(b); return s; }
+
+    static String pct(double x) { return String.format(Locale.ROOT, "%.1f%%", 100 * x); }
+
+    static String fmt(double x) { return String.format(Locale.ROOT, "%.1f", x); }
+
+    static Object path(Map<String, Object> o, String... keys) {
+        Object cur = o;
+        for (String k : keys) { if (!(cur instanceof Map<?, ?> m)) return null; cur = m.get(k); }
+        return cur;
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> map(Object o) { return o instanceof Map<?, ?> m ? (Map<String, Object>) m : new LinkedHashMap<>(); }
+
+    @SuppressWarnings("unchecked")
+    static List<Object> list(Object o) { return o instanceof List<?> l ? (List<Object>) l : new ArrayList<>(); }
+
+    static List<String> strs(Object o) {
+        List<String> out = new ArrayList<>();
+        if (o instanceof List<?> l) for (Object x : l) out.add(String.valueOf(x));
+        else if (o != null) out.add(String.valueOf(o));
+        return out;
+    }
+
+    static double num(Object o) { return o instanceof Number n ? n.doubleValue() : 0; }
+
+    static String str(Object o) { return o == null ? "" : String.valueOf(o); }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> json(Path p) throws Exception {
+        if (p == null || !Files.exists(p)) return null;
+        Object o = Json.parse(Files.readString(p, StandardCharsets.UTF_8));
+        return o instanceof Map<?, ?> m ? (Map<String, Object>) m : null;
+    }
+
+    // ------------------------------------------------------------------ minimal JSON reader (as in Absence.java)
+    static final class Json {
+        final String s; int i;
+        Json(String s) { this.s = s; }
+        static Object parse(String s) { if (!s.isEmpty() && s.charAt(0) == (char) 0xFEFF) s = s.substring(1); return new Json(s).val(); }
+        void ws() { while (i < s.length() && " \n\r\t".indexOf(s.charAt(i)) >= 0) i++; }
+        Object val() {
+            ws();
+            char c = s.charAt(i);
+            if (c == '{') {
+                i++; LinkedHashMap<String, Object> m = new LinkedHashMap<>(); ws();
+                if (s.charAt(i) == '}') { i++; return m; }
+                while (true) {
+                    ws(); String k = str(); ws();
+                    if (s.charAt(i) != ':') throw new RuntimeException("expected : at " + i);
+                    i++; m.put(k, val()); ws();
+                    char d = s.charAt(i++);
+                    if (d == '}') return m;
+                    if (d != ',') throw new RuntimeException("expected , or } at " + i);
+                }
+            }
+            if (c == '[') {
+                i++; ArrayList<Object> a = new ArrayList<>(); ws();
+                if (s.charAt(i) == ']') { i++; return a; }
+                while (true) {
+                    a.add(val()); ws();
+                    char d = s.charAt(i++);
+                    if (d == ']') return a;
+                    if (d != ',') throw new RuntimeException("expected , or ] at " + i);
+                }
+            }
+            if (c == '"') return str();
+            int st = i;
+            while (i < s.length() && ",}] \n\r\t".indexOf(s.charAt(i)) < 0) i++;
+            String t = s.substring(st, i);
+            if (t.equals("true")) return Boolean.TRUE;
+            if (t.equals("false")) return Boolean.FALSE;
+            if (t.equals("null")) return null;
+            try { return Double.parseDouble(t); } catch (Exception e) { return t; }
+        }
+        String str() {
+            if (s.charAt(i) != '"') throw new RuntimeException("expected string at " + i);
+            i++; StringBuilder b = new StringBuilder();
+            while (true) {
+                char c = s.charAt(i++);
+                if (c == '"') return b.toString();
+                if (c == '\\') {
+                    char e = s.charAt(i++);
+                    switch (e) {
+                        case 'n': b.append('\n'); break; case 't': b.append('\t'); break; case 'r': b.append('\r'); break;
+                        case 'b': b.append('\b'); break; case 'f': b.append('\f'); break;
+                        case 'u': b.append((char) Integer.parseInt(s.substring(i, i + 4), 16)); i += 4; break;
+                        default: b.append(e);
+                    }
+                } else b.append(c);
+            }
+        }
+    }
+}

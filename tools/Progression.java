@@ -3,6 +3,7 @@
 // Usage:  java tools/Progression.java <design.yaml> <outDir>
 //   writes <outDir>/config/divine_stage.json    the stages, what opens them and what belongs to each, read by divine_stage (D-040)
 //          <outDir>/config/divine_unlocks.json  how loot changes as stages open, read by divine_unlocks (D-043)
+//          <outDir>/config/divine_worldgen.json how spawns, structures and features change as stages open, read by divine_worldgen (step 6)
 //          <outDir>/map.md                      a picture of the stages (Mermaid), never edited by hand
 // Exit code 1 and nothing written when the design has an error. Run it through tools\progression.ps1.
 //
@@ -36,6 +37,16 @@
 // weight in an entry: how often it is picked against the pool's others (1 if left out); count: a number or [min, max].
 // Factors of several open stages multiply. Ids are checked here for their shape only; the game says what it can't find.
 //
+// Rates by stage (D-043, step 6): how world generation changes, at the top of the file (from the world's start) or
+// under a stage (from that stage on), read by divine_worldgen:
+//   spawns:      { minecraft:zombie: 2, alexsmobs: 0.5 }   # a mob's weight in the spawn lists, against the others there; 0 = never
+//   structures:  { minecraft:village_desert: 0.5 }          # the share of its spots a structure takes (at most 1: the pack's own)
+//   features:    { "minecraft:ore_diamond*": 0.5 }         # how many times a feature is placed (ores, plants, buildings placed as features)
+// The key is a mod, an id, a pattern with * or a #tag (a structure also by its set's id; a feature by its placed or
+// configured id). The value is a factor (2, or x2), or { factor: 2, biomes: [...], dimensions: [...] } to limit it
+// (structures take dimensions only), or a list of those. Within a section the rule naming a thing most precisely
+// applies; the start's factor and every open stage's multiply.
+//
 // Pure ASCII on purpose: Java 17 reads single-file sources as Windows-1252.
 
 import java.nio.charset.StandardCharsets;
@@ -59,7 +70,14 @@ public class Progression {
         List<List<String>> requirements = new ArrayList<>();
         /** loot by stage: table -> its changes, as divine_unlocks reads them */
         Map<String, Object> loot = new LinkedHashMap<>();
+        /** rates by stage: spawns, structures, features -> rules, as divine_worldgen reads them */
+        Map<String, Object> rates = new LinkedHashMap<>();
     }
+
+    /** rates from the world's start: the top of the design file */
+    static Map<String, Object> startRates = new LinkedHashMap<>();
+    /** a test design's "test" section: not part of the pack's design; passed on to the test tools as test.json */
+    static Object testSection;
 
     static final String ID = "[a-z0-9_.-]+:[a-z0-9_./-]+";
 
@@ -81,6 +99,8 @@ public class Progression {
             }
             if (m.get("stages") != null) readStages(m.get("stages"), null, stages);
             always.addAll(strings(m.get("always"), "always"));
+            startRates = readRates(m, "(start)");
+            testSection = m.get("test");
         }
         if (stages.isEmpty()) errors.add("the design has no stages (expected \"stages:\" or \"acts:\")");
 
@@ -103,6 +123,7 @@ public class Progression {
             if (other != null) errors.add("\"" + o + "\" is opened by both " + other + " and " + s.id);
         }
         for (Stage s : stages) if (s.criteria.isEmpty() && s.advancements.isEmpty()) warnings.add(s.id + " has no \"unlock\": only a command opens it");
+        structureCeiling(stages);
 
         for (String w : warnings) System.out.println("note: " + w);
         if (!errors.isEmpty()) {
@@ -153,9 +174,37 @@ public class Progression {
         json(unlocks, ub, 0);
         Files.writeString(unlocksFile, ub.append('\n').toString(), StandardCharsets.UTF_8);
 
-        Files.writeString(out.resolve("map.md"), map(stages, actNames, design.getFileName().toString()), StandardCharsets.UTF_8);
+        // divine_worldgen: rates by stage (step 6). Settings the design doesn't write yet (dimensions, copies) keep the mod's defaults
+        Map<String, Object> byStage = new LinkedHashMap<>();
+        int rateRules = rateRuleCount(startRates);
+        for (Stage s : stages) if (!s.rates.isEmpty()) { byStage.put(s.id, s.rates); rateRules += rateRuleCount(s.rates); }
+        Map<String, Object> rates = new LinkedHashMap<>();
+        rates.put("from_start", startRates);
+        rates.put("by_stage", byStage);
+        Map<String, Object> worldgen = new LinkedHashMap<>();
+        worldgen.put("_generated", "by tools/Progression.java from " + design.getFileName() + "; do not edit");
+        worldgen.put("_about", List.of(
+                "divine_worldgen: what generates and spawns follows the stages (docs/systems/worldgen.md).",
+                "rates: how often mobs are picked from the spawn lists, the share of their spots structures take, how many times features are placed,",
+                "  from the world's start and from each stage on, from the design file (docs/progression/README.md).",
+                "Settings not written here keep their defaults (no dimension filters, no overworld copies). Reload in game: /divine reload"));
+        worldgen.put("rates", rates);
+        Path worldgenFile = out.resolve("config").resolve("divine_worldgen.json");
+        StringBuilder wb = new StringBuilder();
+        json(worldgen, wb, 0);
+        Files.writeString(worldgenFile, wb.append('\n').toString(), StandardCharsets.UTF_8);
+
+        if (testSection != null) {
+            // a test design's own section, read by the test tools only (tools\rates-test.ps1)
+            StringBuilder tb = new StringBuilder();
+            json(testSection, tb, 0);
+            Files.writeString(out.resolve("test.json"), tb.append('\n').toString(), StandardCharsets.UTF_8);
+        }
+
+        Files.writeString(out.resolve("map.md"), map(stages, actNames, design.getFileName().toString()) + ratesTable(stages), StandardCharsets.UTF_8);
         long triggers = stages.stream().filter(s -> !s.criteria.isEmpty() || !s.advancements.isEmpty()).count();
-        System.out.println(stages.size() + " stage(s), " + triggers + " with a trigger, " + lootRules + " loot rule(s) -> " + file + ", " + unlocksFile + " and " + out.resolve("map.md"));
+        System.out.println(stages.size() + " stage(s), " + triggers + " with a trigger, " + lootRules + " loot rule(s), " + rateRules + " rate rule(s) -> "
+                + file + ", " + unlocksFile + ", " + worldgenFile + " and " + out.resolve("map.md"));
     }
 
     // ------------------------------------------------------------------ loot by stage (D-043)
@@ -272,6 +321,188 @@ public class Progression {
         return out;
     }
 
+    // ------------------------------------------------------------------ rates by stage (D-043, step 6)
+    static final List<String> RATE_KINDS = List.of("spawns", "structures", "features");
+
+    /** A section's rates (the top of the file, or a stage): spawns, structures, features -> rules, as divine_worldgen reads them. */
+    static Map<String, Object> readRates(Map<?, ?> m, String where) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (String kind : RATE_KINDS) {
+            Object o = m.get(kind);
+            if (o == null) continue;
+            List<Object> rules = rateRules(o, where + "." + kind, kind);
+            if (!rules.isEmpty()) out.put(kind, rules);
+        }
+        return out;
+    }
+
+    static List<Object> rateRules(Object o, String where, String kind) {
+        List<Object> out = new ArrayList<>();
+        if (!(o instanceof Map<?, ?> rules)) {
+            errors.add(where + " must map " + (kind.equals("spawns") ? "mobs" : kind) + " to a factor, like  " + (kind.equals("spawns") ? "minecraft:zombie" : kind.equals("structures") ? "minecraft:village_desert" : "\"minecraft:ore_diamond*\"") + ": 0.5");
+            return out;
+        }
+        for (Map.Entry<?, ?> e : rules.entrySet()) {
+            String target = String.valueOf(e.getKey());
+            String at = where + "." + target;
+            if (!rule(target)) { errors.add(at + ": not a mod, an id, a pattern or a #tag"); continue; }
+            List<Object> values = new ArrayList<>();
+            if (e.getValue() instanceof List<?> l) values.addAll(l); else values.add(e.getValue());
+            if (values.isEmpty()) errors.add(at + ": no factor");
+            for (Object v : values) {
+                Map<String, Object> r = new LinkedHashMap<>();
+                r.put("match", target);
+                Object factor = v;
+                if (v instanceof Map<?, ?> vm) {
+                    for (Object k : vm.keySet()) if (!Set.of("factor", "biomes", "dimensions").contains(String.valueOf(k))) errors.add(at + ": \"" + k + "\" is not one of factor, biomes, dimensions");
+                    factor = vm.get("factor");
+                    if (vm.get("biomes") != null) {
+                        if (kind.equals("structures")) errors.add(at + ": structures take no biomes (a structure's spots don't follow biomes); limit it by dimensions");
+                        else {
+                            List<String> bs = strings(vm.get("biomes"), at + ".biomes");
+                            for (String b : bs) if (!rule(b)) errors.add(at + ".biomes: not a biome, a mod, a pattern or a #tag: " + b);
+                            if (bs.isEmpty()) errors.add(at + ".biomes is empty");
+                            r.put("biomes", bs);
+                        }
+                    }
+                    if (vm.get("dimensions") != null) {
+                        List<String> ds = strings(vm.get("dimensions"), at + ".dimensions");
+                        for (String d : ds) if (d == null || !d.matches(ID)) errors.add(at + ".dimensions: not a dimension id: " + d);
+                        if (ds.isEmpty()) errors.add(at + ".dimensions is empty");
+                        r.put("dimensions", ds);
+                    }
+                }
+                Double f = factor(factor, at);
+                if (f == null) continue;
+                r.put("factor", f);
+                out.add(r);
+            }
+        }
+        return out;
+    }
+
+    /** 2, 0.5, 0, or "x2" as in the design's sketches */
+    static Double factor(Object v, String where) {
+        if (v instanceof Double d && d >= 0) return d;
+        if (v instanceof String s && s.matches("x\\d+(\\.\\d+)?")) return Double.parseDouble(s.substring(1));
+        errors.add(where + ": a factor is a number, 0 or more (2 = twice, 0.5 = half, 0 = none), got: " + v);
+        return null;
+    }
+
+    /**
+     * A structure is never more common than the pack places it: the game keeps its share at 1 at most. Warn where the
+     * factors written for one key multiply past 1 over the start and every stage (other keys may name it too: the game
+     * logs what it caps).
+     */
+    @SuppressWarnings("unchecked")
+    static void structureCeiling(List<Stage> stages) {
+        Map<String, Double> product = new LinkedHashMap<>();
+        List<Map<String, Object>> sections = new ArrayList<>();
+        sections.add(startRates);
+        for (Stage s : stages) sections.add(s.rates);
+        for (Map<String, Object> sec : sections) {
+            Object rules = sec.get("structures");
+            if (!(rules instanceof List<?> l)) continue;
+            Map<String, Double> most = new LinkedHashMap<>();
+            for (Object o : l) {
+                Map<String, Object> r = (Map<String, Object>) o;
+                String key = r.get("match") + (r.get("dimensions") == null ? "" : " in " + r.get("dimensions"));
+                most.merge(key, (Double) r.get("factor"), Math::max);
+            }
+            most.forEach((k, f) -> product.merge(k, f, (a, b) -> a * b));
+        }
+        product.forEach((k, f) -> {
+            if (f > 1 + 1e-9) warnings.add("structures." + k + ": its factors multiply to " + f + " with every stage open; a structure takes at most all of its spots (1), so it stays at 1 there");
+        });
+    }
+
+    /**
+     * For the map: the value each rate reaches once a stage and everything it requires are open (the start's factor
+     * times theirs), by the key each rule is written with. Where rules of different keys name the same thing, the game
+     * applies the most precise one of each stage (docs/progression/README.md).
+     */
+    @SuppressWarnings("unchecked")
+    static String ratesTable(List<Stage> stages) {
+        Map<String, Stage> byId = new LinkedHashMap<>();
+        for (Stage s : stages) byId.put(s.id, s);
+        boolean any = rateRuleCount(startRates) > 0 || stages.stream().anyMatch(s -> !s.rates.isEmpty());
+        if (!any) return "";
+        StringBuilder sb = new StringBuilder("\n## Rates once each stage is open\n\nWith everything it requires open, and nothing else. A thing named by its id: what the game gives it (in each section the most precise rule naming it, its mod's or a pattern's included; the start's factor times each open stage's). Other keys: their own factors multiplied. A #tag's members aren't known here; a thing a stage keeps out (`opens`) stays out whatever its factor.\n\n| stage | spawns | structures | features |\n|---|---|---|---|\n");
+        List<String> rows = new ArrayList<>();
+        rows.add("(start)");
+        for (Stage s : stages) rows.add(s.id);
+        for (String row : rows) {
+            Set<String> open = new LinkedHashSet<>();
+            if (!row.equals("(start)")) collectRequired(byId.get(row), byId, open);
+            sb.append("| ").append(row);
+            for (String kind : RATE_KINDS) {
+                Map<String, Double> product = new LinkedHashMap<>();
+                List<Map<String, Object>> sections = new ArrayList<>();
+                sections.add(startRates);
+                for (Stage s : stages) if (open.contains(s.id)) sections.add(s.rates);
+                for (Map<String, Object> sec : sections)
+                    if (sec.get(kind) instanceof List<?> l)
+                        for (Object o : l) {
+                            Map<String, Object> r = (Map<String, Object>) o;
+                            String match = String.valueOf(r.get("match"));
+                            boolean plain = r.get("biomes") == null && r.get("dimensions") == null;
+                            String key = match + (r.get("biomes") == null ? "" : " in " + r.get("biomes")) + (r.get("dimensions") == null ? "" : " in " + r.get("dimensions"));
+                            // a thing named by its id gets what the game gives it: each section's most precise rule
+                            // that names it (its mod's, a pattern's), not only the rules written with its id
+                            if (match.contains(":") && !match.contains("*") && !match.startsWith("#")) product.put(key, effectiveFor(match, kind, sections, r.get("biomes"), r.get("dimensions")));
+                            else product.merge(key, (Double) r.get("factor"), (a, b) -> a * b);
+                        }
+                List<String> cells = new ArrayList<>();
+                product.forEach((k, f) -> cells.add("`" + k + "` x" + (f == Math.rint(f) ? String.valueOf(f.longValue()) : String.valueOf(Math.round(f * 1000) / 1000.0))
+                        + (kind.equals("structures") && f > 1 ? " (stays 1)" : "")));
+                sb.append(" | ").append(cells.isEmpty() ? "-" : String.join(", ", cells));
+            }
+            sb.append(" |\n");
+        }
+        return sb.toString();
+    }
+
+    /**
+     * The factor the game gives one id where these biomes and dimensions hold (null: anywhere): in each section, the most
+     * precise rule naming it among those limited the same way or not at all. #tags can't be known here.
+     */
+    @SuppressWarnings("unchecked")
+    static double effectiveFor(String id, String kind, List<Map<String, Object>> sections, Object biomes, Object dims) {
+        double f = 1;
+        for (Map<String, Object> sec : sections) {
+            if (!(sec.get(kind) instanceof List<?> l)) continue;
+            Double best = null;
+            int bestRank = 0, bestPlace = -1, order = 0, bestOrder = -1;
+            for (Object o : l) {
+                order++;
+                Map<String, Object> r = (Map<String, Object>) o;
+                if (r.get("biomes") != null && !r.get("biomes").equals(biomes)) continue;
+                if (r.get("dimensions") != null && !r.get("dimensions").equals(dims)) continue;
+                String m = String.valueOf(r.get("match"));
+                int rank = m.startsWith("#") ? 0 : m.contains("*") ? (id.matches(java.util.regex.Pattern.quote(m).replace("*", "\\E.*\\Q")) ? 3 : 0)
+                        : m.contains(":") ? (m.equals(id) ? 4 : 0) : (id.startsWith(m + ":") ? 1 : 0);
+                if (rank == 0) continue;
+                int place = (r.get("biomes") == null ? 0 : 2) + (r.get("dimensions") == null ? 0 : 1);
+                if (rank > bestRank || (rank == bestRank && (place > bestPlace || (place == bestPlace && order > bestOrder)))) {
+                    best = (Double) r.get("factor"); bestRank = rank; bestPlace = place; bestOrder = order;
+                }
+            }
+            if (best != null) f *= best;
+        }
+        return f;
+    }
+
+    static void collectRequired(Stage s, Map<String, Stage> byId, Set<String> out) {
+        if (s == null || !out.add(s.id)) return;
+        for (String need : s.requires) collectRequired(byId.get(need), byId, out);
+    }
+
+    static int rateRuleCount(Map<String, Object> sec) {
+        int n = 0;
+        for (Object v : sec.values()) if (v instanceof List<?> l) n += l.size();
+        return n;
+    }
+
     // ------------------------------------------------------------------ reading the design
     static void readStages(Object o, String act, List<Stage> out) {
         if (!(o instanceof List<?> list)) { errors.add("\"stages\" must be a list" + (act == null ? "" : " (act " + act + ")")); return; }
@@ -285,9 +516,10 @@ public class Progression {
             s.requires.addAll(strings(m.get("requires"), s.id + ".requires"));
             s.commands.addAll(strings(m.get("on_unlock"), s.id + ".on_unlock"));
             s.opens.addAll(strings(m.get("opens"), s.id + ".opens"));
-            for (Object k : m.keySet()) if (!Set.of("id", "name", "requires", "unlock", "on_unlock", "opens", "loot").contains(String.valueOf(k)))
+            for (Object k : m.keySet()) if (!Set.of("id", "name", "requires", "unlock", "on_unlock", "opens", "loot", "spawns", "structures", "features").contains(String.valueOf(k)))
                 warnings.add(s.id + ": \"" + k + "\" is not read yet by this version of the generator");
             readLoot(s, m.get("loot"));
+            s.rates = readRates(m, s.id);
             Object unlock = m.get("unlock");
             if (unlock != null) {
                 if (!(unlock instanceof Map<?, ?> u)) errors.add(s.id + ".unlock must be a mapping, like { kill: minecraft:zombie }");

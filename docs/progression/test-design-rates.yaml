@@ -1,0 +1,69 @@
+# Test design for rates by stage (step 6, D-043): not a design for the pack. Vanilla's mobs, structures and features,
+# plus a few of the old instance's mods (a run on vanilla reports them as not installed and leaves them unchecked), so
+# tools\rates-test.ps1 runs it on a server with nothing but our mods, or on an instance (-Instance), and the owner can
+# try it in the dev client. The stages have no "unlock": they open by command, in this order. Every kind of rate is
+# here, and the ways they meet: the start's factor and each stage's multiplying, a later stage undoing an earlier one,
+# rules limited to biomes or a dimension, the most precise rule of a stage winning, a structure asked to be more
+# common than the pack places it, and a rate on a mob that step 4 keeps out until a later stage.
+
+# from the world's start
+spawns:
+  minecraft:creeper: 0.5                   # half its weight in every list
+structures:
+  "minecraft:mineshaft*": 0.25             # a quarter of its spots (both of vanilla's mineshafts, by a pattern)
+features:
+  "minecraft:ore_coal*": 0.5               # half the coal
+
+stages:
+  - id: rates_one
+    name: "Rates one"
+    spawns:
+      minecraft: 0.5                       # every vanilla mob at half its weight...
+      minecraft:skeleton: 1                # ...but skeletons: the most precise rule of a stage wins
+      minecraft:sheep: 0                   # out of every list
+      minecraft:cow: 4                     # four times its weight
+      minecraft:zombie: { factor: 3, biomes: ["#minecraft:is_forest"] }   # in forests only; elsewhere the "minecraft" rule
+      minecraft:witch: 4                   # waits for rates_three all the same (step 4: it doesn't exist before)
+      alexsmobs: 2                         # (the old instance)
+    structures:
+      "minecraft:mineshaft*": 4            # 0.25 from the start, times 4: all its spots again
+      minecraft:ruined_portal: 0           # the plain ruined portal, none (its set's other portals as before)
+      minecraft:shipwrecks: 0.5            # a set's id: both shipwrecks
+      bettermineshafts: 0.5                # (the old instance: YUNG's mineshafts)
+    features:
+      "minecraft:ore_diamond*": 0.5
+      "minecraft:ore_lapis*": 0
+      "minecraft:ore_gold*": { factor: 0, dimensions: [minecraft:the_nether] }      # the Nether's gold; the overworld's as before
+      minecraft:ore_quartz_nether: { factor: 0, biomes: [minecraft:nether_wastes] } # quartz, but not in the nether wastes
+      stalwart_dungeons: 3                 # (the old instance: buildings an MCreator mod places as features) three tries a chunk
+
+  - id: rates_two
+    name: "Rates two"
+    requires: [rates_one]
+    spawns:
+      minecraft:cow: 0.5                   # with rates_one's 4: twice its weight
+      minecraft:zombie: 2                  # everywhere: 1 outside forests (with rates_one's 0.5), 6 in forests (with its 3)
+      minecraft:ghast: { factor: 3, dimensions: [minecraft:the_nether] }
+    structures:
+      "minecraft:mineshaft*": 0.5          # 0.25 x 4 x 0.5: half its spots
+      minecraft:village_plains: 8          # more than the pack places: stays at all its spots (the generator warns, the game logs)
+    features:
+      "minecraft:ore_diamond*": 4          # with rates_one's 0.5: twice the diamonds of a world without rules
+      stalwart_dungeons: 0                 # none from here on
+
+  - id: rates_three
+    name: "Rates three"
+    requires: [rates_two]
+    opens: [minecraft:witch]               # step 4: witches spawn from this stage on, and only then
+    spawns:
+      minecraft:witch: 0.5                 # with rates_one's 4: twice its weight
+
+# Not part of any design: read by tools\rates-test.ps1 only. The blocks in which each feature rule's amount shows,
+# counted in the land each phase generates against the rock they sit in, biome by biome and height by height.
+test:
+  blocks:
+    "minecraft:ore_coal*": [minecraft:coal_ore, minecraft:deepslate_coal_ore]
+    "minecraft:ore_diamond*": [minecraft:diamond_ore, minecraft:deepslate_diamond_ore]
+    "minecraft:ore_lapis*": [minecraft:lapis_ore, minecraft:deepslate_lapis_ore]
+    "minecraft:ore_gold*": [minecraft:gold_ore, minecraft:deepslate_gold_ore, minecraft:nether_gold_ore]
+    minecraft:ore_quartz_nether: [minecraft:nether_quartz_ore]

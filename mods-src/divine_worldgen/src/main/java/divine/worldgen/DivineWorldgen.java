@@ -57,8 +57,14 @@ public final class DivineWorldgen {
         MinecraftForge.EVENT_BUS.register(this);
         // the stages live in divine_stage (D-015, D-040): every change there, of the open stages or of what belongs to
         // each, redoes what the rules remember; so does a datapack reload (a rule on a tag may cover other things now)
-        divine.stage.Stages.onChange(change -> Rules.setUnlocked(change.open()));
-        divine.stage.Stages.onDatapackReload(server -> Rules.clearCache());
+        divine.stage.Stages.onChange(change -> {
+            if (!change.stages()) LOG.info("divine_worldgen: {}", Rules.load(configFile())); // /divine reload reads this mod's settings again too
+            Rules.setUnlocked(change.open());
+        });
+        divine.stage.Stages.onDatapackReload(server -> {
+            Rules.clearCache();
+            Rates.recompute("datapack reload"); // a rule on a tag may name other things now
+        });
         // the overworld copies' datapack, offered whenever the server builds its datapack list (see Copies)
         FMLJavaModLoadingContext.get().getModEventBus().addListener((AddPackFindersEvent e) -> {
             if (e.getPackType() == PackType.SERVER_DATA) e.addRepositorySource(Copies.packSource());
@@ -219,6 +225,8 @@ public final class DivineWorldgen {
                                 .executes(c -> snapshot(c, StringArgumentType.getString(c, "name"), IntegerArgumentType.getInteger(c, "radius"))))))
                 .then(Commands.literal("blocks").then(Commands.argument("radius", IntegerArgumentType.integer(0, 8))
                         .executes(c -> blocks(c, IntegerArgumentType.getInteger(c, "radius")))))
+                .then(Commands.literal("ores").then(Commands.argument("radius", IntegerArgumentType.integer(0, 6))
+                        .executes(c -> ores(c, IntegerArgumentType.getInteger(c, "radius")))))
                 .then(Commands.literal("decorations").then(Commands.argument("biome", net.minecraft.commands.arguments.ResourceLocationArgument.id())
                         .executes(c -> decorations(c, net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "biome")))))
                 .then(Commands.literal("starts").then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
@@ -238,18 +246,36 @@ public final class DivineWorldgen {
                         .executes(DivineWorldgen::spawns)))
                 .then(Commands.literal("survey").then(Commands.argument("name", StringArgumentType.word())
                         // "here": around where the command runs (from the server console or RCON: the world spawn)
-                        .then(Commands.literal("here").then(Commands.argument("radius", IntegerArgumentType.integer(0, 64))
-                                .executes(c -> { BlockPos p = BlockPos.containing(c.getSource().getPosition()); return survey(c, p.getX(), p.getZ()); })))
+                        .then(Commands.literal("here").then(Commands.argument("radius", IntegerArgumentType.integer(0, 128))
+                                .executes(c -> { BlockPos p = BlockPos.containing(c.getSource().getPosition()); return survey(c, p.getX(), p.getZ(), false); })
+                                .then(Commands.literal("starts").executes(c -> { BlockPos p = BlockPos.containing(c.getSource().getPosition()); return survey(c, p.getX(), p.getZ(), true); }))))
                         .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
-                                .then(Commands.argument("radius", IntegerArgumentType.integer(0, 64))
-                                        .executes(c -> survey(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z")))))))));
+                                .then(Commands.argument("radius", IntegerArgumentType.integer(0, 128))
+                                        .executes(c -> survey(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"), false))
+                                        // "starts": only as far as structure starts, a large square cheaply (counting structures)
+                                        .then(Commands.literal("starts").executes(c -> survey(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"), true))))))))
+                // the values by stage (step 6): what is in force, and everything the rates test reads
+                .then(Commands.literal("rates").executes(DivineWorldgen::rates)
+                        .then(Commands.literal("dump").then(Commands.argument("name", StringArgumentType.word())
+                                .executes(c -> RatesDump.write(c.getSource().getServer(), StringArgumentType.getString(c, "name"), msg -> say(c, msg)))))));
     }
 
-    private static int survey(CommandContext<CommandSourceStack> c, int x, int z) {
+    private static int survey(CommandContext<CommandSourceStack> c, int x, int z, boolean startsOnly) {
         ServerLevel level = c.getSource().getLevel();
-        Survey s = new Survey(StringArgumentType.getString(c, "name"), level, x, z, IntegerArgumentType.getInteger(c, "radius"));
+        int radius = IntegerArgumentType.getInteger(c, "radius");
+        if (!startsOnly && radius > 64) return say(c, "a full survey goes up to radius 64 (\"starts\" up to 128)");
+        Survey s = new Survey(StringArgumentType.getString(c, "name"), level, x, z, radius, startsOnly);
         SURVEYS.add(s);
-        return say(c, "survey queued: " + s.progress() + " in " + level.dimension().location() + " around " + x + ", " + z);
+        return say(c, "survey queued: " + s.progress() + (startsOnly ? " (structure starts only)" : "") + " in " + level.dimension().location() + " around " + x + ", " + z);
+    }
+
+    /** "/divineworldgen rates": the values by stage in force, and in this dimension the structures and features whose rate isn't 1. */
+    private static int rates(CommandContext<CommandSourceStack> c) {
+        ServerLevel level = c.getSource().getLevel();
+        com.google.gson.JsonObject here = Rates.describe(level.dimension());
+        int s = here.getAsJsonObject("structures").size(), f = here.getAsJsonObject("features").size();
+        return say(c, "Rates: " + Rates.summary() + ". Here: " + s + " structure(s) and " + f + " feature(s) not at 1",
+                "rates: " + Rates.summary() + "; in " + level.dimension().location() + ": " + here);
     }
 
     /**
@@ -464,6 +490,37 @@ public final class DivineWorldgen {
             }
         return say(c, level.dimension().location() + " around " + from.getX() + " " + from.getZ() + ": average surface y " + heights / Math.max(1, columns)
                 + "; biomes " + biomes + "; blocks " + blocks);
+    }
+
+    /**
+     * The ores in the chunks around the command, at every height (generated if need be), per chunk, with the era of the
+     * land at the centre: to compare land made before a stage with land made after it (rates by stage, step 6).
+     */
+    private static int ores(CommandContext<CommandSourceStack> c, int radius) {
+        ServerLevel level = c.getSource().getLevel();
+        BlockPos from = BlockPos.containing(c.getSource().getPosition());
+        java.util.Map<String, Integer> ores = new java.util.TreeMap<>();
+        int chunks = 0;
+        for (int cx = (from.getX() >> 4) - radius; cx <= (from.getX() >> 4) + radius; cx++)
+            for (int cz = (from.getZ() >> 4) - radius; cz <= (from.getZ() >> 4) + radius; cz++) {
+                chunks++;
+                for (var section : level.getChunk(cx, cz).getSections()) {
+                    if (section.hasOnlyAir()) continue;
+                    for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+                        var block = section.getBlockState(x, y, z).getBlock();
+                        var key = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(block);
+                        if (key != null && (key.getPath().endsWith("_ore") || key.getPath().equals("ancient_debris")))
+                            ores.merge(key.getPath().replace("deepslate_", "").replace("_ore", ""), 1, Integer::sum);
+                    }
+                }
+            }
+        final int n = chunks;
+        StringBuilder sb = new StringBuilder();
+        ores.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue())
+                .forEach(e -> sb.append(sb.length() == 0 ? "" : ", ").append(e.getKey()).append(' ').append(String.format(java.util.Locale.ROOT, "%.1f", e.getValue() / (double) n)));
+        String era = Eras.describe(Eras.at(level.dimension(), new net.minecraft.world.level.ChunkPos(from)));
+        return say(c, "Ore blocks per chunk in the " + chunks + " chunks around you (land " + era + "): " + (sb.length() == 0 ? "none" : sb),
+                level.dimension().location() + " around " + from.getX() + " " + from.getZ() + ", " + chunks + " chunks, land " + era + ": ore blocks per chunk " + sb);
     }
 
     /**
