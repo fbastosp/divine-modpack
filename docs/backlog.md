@@ -10,6 +10,7 @@
 3. **(you)** Playtest step 4's trades in the dev client (set up 2026-12-05: the old instance's 173 jars and settings, our build, the 65-mod design: `tools\sync-client.ps1 -ExtraMods <the old instance's jars and ours> -ConfigFrom "..\Eyes of Divine (Copy)" -ExtraConfig .cache\progression\all\config\divine_core.json, .cache\progression\all\divine_worldgen.json`). In a new world with cheats on: `/divine trades "minecraft:cartographer" 2` and `5` (each possible trade, in or out), villagers and wandering traders summoned before and after a zombie kill opens `first_blood`, `/divine nets`. Avoid cartographers at levels 2 and 3 there: their map search can freeze the game for minutes (the open problem in the performance phase). D-038 to see too: a villager summoned before the kill and first opened after it offers a pick from the opened lists; one opened before the kill keeps its trades.
 
 ## Waiting on the owner **(you)**
+- D-038 (villagers whose trades no player has seen pick again after a stage opens) may be revisited: the owner, 2026-12-06. Treat it as open to change.
 - Brainstorm: who owns rates and attributes, ours or existing mods or both (`docs/systems/core.md`, section 9).
 - Brainstorm: the guidance system (minimalist; postponed by the owner 2026-12-02).
 - Progression revision sessions: draft `docs/progression/progression.yaml` and its map from the previous board, then iterate together. Claude brings alternative ideas (D-013, D-019).
