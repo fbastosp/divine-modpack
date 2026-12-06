@@ -74,6 +74,7 @@ its decision (`decisions.md`).
 | **Things appear in new land and everywhere at once** | After a stage: structures and ores in newly generated land, mobs everywhere. | owner's answers, 2026-12-02 (`systems/worldgen.md`, section 1) |
 | **A locked item that slips through stays usable** | The leak is recorded, the player isn't punished. | owner's answers, 2026-12-02 |
 | **Every kind of mod is covered** | The pack is heavily modded; the gates must hold for add-ons (JER, JEP, JEED, Just Enough Breeding) and for Fabric mods running through Sinytra Connector, which will be part of the pack. | owner, after the step 3 playtest and on 2026-12-05 |
+| **Difficulty comes from stages only** | Mob stats, spawns, structures, ores, loot and the player's power change as stages open, never with distance from spawn or time played ("cheap and lazy designs"). Every one of these is tweakable per stage. An existing item's stats never change; later stages bring new, stronger items. | D-039 |
 | **Biomes are not locked by stage (for now)** | A mod that adds biomes is present from the start or kept to a dimension; what is found in its biomes, and its items and recipes, can still be staged. Provisional: the owner is brainstorming it. | D-035 |
 
 ## Vanilla
@@ -94,6 +95,6 @@ its decision (`decisions.md`).
 | **Design belongs to the owner** | Claude proposes with trade-offs; nothing about progression, theme or mod choice is settled silently. | D-013, `CLAUDE.md` rule 4 |
 
 ## Open, to brainstorm with the owner
-- Who owns rates and attributes: our mod, existing mods, or both (`systems/core.md`, section 9).
+- Who owns rates and attributes: our mod, existing mods, or both (`systems/core.md`, section 9). What they must do is decided (D-039).
 - The guidance system: minimalist; postponed (2026-12-02).
 - How the Nether's content is staged (D-032).

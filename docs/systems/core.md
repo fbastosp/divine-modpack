@@ -137,13 +137,15 @@ Rejected, with measurements (`docs/archive/core-recipe-viewer-options.md`): rest
 ## 9. Values that change with the stage (planned; open question for the owner)
 The same shape everywhere: a base value, and overrides that apply once a stage is open (the latest opened wins).
 
+**Decided (D-039, 2026-12-06):** every row below must be tweakable per stage when the progression is traced; scaling comes from stages only, never from distance to spawn or time played; an existing item's stats never change with a stage (later stages bring new, stronger items), so item properties are fixed tuning, not values by stage. Still open: who owns each row (below).
+
 | What | Controlled by | Where |
 |---|---|---|
 | Mob spawn weights, by mob, mod, biome and dimension | weight multipliers | `divine_worldgen` |
 | Structure rarity (spacing), by structure and dimension | spacing overrides; new land only | `divine_worldgen` |
 | Ore and feature amounts | count multipliers; new land only | `divine_worldgen` |
 | Mob attributes: health, damage, armour, speed, knockback resistance, follow range | multiply or add, by mob, tag, mod and dimension; **fixed when the mob spawns** (the owner, 2026-12-02) | `divine_core` |
-| Item properties: attack damage and speed, armour, toughness | per item or tag | `divine_core` |
+| Item properties: attack damage and speed, armour, toughness | per item or tag, fixed: not by stage (D-039) | open |
 | Loot | add, remove or replace entries, or swap a table | `divine_core` |
 | The player's own power (caps, bonuses) | attributes by stage | `divine_core`, later |
 
