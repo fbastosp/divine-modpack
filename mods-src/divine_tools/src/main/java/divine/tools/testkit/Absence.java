@@ -192,6 +192,36 @@ public final class Absence {
         return file.getFileName().toString();
     }
 
+    /**
+     * What item tags hold now, for a test that checks a rule written with a #tag (loot by stage's remove and weight):
+     * divine_testkit/LABEL-tags.json, { "tags": { "#minecraft:music_discs": [ item ids ] } }.
+     */
+    public static String tags(MinecraftServer server, String label, String spec) {
+        JsonObject root = new JsonObject();
+        root.addProperty("kind", "tags");
+        root.addProperty("label", label);
+        JsonObject all = new JsonObject();
+        int n = 0;
+        for (String p : spec.trim().split("\\s+")) {
+            ResourceLocation id = ResourceLocation.tryParse(p.startsWith("#") ? p.substring(1) : p);
+            if (id == null) continue;
+            com.google.gson.JsonArray items = new com.google.gson.JsonArray();
+            for (net.minecraft.core.Holder<net.minecraft.world.item.Item> h : BuiltInRegistries.ITEM.getTagOrEmpty(
+                    net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, id))) items.add(String.valueOf(BuiltInRegistries.ITEM.getKey(h.value())));
+            all.add("#" + id, items);
+            n++;
+        }
+        root.add("tags", all);
+        Path file = FMLPaths.GAMEDIR.get().resolve("divine_testkit").resolve(label + "-tags.json");
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, GSON.toJson(root), StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            return "could not write " + file + ": " + ex.getMessage();
+        }
+        return "tags: " + n + " written to " + file.getFileName();
+    }
+
     private static String summary(String what, Map<String, Tally> tallies, String file) {
         long rolls = 0, stacks = 0;
         Map<String, Integer> locked = new TreeMap<>();
@@ -213,12 +243,40 @@ public final class Absence {
         return b.append(" -> ").append(file).toString();
     }
 
+    /**
+     * What a `which` names: words separated by spaces, each "all", a namespace, an id prefix ("minecraft:chests/"), or
+     * one full id (only itself: "minecraft:zombie" is not the zombie villager); "!id" leaves one out.
+     */
+    static final class Which {
+        final List<String> any = new ArrayList<>();
+        final java.util.Set<String> except = new java.util.HashSet<>();
+
+        Which(String spec) {
+            for (String p : spec.trim().split("\\s+")) {
+                if (p.startsWith("!")) except.add(p.substring(1));
+                else if (!p.isEmpty()) any.add(p);
+            }
+        }
+
+        /** named by its full id (some things are only rolled or killed when named so) */
+        boolean named(String id) { return any.contains(id); }
+
+        boolean matches(String id, java.util.function.Predicate<String> exists) {
+            if (except.contains(id)) return false;
+            for (String w : any) {
+                if (w.equals("all") || w.equals(id)) return true;
+                if (!exists.test(w) && id.startsWith(w)) return true;
+            }
+            return false;
+        }
+    }
+
     // ------------------------------------------------------------------ loot tables
 
     /**
      * Rolls loot tables as the game does (LootTable.getRandomItems: the pools, Forge's loot modifiers and anything
-     * other mods attach there). `which`: "all" (every table except mobs', which `kills` covers), a namespace or id
-     * prefix ("minecraft:chests/"), or one table id. Tables of things that don't exist yet are left out.
+     * other mods attach there). `which` (Which): "all" (every table except mobs', which `kills` covers), namespaces, id
+     * prefixes ("minecraft:chests/") or table ids, separated by spaces. Tables of things that don't exist yet are left out.
      */
     public static String loot(ServerPlayer player, String which, int rolls, String label) {
         MinecraftServer server = player.getServer();
@@ -230,9 +288,12 @@ public final class Absence {
         long t0 = System.nanoTime();
         List<ResourceLocation> ids = new ArrayList<>(server.getLootData().getKeys(LootDataType.TABLE));
         ids.sort(null);
+        java.util.Set<String> tableIds = new java.util.HashSet<>();
+        for (ResourceLocation id : ids) tableIds.add(id.toString());
+        Which w = new Which(which);
         for (ResourceLocation id : ids) {
             String s = id.toString();
-            if (!which.equals("all") && !s.startsWith(which) && !s.equals(which)) continue;
+            if (!w.matches(s, tableIds::contains)) continue;
             LootTable table = server.getLootData().getLootTable(id);
             LootContextParamSet set = table.getParamSet();
             if (set == LootContextParamSets.ENTITY || id.getPath().startsWith("entities/")) { skipped++; continue; }
@@ -343,17 +404,15 @@ public final class Absence {
 
     /**
      * Kills `count` of each mob through the game's own death path (TestPlayers.kill: a player's attack, the kill
-     * credited, Forge's drop events) and counts what lands. `which`: "all" (every living mob that exists now, but the
-     * two bosses whose death changes the world: the dragon and the wither), a namespace, or one id.
+     * credited, Forge's drop events) and counts what lands. `which` (Which): "all" (every living mob that exists now, but
+     * the two bosses whose death changes the world: the dragon and the wither), namespaces, id prefixes or mob ids,
+     * separated by spaces, and "!id" to leave one out (a stage's trigger, which must not fire before its time).
      */
     public static String kills(ServerPlayer player, String spec, int count, String label) {
         ServerLevel level = player.serverLevel();
         player.setInvulnerable(true);
-        // "all !minecraft:zombie": every mob but those named after "!" (a stage's trigger, which must not fire before its time)
-        String[] parts = spec.trim().split("\\s+");
-        String which = parts[0];
-        java.util.Set<String> except = new java.util.HashSet<>();
-        for (int i = 1; i < parts.length; i++) if (parts[i].startsWith("!")) except.add(parts[i].substring(1));
+        Which which = new Which(spec);
+        java.util.function.Predicate<String> mob = s -> { ResourceLocation r = ResourceLocation.tryParse(s); return r != null && ForgeRegistries.ENTITY_TYPES.containsKey(r); };
         Map<String, Tally> out = new TreeMap<>();
         int skipped = 0;
         long t0 = System.nanoTime();
@@ -361,11 +420,10 @@ public final class Absence {
         for (EntityType<?> type : ForgeRegistries.ENTITY_TYPES) {
             ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(type);
             String s = String.valueOf(id);
-            if (!which.equals("all") && !s.equals(which) && !s.startsWith(which + ":") && !s.startsWith(which)) continue;
-            if (except.contains(s)) continue;
+            if (!which.matches(s, mob)) continue;
             if (type == EntityType.PLAYER || type == EntityType.ENDER_DRAGON || type == EntityType.WITHER || type == EntityType.ARMOR_STAND) continue;
-            if (type.getCategory() == MobCategory.MISC && !which.equals(s)) continue;
-            if (!which.equals(s) && type.is(net.minecraftforge.common.Tags.EntityTypes.BOSSES)) continue; // a boss's death changes the world
+            if (type.getCategory() == MobCategory.MISC && !which.named(s)) continue;
+            if (!which.named(s) && type.is(net.minecraftforge.common.Tags.EntityTypes.BOSSES)) continue; // a boss's death changes the world
             if (locked(id)) { skipped++; continue; }
             types.add(type);
         }
@@ -376,7 +434,7 @@ public final class Absence {
             double farthest = 0;
             try {
                 for (int i = 0; i < count; i++) {
-                    if (i == 0 && !which.equals(String.valueOf(ForgeRegistries.ENTITY_TYPES.getKey(type)))) {
+                    if (i == 0 && !which.named(String.valueOf(ForgeRegistries.ENTITY_TYPES.getKey(type)))) {
                         Entity probe = type.create(level); // a boss that isn't tagged as one: it can't change dimension
                         boolean boss = probe instanceof Mob m && !m.canChangeDimensions();
                         if (probe != null) probe.discard();

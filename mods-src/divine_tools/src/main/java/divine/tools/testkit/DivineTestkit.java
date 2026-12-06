@@ -86,6 +86,10 @@ public final class DivineTestkit {
                         .then(Commands.argument("prefix", StringArgumentType.greedyString()).executes(c -> with(c, p -> TestPlayers.advancements(p, StringArgumentType.getString(c, "prefix")))))))
                 .then(Commands.literal("inventory").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::inventory))))
                 // step 4 of the stages (divine_unlocks): what a player can get from loot, mobs, merchants and the enchanting table (Absence)
+                // what item tags hold now, for a test of a rule written with a #tag (loot by stage)
+                .then(Commands.literal("tags").then(Commands.argument("label", StringArgumentType.word())
+                        .then(Commands.argument("tags", StringArgumentType.greedyString())
+                                .executes(c -> say(c, Absence.tags(c.getSource().getServer(), StringArgumentType.getString(c, "label"), StringArgumentType.getString(c, "tags")))))))
                 .then(Commands.literal("loot").then(Commands.argument("player", StringArgumentType.word())
                         .then(Commands.argument("rolls", IntegerArgumentType.integer(1, 100000)).then(Commands.argument("label", StringArgumentType.word())
                                 .then(Commands.argument("which", StringArgumentType.greedyString()).executes(c -> with(c, p -> Absence.loot(p,
