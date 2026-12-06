@@ -85,6 +85,7 @@ owner finding the problems himself. Numbers are stable: `E-` design, `T-` testin
 | E-08 | **Reaching into another mod's internals is a last resort,** always with a fallback to the slow correct way, and recorded as tied to that mod's version. | The quiet viewer's patch and JEI's hidden record (JEI 15.20). |
 | E-09 | **Reading what a thing holds can miss what its code makes.** Where it is safe, also ask it (run it with a stand-in) and judge both answers. | Vanilla's map trade asks for a compass its code makes; reading its fields found only the structures (step 4 smoke test, 2026-12-05). |
 | E-10 | **Whose code a thing is counts as much as what it holds.** A trade, loot function or modifier from a locked mod's jar doesn't exist yet, even when it holds only vanilla things; nor does a loot entry a locked mod's code added to a table (recorded while the tables load). This is still a general rule (by what the thing is), not a fix per mod. | Illager Invasion's and Prehistoric Fauna's map trades held nothing readable and stayed in the cartographer's list with both mods locked; BetterEnd's code adds a pool with a ghast tear to the End city's treasure, and with BetterEnd locked the ghast tears stayed (2026-12-05). |
+| E-11 | **Ask the owner which of our mods a new feature belongs to, before building it, unless it's obvious.** | The owner, 2026-12-06, while splitting our mods by responsibility. |
 
 ## Testing rules
 | # | Rule | Learned from |
