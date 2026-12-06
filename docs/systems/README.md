@@ -29,15 +29,15 @@ A value that changes with the stage lives in the settings of the mod that applie
 Splitting costs nothing in play: the mods call each other directly, as parts of one mod do.
 
 ## 3. The settings each mod offers
-Every mod reads one file in `config/`. You tune the progression in the design file; the generator writes the files that follow from it. Settings that don't depend on a stage are written in the mod's own file.
+Every mod reads one file in `config/`. **Everything you tune is written in one place, the design file** (`docs/progression/progression.yaml`, D-041): the stages, what each opens, the values that change when each opens, and the settings that don't change with stages (overworld copies, item stats, starting items to take away). The generator checks it and writes every mod's file; nobody edits a mod's file by hand. Until the generator writes a mod's file, that file keeps its defaults and is edited only for tests. A worked example, one stage from the design file to the game: `docs/progression/README.md`.
 
 | Mod | File | Written by | Holds today | Will hold |
 |---|---|---|---|---|
 | `divine_stage` | `divine_stage.json` | the generator, from the design file; never by hand | the stages: what opens each, what each requires, the commands each runs, what belongs to each; the `always` list | nothing more: it stays the stages only |
-| `divine_unlocks` | `divine_unlocks.json` | written with its defaults when missing | `quiet_viewer` (the recipe viewer keeps up without restarting) | loot by stage: entries added, removed or reweighted and tables swapped, each tied to a stage (from the design file) |
-| `divine_worldgen` | `divine_worldgen.json` | by hand today; the generator later | dimensions (which mods may generate in each), overworld copies and their portals, how spawns are filtered | spawn rates, structure rarity and ore and feature amounts, each tied to a stage (from the design file) |
-| `divine_scaling` | `divine_scaling.json` | to build | | mob stats and the player's power by stage, local difficulty (from the design file); item stats, fixed |
-| `divine_patches` | `divine_patches.json` | to build | | one switch per fix, so any fix can be turned off; lists such as the starting items to take away |
+| `divine_unlocks` | `divine_unlocks.json` | today the mod, with its defaults; the generator once loot by stage is built | `quiet_viewer` (the recipe viewer keeps up without restarting) | loot by stage: entries added, removed or reweighted and tables swapped, each tied to a stage (from the design file) |
+| `divine_worldgen` | `divine_worldgen.json` | today the mod with its defaults, or a test; the generator next (copies and dimensions from the design file), then values by stage | dimensions (which mods may generate in each), overworld copies and their portals, how spawns are filtered | spawn rates, structure rarity and ore and feature amounts, each tied to a stage (from the design file) |
+| `divine_scaling` | `divine_scaling.json` | the generator (to build) | | mob stats and the player's power by stage, local difficulty (from the design file); item stats, fixed |
+| `divine_patches` | `divine_patches.json` | the generator (to build) | | one switch per fix, so any fix can be turned off; lists such as the starting items to take away |
 | `divine_tools` | none in the pack | | the test scripts and the balance toolkit's options, set by the tools that run them | |
 
 ## 4. Values by stage (D-039)

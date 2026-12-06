@@ -57,6 +57,9 @@ Created when its first fix is built. Candidates:
 - [ ] The structure search (the open problem in the performance phase, below), unless an existing mod covers it.
 - [ ] A specific mod's behaviour that must not run in one dimension (D-026), when one is needed.
 
+## The generator (D-041: everything the owner tunes is in the design file)
+- [ ] Write `divine_worldgen.json` from the design file: the overworld copies, their portals and the dimensions; then each value by stage as it is built (rates into `divine_worldgen.json`, mob stats and the player's power into `divine_scaling.json`, loot into `divine_unlocks.json`), each under its stage's name.
+
 ## The checker (step 7: the generator and `divine_tools`)
 - [ ] Refuse a design with typos, mods in no stage, or stages nothing opens (in the generator); the leak check, a locked item some open recipe, loot table or trade can still produce, as a dev-only command of `divine_tools`.
 - [ ] Refuse a design that puts a biome-adding mod's world generation behind a stage, while D-035 stands.

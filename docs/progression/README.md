@@ -1,9 +1,9 @@
 # The game's progression design
 
-> **Status:** current · **Updated:** 2026-12-05
+> **Status:** current · **Updated:** 2026-12-06
 > **Scope:** the files that describe the pack's progression (which stage opens what, and how), and their format.
 > **Read when:** designing or changing the progression, or writing a test design.
-> **Decisions:** D-014 (the format), D-019 (the previous board is a starting point, not the plan), D-015 and D-040 (`divine_stage` reads it; values by stage go to the mod that applies them).
+> **Decisions:** D-014 (the format), D-019 (the previous board is a starting point, not the plan), D-015 and D-040 (`divine_stage` reads it; values by stage go to the mod that applies them), D-041 (everything the owner tunes is written here).
 > **Related:** how stages work in the game: `docs/systems/stage.md`; which of our mods owns what: `docs/systems/README.md`.
 
 **The real progression is not designed yet.** It will be `progression.yaml` in this folder, drafted from the previous
@@ -18,9 +18,10 @@ board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the desig
 | `test-design.yaml`, `test-design-map.md` | a small test design: Alex's Mobs behind a zombie kill, plus trigger examples; and its generated map | used by the tests |
 | `test-design-everything.yaml` | a stress-test design: 65 content mods of the old instance behind one zombie kill | used by `tests/client/big-all*.json` |
 
-## How it is used
+## How it is used (D-041)
+**Everything the owner tunes is written in this one design file;** the generator writes every mod's settings from it, and nobody edits a mod's settings file by hand.
 1. The owner says what he wants in chat ("move the Aether after the Nether"), or edits the YAML.
-2. `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_stage.json` (what `divine_stage` reads) and `<Out>\map.md` (a Mermaid picture, never edited by hand). It writes nothing on an error.
+2. `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_stage.json` (what `divine_stage` reads) and `<Out>\map.md` (a Mermaid picture, never edited by hand). It writes nothing on an error: a stage listed twice, one that requires a stage that doesn't exist, stages that require each other in a circle, the same thing opened by two stages. It doesn't yet know whether an id exists in the pack: that is the checker's (step 7). As they are built, it also writes `divine_worldgen.json` (copies, dimensions, then rates by stage), `divine_scaling.json` and the loot part of `divine_unlocks.json`.
 3. Boot test, then the test player and the client tests (`docs/guides/test-tools.md`).
 
 ## Format
@@ -33,10 +34,66 @@ stages:
     requires: [other_stage]      # stages that must be open first (optional)
     unlock: { kill: minecraft:zombie }   # what opens it
     opens: [alexsmobs, "othermod:some_item", "othermod:*_egg", "#forge:ores/silver"]
-    commands: ["say hello"]      # run once when it opens (optional)
+    on_unlock: ["say hello"]     # game commands run once when it opens (optional)
 always: ["alexsmobs:banana"]     # never locked, whatever their mod's stage
 ```
 
-- **`unlock`:** `kill`, `enter_dimension`, `enter_biome`, `enter_structure`, `obtain`, `advancement`, raw `criteria`, combined with `any` / `all`.
-- **`opens`:** a whole mod, one id, a pattern with `*`, or a `#tag`; the most specific rule wins.
-- Planned, not in the format yet: values by stage (mob attributes, spawn weights, structure spacing, loot), and what `divine_worldgen` reads (its `config/divine_worldgen.json` is still written by hand).
+- **`unlock`:** `kill`, `enter_dimension`, `enter_biome`, `enter_structure`, `obtain`, `advancement`, raw `criteria`, combined with `any` / `all`. No `unlock`: only a command or a quest opens it.
+- **`opens`:** a whole mod, one id, a pattern with `*`, or a `#tag`; the most specific rule wins, so a mod can open in one stage and some of its things in a later one.
+- Stages can be grouped in `acts` (each with an `id`, a `name` and its `stages`), for the map.
+- Planned, not in the format yet (D-041): values under a stage (spawn rates, structure rarity, ore amounts, mob stats, the player's power, loot) and the settings that don't change with stages (overworld copies and their portals, item stats, starting items to take away).
+
+## One stage, end to end (an example)
+The owner's example (2026-12-06): a stage in which Alex's Mobs' Nether creatures appear, with everything of theirs, and some mobs get other stats and spawn rates from then on.
+
+**1. What you write, in this file only.** The creatures are the eight that Alex's Mobs spawns in the Nether (its own spawn settings), plus the warped mosco; their drops come from their loot tables.
+
+```yaml
+  - id: nether_wildlife
+    name: "Nether wildlife"
+    unlock: { enter_dimension: minecraft:the_nether }   # the first player to enter the Nether opens it for everyone
+    opens:
+      - "alexsmobs:laviathan*"           # each creature, with its spawn egg and what is named after it:
+      - "alexsmobs:bone_serpent*"        #   the bone serpent's tooth,
+      - "alexsmobs:crimson_mosquito*"
+      - "alexsmobs:dropbear*"            #   the dropbear's claw,
+      - "alexsmobs:soul_vulture*"
+      - "alexsmobs:stradd*"              #   the straddler, straddlite, the straddle helmet, saddle and board,
+      - "alexsmobs:stradpole*"           #   the stradpole's bucket
+      - "alexsmobs:warped_toad*"
+      - "alexsmobs:warped_mosco*"
+      - alexsmobs:mosquito_proboscis     # drops not named after their creature,
+      - alexsmobs:blood_sprayer          #   and what is made from them
+      - alexsmobs:hemolymph_sac
+      - alexsmobs:warped_muscle
+    spawns:  { "alexsmobs:crimson_mosquito": x2, "minecraft:ghast": x0.5 }   # planned (step 6): from this stage on
+    mobs:    { "minecraft:piglin_brute": { health: x1.5 } }                  # planned (step 5): mobs that spawn from now on
+```
+
+The rest of Alex's Mobs can open in an earlier stage (or be there from the start): these ids are more specific than the whole mod, so they wait for this stage.
+
+**2. What the generator writes.** Today, `divine_stage.json` (this is its real output for the stage):
+
+```json
+{ "id": "nether_wildlife",
+  "unlock": { "criteria": { "enter_dimension_minecraft_the_nether": {
+                "trigger": "minecraft:changed_dimension", "conditions": { "to": "minecraft:the_nether" } } },
+              "requirements": [ ["enter_dimension_minecraft_the_nether"] ] },
+  "content": ["alexsmobs:laviathan*", "alexsmobs:bone_serpent*", "...", "alexsmobs:warped_muscle"] }
+```
+
+Once built, also: the `spawns` line into `divine_worldgen.json` and the `mobs` line into `divine_scaling.json`, each under the stage's name (formats not decided).
+
+**3. Which files change, and who acts on them.**
+
+| File | Changes for this stage | Who acts on it, and how |
+|---|---|---|
+| `progression.yaml` | the stage, written once | you (or Claude, from what you say) |
+| `divine_stage.json` | always: the stage, its trigger, what it opens | `divine_stage` holds the list; `divine_unlocks` and `divine_worldgen` ask it, so **one list makes the creatures and items absent everywhere**: no recipe, JEI page, loot, drop, trade or enchantment of them (`divine_unlocks`), no spawn and no structure of theirs (`divine_worldgen`) |
+| `divine_worldgen.json` | only because of `spawns` | planned: mosquitoes twice as common and ghasts half as common once the stage is open |
+| `divine_scaling.json` | only because of `mobs` | planned: piglin brutes that spawn after the stage have half again as much health |
+| `divine_unlocks.json` | nothing here (absence comes from `divine_stage.json`); only loot by stage, if the stage had any | |
+
+**4. In the game.** Before: none of it exists anywhere. The first player through a Nether portal opens the stage for the world: the creatures start spawning in the Nether at once (mobs appear everywhere, not only in new land); their items exist in recipes, JEI, loot and trades; from then on the new spawn rates and stats apply. Nothing tells the player (D-031).
+
+**5. What is left to check.** The checker (step 7) would list what this list misses: an item made only from these things, or a loot table or trade that still gives one of them before the stage.

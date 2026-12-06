@@ -50,7 +50,7 @@ The stages, and what belongs to each, are `divine_stage`'s (D-040): this mod ask
 Dimension mods with their own generators (Twilight Forest, the Aether, Blue Skies) are gated by gating their dimension.
 
 ## 4. The rules and the config
-What stays out until a stage opens is `divine_stage`'s: the design's `opens:` rules, a mod, an id, a pattern or a tag (`docs/systems/stage.md`, section 5). For structures, features and mobs, a rule on a tag means a tag of that kind. This mod's own settings are `config/divine_worldgen.json`, reloadable with `/divineworldgen reload`; copies change at restart. (Until 2026-12-06 the file also had its own `locks`; an old file's are ignored, with a warning.)
+What stays out until a stage opens is `divine_stage`'s: the design's `opens:` rules, a mod, an id, a pattern or a tag (`docs/systems/stage.md`, section 5). For structures, features and mobs, a rule on a tag means a tag of that kind. This mod's own settings are `config/divine_worldgen.json`, reloadable with `/divineworldgen reload`; copies change at restart. The generator will write it from the design file (D-041: the copies and their portals, the dimensions, later rates by stage); until then the test tools write it, or it keeps its defaults. (Until 2026-12-06 the file also had its own `locks`; an old file's are ignored, with a warning.)
 
 ```json
 {

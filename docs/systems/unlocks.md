@@ -86,7 +86,7 @@ Prices accepted by the owner: the patch and two places that reach into JEI's hid
 Rejected, with measurements (`docs/archive/core-recipe-viewer-options.md`): restarting JEI at once or at a calm moment, sending everything and hiding in JEI, telling JEI only about new recipes, EMI.
 
 ## 5. Settings
-`config/divine_unlocks.json`, written with its defaults when missing; read when the server starts and by `/divine reload`. What belongs to each stage is not set here: it is `divine_stage`'s.
+`config/divine_unlocks.json`, written with its defaults when missing; read when the server starts and by `/divine reload`. Once loot by stage is built, the generator writes it from the design file (D-041). What belongs to each stage is not set here: it is `divine_stage`'s.
 
 | Key | Default | Does |
 |---|---|---|

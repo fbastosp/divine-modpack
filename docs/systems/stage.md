@@ -75,7 +75,7 @@ The bridge between this mod and the mods that act on the stages:
 
 ## 7. The design file, the generator, the settings
 - **Design file:** YAML, one stage per entry: `id`, `name`, `requires`, `unlock`, `opens`, `commands`; top-level `always`. Format: the header of `tools\Progression.java`. The real one will be `docs/progression/progression.yaml` (D-014); today there are test designs in `docs/progression/`.
-- **Generator:** `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_stage.json` and `<Out>\map.md` (a Mermaid picture); it writes nothing on an error. As values by stage are built, it will write each follower's settings too.
+- **Generator:** `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_stage.json` and `<Out>\map.md` (a Mermaid picture); it writes nothing on an error. Everything the owner tunes is written in the design file (D-041): as they are built, the generator also writes each follower's settings, the values by stage and the settings that don't change with stages (the overworld copies, item stats); nobody edits a mod's settings file by hand. A worked example, one stage from the design file to the game: `docs/progression/README.md`.
 - **Settings the mod reads:** `config/divine_stage.json` (generated, never edited by hand): `stages` (each with `id`, `requires`, `unlock`, `advancements`, `commands`, `content`) and `always`. Read when the server builds its datapack list (starting, `/reload`) and by `/divine reload`.
 
 ```yaml
