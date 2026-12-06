@@ -30,6 +30,8 @@ import java.util.TreeSet;
  *     locked mod's addition of vanilla things (a pool of ghast tears) must be gone as well as its own things.
  *  3. After the stage: "rules" after against "norules", per source and per item (how often an item comes out). A
  *     difference beyond 4.5 standard errors (and 2 points of rate) fails: the stage's things must come back as often.
+ *  5. D-037 (rules-before-repick.txt, rules-after-repick.txt, from divine_testkit's repick): villagers right-clicked
+ *     with no stage change since they picked: none may pick again; after the stage: every untouched one, no other.
  * Pure ASCII (Java 17 reads source files as Windows-1252).
  */
 public class Absence {
@@ -124,6 +126,28 @@ public class Absence {
             out.add("```");
             out.add("");
         }
+
+        // ---------------------------------------------------------------- 5. villagers nobody has traded with (D-037)
+        out.add("## 5. Villagers nobody has traded with pick again after the stage opens (D-037)");
+        out.add("");
+        java.util.regex.Pattern repick = java.util.regex.Pattern.compile("untouched (\\d+), picked again (\\d+).*?traded (\\d+), picked again (\\d+); apprentice (\\d+), picked again (\\d+)");
+        boolean anyRepick = false;
+        for (String ph : new String[] { "before", "after" }) {
+            Path p = dir.resolve("rules-" + ph + "-repick.txt");
+            if (!Files.exists(p)) continue;
+            anyRepick = true;
+            java.util.regex.Matcher m = repick.matcher(Files.readString(p, StandardCharsets.UTF_8));
+            if (!m.find()) { failures.add("villagers picking again: no result " + ph + " the stage"); out.add("- **" + ph + " the stage**: no result. FAIL"); continue; }
+            int u = Integer.parseInt(m.group(1)), up = Integer.parseInt(m.group(2)), t = Integer.parseInt(m.group(3)), tp = Integer.parseInt(m.group(4)),
+                    a = Integer.parseInt(m.group(5)), ap = Integer.parseInt(m.group(6));
+            // before: nothing changed since they picked, so none; after: every untouched one, and no other
+            boolean ok = ph.equals("before") ? up == 0 && tp == 0 && ap == 0 : u > 0 && up == u && tp == 0 && ap == 0;
+            if (!ok) failures.add("villagers picking again (" + ph + " the stage)");
+            out.add(String.format(Locale.ROOT, "- **%s the stage**: untouched %d, picked again %d; traded %d, picked again %d; apprentice %d, picked again %d. %s",
+                    ph, u, up, t, tp, a, ap, ok ? "PASS" : "FAIL"));
+        }
+        if (!anyRepick) out.add("(not run)");
+        out.add("");
 
         out.add(2, failures.isEmpty() ? "**Result: PASS** (every check below held)" : "**Result: FAIL**: " + String.join("; ", failures));
         out.add(3, "");

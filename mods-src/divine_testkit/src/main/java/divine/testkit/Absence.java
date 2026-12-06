@@ -487,7 +487,7 @@ public final class Absence {
      * Whether a trade's code makes maps (it calls the game's structure search or makes a map item): read from its
      * class file; for a lambda, from the class that wrote it (as divine_core's Trades does). Unreadable: no.
      */
-    private static boolean makesMaps(Class<?> c) {
+    static boolean makesMaps(Class<?> c) {
         return MAKES_MAPS.computeIfAbsent(c, k -> {
             String name = k.getName();
             int lambda = name.indexOf("$$Lambda");

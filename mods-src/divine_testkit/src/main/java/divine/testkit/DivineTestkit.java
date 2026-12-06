@@ -111,6 +111,11 @@ public final class DivineTestkit {
                 .then(Commands.literal("enchanting").then(Commands.argument("player", StringArgumentType.word())
                         .then(Commands.argument("count", IntegerArgumentType.integer(1, 10000)).then(Commands.argument("label", StringArgumentType.word())
                                 .executes(c -> with(c, p -> Absence.enchanting(p, IntegerArgumentType.getInteger(c, "count"), StringArgumentType.getString(c, "label"))))))))
+                // D-037: villagers nobody has traded with pick again after a stage opens; the others keep their trades
+                .then(Commands.literal("repick").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.literal("make").then(Commands.argument("count", IntegerArgumentType.integer(1, 100))
+                                .executes(c -> with(c, p -> Repick.make(p, IntegerArgumentType.getInteger(c, "count"))))))
+                        .then(Commands.literal("check").executes(c -> with(c, Repick::check)))))
                 .then(Commands.literal("bench").then(Commands.argument("player", StringArgumentType.word())
                         .then(Commands.argument("rounds", IntegerArgumentType.integer(1, 10000))
                                 .executes(c -> with(c, p -> Absence.bench(p, IntegerArgumentType.getInteger(c, "rounds"))))))));
