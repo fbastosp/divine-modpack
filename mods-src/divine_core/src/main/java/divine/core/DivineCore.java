@@ -139,6 +139,15 @@ public final class DivineCore {
         else if (e.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item && Nets.deathItem(item)) e.setCanceled(true);
     }
 
+    /**
+     * D-037: a player is about to trade with a villager (Forge asks this before the villager answers the click): one
+     * nobody has traded with picks again if the stages changed since it picked.
+     */
+    @SubscribeEvent
+    public void onInteract(net.minecraftforge.event.entity.player.PlayerInteractEvent.EntityInteract e) {
+        if (!e.getLevel().isClientSide() && e.getTarget() instanceof net.minecraft.world.entity.npc.Villager v) Villagers.beforeTrading(v);
+    }
+
     /** A mob's death is handed out between these two: items mods' code puts into the world meanwhile are its drops. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onDeathStarts(net.minecraftforge.event.entity.living.LivingDeathEvent e) {
@@ -185,7 +194,7 @@ public final class DivineCore {
                 }))
                 .then(Commands.literal("recipes").executes(c -> say(c, Recipes.summary())))
                 .then(Commands.literal("loot").executes(c -> say(c, "loot: " + Loot.summary() + ". " + Enchants.summary())))
-                .then(Commands.literal("trades").executes(c -> say(c, "trades: " + Trades.summary()))
+                .then(Commands.literal("trades").executes(c -> say(c, "trades: " + Trades.summary() + "; " + Villagers.summary()))
                         .then(Commands.argument("profession", StringArgumentType.string()).then(Commands.argument("level", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 5))
                                 .executes(c -> say(c, "trades of " + StringArgumentType.getString(c, "profession") + " at level " + com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "level") + ": "
                                         + Trades.detail(StringArgumentType.getString(c, "profession"), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "level")))))))

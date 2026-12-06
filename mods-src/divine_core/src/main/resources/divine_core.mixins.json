@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "divine_core.refmap.json",
   "mixins": [
+    "AbstractVillagerMixin",
     "CompositeEntryBaseMixin",
     "EnchantBookForEmeraldsMixin",
     "EnchantRandomlyFunctionMixin",
@@ -16,7 +17,8 @@
     "LootPoolSingletonContainerMixin",
     "LootTableMixin",
     "ServerPlayerMixin",
-    "TagEntryMixin"
+    "TagEntryMixin",
+    "VillagerMixin"
   ],
   "client": [
     "JeiStarterMixin"

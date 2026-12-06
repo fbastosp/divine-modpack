@@ -229,6 +229,19 @@ public final class Content {
 
     static boolean isOpen(String stage) { return state.open().contains(stage); }
 
+    private static volatile int openSignatureVersion = -1;
+    private static volatile String openSignature = "";
+
+    /** The stages open now, sorted and joined: what a villager remembers it picked its trades under (D-037). */
+    static String openSignature() {
+        int v = version;
+        if (openSignatureVersion != v) {
+            openSignature = String.join(",", new java.util.TreeSet<>(state.open()));
+            openSignatureVersion = v;
+        }
+        return openSignature;
+    }
+
     /** The stage this plain id belongs to, added to `out` if it has one. */
     static void stageOf(ResourceLocation id, Set<String> out) {
         locked(id); // fills the memory
