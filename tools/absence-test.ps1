@@ -149,8 +149,8 @@ foreach ($w in $Worlds) {
         $list = Send 'divine stage list'
         Write-Output "   $list"
         if ($list -notmatch "\b$Stage\b") { Write-Output "   (the kill did not open $Stage; opening it by command)"; Write-Output "   $(Send "divine stage unlock $Stage")" }
-        # D-037: now every villager nobody has traded with picks again when right-clicked, and no other
-        $rp = Send 'testkit repick Tester check'
+        # D-038: now every villager whose trades no player has seen picks again when first right-clicked, and no other
+        $rp = Send 'testkit repick Tester check after'
         Write-Output "   $rp"
         [IO.File]::WriteAllText((Join-Path $runDir "$w-after-repick.txt"), "$rp`n", $utf8)
       }
@@ -164,10 +164,11 @@ foreach ($w in $Worlds) {
         Write-Output ("   [{0,4:N0} s] {1}" -f ((Get-Date) - $t0).TotalSeconds, $ans)
       }
       if ($w -eq 'rules' -and $ph -eq 'before') {
-        # D-037: villagers of three kinds (untouched, traded, apprentice) pick their trades now; right-clicked with
-        # no stage change since, none may pick again (the after phase checks them again once the stage is open)
+        # D-038: villagers of five kinds (unseen, looked at for the first time now, looked at, traded, apprentice) pick
+        # their trades now; right-clicked with no stage change since, none may pick again (the unseen ones aren't
+        # looked at); the after phase checks them all again once the stage is open
         $mk = Send 'testkit repick Tester make 5'
-        $rp = Send 'testkit repick Tester check'
+        $rp = Send 'testkit repick Tester check before'
         Write-Output "   $mk"
         Write-Output "   $rp"
         [IO.File]::WriteAllText((Join-Path $runDir "$w-before-repick.txt"), "$mk`n$rp`n", $utf8)

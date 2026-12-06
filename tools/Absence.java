@@ -30,8 +30,9 @@ import java.util.TreeSet;
  *     locked mod's addition of vanilla things (a pool of ghast tears) must be gone as well as its own things.
  *  3. After the stage: "rules" after against "norules", per source and per item (how often an item comes out). A
  *     difference beyond 4.5 standard errors (and 2 points of rate) fails: the stage's things must come back as often.
- *  5. D-037 (rules-before-repick.txt, rules-after-repick.txt, from divine_testkit's repick): villagers right-clicked
- *     with no stage change since they picked: none may pick again; after the stage: every untouched one, no other.
+ *  5. D-038 (rules-before-repick.txt, rules-after-repick.txt, from divine_testkit's repick): villagers right-clicked
+ *     with no stage change since they picked: none may pick again; after the stage: every one whose trades no player
+ *     had seen, and no other.
  * Pure ASCII (Java 17 reads source files as Windows-1252).
  */
 public class Absence {
@@ -127,24 +128,30 @@ public class Absence {
             out.add("");
         }
 
-        // ---------------------------------------------------------------- 5. villagers nobody has traded with (D-037)
-        out.add("## 5. Villagers nobody has traded with pick again after the stage opens (D-037)");
+        // ---------------------------------------------------------------- 5. villagers whose trades no player has seen (D-038)
+        out.add("## 5. Villagers whose trades no player has seen pick again after the stage opens (D-038)");
         out.add("");
-        java.util.regex.Pattern repick = java.util.regex.Pattern.compile("untouched (\\d+), picked again (\\d+).*?traded (\\d+), picked again (\\d+); apprentice (\\d+), picked again (\\d+)");
+        java.util.regex.Pattern kindCount = java.util.regex.Pattern.compile("(unseen|firstlook|looked|traded|apprentice) (\\d+) picked again (\\d+)");
         boolean anyRepick = false;
         for (String ph : new String[] { "before", "after" }) {
             Path p = dir.resolve("rules-" + ph + "-repick.txt");
             if (!Files.exists(p)) continue;
             anyRepick = true;
-            java.util.regex.Matcher m = repick.matcher(Files.readString(p, StandardCharsets.UTF_8));
-            if (!m.find()) { failures.add("villagers picking again: no result " + ph + " the stage"); out.add("- **" + ph + " the stage**: no result. FAIL"); continue; }
-            int u = Integer.parseInt(m.group(1)), up = Integer.parseInt(m.group(2)), t = Integer.parseInt(m.group(3)), tp = Integer.parseInt(m.group(4)),
-                    a = Integer.parseInt(m.group(5)), ap = Integer.parseInt(m.group(6));
-            // before: nothing changed since they picked, so none; after: every untouched one, and no other
-            boolean ok = ph.equals("before") ? up == 0 && tp == 0 && ap == 0 : u > 0 && up == u && tp == 0 && ap == 0;
+            java.util.regex.Matcher m = kindCount.matcher(Files.readString(p, StandardCharsets.UTF_8));
+            Map<String, int[]> byKind = new LinkedHashMap<>();
+            while (m.find()) byKind.put(m.group(1), new int[] { Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)) });
+            int[] unseen = byKind.get("unseen");
+            // before: nothing changed since they picked, so none (the unseen aren't looked at); after: every unseen
+            // one, and none of the others (the firstlook ones were seen before the stage)
+            boolean ok = unseen != null && byKind.size() == 5;
+            for (Map.Entry<String, int[]> e : byKind.entrySet()) {
+                boolean shouldAll = ph.equals("after") && e.getKey().equals("unseen");
+                if (shouldAll ? e.getValue()[1] != e.getValue()[0] || e.getValue()[0] == 0 : e.getValue()[1] != 0) ok = false;
+            }
             if (!ok) failures.add("villagers picking again (" + ph + " the stage)");
-            out.add(String.format(Locale.ROOT, "- **%s the stage**: untouched %d, picked again %d; traded %d, picked again %d; apprentice %d, picked again %d. %s",
-                    ph, u, up, t, tp, a, ap, ok ? "PASS" : "FAIL"));
+            StringBuilder line = new StringBuilder("- **" + ph + " the stage**:");
+            for (Map.Entry<String, int[]> e : byKind.entrySet()) line.append(' ').append(e.getKey()).append(' ').append(e.getValue()[0]).append(", picked again ").append(e.getValue()[1]).append(';');
+            out.add(line.append(ok ? " PASS" : " FAIL").toString());
         }
         if (!anyRepick) out.add("(not run)");
         out.add("");

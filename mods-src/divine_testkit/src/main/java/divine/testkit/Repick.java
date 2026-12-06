@@ -24,20 +24,24 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * The test of D-037 (divine_core): villagers nobody has traded with pick their trades again after a stage opens, when
- * a player next opens their trading screen; villagers someone has traded with keep theirs.
+ * The test of D-038 (divine_core): villagers whose trades no player has seen pick them again after a stage opens, the
+ * moment a player first opens their trading screen; a villager whose trades a player has seen keeps them, traded with
+ * or not.
  * <ul>
- * <li>{@code make COUNT}: COUNT villagers of every profession that exists now, of three kinds: untouched (novice, no
- * trading experience), traded (novice with the experience of one trade) and apprentice (level 2). Each picks its
- * trades now and then stands still beside the player, keeping its kind and its offers in its own saved data, so a
- * check works after a restart too (villagers loaded from disk).</li>
- * <li>{@code check}: the player opens each one's trading screen the real way (a right-click) and closes it; each
- * villager's offers are then compared with what it had: picked again (new offers) or kept.</li>
+ * <li>{@code make COUNT}: COUNT villagers of every profession that exists now, of five kinds, each picking its trades
+ * now and then standing still beside the player: unseen (no player looks at it before the stage), firstlook (the
+ * player looks at it for the first time in the check before the stage), looked (looked at right away), traded (the
+ * experience of one trade, looked at) and apprentice (level 2, looked at). Each keeps its kind and its offers in its own
+ * saved data, so a check also works after a restart (villagers loaded from disk).</li>
+ * <li>{@code check before}: the player looks at every villager but the unseen ones (a right-click the real way, then
+ * closing the screen) and compares its offers with what it had. With no stage change since they picked, none may pick
+ * again.</li>
+ * <li>{@code check after} (the stage opened since): the player looks at all of them. Every unseen one must pick again,
+ * and no other: the firstlook ones were seen before the stage.</li>
  * </ul>
  * Professions whose trades up to level 2 make maps are left out (a map search per offer: minutes in a large pack).
  */
@@ -46,7 +50,7 @@ final class Repick {
 
     static final String TAG = "divine_testkit_repick";
     private static final String KIND = "divine_testkit:kind", OFFERS = "divine_testkit:offers";
-    private static final String[] KINDS = { "untouched", "traded", "apprentice" };
+    private static final String[] KINDS = { "unseen", "firstlook", "looked", "traded", "apprentice" };
     private static Method updateTrades;
 
     static String make(ServerPlayer player, int count) {
@@ -55,6 +59,7 @@ final class Repick {
         BlockPos base = player.blockPosition();
         int made = 0, professions = 0, slot = 0;
         List<String> left = new ArrayList<>();
+        List<Villager> toLook = new ArrayList<>();
         for (VillagerProfession prof : ForgeRegistries.VILLAGER_PROFESSIONS) {
             if (prof == VillagerProfession.NONE || prof == VillagerProfession.NITWIT) continue;
             ResourceLocation id = ForgeRegistries.VILLAGER_PROFESSIONS.getKey(prof);
@@ -83,38 +88,52 @@ final class Repick {
                     }
                     v.getPersistentData().putString(KIND, kind);
                     v.getPersistentData().putString(OFFERS, describe(v.getOffers()));
-                    if (level.addFreshEntity(v)) made++;
+                    if (!level.addFreshEntity(v)) continue;
+                    made++;
+                    if (kind.equals("looked") || kind.equals("traded") || kind.equals("apprentice")) toLook.add(v);
                 }
             }
         }
-        return "repick: made " + made + " villagers of " + professions + " professions (" + count + " of each kind: untouched, traded, apprentice); left out (locked, or trades up to level 2 make maps): "
+        for (Villager v : toLook) look(player, v); // their trades are seen now
+        return "repick: made " + made + " villagers of " + professions + " professions (" + count + " of each kind: " + String.join(", ", KINDS) + "); left out (locked, or trades up to level 2 make maps): "
                 + (left.isEmpty() ? "none" : String.join(" ", left));
     }
 
-    static String check(ServerPlayer player) {
+    static String check(ServerPlayer player, String phase) {
+        boolean before = phase.equals("before");
         ServerLevel level = player.serverLevel();
         List<Villager> all = new ArrayList<>();
         for (Entity e : level.getAllEntities()) if (e instanceof Villager v && v.getTags().contains(TAG)) all.add(v);
-        int[] seen = new int[3], picked = new int[3], different = new int[3];
+        int[] seen = new int[KINDS.length], picked = new int[KINDS.length];
+        int different = 0;
         Map<String, Integer> modThings = new TreeMap<>();
         for (Villager v : all) {
             int k = Arrays.asList(KINDS).indexOf(v.getPersistentData().getString(KIND));
             if (k < 0) continue;
             seen[k]++;
+            if (before && k == 0) continue; // the unseen ones: no player looks at them before the stage
             MerchantOffers was = v.getOffers();
-            player.interactOn(v, InteractionHand.MAIN_HAND); // the real right-click: Forge's event, then the villager's own answer
-            player.closeContainer();
+            look(player, v);
             MerchantOffers now = v.getOffers();
             if (now != was) {
                 picked[k]++;
                 if (k == 0) for (MerchantOffer o : now) for (ItemStack s : new ItemStack[] { o.getBaseCostA(), o.getCostB(), o.getResult() }) modIds(s, modThings);
             }
             String after = describe(now);
-            if (!after.equals(v.getPersistentData().getString(OFFERS))) different[k]++;
+            if (k == 0 && !after.equals(v.getPersistentData().getString(OFFERS))) different++;
             v.getPersistentData().putString(OFFERS, after); // the next check compares with this
         }
-        return String.format(Locale.ROOT, "repick: %d villagers; untouched %d, picked again %d (offers now different %d); traded %d, picked again %d; apprentice %d, picked again %d; things of mods in the untouched villagers' new offers: %s",
-                all.size(), seen[0], picked[0], different[0], seen[1], picked[1], seen[2], picked[2], modThings.isEmpty() ? "none" : modThings.toString());
+        StringBuilder b = new StringBuilder("repick " + phase + ": " + all.size() + " villagers");
+        for (int k = 0; k < KINDS.length; k++) b.append("; ").append(KINDS[k]).append(' ').append(seen[k]).append(" picked again ").append(picked[k]);
+        b.append(before ? " (the unseen not looked at)" : "; unseen offers now different " + different);
+        b.append("; things of mods in the unseen villagers' new offers: ").append(modThings.isEmpty() ? "none" : modThings.toString());
+        return b.toString();
+    }
+
+    /** What a player does to see a villager's trades: a right-click the real way (Forge's event, then the villager's own answer), then closing the screen. */
+    private static void look(ServerPlayer player, Villager v) {
+        player.interactOn(v, InteractionHand.MAIN_HAND);
+        player.closeContainer();
     }
 
     private static boolean makesMapsUpTo(VillagerProfession prof, int maxLevel) {
