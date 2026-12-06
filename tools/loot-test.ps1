@@ -21,23 +21,29 @@
       to double);
     - the server log has no warning that a rule names a table, a pool or an item the game doesn't have.
   Report: analysis\core\loot-<Name>.md; the raw rolls, the phases and the server log stay in .cache\loot-test\<Name>\.
-  Exit 0 = every check held. A small test (vanilla, 3 GB); still one test at a time on this PC (T-09).
+  Exit 0 = every check held. A small test on vanilla (3 GB); still one test at a time on this PC (T-09).
+  -Instance: the mods of a game instance instead of vanilla (its jars but the client-only ones, found by
+  tools\Sides.java, and its settings), so the tables are that pack's own: what its mods add to them, in their data or
+  their code, is there with no rules and stays as the rules don't touch it. 5 GB; a few minutes on the old instance.
   -CheckOnly: no server; the last run's rolls checked again against -Design (after changing the checks, or with a
   design that claims what didn't happen, to see the checks fail); the report goes to .cache\loot-test\<Name>\check.md.
 .EXAMPLE
   tools\loot-test.ps1
   tools\loot-test.ps1 -Design my-design.yaml -Name mine -Rolls 1000
+  tools\loot-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Name old-instance
   tools\loot-test.ps1 -CheckOnly -Design .cache\wrong-claims.yaml
 #>
 param(
   [string]$Design,
   [string]$Name = 'test',
+  [string]$Instance,
   [int]$Rolls = 500,
   [int]$Kills = 30,
-  [string]$Memory = '3G',
+  [string]$Memory,
   [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
+if (-not $Memory) { $Memory = if ($Instance) { '5G' } else { '3G' } }
 $ws = Split-Path -Parent $PSScriptRoot
 if (-not $Design) { $Design = Join-Path $ws 'docs\progression\test-design-loot.yaml' }
 $Design = (Resolve-Path -LiteralPath $Design).Path
@@ -118,14 +124,30 @@ if ($CheckOnly) {
   if ($phases.Count -lt 3) { throw "phases.json holds $($phases.Count) phase(s): not a finished run" }
   Write-Output "== checking the rolls of the last run again: $($phases.Count) phases"
 } else {
-Write-Output '== the server (vanilla and our mods), the loot rules left out at first'
-$noMods = Join-Path $runDir 'no-mods'
-New-Item -ItemType Directory -Force -Path $noMods | Out-Null
 $noRules = Join-Path $runDir 'norules'
 New-Item -ItemType Directory -Force -Path $noRules | Out-Null
 $emptyUnlocks = Join-Path $noRules 'divine_unlocks.json'
 [IO.File]::WriteAllText($emptyUnlocks, "{ `"_about`": `"tools\\loot-test.ps1: the norules phase`", `"loot_by_stage`": {} }`n", $utf8)
-$bootArgs = @{ Name = $srvName; ModsFrom = $noMods; ExtraMods = @($stageJar, $unlocksJar, $toolsJar); ExtraConfig = @($stageCfg, $emptyUnlocks); KeepRunning = $true; Memory = $Memory }
+$bootArgs = @{ Name = $srvName; ExtraMods = @($stageJar, $unlocksJar, $toolsJar); ExtraConfig = @($stageCfg, $emptyUnlocks); KeepRunning = $true; Memory = $Memory }
+if ($Instance) {
+  $inst = (Resolve-Path -LiteralPath $Instance).Path
+  Write-Output "== the server ($inst's mods, its settings, and ours), the loot rules left out at first"
+  $sidesOut = Join-Path $runDir 'sides'
+  $r = Invoke-Native { & java (Join-Path $PSScriptRoot 'Sides.java') (Join-Path $inst 'mods') $sidesOut }
+  if ($r.Code -ne 0) { throw "Sides.java failed:`n$($r.Out)" }
+  $sides = Get-Content -LiteralPath (Join-Path $sidesOut 'sides.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  $bootArgs.ModsFrom = Join-Path $inst 'mods'
+  $bootArgs.ConfigFrom = $inst
+  $bootArgs.ExcludeJars = @($sides | Where-Object { $_.side -eq 'client' } | ForEach-Object { $_.file })
+  $serverDesc = "the mods of ``$(Split-Path -Leaf $inst)`` but its client-only ones, with its settings, and ``divine_stage``, ``divine_unlocks`` and ``divine_tools``"
+} else {
+  Write-Output '== the server (vanilla and our mods), the loot rules left out at first'
+  $noMods = Join-Path $runDir 'no-mods'
+  New-Item -ItemType Directory -Force -Path $noMods | Out-Null
+  $bootArgs.ModsFrom = $noMods
+  $serverDesc = 'vanilla 1.20.1 with `divine_stage`, `divine_unlocks` and `divine_tools` only'
+}
+[IO.File]::WriteAllText((Join-Path $runDir 'server.txt'), $serverDesc, $utf8)
 $r = Invoke-Native { & $server @bootArgs }
 Write-Output ($r.Out -split "`n" | Select-Object -First 3)
 if ($r.Code -ne 0) { & $server -Name $srvName -Stop | Out-Null; throw 'the server did not boot' }
@@ -174,8 +196,9 @@ try {
   Write-Output "   $(Send 'reload')"
   # the reload finishes over the next ticks: roll only once divine_unlocks says it worked the new loot out
   $reloaded = $false
-  for ($i = 0; $i -lt 30 -and -not $reloaded; $i++) { Start-Sleep -Seconds 2; $reloaded = (Send 'divine loot') -match '\(datapack reload\)' }
-  if (-not $reloaded) { throw 'after /reload, divine_unlocks never said it worked the new loot out (60 s)' }
+  # (a large pack's reload takes tens of seconds)
+  for ($i = 0; $i -lt 90 -and -not $reloaded; $i++) { Start-Sleep -Seconds 2; $reloaded = (Send 'divine loot') -match '\(datapack reload\)' }
+  if (-not $reloaded) { throw 'after /reload, divine_unlocks never said it worked the new loot out (180 s)' }
   Roll 'reloaded' $order
 } finally {
   & $server -Name $srvName -Stop | Out-Null
@@ -236,6 +259,17 @@ $checks = New-Object System.Collections.Generic.List[object]
 function Add-Check([string]$phase, [string]$table, [bool]$ok, [string]$what) { $checks.Add([pscustomobject]@{ Phase = $phase; Table = $table; Ok = $ok; What = $what }) }
 $shareRows = [ordered]@{}   # "table|item" -> phase -> share, for the report
 
+# Too few rolls make every share meaningless: the test kit stops rolling a table that is slow, which a table that
+# makes a map is (every map searches the world: the dungeon's chest in the old instance, a second a roll)
+function Test-Enough([string]$phase, [string]$table, $tally) {
+  $min = if ($table -match '^[^:]+:entities/') { [Math]::Min(10, $Kills) } else { [Math]::Min(50, [Math]::Max(1, [int]($Rolls / 10))) }
+  if ($tally -and [int]$tally.rolls -ge $min) { return $true }
+  $n = if ($tally) { [int]$tally.rolls } else { 0 }
+  $why = if ($tally -and $tally.note) { " ($($tally.note))" } else { '' }
+  Add-Check $phase $table $false ("rolled only {0} times in {1}{2}: too few to check. A table that makes a map searches the world at every roll; test with another table" -f $n, $phase, $why)
+  return $false
+}
+
 foreach ($ph in $phases) {
   if ($ph.Name -eq 'norules') { continue }
   $open = @($ph.Open)
@@ -243,10 +277,12 @@ foreach ($ph in $phases) {
     $now = Get-Tally $ph.Name $t
     $ref = Get-Tally 'norules' $t
     if (-not $now -or [int]$now.rolls -eq 0 -or -not $ref) { Add-Check $ph.Name $t $false 'not rolled: no report for this phase or for norules'; continue }
+    if (-not (Test-Enough $ph.Name $t $now) -or -not (Test-Enough 'norules' $t $ref)) { continue }
     # a replacement: of the open stages that replace the table, the one written last
     $with = $null; $by = $null
     foreach ($s in $order) { $rule = Get-Rule $s $t; if ($open -contains $s -and $rule -and $rule.replace) { $with = $rule.replace; $by = $s } }
     if ($with) {
+      if (-not (Test-Enough $ph.Name $with (Get-Tally $ph.Name $with))) { continue }
       $theirs = Get-Items (Get-Tally $ph.Name $with)
       $foreign = 0; $all = 0
       foreach ($k in (Get-Items $now)) { $n = Get-Stacks $now $k; $all += $n; if ($theirs -notcontains $k) { $foreign += $n } }
@@ -324,7 +360,9 @@ $log = Join-Path $runDir 'server.log'
 $logText = if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Encoding UTF8 } else { @() }
 $unfound = @($logText | Where-Object { $_ -match 'divine_unlocks: loot by stage: (no |not |a weight|pools count|could not)' } | ForEach-Object { ($_ -replace '^.*divine_unlocks: loot by stage: ', '').Trim() } | Sort-Object -Unique)
 Add-Check 'log' 'all' ($unfound.Count -eq 0) ("the rules name only tables, pools and items the game has{0}" -f $(if ($unfound.Count) { ': ' + ($unfound -join '; ') } else { '' }))
-$errors = @($logText | Where-Object { $_ -match '/ERROR\]' -and $_ -match 'divine' })
+# ours by our loggers' and classes' names (divine.unlocks...) or our mixin settings, case and all: a path through this
+# project's folder ("Divine") in another mod's error is not ours (BetterX logs one for every jar in mods\)
+$errors = @($logText | Where-Object { $_ -match '/ERROR\]' -and $_ -cmatch 'divine\.(stage|unlocks|worldgen|tools)\b|divine_(stage|unlocks|worldgen|tools)\.mixins' })
 Add-Check 'log' 'all' ($errors.Count -eq 0) ("no ERROR lines from our mods{0}" -f $(if ($errors.Count) { ': ' + (($errors | Select-Object -First 3) -join ' / ') } else { '' }))
 $costs = @($logText | Where-Object { $_ -match 'divine_unlocks: step 4 \(loot, trades, enchantments\) followed the stages in (\d+) ms \((.*)\)' } | ForEach-Object { "$($Matches[1]) ms ($($Matches[2]))" })
 $byStage = @($logText | Where-Object { $_ -match 'divine_unlocks: loot by stage: \d+ entries added' } | ForEach-Object { ($_ -replace '^.*divine_unlocks: loot by stage: ', '').Trim() })
@@ -336,7 +374,9 @@ $designRel = $Design.Replace($ws + '\', '').Replace('\', '/')
 $md = New-Object System.Text.StringBuilder
 [void]$md.AppendLine("# Loot by stage: test ``$Name``")
 [void]$md.AppendLine()
-[void]$md.AppendLine("> Generated by ``tools\loot-test.ps1`` on $(Get-Date -Format 'yyyy-MM-dd HH:mm'). Design: ``$designRel``. Server: vanilla 1.20.1 with ``divine_stage``, ``divine_unlocks`` and ``divine_tools`` only. $Rolls rolls per table and $Kills kills per mob in each phase.")
+$serverFile = Join-Path $runDir 'server.txt'
+$serverNow = if (Test-Path -LiteralPath $serverFile) { (Get-Content -LiteralPath $serverFile -Raw -Encoding UTF8).Trim() } else { 'vanilla 1.20.1 with our mods' }
+[void]$md.AppendLine("> Generated by ``tools\loot-test.ps1`` on $(Get-Date -Format 'yyyy-MM-dd HH:mm'). Design: ``$designRel``. Server: $serverNow. $(if ($CheckOnly) { 'Checked again from the last run''s rolls (-CheckOnly).' } else { "$Rolls rolls per table and $Kills kills per mob in each phase." })")
 [void]$md.AppendLine()
 [void]$md.AppendLine("**$result.**")
 [void]$md.AppendLine()

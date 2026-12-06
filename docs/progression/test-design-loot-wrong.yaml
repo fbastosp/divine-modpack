@@ -3,7 +3,7 @@
 stages:
   - id: loot_one
     loot:
-      minecraft:chests/simple_dungeon:
+      minecraft:chests/abandoned_mineshaft:
         add:
           - { item: minecraft:totem_of_undying, weight: 30 }   # never added
         remove: [minecraft:bread]                             # never removed

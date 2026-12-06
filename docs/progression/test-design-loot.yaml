@@ -1,18 +1,20 @@
 # Test design for loot by stage (D-043): not a design for the pack. Vanilla's tables only, so tools\loot-test.ps1
-# runs it on a server with nothing but our mods. The stages have no "unlock": the test opens them by command, in
-# this order, and checks every rule against what the tables give in each phase. Every kind of change is here, and
-# the ways they meet: a later stage removing what an earlier one added, factors multiplying, the stage written last
+# runs it on a server with nothing but our mods, or on an instance (-Instance), and the owner can try it in the dev
+# client. The stages have no "unlock": they open by command, in this order. Every kind of change is here, and the
+# ways they meet: a later stage removing what an earlier one added, factors multiplying, the stage written last
 # winning a replacement, and an added item that step 4 still keeps out until its own stage.
+# The mineshaft's chest, not the dungeon's: in the old instance a mod adds a treasure map to the dungeon's chest, and
+# every map searches the world (one to two seconds a roll).
 stages:
   - id: loot_one
     name: "Loot one"
     loot:
-      minecraft:chests/simple_dungeon:
+      minecraft:chests/abandoned_mineshaft:
         add:
-          - { item: minecraft:diamond, weight: 30, count: [1, 3] }     # into the first pool (the treasure)
-          - { item: minecraft:emerald, weight: 20, count: 2, pool: 3 }  # into the third (bones, string...)
-          - { item: minecraft:heart_of_the_sea, weight: 30 }           # doesn't exist until loot_three (step 4)
-        remove: [minecraft:saddle, "#minecraft:music_discs"]
+          - { item: minecraft:emerald, weight: 30, count: [1, 3] }         # into the first pool (golden apples, name tags...)
+          - { item: minecraft:ender_pearl, weight: 20, count: 2, pool: 3 }  # into the third (rails and torches)
+          - { item: minecraft:heart_of_the_sea, weight: 30 }               # doesn't exist until loot_three (step 4)
+        remove: ["#minecraft:rails"]                                       # every kind of rail, by its tag
         weight: { minecraft:golden_apple: 4, minecraft:name_tag: 0 }
       minecraft:chests/village/village_weaponsmith:
         replace: minecraft:chests/end_city_treasure
@@ -23,17 +25,17 @@ stages:
     name: "Loot two"
     requires: [loot_one]
     loot:
-      minecraft:chests/simple_dungeon:
+      minecraft:chests/abandoned_mineshaft:
         add:
           - { item: minecraft:nether_star, weight: 25 }
-        remove: [minecraft:diamond]              # what loot_one added
-        weight: { minecraft:golden_apple: 2 }    # with loot_one's 4: 8 times as often
+        remove: [minecraft:emerald, minecraft:diamond]   # what loot_one added, and the table's own diamonds
+        weight: { minecraft:golden_apple: 2 }            # with loot_one's 4: 8 times as often
       minecraft:chests/village/village_weaponsmith:
-        replace: minecraft:chests/bastion_treasure   # written after loot_one's: this one wins
+        replace: minecraft:chests/bastion_treasure       # written after loot_one's: this one wins
       minecraft:entities/zombie:
-        remove: [minecraft:emerald]              # the pool loot_one added
+        remove: [minecraft:emerald]                      # the pool loot_one added
 
   - id: loot_three
     name: "Loot three"
     requires: [loot_two]
-    opens: [minecraft:heart_of_the_sea]          # step 4: the heart of the sea doesn't exist before this stage
+    opens: [minecraft:heart_of_the_sea]                  # step 4: the heart of the sea doesn't exist before this stage
