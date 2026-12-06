@@ -31,6 +31,8 @@ Splitting costs nothing in play: the mods call each other directly, as parts of 
 ## 3. The settings each mod offers
 Every mod reads one file in `config/`. **Everything you tune is written in one place, the design file** (`docs/progression/progression.yaml`, D-041): the stages, what each opens, the values that change when each opens, and the settings that don't change with stages (overworld copies, item stats, starting items to take away). The generator checks it and writes every mod's file; nobody edits a mod's file by hand. Until the generator writes a mod's file, that file keeps its defaults and is edited only for tests. A worked example, one stage from the design file to the game: `docs/progression/README.md`.
 
+**Two moments.** The files are written while we build the pack, with every stage's rules in them, and ship with it; they change only with a new version. While playing nothing is rewritten: each mod reads its file once when the game starts, the world keeps its own list of open stages (a new world starts with none), and when a stage opens `divine_stage` adds it to that list and tells the mods, and each applies what its file already says for that stage.
+
 | Mod | File | Written by | Holds today | Will hold |
 |---|---|---|---|---|
 | `divine_stage` | `divine_stage.json` | the generator, from the design file; never by hand | the stages: what opens each, what each requires, the commands each runs, what belongs to each; the `always` list | nothing more: it stays the stages only |
