@@ -1,0 +1,18 @@
+# Negative control for tools\loot-test.ps1 -CheckOnly: claims what docs/progression/test-design-loot.yaml never did.
+# Checked against that design's rolls, every claim below must fail.
+stages:
+  - id: loot_one
+    loot:
+      minecraft:chests/simple_dungeon:
+        add:
+          - { item: minecraft:totem_of_undying, weight: 30 }   # never added
+        remove: [minecraft:bread]                             # never removed
+        weight: { minecraft:golden_apple: 0.25 }               # it was 4: more often, not less
+      minecraft:chests/village/village_weaponsmith:
+        replace: minecraft:chests/bastion_treasure             # loot_one's was the end city's
+      minecraft:entities/zombie:
+        remove: [minecraft:rotten_flesh]                       # never removed
+  - id: loot_two
+    requires: [loot_one]
+  - id: loot_three
+    requires: [loot_two]

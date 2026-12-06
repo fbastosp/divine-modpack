@@ -73,6 +73,27 @@ public final class Loot {
         void divine$setLocked(boolean locked);
     }
 
+    /** Implemented on every single loot entry (mixin): whether loot by stage keeps it out of rolls now (LootByStage). */
+    public interface Gated {
+        boolean divine$closed();
+
+        void divine$setClosed(boolean closed);
+    }
+
+    /** Implemented on every single loot entry (mixin): its weight, which loot by stage can change while a stage is open. */
+    public interface Weighted {
+        int divine$weight();
+
+        void divine$setWeight(int weight);
+    }
+
+    /** Implemented on every loot table (mixin): another table that rolls in its place while a stage is open (LootByStage), or null. */
+    public interface Replaceable {
+        LootTable divine$replacement();
+
+        void divine$setReplacement(LootTable table);
+    }
+
     /** Implemented on every loot entry (mixin): the classes of the mods' code that built it in code, or null. */
     public interface Built { Class<?>[] divine$builtBy(); }
 
@@ -151,9 +172,17 @@ public final class Loot {
     }
 
     /** Implemented on LootTable, LootPool and composite entries (accessor mixins). */
-    public interface Pools { List<LootPool> divine$pools(); }
+    public interface Pools {
+        List<LootPool> divine$pools();
 
-    public interface Entries { LootPoolEntryContainer[] divine$entries(); }
+        void divine$setPools(List<LootPool> pools);
+    }
+
+    public interface Entries {
+        LootPoolEntryContainer[] divine$entries();
+
+        void divine$setEntries(LootPoolEntryContainer[] entries);
+    }
 
     public interface Children { LootPoolEntryContainer[] divine$children(); }
 
@@ -198,6 +227,7 @@ public final class Loot {
         openModifiers = null; modifiersFor = null; MODIFIER_NEEDS.clear(); modifiersOut.clear();
         for (StandInHolder h : standingIn) h.divine$setStandIn(null);
         standingIn.clear(); STAND_INS.clear(); standInsFor = null; STACKS.clear(); PACK_FILES.clear(); standInLog.clear();
+        LootByStage.forget();
     }
 
     /** Brings loot in step with the stages open now. Server thread. */
@@ -212,6 +242,8 @@ public final class Loot {
     private static void apply(MinecraftServer server, LootDataManager data, String why, long t0) {
         RegistryAccess registries = server.registryAccess();
         boolean rules = Content.hasRules();
+        // loot by stage puts what stages add into the tables first: step 4 then judges those entries like any other
+        if (LootByStage.prepare(data)) walkedEpoch = -1;
         if (data != walkedFor) { for (StandInHolder h : standingIn) h.divine$setStandIn(null); standingIn.clear(); }
         if (rules) standIns(server, data);
         if (!rules) { for (StandInHolder h : standingIn) h.divine$setStandIn(null); standingIn.clear(); }
@@ -235,6 +267,7 @@ public final class Loot {
             if (l) locked++;
         }
         lockedNow = locked;
+        LootByStage.apply(data);
         TAGS.clear();
         modifiers(server);
         lastMs = (System.nanoTime() - t0) / 1_000_000;
@@ -439,7 +472,7 @@ public final class Loot {
         b.append(lockedNow).append(" of ").append(marked.size()).append(" entries that wait for a stage are left out now (").append(tables).append(" tables, ").append(entries)
                 .append(" entries looked at; ").append(builtInCode).append(" added by the code of a mod in a stage); ").append(modifiersOut.size()).append(" loot modifier(s) left out").append(modifiersOut.isEmpty() ? "" : " " + modifiersOut)
                 .append("; ").append(standingIn.size()).append(" table(s) rolling the version without a locked mod").append(standInLog.isEmpty() ? "" : " " + standInLog)
-                .append("; last worked out in ").append(lastMs).append(" ms (").append(lastWhy).append(")");
+                .append("; last worked out in ").append(lastMs).append(" ms (").append(lastWhy).append("). ").append(LootByStage.summary());
         return b.toString();
     }
 

@@ -10,6 +10,7 @@ import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,6 +25,8 @@ import java.util.function.Consumer;
  * Step 4 (Loot, Nets), on every loot table:
  * <ul>
  * <li>its pools, for Loot to judge their entries;</li>
+ * <li>loot by stage (LootByStage): another table that rolls in its place while a stage is open, and a pool a stage
+ * adds to it (its entries stay out of rolls until their stage);</li>
  * <li>a stand-in: while a locked mod's version of this table is the one loaded, the version without that mod rolls
  * instead (the owner's answer 1). The table itself is left whole, so what other mods read of it (a recipe viewer's
  * loot pages) is the table as installed;</li>
@@ -33,8 +36,11 @@ import java.util.function.Consumer;
  * </ul>
  */
 @Mixin(LootTable.class)
-public abstract class LootTableMixin implements Loot.StandInHolder, Loot.Pools {
-    @Shadow @Final private List<LootPool> pools;
+public abstract class LootTableMixin implements Loot.StandInHolder, Loot.Replaceable, Loot.Pools {
+    @Shadow @Final @Mutable private List<LootPool> pools;
+    @Unique private LootTable divine$replacementTable;
+    /** how deep the replacements go on this thread now: a table replaced by one that is replaced in turn rolls at most a few hops */
+    @Unique private static final ThreadLocal<int[]> DIVINE$HOPS = ThreadLocal.withInitial(() -> new int[1]);
     @Unique private LootTable divine$standInTable;
 
     @Shadow private ObjectArrayList<ItemStack> getRandomItems(LootContext context) { throw new AssertionError(); }
@@ -45,6 +51,15 @@ public abstract class LootTableMixin implements Loot.StandInHolder, Loot.Pools {
     public List<LootPool> divine$pools() { return this.pools; }
 
     @Override
+    public void divine$setPools(List<LootPool> pools) { this.pools = pools; }
+
+    @Override
+    public LootTable divine$replacement() { return this.divine$replacementTable; }
+
+    @Override
+    public void divine$setReplacement(LootTable table) { this.divine$replacementTable = table; }
+
+    @Override
     public LootTable divine$standIn() { return this.divine$standInTable; }
 
     @Override
@@ -52,11 +67,15 @@ public abstract class LootTableMixin implements Loot.StandInHolder, Loot.Pools {
 
     @Inject(method = "getRandomItemsRaw(Lnet/minecraft/world/level/storage/loot/LootContext;Ljava/util/function/Consumer;)V", at = @At("HEAD"), cancellable = true)
     private void divine$rollStandIn(LootContext context, Consumer<ItemStack> output, CallbackInfo ci) {
-        LootTable standIn = this.divine$standInTable;
-        if (standIn != null && standIn != (Object) this) {
-            standIn.getRandomItemsRaw(context, output);
-            ci.cancel();
-        }
+        // a stage's replacement first (loot by stage), then the version without a locked mod (answer 1)
+        LootTable instead = this.divine$replacementTable != null ? this.divine$replacementTable : this.divine$standInTable;
+        if (instead == null || instead == (Object) this) return;
+        int[] hops = DIVINE$HOPS.get();
+        if (hops[0] >= 4) return; // tables replacing each other in a circle: this one rolls its own pools
+        hops[0]++;
+        try { instead.getRandomItemsRaw(context, output); }
+        finally { hops[0]--; }
+        ci.cancel();
     }
 
     @Redirect(method = { "fill", "getRandomItems(Lnet/minecraft/world/level/storage/loot/LootParams;J)Lit/unimi/dsi/fastutil/objects/ObjectArrayList;",

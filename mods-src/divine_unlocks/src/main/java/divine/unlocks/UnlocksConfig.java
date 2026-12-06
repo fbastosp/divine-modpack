@@ -10,9 +10,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * divine_unlocks' own settings: config/divine_unlocks.json, written with its defaults when missing. What belongs to
- * each stage is divine_stage's (config/divine_stage.json, generated from the design file); this file only says how
- * this mod does its work. Read when the server starts and by /divine reload.
+ * divine_unlocks' own settings: config/divine_unlocks.json. What belongs to each stage is divine_stage's
+ * (config/divine_stage.json), not here. This file holds how loot changes as stages open ("loot_by_stage",
+ * LootByStage), written by the generator from the design file (D-041), and how this mod does its work
+ * ("quiet_viewer"; a key that is missing keeps its default). When the file is missing the mod writes its defaults.
+ * Read when the server starts and by /divine reload.
  */
 final class UnlocksConfig {
     /** quiet viewer (option D of docs/archive/core-recipe-viewer-options.md): on, unless the config says "quiet_viewer": false */
@@ -48,7 +50,8 @@ final class UnlocksConfig {
             JsonObject root;
             try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) { root = JsonParser.parseReader(r).getAsJsonObject(); }
             quietViewer = !root.has("quiet_viewer") || root.get("quiet_viewer").getAsBoolean();
-            return "quiet viewer " + (quietViewer ? "on" : "off");
+            String byStage = LootByStage.setRules(root.has("loot_by_stage") && root.get("loot_by_stage").isJsonObject() ? root.getAsJsonObject("loot_by_stage") : null);
+            return "quiet viewer " + (quietViewer ? "on" : "off") + "; " + byStage;
         } catch (Exception ex) {
             DivineUnlocks.LOG.error("divine_unlocks: could not read {}; keeping the previous settings", file, ex);
             return "error: " + ex.getMessage() + " (previous settings kept)";

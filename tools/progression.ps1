@@ -3,10 +3,12 @@
   Turn the progression design file into what the game reads (D-014, D-015).
 .DESCRIPTION
   Runs tools\Progression.java on a design file (YAML; the format is in that file's header) and writes
-    <Out>\config\divine_stage.json  the stages, what opens them and what belongs to each, read by divine_stage (D-040)
-    <Out>\map.md                    a picture of the stages (Mermaid)
+    <Out>\config\divine_stage.json    the stages, what opens them and what belongs to each, read by divine_stage (D-040)
+    <Out>\config\divine_unlocks.json  how loot changes as stages open, read by divine_unlocks (D-043)
+    <Out>\map.md                      a picture of the stages (Mermaid)
   The design is checked first: a wrong id, a stage that requires one that doesn't exist, stages that require each
-  other in a circle or an unknown trigger stop the run with exit code 1 and nothing written.
+  other in a circle, an unknown trigger or a loot change it can't read stop the run with exit code 1 and nothing
+  written.
   Defaults: the design docs\progression\progression.yaml, the output .cache\progression\out. Nothing is written
   into pack\ unless -Out says so.
 .EXAMPLE

@@ -2,8 +2,8 @@
 
 > **Status:** current, the one document for this system · **Updated:** 2026-12-06
 > **Scope:** what `divine_unlocks` is, how it works as built, what is planned, what is measured, its limits, what is next.
-> **Read when:** working on recipes, brewing, the recipe book, the recipe viewer (JEI), loot, trades, enchantments, the safety nets, advancements.
-> **Code:** `mods-src/divine_unlocks` · **Decisions:** D-031, D-032, D-033, D-034, D-036, D-038, D-040 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
+> **Read when:** working on recipes, brewing, the recipe book, the recipe viewer (JEI), loot, loot by stage, trades, enchantments, the safety nets, advancements.
+> **Code:** `mods-src/divine_unlocks` · **Decisions:** D-031, D-032, D-033, D-034, D-036, D-038, D-040, D-041, D-042, D-043 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
 > **Not here:** the stages and what belongs to them (`docs/systems/stage.md`), world generation (`docs/systems/worldgen.md`), open work (`docs/backlog.md`). Until 2026-12-06 this was part of `divine_core` (`docs/archive/2026-12-06-core.md`); superseded research is listed at the end.
 
 ## 1. What it is
@@ -15,8 +15,8 @@ The mod that makes a closed stage's content **not exist** wherever a player coul
 | 3 | Recipes absent, with JEI and its add-ons, the recipe book and brewing following | done; verified by the client tests and by the owner in the large pack (2026-12-05) |
 | 4 | Loot, trades and enchantments, by taking locked entries out of what the game picks from | built 2026-12-05 (D-036); every absence check passed on the large pack with 65 mods locked and with Quark alone, and both client tests in single player (section 3.1); passed again after the split (2026-12-06) |
 | | Split from `divine_core` (D-040) | done 2026-12-06 |
+| | Loot by stage: entries added, removed or made more or less likely, pools added, whole tables swapped, each from a stage on | built 2026-12-06 (D-043); every check passed with a test design on vanilla (section 3.2) |
 | 8 | Advancement tabs of locked mods hidden | to do |
-| | Loot by stage: better or rarer items later, new entries in existing tables, whole tables swapped | to do; who owns it waits on the owner (`docs/systems/README.md`, "Values by stage") |
 
 ## 3. Absence, by kind of content
 | Content | How it is absent while locked (the set it leaves) | When its stage opens | State |
@@ -39,7 +39,7 @@ The mod that makes a closed stage's content **not exist** wherever a player coul
 If a locked item turns up anyway (a route we missed), nothing is done to the player; the leak is to be recorded for fixing (planned with the checker, step 7).
 
 ### 3.1 Loot, trades and enchantments (step 4, D-036)
-Built 2026-12-05 from the approved plan (`docs/archive/core-step-4-plan.md`) with the owner's four answers. Absence only: loot that changes as the game advances is loot by stage (section 2). Everything is worked out when the world loads, when stages change and after a datapack reload; a roll, a trade or an enchanting pick reads what was worked out and costs nothing else.
+Built 2026-12-05 from the approved plan (`docs/archive/core-step-4-plan.md`) with the owner's four answers. Absence only: loot that changes as the game advances is loot by stage (section 3.2). Everything is worked out when the world loads, when stages change and after a datapack reload; a roll, a trade or an enchanting pick reads what was worked out and costs nothing else.
 
 **How a thing is judged** (`Holds`, no mod named): the object (a loot entry with its functions, a possible trade, a loot modifier) is searched for what it holds: items, stacks and the ids their data names, ingredients, potions, enchantments, effects, mobs, ids, and tags (a choice among their members). **Whose code it is counts too** (E-10): a trade, loot function or modifier whose class comes from a locked mod's jar doesn't exist yet, whatever it holds (a mod's map trade to its own structure holds nothing readable: its code picks the structure); nor does a loot entry a locked mod's code added to a table, whatever it gives (BetterEnd's code adds a pool with a ghast tear to the End city's treasure). The answer is what it waits for: stages that must all be open, and choices that need one open option (a tag; a list of enchantments to pick one from; the structures a map may point to; an item per villager type). Worked out once per thing until the rules or tags change; a stage opening only compares names.
 
@@ -71,6 +71,28 @@ Built 2026-12-05 from the approved plan (`docs/archive/core-step-4-plan.md`) wit
 
 These are the final runs of step 4 (the evening of 2026-12-05), every world made the same way: the test player on its world's spawn itself (within 3 blocks across the worlds), villagers not raised to a level whose trades make maps (the cartographer from level 2, Blue Skies' stargazer from 3; `/divine trades` checks those lists, and a small set of the mods with map trades raised them through every level: section 9). After the split (D-040) the same runs were made again on the split mods: `docs/archive/2026-12-06-mod-split.md`.
 
+### 3.2 Loot by stage (D-043)
+Built 2026-12-06 as a tool, proved with a test design (the owner: "it's just a mechanism that should work and be tweakable"). What loot tables give changes as stages open, as the design file says under each stage (`loot:`; the format is in `docs/progression/README.md`). The generator writes it into this mod's settings, `divine_unlocks.json` (`loot_by_stage`, D-041). Any table can change (chests, mobs, fishing, archaeology, blocks), in five ways, each from a stage on:
+
+| Change | Once its stage is open |
+|---|---|
+| `add` | entries (an item, its weight, a count or a range) join one of the table's pools, the first unless an entry names another (`pool: 2`), and are picked against that pool's own entries |
+| `add_pool` | a pool of its own (`rolls`, `entries`), rolled beside the others: extra loot that takes nothing from the rest |
+| `remove` | every entry of the table that gives these items (ids or `#tags`) is gone, those an earlier stage added included |
+| `weight` | every entry that gives these items is picked that many times as often (`2`: twice; `0.5`: half; `0`: never); the factors of several open stages multiply |
+| `replace` | the whole table rolls another one instead; of several open stages replacing it, the one written last in the design wins |
+
+**How it works** (`LootByStage`): built on step 4. When the loot loads, the entries and pools the stages add are put into the tables once, and the entries the stages remove or reweight are found; an added entry is an ordinary entry of its pool, judged by step 4 like any other (an added item of a locked mod also waits for that mod) and kept out of rolls the same way, by a mark the roll reads. When the stages change, only those marks, the changed weights and the replacements are set again; a roll reads them and nothing else. A stage closing (`/divine stage lock`, for tests) puts the loaded tables back as they were; a datapack reload (new tables) and `/divine reload` (new settings) put the changes on again. Something a rule names but the game doesn't have (a table, a pool, an item no entry of the table gives) is written to the log and shown by `/divine loot`.
+
+**Tested** with `tools\loot-test.ps1` (`docs/guides/test-tools.md`; report `analysis/core/loot-test.md`; design `docs/progression/test-design-loot.yaml`), on vanilla with our mods only, 2026-12-06. The test player rolls each table the design changes 500 times, and kills 30 of each mob whose drops it changes: with no rules, with the rules read but no stage open, after each of three stages opens, with every stage locked again, and after a datapack reload. **84 checks, all passing**: what a stage adds comes out from that stage on and never before; what a stage removes never comes out (by id, by `#tag`, and what an earlier stage added); a factor of 0 never, 4 and then 8 clearly more often (golden apples in 19% of dungeon chests with no rules, 69% and 83% with them); a replaced table gives only its replacement's things, the stage written last winning; an added item that step 4 keeps out until a later stage waits for that stage; a table no rule touches gives what it gives with no rules. The same rolls checked against a design that claims what never happened (`test-design-loot-wrong.yaml`) fail on each claim (17 of 44 checks), so the checks can fail. Cost, on vanilla: under 1 ms when a stage opens, 17 ms at `/divine reload`, 28 ms at a datapack reload.
+
+Limits:
+- `remove` and `weight` find single item entries. An entry that gives a tag's items, rolls another table, or is of a kind a mod defines itself is left as it is (change the other table itself).
+- Loot that a loot modifier (Forge's global loot modifiers) adds after the roll isn't in the table: `remove` and `weight` don't reach it; step 4 still takes out what is locked. A replaced table still gets the modifiers that go with the original's id.
+- While a locked mod's version of a table is replaced by the version without it (answer 1, section 3.1), that stand-in rolls without the table's loot-by-stage changes; they apply once the mod's stage opens. The fix, if a design ever meets this: put the same changes on the stand-in.
+- A table rolled instead gets what the game gives the original (a chest's place, a mob's killer): a mob's table in a chest's place can leave out what needs a killer. The generator warns when the kinds differ.
+- Not yet run on the large pack with a loot design (there is none yet). With these patches in place, step 4's absence test there passed every check as before, at the same cost per roll (section 10).
+
 ## 4. The recipe viewer: the "quiet viewer" (D-034)
 The problem: JEI rebuilds itself whenever the recipe list changes, which froze the game for 4.2 s at every stage opening in a 175-mod pack.
 
@@ -86,20 +108,19 @@ Prices accepted by the owner: the patch and two places that reach into JEI's hid
 Rejected, with measurements (`docs/archive/core-recipe-viewer-options.md`): restarting JEI at once or at a calm moment, sending everything and hiding in JEI, telling JEI only about new recipes, EMI.
 
 ## 5. Settings
-`config/divine_unlocks.json`, written with its defaults when missing; read when the server starts and by `/divine reload`. Once loot by stage is built, the generator writes it from the design file (D-041). What belongs to each stage is not set here: it is `divine_stage`'s.
+`config/divine_unlocks.json`, written by the generator from the design file (D-041; `tools\progression.ps1`), or with this mod's defaults when missing; read when the server starts and by `/divine reload`. A key the file doesn't have keeps its default. What belongs to each stage is not set here: it is `divine_stage`'s.
 
 | Key | Default | Does |
 |---|---|---|
-| `quiet_viewer` | `true` | the quiet viewer (section 4); `false`: the game sends the new recipe list and JEI restarts when a stage opens |
-
-Planned: loot by stage (entries added, removed or reweighted, tables swapped, each tied to a stage by its name), written by the generator from the design file.
+| `loot_by_stage` | none | stage, then loot table, then its changes (section 3.2), written from the design file's `loot:` sections |
+| `quiet_viewer` | `true` | the quiet viewer (section 4); `false`: the game sends the new recipe list and JEI restarts when a stage opens. Not in the design file yet: a technical switch keeps its default |
 
 ## 6. Commands (admins only, under `/divine`)
 | Command | Does |
 |---|---|
 | `/divine why <id>` | which stage a thing belongs to, by which rule, whether it exists now: as an item, and as a recipe |
 | `/divine recipes` | how many recipes exist now and how many don't yet |
-| `/divine loot` | loot entries left out now, loot modifiers left out, tables rolling the version without a locked mod, enchantments that don't exist yet, the last timing |
+| `/divine loot` | loot entries left out now, loot modifiers left out, tables rolling the version without a locked mod, enchantments that don't exist yet, the last timing; loot by stage: entries and pools added, entries out now, reweighted, tables rolling another, and what a rule names that the game doesn't have |
 | `/divine trades [PROFESSION LEVEL]` | possible trades left out now, by profession; how they were judged; villagers that picked again (D-038). With a profession and level: each possible trade, what it waits for, in or out |
 | `/divine nets`, `/divine nets reset` | what the safety nets caught (where, what, how often) |
 | planned: `/divine leaks`, `/divine cost` | with the checker |
@@ -115,6 +136,7 @@ Planned: loot by stage (entries added, removed or reweighted, tables swapped, ea
 | `compat/JeiCompat`, `compat/Subjects` | JEI's lists and pages |
 | `Holds` | step 4: what a loot entry, a possible trade or a loot modifier holds, and the stages it waits for |
 | `Loot`, mixins `LootPoolSingletonContainerMixin`, `LootPoolEntryContainerMixin`, `TagEntryMixin`, `LootTableMixin`, `LootPoolMixin`, `CompositeEntryBaseMixin`, `ForgeHooksMixin`, `LootModifierManagerMixin` | loot entries' marks, whose code built an entry, tag entries, loot modifiers, the version without a locked mod (answer 1) |
+| `LootByStage`, mixin `LootItemAccessor` (and the loot mixins above: an entry's second mark and its weight, a pool's entries, a table's pools and its replacement) | loot by stage (section 3.2) |
 | `Trades` | the villagers' and the wandering trader's possible trades |
 | `Villagers`, mixins `VillagerMixin`, `AbstractVillagerMixin` | villagers whose trades no player has seen pick again after a stage opens (D-038) |
 | `Enchants`, mixins `EnchantmentHelperMixin`, `EnchantRandomlyFunctionMixin`, `EnchantBookForEmeraldsMixin` | the three enchantment picks |
@@ -160,6 +182,7 @@ Tests (`tests/client/`): `jei-stage-quiet.json`, `jei-reload-quiet.json` (small 
 | JEI | hides what doesn't exist yet |
 | loot entries, loot modifiers, villagers' and the wandering trader's possible trades, the three enchantment picks | none by default: only what the design names is left out. If the design locks a vanilla item, chests, drops and trades that gave it stop giving it until its stage, and the rest of each pool takes its share |
 | a vanilla loot table that a locked mod replaced | rolls vanilla's own version while that mod is locked (answer 1) |
+| loot tables, by stage (section 3.2) | none by default: only what the design's `loot:` sections say, from their stage on |
 | villagers whose trades no player has seen | after a stage opens, they pick their trades again just before a player first opens their trading screen (D-038); no player ever sees a villager's trades change. Villagers whose trades a player has seen are untouched. Only in a world with stages |
 | the nets (after a roll, drops, items put into the world as a mob dies, mob equipment, a merchant's offers) | none by default: they only remove what doesn't exist yet, and never a player's own items |
 
@@ -170,7 +193,7 @@ Known limits:
 - Text a page writes among things that exist (one locked enchantment named in a list) isn't caught.
 - A modded machine that keeps its own copy of the recipe list may not notice a stage change until a reload (assumed, unverified).
 
-**Step 4, tested** (reports `analysis/core/all65-step4.md`, `quark-step4.md`; again after the split, 2026-12-06, every check passing: `all65-split.md`, `quark-split.md`, `maps-split.md`, and the large client test; `docs/archive/2026-12-06-mod-split.md`): both designs, every check, on the large pack (section 3.1); the roll cost against the worlds without the rules; the cartographer's lists with 65 mods locked (`/divine trades`: Blue Skies', Illager Invasion's and Prehistoric Fauna's map trades out, vanilla's in); the net for items put into the world as a mob dies, directly (500 rabbits with Born in Chaos locked: 9 Easter eggs stopped, none out; with no rules, 8 came out); in single player, the small recipe-viewer test and the large one (`big-all.json`, 65 mods behind one kill), both passing.
+**Step 4, tested** (reports `analysis/core/all65-step4.md`, `quark-step4.md`; again after the split, 2026-12-06, every check passing: `all65-split.md`, `quark-split.md`, `maps-split.md`, and the large client test; `docs/archive/2026-12-06-mod-split.md`; and with loot by stage's patches, the same day: `quark-lootstage.md`, every check passing, one roll 10.6 µs with the rules against 10.2 and 10.8 µs without; `docs/archive/2026-12-06-loot-by-stage.md`): both designs, every check, on the large pack (section 3.1); the roll cost against the worlds without the rules; the cartographer's lists with 65 mods locked (`/divine trades`: Blue Skies', Illager Invasion's and Prehistoric Fauna's map trades out, vanilla's in); the net for items put into the world as a mob dies, directly (500 rabbits with Born in Chaos locked: 9 Easter eggs stopped, none out; with no rules, 8 came out); in single player, the small recipe-viewer test and the large one (`big-all.json`, 65 mods behind one kill), both passing.
 
 Villagers whose trades no player has seen picking again (D-038): tested on the large pack with 65 mods locked. 325 villagers of 13 professions, 65 of each kind: unseen (no player looked before the stage), looked at for the first time before the stage, looked at, traded once, apprentices. With no stage change none picked again, also after a restart (villagers loaded from disk); after the zombie kill all 65 unseen ones did, and none of the 260 others, including those looked at but never traded with; a second look changed nothing. The new offers can hold what the stage opened. The absence test checks this in every rules world (section 5 of its report; shown to fail when a seen villager picks again).
 
@@ -191,7 +214,7 @@ Step 4's limits (loot, trades, enchantments):
 - The nets record catches but don't tell the player anything (by design); the record is lost when the server stops.
 - What other mods read of loot tables (JER's pages in JEI) is the table as installed, also for a table that rolls another version while a mod is locked: such a page shows the installed (locked mod's) version and is hidden while it shows locked things.
 
-**Next:** step 8 (advancement tabs of locked mods) and loot by stage (once the owner decides who owns it). What a step plan must contain:
+**Next:** in this mod, step 8 (advancement tabs of locked mods). The values by stage of the other mods come first (D-043: step 6 in `divine_worldgen`, then step 5 in `divine_scaling`). What a step plan must contain:
 1. Where each list lives in the game, read from the game's code, and where mods add to them in code instead of data.
 2. How locked entries come out of each list and when (world load, stage change), with nothing done during play.
 3. The hard cases named up front: which mods in the old instance do it in code, and what happens for each.

@@ -33,6 +33,7 @@
 | `2026-12-05-big-stages.md` | the stage-opening performance round (D-034): 19 things tried, what each measured, what was kept |
 | `2026-12-05-core-step-4.md` | step 4 of the core: what the merchant mods and the game's code said, the tests written first, what leaked before, what was tried and measured |
 | `2026-12-06-mod-split.md` | the split of `divine_core` into `divine_stage` and `divine_unlocks`, the test kit and probe merged into `divine_tools`, and `divine_worldgen` asking `divine_stage` (D-040): what moved where, and every test run again |
+| `2026-12-06-loot-by-stage.md` | loot by stage built and tested (D-043): what was built, the choices made while building, the tests (with the negative control) and what was found on the way |
 
 ## Writing a worklog, when a round of work ends
 One file, `YYYY-MM-DD-<topic>.md` (the day it ended):

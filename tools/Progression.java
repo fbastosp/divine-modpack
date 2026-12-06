@@ -1,8 +1,9 @@
 // The generator for the progression design (D-014, D-015): turns the design file into what the game reads.
 //
 // Usage:  java tools/Progression.java <design.yaml> <outDir>
-//   writes <outDir>/config/divine_stage.json  the stages, what opens them and what belongs to each, read by divine_stage (D-040)
-//          <outDir>/map.md                    a picture of the stages (Mermaid), never edited by hand
+//   writes <outDir>/config/divine_stage.json    the stages, what opens them and what belongs to each, read by divine_stage (D-040)
+//          <outDir>/config/divine_unlocks.json  how loot changes as stages open, read by divine_unlocks (D-043)
+//          <outDir>/map.md                      a picture of the stages (Mermaid), never edited by hand
 // Exit code 1 and nothing written when the design has an error. Run it through tools\progression.ps1.
 //
 // The design file (a subset of YAML, the same reader as tools/Balance.java):
@@ -22,6 +23,18 @@
 //   criteria: { <name>: { trigger: ..., conditions: ... } }     # any vanilla advancement criterion, as is
 //   any: [ {..}, {..} ]   one of them is enough        all: [ {..}, {..} ]   every one is needed
 // Several triggers written side by side in "unlock" mean any of them. A stage without "unlock" opens by command only.
+//
+// Loot by stage (D-043): under a stage, how loot tables change once it is open (divine_unlocks):
+//       loot:
+//         minecraft:chests/simple_dungeon:
+//           add: [ { item: minecraft:diamond, weight: 10, count: [1, 3] } ]   # into the first pool ("pool: 2" for another)
+//           add_pool: { rolls: 1, entries: [ { item: minecraft:emerald, count: 2 } ] }   # a pool of its own: extra loot
+//           remove: [minecraft:saddle, "#minecraft:music_discs"]   # every entry giving these, added ones too
+//           weight: { minecraft:golden_apple: 2, minecraft:name_tag: 0 }   # factors: 2 = twice as often, 0 = never
+//         minecraft:chests/village/village_weaponsmith:
+//           replace: minecraft:chests/end_city_treasure   # rolls that table instead (the stage written last wins)
+// weight in an entry: how often it is picked against the pool's others (1 if left out); count: a number or [min, max].
+// Factors of several open stages multiply. Ids are checked here for their shape only; the game says what it can't find.
 //
 // Pure ASCII on purpose: Java 17 reads single-file sources as Windows-1252.
 
@@ -44,7 +57,11 @@ public class Progression {
         List<String> requires = new ArrayList<>(), commands = new ArrayList<>(), advancements = new ArrayList<>(), labels = new ArrayList<>(), opens = new ArrayList<>();
         Map<String, Object> criteria = new LinkedHashMap<>();
         List<List<String>> requirements = new ArrayList<>();
+        /** loot by stage: table -> its changes, as divine_unlocks reads them */
+        Map<String, Object> loot = new LinkedHashMap<>();
     }
+
+    static final String ID = "[a-z0-9_.-]+:[a-z0-9_./-]+";
 
     public static void main(String[] args) throws Exception {
         if (args.length < 2) { System.err.println("usage: java tools/Progression.java <design.yaml> <outDir>"); System.exit(2); }
@@ -119,9 +136,140 @@ public class Progression {
         StringBuilder sb = new StringBuilder();
         json(config, sb, 0);
         Files.writeString(file, sb.append('\n').toString(), StandardCharsets.UTF_8);
+
+        // divine_unlocks: loot by stage. A setting the design doesn't write keeps the mod's default
+        Map<String, Object> lootByStage = new LinkedHashMap<>();
+        int lootRules = 0;
+        for (Stage s : stages) if (!s.loot.isEmpty()) { lootByStage.put(s.id, s.loot); lootRules += s.loot.size(); }
+        Map<String, Object> unlocks = new LinkedHashMap<>();
+        unlocks.put("_generated", "by tools/Progression.java from " + design.getFileName() + "; do not edit");
+        unlocks.put("_about", List.of(
+                "divine_unlocks: what a player can make, find, trade and look up follows the stages (docs/systems/unlocks.md).",
+                "loot_by_stage: how loot tables change as each stage opens, from the design file's loot sections (docs/progression/README.md).",
+                "A setting not written here keeps its default (quiet_viewer: true). Reload in game: /divine reload"));
+        unlocks.put("loot_by_stage", lootByStage);
+        Path unlocksFile = out.resolve("config").resolve("divine_unlocks.json");
+        StringBuilder ub = new StringBuilder();
+        json(unlocks, ub, 0);
+        Files.writeString(unlocksFile, ub.append('\n').toString(), StandardCharsets.UTF_8);
+
         Files.writeString(out.resolve("map.md"), map(stages, actNames, design.getFileName().toString()), StandardCharsets.UTF_8);
         long triggers = stages.stream().filter(s -> !s.criteria.isEmpty() || !s.advancements.isEmpty()).count();
-        System.out.println(stages.size() + " stage(s), " + triggers + " with a trigger -> " + file + " and " + out.resolve("map.md"));
+        System.out.println(stages.size() + " stage(s), " + triggers + " with a trigger, " + lootRules + " loot rule(s) -> " + file + ", " + unlocksFile + " and " + out.resolve("map.md"));
+    }
+
+    // ------------------------------------------------------------------ loot by stage (D-043)
+    static final Set<String> LOOT_KEYS = Set.of("add", "add_pool", "remove", "weight", "replace");
+
+    /** A stage's "loot": table -> what changes once the stage is open, checked and written the way divine_unlocks reads it. */
+    static void readLoot(Stage s, Object o) {
+        if (o == null) return;
+        if (!(o instanceof Map<?, ?> tables)) { errors.add(s.id + ".loot must map loot tables to their changes, like  minecraft:chests/simple_dungeon: { remove: [minecraft:saddle] }"); return; }
+        for (Map.Entry<?, ?> t : tables.entrySet()) {
+            String table = String.valueOf(t.getKey());
+            String where = s.id + ".loot." + table;
+            if (!table.matches(ID)) { errors.add(s.id + ".loot: not a loot table id: " + table); continue; }
+            if (!(t.getValue() instanceof Map<?, ?> r)) { errors.add(where + " must be a mapping of add, add_pool, remove, weight, replace"); continue; }
+            for (Object k : r.keySet()) if (!LOOT_KEYS.contains(String.valueOf(k))) errors.add(where + ": \"" + k + "\" is not one of add, add_pool, remove, weight, replace");
+            Map<String, Object> out = new LinkedHashMap<>();
+            if (r.get("add") != null) {
+                List<Object> add = entries(r.get("add"), where + ".add", true);
+                if (!add.isEmpty()) out.put("add", add);
+            }
+            if (r.get("add_pool") != null) {
+                if (!(r.get("add_pool") instanceof Map<?, ?> p)) errors.add(where + ".add_pool must be a mapping like { rolls: 1, entries: [ { item: minecraft:emerald } ] }");
+                else {
+                    for (Object k : p.keySet()) if (!Set.of("rolls", "entries").contains(String.valueOf(k))) errors.add(where + ".add_pool: \"" + k + "\" is not one of rolls, entries");
+                    Integer rolls = p.get("rolls") == null ? Integer.valueOf(1) : whole(p.get("rolls"), where + ".add_pool.rolls", 1);
+                    List<Object> entries = entries(p.get("entries"), where + ".add_pool.entries", false);
+                    if (entries.isEmpty()) errors.add(where + ".add_pool has no entries");
+                    Map<String, Object> pool = new LinkedHashMap<>();
+                    if (rolls != null) pool.put("rolls", rolls);
+                    pool.put("entries", entries);
+                    out.put("add_pool", pool);
+                }
+            }
+            if (r.get("remove") != null) {
+                List<String> remove = new ArrayList<>();
+                for (String x : strings(r.get("remove"), where + ".remove")) if (itemOrTag(x, where + ".remove")) remove.add(x);
+                if (!remove.isEmpty()) out.put("remove", remove);
+            }
+            if (r.get("weight") != null) {
+                if (!(r.get("weight") instanceof Map<?, ?> w)) errors.add(where + ".weight must map items or #tags to a factor, like { minecraft:golden_apple: 2 }");
+                else {
+                    Map<String, Object> weight = new LinkedHashMap<>();
+                    for (Map.Entry<?, ?> e : w.entrySet()) {
+                        String k = String.valueOf(e.getKey());
+                        if (!itemOrTag(k, where + ".weight")) continue;
+                        if (!(e.getValue() instanceof Double f) || f < 0) { errors.add(where + ".weight." + k + ": a factor is a number, 0 or more (2 = twice as often, 0 = never), got: " + e.getValue()); continue; }
+                        weight.put(k, f);
+                    }
+                    if (!weight.isEmpty()) out.put("weight", weight);
+                }
+            }
+            if (r.get("replace") != null) {
+                String with = str(r.get("replace"));
+                if (with == null || !with.matches(ID)) errors.add(where + ".replace: not a loot table id: " + r.get("replace"));
+                else if (with.equals(table)) errors.add(where + ".replace: a table can't roll itself instead");
+                else {
+                    if (!kind(table).equals(kind(with))) warnings.add(where + ".replace: " + with + " is another kind of table (" + kind(with) + ", not " + kind(table)
+                            + "): it is rolled with what the game gives the original (a chest's place, a mob's killer...), so some of its entries may never come out");
+                    out.put("replace", with);
+                }
+            }
+            if (out.isEmpty()) warnings.add(where + " changes nothing");
+            else if (s.loot.put(table, out) != null) errors.add(where + " is written twice in the stage");
+        }
+    }
+
+    /** chests, entities, gameplay, blocks...: the first part of a table's path */
+    static String kind(String table) {
+        String p = table.substring(table.indexOf(':') + 1);
+        int i = p.indexOf('/');
+        return i < 0 ? p : p.substring(0, i);
+    }
+
+    static boolean itemOrTag(String x, String where) {
+        if (x != null && x.matches("#?" + ID)) return true;
+        errors.add(where + ": not an item id or a #tag: " + x);
+        return false;
+    }
+
+    static Integer whole(Object o, String where, int min) {
+        if (o instanceof Double d && d == Math.rint(d) && d >= min) return d.intValue();
+        errors.add(where + ": a whole number, " + min + " or more, was expected, got: " + o);
+        return null;
+    }
+
+    /** Entries a stage adds: { item, weight (1 when left out), count (1, a number or [min, max]), pool (1; not in add_pool) }. */
+    static List<Object> entries(Object o, String where, boolean pools) {
+        List<Object> out = new ArrayList<>();
+        if (!(o instanceof List<?> l)) { errors.add(where + " must be a list of entries, like [ { item: minecraft:diamond, weight: 5, count: [1, 3] } ]"); return out; }
+        Set<String> keys = pools ? Set.of("item", "weight", "count", "pool") : Set.of("item", "weight", "count");
+        for (Object e : l) {
+            if (!(e instanceof Map<?, ?> m)) { errors.add(where + ": an entry is a mapping like { item: minecraft:diamond, weight: 5 }"); continue; }
+            for (Object k : m.keySet()) if (!keys.contains(String.valueOf(k))) errors.add(where + ": \"" + k + "\" is not one of item, weight, count" + (pools ? ", pool" : ""));
+            String item = str(m.get("item"));
+            if (item == null || !item.matches(ID)) { errors.add(where + ": an entry needs an item id, got: " + m.get("item")); continue; }
+            String at = where + " (" + item + ")";
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("item", item);
+            if (m.get("weight") != null) { Integer w = whole(m.get("weight"), at + ".weight", 1); if (w != null) x.put("weight", w); }
+            Object c = m.get("count");
+            if (c instanceof List<?> cl) {
+                if (cl.size() != 2) errors.add(at + ".count: one number or [min, max]");
+                else {
+                    Integer lo = whole(cl.get(0), at + ".count", 1), hi = whole(cl.get(1), at + ".count", 1);
+                    if (lo != null && hi != null) {
+                        if (hi < lo) errors.add(at + ".count: [min, max] with min no more than max");
+                        else x.put("count", List.of(lo, hi));
+                    }
+                }
+            } else if (c != null) { Integer n = whole(c, at + ".count", 1); if (n != null) x.put("count", n); }
+            if (pools && m.get("pool") != null) { Integer p = whole(m.get("pool"), at + ".pool", 1); if (p != null) x.put("pool", p); }
+            out.add(x);
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------ reading the design
@@ -137,8 +285,9 @@ public class Progression {
             s.requires.addAll(strings(m.get("requires"), s.id + ".requires"));
             s.commands.addAll(strings(m.get("on_unlock"), s.id + ".on_unlock"));
             s.opens.addAll(strings(m.get("opens"), s.id + ".opens"));
-            for (Object k : m.keySet()) if (!Set.of("id", "name", "requires", "unlock", "on_unlock", "opens").contains(String.valueOf(k)))
+            for (Object k : m.keySet()) if (!Set.of("id", "name", "requires", "unlock", "on_unlock", "opens", "loot").contains(String.valueOf(k)))
                 warnings.add(s.id + ": \"" + k + "\" is not read yet by this version of the generator");
+            readLoot(s, m.get("loot"));
             Object unlock = m.get("unlock");
             if (unlock != null) {
                 if (!(unlock instanceof Map<?, ?> u)) errors.add(s.id + ".unlock must be a mapping, like { kill: minecraft:zombie }");

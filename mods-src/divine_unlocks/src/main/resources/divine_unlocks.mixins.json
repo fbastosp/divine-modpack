@@ -12,6 +12,7 @@
     "EnchantmentHelperMixin",
     "ForgeHooksMixin",
     "LootModifierManagerMixin",
+    "LootItemAccessor",
     "LootPoolEntryContainerMixin",
     "LootPoolMixin",
     "LootPoolSingletonContainerMixin",

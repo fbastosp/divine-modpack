@@ -17,11 +17,13 @@ board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the desig
 | `previous-board-stages.yaml` | the previous board as stages for the balance toolkit (`tools\balance.ps1 -Stages`), to measure its difficulty curve against the old instance's mods | input for `analysis/balance/` only |
 | `test-design.yaml`, `test-design-map.md` | a small test design: Alex's Mobs behind a zombie kill, plus trigger examples; and its generated map | used by the tests |
 | `test-design-everything.yaml` | a stress-test design: 65 content mods of the old instance behind one zombie kill | used by `tests/client/big-all*.json` |
+| `test-design-loot.yaml` | loot by stage on vanilla's tables: every kind of change, and the ways they meet, over three stages | used by `tools\loot-test.ps1` |
+| `test-design-loot-wrong.yaml` | the negative control: claims what `test-design-loot.yaml` never did; each claim must fail | `tools\loot-test.ps1 -CheckOnly` |
 
 ## How it is used (D-041)
 **Everything the owner tunes is written in this one design file;** the generator writes every mod's settings from it, and nobody edits a mod's settings file by hand.
 1. The owner says what he wants in chat ("move the Aether after the Nether"), or edits the YAML.
-2. `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_stage.json` (what `divine_stage` reads) and `<Out>\map.md` (a Mermaid picture, never edited by hand). It writes nothing on an error: a stage listed twice, one that requires a stage that doesn't exist, stages that require each other in a circle, the same thing opened by two stages. It doesn't yet know whether an id exists in the pack: that is the checker's (step 7). As they are built, it also writes `divine_worldgen.json` (copies, dimensions, then rates by stage), `divine_scaling.json` and the loot part of `divine_unlocks.json`.
+2. `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_stage.json` (what `divine_stage` reads), `<Out>\config\divine_unlocks.json` (loot by stage) and `<Out>\map.md` (a Mermaid picture, never edited by hand). It writes nothing on an error: a stage listed twice, one that requires a stage that doesn't exist, stages that require each other in a circle, the same thing opened by two stages, a loot change it can't read. It doesn't yet know whether an id exists in the pack: that is the checker's (step 7); the game logs a loot rule that names something it doesn't have. As they are built, it also writes `divine_worldgen.json` (copies, dimensions, then rates by stage) and `divine_scaling.json`.
 3. Boot test, then the test player and the client tests (`docs/guides/test-tools.md`).
 
 ## Format
@@ -41,7 +43,23 @@ always: ["alexsmobs:banana"]     # never locked, whatever their mod's stage
 - **`unlock`:** `kill`, `enter_dimension`, `enter_biome`, `enter_structure`, `obtain`, `advancement`, raw `criteria`, combined with `any` / `all`. No `unlock`: only a command or a quest opens it.
 - **`opens`:** a whole mod, one id, a pattern with `*`, or a `#tag`; the most specific rule wins, so a mod can open in one stage and some of its things in a later one.
 - Stages can be grouped in `acts` (each with an `id`, a `name` and its `stages`), for the map.
-- Planned, not in the format yet (D-041): values under a stage (spawn rates, structure rarity, ore amounts, mob stats, the player's power, loot) and the settings that don't change with stages (overworld copies and their portals, item stats, starting items to take away).
+- **`loot`** (D-043): how loot tables change once the stage is open (`divine_unlocks`; how it works: `docs/systems/unlocks.md`, section 3.2). Under each table id, any of:
+
+```yaml
+    loot:
+      minecraft:chests/simple_dungeon:
+        add: [ { item: minecraft:diamond, weight: 10, count: [1, 3] } ]   # joins the first pool ("pool: 2" for another)
+        add_pool: { rolls: 1, entries: [ { item: minecraft:emerald, count: 2 } ] }   # a pool of its own: extra loot
+        remove: [minecraft:saddle, "#minecraft:music_discs"]   # every entry giving these, what earlier stages added too
+        weight: { minecraft:golden_apple: 2, minecraft:name_tag: 0 }   # 2 = twice as often, 0 = never
+      minecraft:entities/zombie:
+        add_pool: { rolls: 1, entries: [ { item: minecraft:emerald } ] }
+      minecraft:chests/village/village_weaponsmith:
+        replace: minecraft:chests/end_city_treasure   # rolls that table instead
+```
+
+  An entry's `weight` is how often it is picked against the rest of its pool (1 when left out); `count` is a number or `[min, max]`. Factors of several open stages multiply; of several open stages replacing a table, the one written last wins. A `#tag` must be in quotes (an unquoted `#` starts a comment).
+- Planned, not in the format yet (D-041): the other values under a stage (spawn rates, structure rarity, ore amounts, mob stats, the player's power) and the settings that don't change with stages (overworld copies and their portals, item stats, starting items to take away).
 
 ## One stage, end to end (an example)
 The owner's example (2026-12-06): a stage in which Alex's Mobs' Nether creatures appear, with everything of theirs, and some mobs get other stats and spawn rates from then on.
@@ -66,6 +84,9 @@ The owner's example (2026-12-06): a stage in which Alex's Mobs' Nether creatures
       - alexsmobs:blood_sprayer          #   and what is made from them
       - alexsmobs:hemolymph_sac
       - alexsmobs:warped_muscle
+    loot:                                # from this stage on, a bastion's treasure can hold a straddle saddle
+      minecraft:chests/bastion_treasure:
+        add: [ { item: alexsmobs:straddle_saddle, weight: 3 } ]
     spawns:  { "alexsmobs:crimson_mosquito": x2, "minecraft:ghast": x0.5 }   # planned (step 6): from this stage on
     mobs:    { "minecraft:piglin_brute": { health: x1.5 } }                  # planned (step 5): mobs that spawn from now on
 ```
@@ -82,6 +103,13 @@ The rest of Alex's Mobs can open in an earlier stage (or be there from the start
   "content": ["alexsmobs:laviathan*", "alexsmobs:bone_serpent*", "...", "alexsmobs:warped_muscle"] }
 ```
 
+And `divine_unlocks.json`, the `loot` lines under the stage's name (its real output):
+
+```json
+{ "loot_by_stage": { "nether_wildlife": {
+    "minecraft:chests/bastion_treasure": { "add": [ { "item": "alexsmobs:straddle_saddle", "weight": 3 } ] } } } }
+```
+
 Once built, also: the `spawns` line into `divine_worldgen.json` and the `mobs` line into `divine_scaling.json`, each under the stage's name (formats not decided).
 
 **3. Which files change, and who acts on them.**
@@ -92,7 +120,7 @@ Once built, also: the `spawns` line into `divine_worldgen.json` and the `mobs` l
 | `divine_stage.json` | always: the stage, its trigger, what it opens | `divine_stage` holds the list; `divine_unlocks` and `divine_worldgen` ask it, so **one list makes the creatures and items absent everywhere**: no recipe, JEI page, loot, drop, trade or enchantment of them (`divine_unlocks`), no spawn and no structure of theirs (`divine_worldgen`) |
 | `divine_worldgen.json` | only because of `spawns` | planned: mosquitoes twice as common and ghasts half as common once the stage is open |
 | `divine_scaling.json` | only because of `mobs` | planned: piglin brutes that spawn after the stage have half again as much health |
-| `divine_unlocks.json` | nothing here (absence comes from `divine_stage.json`); only loot by stage, if the stage had any | |
+| `divine_unlocks.json` | only because of `loot` (absence comes from `divine_stage.json`) | a bastion's treasure can hold a straddle saddle once the stage is open; the saddle is also one of the things this stage opens, so it would wait for the stage anyway |
 
 **4. In the game.** Before: none of it exists anywhere. The first player through a Nether portal opens the stage for the world: the creatures start spawning in the Nether at once (mobs appear everywhere, not only in new land); their items exist in recipes, JEI, loot and trades; from then on the new spawn rates and stats apply. Nothing tells the player (D-031).
 
