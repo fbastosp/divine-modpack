@@ -1,4 +1,4 @@
-> **ARCHIVED 2026-12-05. Not current.** Replaced by `docs/systems/core.md`. Kept for the dated notes of how steps 1 to 3 were built. (The first lines below, part of the commands table, were misplaced at the top of the file by an editing slip and are left as they were.)
+> **ARCHIVED 2026-12-05. Not current.** Replaced by `docs/archive/2026-12-06-core.md`. Kept for the dated notes of how steps 1 to 3 were built. (The first lines below, part of the commands table, were misplaced at the top of the file by an editing slip and are left as they were.)
 
 | `/divine recipes` | how many recipes exist now and how many don't yet |
 | `/divine leaks` || `/divine stage list`, `unlock <id>`, `lock <id>`, `reset` | see and change the stages |
@@ -6,7 +6,7 @@
 | `/divine stage fire <id>` | as if its trigger fired: opens it if what it requires is open, otherwise it waits (for quests and scripts) |
 | `/divine stage simulate kill <mob>` | as if a player killed that mob: which stages open, wait, or need more |# `divine_core`: design and spec
 
-Status: **approved by the owner 2026-12-02. Steps 1 to 3 built and verified (step 3's client side by the automated client tests and by the owner in the large pack, 2026-12-05); steps 4 to 8 to do.** The current state, with measurements, is on the status page `docs/systems/core.md`. (Earlier status, 2026-12-02: steps 1 and 2 built and tested the same day; step 3 built and tested on the server, its client side waiting on the owner's playtest.) The owner chose our own core (D-015) after the survey in `docs/archive/core-stage-mods-survey.md`. Requirements: `docs/systems/core.md`.
+Status: **approved by the owner 2026-12-02. Steps 1 to 3 built and verified (step 3's client side by the automated client tests and by the owner in the large pack, 2026-12-05); steps 4 to 8 to do.** The current state, with measurements, is on the status page `docs/archive/2026-12-06-core.md`. (Earlier status, 2026-12-02: steps 1 and 2 built and tested the same day; step 3 built and tested on the server, its client side waiting on the owner's playtest.) The owner chose our own core (D-015) after the survey in `docs/archive/core-stage-mods-survey.md`. Requirements: `docs/archive/2026-12-06-core.md`.
 
 ## What it is
 One small mod that knows which stages the world has unlocked and makes locked content **not exist** until its stage. Everything else in the stack asks it.

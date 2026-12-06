@@ -1,10 +1,10 @@
-> **ARCHIVED 2026-12-05. Not current.** The plan as approved (D-036); built the same day. How step 4 works now: `docs/systems/core.md`, section 7.1; what was read, tried and measured: `docs/archive/2026-12-05-core-step-4.md`.
+> **ARCHIVED 2026-12-05. Not current.** The plan as approved (D-036); built the same day. How step 4 works now: `docs/archive/2026-12-06-core.md`, section 7.1; what was read, tried and measured: `docs/archive/2026-12-05-core-step-4.md`.
 
 # `divine_core` step 4: loot, trades and enchantments (plan)
 
 > **Status:** plan, **approved by the owner 2026-12-05 with his answers (section 10); not built yet** · **Written:** 2026-12-05
 > **Scope:** how content of a closed stage is kept out of loot, villager trades and enchanting, the hard cases, the tests, the cost limits, and the questions for the owner.
-> **Read when:** approving or building step 4. Once built, its content is folded into `docs/systems/core.md` and this file moves to `docs/archive/`.
+> **Read when:** approving or building step 4. Once built, its content is folded into `docs/archive/2026-12-06-core.md` and this file moves to `docs/archive/`.
 > **Rules it follows:** D-031 (the player never notices a lock), D-033 (prevent, don't block), D-032 (vanilla stays vanilla), and `docs/workflow.md` part 2 (E-01 to E-08, T-01 to T-10).
 
 What each statement below rests on is marked: **[code]** read in the game's or Forge's code, **[scan]** found by scanning the old instance's 173 mod jars (`.cache/step4/scan.tsv`), **[assumed]** not verified yet.
@@ -114,10 +114,10 @@ All on the large pack (T-02), with one mod locked and with 65 locked (T-03).
 2. Loot tables: entries, tag entries, the modifier list, the three nets.
 3. Trades: villagers and the wandering trader; then the mods with their own merchants, read one by one.
 4. Enchantments: the three places.
-5. Measure against section 7 on the large pack; fold the result into `docs/systems/core.md`; a worklog.
+5. Measure against section 7 on the large pack; fold the result into `docs/archive/2026-12-06-core.md`; a worklog.
 
 ## 10. The owner's answers (2026-12-05)
 1. **A locked mod that replaced a vanilla table:** the table is vanilla's until the mod's stage opens ("it should always be vanilla in the first place unless the stage is unlocked"). Technically the game reads the mod's version at start-up, so our mod puts vanilla's in place at world load; a player never sees the mod's version before its stage.
 2. **A chest generated before a stage and opened after it gets the later loot,** as vanilla stores chests (only the table's name until opened). The owner is fine with either; this is the one chosen, with no extra work. The alternative, not built: fix a chest's loot by the era of its chunk.
 3. **A mob given a locked item as equipment by another mod's code spawns without it.** No vanilla replacement.
-4. **Step 4 builds absence only:** locked things are not in loot, trades or enchanting. *Changing* loot as the game advances (adding, removing or replacing entries, rarity by stage) is not part of this step; it belongs with rates and attributes, a separate task the owner has not designed yet (`docs/systems/core.md`, section 9).
+4. **Step 4 builds absence only:** locked things are not in loot, trades or enchanting. *Changing* loot as the game advances (adding, removing or replacing entries, rarity by stage) is not part of this step; it belongs with rates and attributes, a separate task the owner has not designed yet (`docs/archive/2026-12-06-core.md`, section 9).

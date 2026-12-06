@@ -1,0 +1,91 @@
+# Our mods: who owns what
+
+> **Status:** current · **Updated:** 2026-12-06
+> **Scope:** our six mods, what each owns and never contains, how they connect, the settings each offers, the values that change with the stage and who owns them, and the requirements each answers.
+> **Read when:** deciding where a feature belongs (ask the owner unless it's obvious: E-11), or before working on any of our mods. Each mod's own document says how it works.
+> **Decisions:** D-015, D-026, D-039, D-040.
+
+## 1. The six mods (D-040)
+| Mod | Owns | Never contains | State | Document |
+|---|---|---|---|---|
+| `divine_stage` | the stages, what opens each (hidden advancements), what belongs to each (`Content`), which are open (saved with the world, sent to players), the stage commands | anything that changes the game itself; code aimed at one mod | built | `stage.md` |
+| `divine_unlocks` | what a player can make, find, trade and look up: recipes, brewing, the recipe book, the recipe viewer (JEI), loot, trades and the villager rule, enchantments, the safety nets; later loot by stage and advancement tabs | world generation; a list of what belongs to each stage | built (steps 3 and 4); step 8 and loot by stage to do | `unlocks.md` |
+| `divine_worldgen` | what generates and spawns, where and how often: structures, ores, features, natural spawns; overworld copies and portals; worldgen mods per dimension; biome mods once decided; chunk eras; later spawn rates, structure rarity and ore amounts by stage | a list of what belongs to each stage; mods' behaviours per dimension (D-026) | built; rates by stage to do | `worldgen.md` |
+| `divine_scaling` | how strong mobs, the player and items are: mob stats by stage (fixed at spawn), the player's power by stage, vanilla's local difficulty if tied to stages, item stats as fixed tuning (D-039) | what exists (that's `divine_unlocks`); how often things spawn (that's `divine_worldgen`) | to build | `scaling.md` |
+| `divine_patches` | fixes and tweaks to other mods, unrelated to stages: performance (the structure search, unless an existing mod covers it), bugs, memory leaks, compatibility, starting items where a mod's config can't, a mod's behaviour in one dimension (D-026) | progression rules | to build | none yet (open items in `docs/backlog.md`) |
+| `divine_tools` | dev only, never shipped: the test kit (test player, client driver) and the balance probe | anything a player's game needs | built | `docs/guides/test-tools.md`, `docs/guides/balance-toolkit.md` |
+
+Outside the mods: the design file and its generator (`tools\progression.ps1`, `docs/progression/`), the checker (step 7: its design checks in the generator, its leak check a dev-only command of `divine_tools`), mod intake and the dev client sync (scripts in `tools\`). Quests come from an existing mod (FTB Quests can open a stage with one command); guidance is postponed by the owner.
+
+**Code aimed at one mod.** Rules stay general (E-05). Code aimed at one mod stays with the mod it serves: the quiet JEI viewer in `divine_unlocks`, TerraBlender, Tectonic and Blueprint support in `divine_worldgen`. Everything else aimed at one mod goes to `divine_patches`.
+
+**A new feature** goes in a mod only after asking the owner which one, unless it's obvious (E-11).
+
+## 2. How they connect
+`divine_stage` changes nothing in the game itself. The mods that follow it ask it ("is this stage open?", "which stage does this belong to?") and are told of every change in a fixed order: before players' games are told, after, and after a datapack reload; their own data can ride on its message to each player. Details and the order of a stage opening: `stage.md`, section 6.
+
+A value that changes with the stage lives in the settings of the mod that applies it, tied to a stage by its name. The design file stays the one place where everything is written; the generator files each value into the right mod's settings and refuses a stage name that doesn't exist.
+
+Splitting costs nothing in play: the mods call each other directly, as parts of one mod do.
+
+## 3. The settings each mod offers
+Every mod reads one file in `config/`. You tune the progression in the design file; the generator writes the files that follow from it. Settings that don't depend on a stage are written in the mod's own file.
+
+| Mod | File | Written by | Holds today | Will hold |
+|---|---|---|---|---|
+| `divine_stage` | `divine_stage.json` | the generator, from the design file; never by hand | the stages: what opens each, what each requires, the commands each runs, what belongs to each; the `always` list | nothing more: it stays the stages only |
+| `divine_unlocks` | `divine_unlocks.json` | written with its defaults when missing | `quiet_viewer` (the recipe viewer keeps up without restarting) | loot by stage: entries added, removed or reweighted and tables swapped, each tied to a stage (from the design file) |
+| `divine_worldgen` | `divine_worldgen.json` | by hand today; the generator later | dimensions (which mods may generate in each), overworld copies and their portals, how spawns are filtered | spawn rates, structure rarity and ore and feature amounts, each tied to a stage (from the design file) |
+| `divine_scaling` | `divine_scaling.json` | to build | | mob stats and the player's power by stage, local difficulty (from the design file); item stats, fixed |
+| `divine_patches` | `divine_patches.json` | to build | | one switch per fix, so any fix can be turned off; lists such as the starting items to take away |
+| `divine_tools` | none in the pack | | the test scripts and the balance toolkit's options, set by the tools that run them | |
+
+## 4. Values by stage (D-039)
+Every value below must be tweakable per stage when the progression is traced; scaling comes from stages only, never from distance to spawn or time played; an existing item's stats never change with a stage (D-039). The shape is the same everywhere: a base value, and overrides that apply once a stage is open (the latest opened wins).
+
+| What | Mod | State |
+|---|---|---|
+| Mob spawn weights, by mob, mod, biome and dimension | `divine_worldgen` | to build (step 6) |
+| Structure rarity (spacing), by structure and dimension; new land only | `divine_worldgen`, beside Structurify's fixed tuning | to build (step 6) |
+| Ore and feature amounts; new land only | `divine_worldgen` | to build (step 6) |
+| Loot: entries added, removed or reweighted, tables swapped | `divine_unlocks` | to build |
+| Mob stats at spawn | `divine_scaling` | to build (step 5) |
+| The player's own power | `divine_scaling` | to build |
+| Vanilla's local difficulty | `divine_scaling` | open: tie it to the stages or keep vanilla's |
+| Item stats | `divine_scaling`, fixed (not by stage) | to build |
+
+**Open: who owns each value, ours or existing mods?** The owner is still deciding (2026-12-06); he notes that Structurify has limits (it doesn't work for MCreator mods) and that Sparse Structures is worth a look; the refactor comes first. Claude's picks: ours for spawn rates, ore amounts, loot by stage and the player's power; ours alongside Structurify (or Sparse Structures) for structure rarity; ours for mob stats after a side-by-side test. Read in their source on 2026-12-02 (not tested in game):
+
+| Job | Existing mod | What it does, and its limits | Ours |
+|---|---|---|---|
+| Mob attributes at spawn | In Control! | sets, multiplies or adds, by mob, mod, dimension, biome. Dynamic: world-wide "phases" switched by command or its own events. Evaluates its rules on every spawn | the same mechanism; a small amount of code |
+| Mob attributes, by its own difficulty | Majrusz's Progressive Difficulty (in the old instance) | its own Normal, Expert and Master stages: to check against "stages only" | |
+| Mob attributes, fixed | AttributeSetter | defaults from datapack files; not by stage | covered by the first row |
+| Mob spawning | In Control! | allows or denies after the game picked the mob, which wastes the pick (the "empty world" problem). No spawn weights | already better: lists rebuilt before the pick |
+| Structure spacing | Structurify | mature, with special handling for many mods. Pack-wide and fixed: not by dimension or stage. Doesn't reach MCreator mods (the owner) | by stage and dimension for ordinary structures is easy; its special cases aren't worth redoing |
+| Structure spacing | Sparse Structures | to look at (the owner, 2026-12-06) | |
+| Features and ores | Featurify | early development: on and off, no amounts | on and off done; amounts by stage a medium job |
+| Loot | KubeJS with LootJS | scripts; can check a condition at each roll | one filter plus rules by stage |
+
+## 5. Requirements, and which mod answers each
+The owner's list ("full control of the pack", 2026-12-02).
+
+| # | Requirement | Mod | State |
+|---|---|---|---|
+| 1 | One world-wide list of stages, saved with the world and sent to clients | `divine_stage` | done |
+| 2 | Unlock triggers: boss kill, advancement, entering a place, obtaining an item, a quest; a late joiner sees the world as it is; one player unlocks for all | `divine_stage` | done (quests through the command) |
+| 3 | Admin commands: set, reset, inspect | `divine_stage`, `divine_unlocks` | done |
+| 4 | One place every gate asks "is this unlocked?" | `divine_stage` | done |
+| 5 | Items can't be obtained by any route: crafting, chests, drops, trades, bartering, fishing, archaeology, mob equipment, spawners | `divine_unlocks`; structures' spawners `divine_worldgen` | done (steps 3 and 4): crafting, brewing, chests, drops, bartering, fishing, archaeology, gifts, villagers' and the wandering trader's trades, enchanting, mob equipment; merchants with their own lists by the net; spawners: structures' are `divine_worldgen`'s, and no mod in the old instance adds mobs to vanilla dungeons' |
+| 6 | Recipes absent, and not shown in JEI or the recipe book; later changing recipes and unifying duplicates | `divine_unlocks` | absent and hidden: done |
+| 7 | Modded dimensions out of reach for an in-world reason; vanilla's stay reachable as in vanilla | design rule (`unlocks.md`, section 3) | |
+| 8 | Structures, ores, features and mobs absent from generation, then present in new land | `divine_worldgen` | done |
+| 9 | Knowledge hidden: advancements, guide books, item lists | `divine_unlocks`; guide books: mods' configs, then `divine_patches` | item lists done; advancements step 8; guide books open |
+| 10 | Nothing visible about a lock | all | by design |
+| 11-13 | Rates of mob spawns, structures, ores and features, by stage and dimension | `divine_worldgen` | step 6 |
+| 14-16 | Mob attributes, item properties, the player's own power, by stage | `divine_scaling` | step 5 and after |
+| 17 | Every kind of loot, able to change with the stage | `divine_unlocks` | locked loot absent: done (step 4); loot by stage to build |
+| 18 | One design file, generated into each tool's format, with a checker | the generator, `divine_tools` | generator done; checker step 7 |
+| 19 | Each control's cost measured | all | done for what is built |
+| 20 | Changes to other mods' code kept apart from progression | `divine_patches` | to build |
+| 21 | A very minimalist guidance system | postponed by the owner | |

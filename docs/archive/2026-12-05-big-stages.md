@@ -1,4 +1,4 @@
-> **ARCHIVED 2026-12-05. Not current.** A worklog: what was tried and measured. The result is in `docs/systems/core.md`.
+> **ARCHIVED 2026-12-05. Not current.** A worklog: what was tried and measured. The result is in `docs/archive/2026-12-06-core.md`.
 
 # Worklog: the stage-opening performance round (2026-12-04 to 2026-12-05)
 

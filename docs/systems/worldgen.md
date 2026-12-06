@@ -1,9 +1,9 @@
 # `divine_worldgen`: progressive generation and overworld copies
 
-> **Status:** current, the one document for this system · **Updated:** 2026-12-05
+> **Status:** current, the one document for this system · **Updated:** 2026-12-06
 > **Scope:** what `divine_worldgen` is, how it works as built, what is measured, its limits, what is open.
 > **Read when:** working on what generates or spawns, per stage or per dimension; overworld copies; worldgen mods.
-> **Code:** `mods-src/divine_worldgen` (needs `divine_core`: build that first) · **Decisions:** D-022 to D-030 · **Principles:** `docs/vision.md`
+> **Code:** `mods-src/divine_worldgen` (needs `divine_stage`: build that first) · **Decisions:** D-022 to D-030, D-035, D-040 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
 > **Not here:** the original proposal with its comparison of existing mods and dated prototype notes (`docs/archive/worldgen-proposal-2026-11-29.md`), the compatibility test plan (`docs/archive/worldgen-compat-test-plan.md`), open work (`docs/backlog.md`).
 > **Test reports:** `analysis/worldgen/` (regenerable with `tools\worldgen-test.ps1`, `tools\worldgen-1to1.ps1`, `tools\worldgen-compat.ps1`).
 
@@ -14,12 +14,12 @@ The owner's two mod ideas (D-022), in one engine, because both ask the same ques
 
 The owner's answers (2026-11-29): unlocks are world-wide; structures and ores appear only in land generated after the unlock, mobs everywhere; the player can tell which kind of chunk they're in (F3); copies are vanilla overworlds, terrain mods apply only where allowed; the number of copies and each list live in config.
 
-Stages are read from `divine_core`, never kept here.
+The stages, and what belongs to each, are `divine_stage`'s (D-040): this mod asks it, the same answer `divine_unlocks` gets, and keeps no list of its own (`docs/systems/stage.md`). Chunk eras stay here: they are a stamp this mod puts on land as it makes it (D-040).
 
 ## 2. State
 | Piece | State |
 |---|---|
-| Rule engine and hooks; locks by mod, id, pattern or tag | built 2026-11-29 |
+| Rule engine and hooks; what is locked by mod, id, pattern or tag | built 2026-11-29; since 2026-12-06 what belongs to each stage comes from `divine_stage` (D-040) |
 | Spawns: lists rebuilt as if the mod weren't installed, before the pick | built; equal to an uninstalled world in the biomes tested |
 | Rules in place before a new world's spawn area generates | built |
 | Structures: hidden from searches while locked, generated in new land after the unlock | built |
@@ -28,9 +28,9 @@ Stages are read from `divine_core`, never kept here.
 | Portals to the copies (D-023) | built, tested on the server; the owner hasn't walked through one yet |
 | Worldgen mods per dimension (D-025) | built, by mechanism |
 | Mods that generate in code (D-027, D-028), libraries and new land (D-029), removals (D-030) | built |
-| Stages read from `divine_core` | built 2026-12-02 |
+| Stages read from `divine_stage` (`divine_core` until D-040) | built 2026-12-02 |
 | Compatibility run of the old instance's worldgen mods and its five fixes | done 2026-12-02 (`analysis/worldgen/compat-summary.md`) |
-| Rates by stage: spawn weights, structure spacing, ore amounts | to do (step 6 of the core's build order; waits on the owner, `docs/systems/core.md` section 9) |
+| Rates by stage: spawn weights, structure spacing, ore amounts | to do (step 6; who owns each waits on the owner: `docs/systems/README.md`, "Values by stage") |
 
 ## 3. How generation works, and the hooks
 - **The seed decides where; first exploration decides when.** Positions come from the seed, but blocks are placed the first time a chunk generates. A gate at that moment keeps locked content out of that chunk for good; land generated after the unlock gets it.
@@ -50,18 +50,16 @@ Stages are read from `divine_core`, never kept here.
 Dimension mods with their own generators (Twilight Forest, the Aether, Blue Skies) are gated by gating their dimension.
 
 ## 4. The rules and the config
-`config/divine_worldgen.json`; reloadable, copies change at restart.
+What stays out until a stage opens is `divine_stage`'s: the design's `opens:` rules, a mod, an id, a pattern or a tag (`docs/systems/stage.md`, section 5). For structures, features and mobs, a rule on a tag means a tag of that kind. This mod's own settings are `config/divine_worldgen.json`, reloadable with `/divineworldgen reload`; copies change at restart. (Until 2026-12-06 the file also had its own `locks`; an old file's are ignored, with a warning.)
 
 ```json
 {
-  "locks": [{"stage": "first_blood", "match": ["alexsmobs", "iceandfire:gorgon_temple"]}],
   "dimensions": {"minecraft:overworld": {"mode": "blacklist", "match": ["terralith", "tectonic"]}},
   "copies": [{"id": "dragon_lands", "allow": ["iceandfire"], "seed": 123,
               "portal": {"frame": "minecraft:dirt", "igniter": "minecraft:flint_and_steel", "color": "#C4A484"}}]
 }
 ```
 
-- **`locks`:** what stays out until a stage opens: a mod, an id, a pattern or a tag; for structures, features and mobs.
 - **`dimensions`:** a whitelist or blacklist per dimension.
 - **`copies`:** each is the dimension `divine_worldgen:<id>`, with the mods allowed there. **Allowing a mod allows what it requires** (its libraries; an add-on's base mod) (D-029).
 
@@ -199,7 +197,7 @@ The question for the brainstorm: is such a border acceptable in some form (far f
 | File (`mods-src/divine_worldgen/src/main/java/divine/worldgen/`) | What |
 |---|---|
 | `DivineWorldgen` | set-up and commands |
-| `Rules`, `Dimensions` | the config, locks, per-dimension lists |
+| `Rules`, `Dimensions` | the settings, per-dimension lists, and asking `divine_stage` what belongs to a stage |
 | `SpawnFilter`, `BiomeRebuild` | spawn lists and biome decorations rebuilt without the mods kept out |
 | `Copies`, `DataStacks`, `Shadows`, `Layouts`, `CopyTags`, `VanillaStructures` | overworld copies |
 | `ModScope` | mods that generate in code; whose code is running |

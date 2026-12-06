@@ -1,6 +1,6 @@
 # Archive: not current
 
-> **Status:** archive · **Updated:** 2026-12-05
+> **Status:** archive · **Updated:** 2026-12-06
 > Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
 > Read the archive for the reason behind a decision, or to check whether something was already tried.
 > Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
@@ -8,12 +8,13 @@
 ## Superseded designs and research
 | File | What it was | Replaced by |
 |---|---|---|
-| `core-design-2026-12-02.md` | the `divine_core` design as the owner approved it, with dated notes of steps 1 to 3 as they were built | `docs/systems/core.md` |
-| `core-requirements-and-options.md` | the progression requirements, with History Stages and AStages scored against them | `docs/systems/core.md`, section 16 (D-015: neither mod is used) |
+| `core-design-2026-12-02.md` | the `divine_core` design as the owner approved it, with dated notes of steps 1 to 3 as they were built | `docs/systems/stage.md`, `docs/systems/unlocks.md` (D-040; `2026-12-06-core.md` in between) |
+| `core-requirements-and-options.md` | the progression requirements, with History Stages and AStages scored against them | `docs/systems/README.md`, section 5 (D-015: neither mod is used) |
 | `core-stage-mods-survey.md` | existing stage mods against our vision: Game Stages family, AStages, History Stages, OtherStage, Decursio Stages, NoreStages | D-015: our own core; none of these mods is used |
 | `core-tech-options.md` | the first survey of all tech options for progression (History Stages, AStages, KubeJS only, Game Stages, Decursio, our own) | D-015 |
-| `core-recipe-viewer-options.md` | how the recipe viewer catches up when a stage opens: options A to F with measurements | D-034 chose D (the quiet viewer); `docs/systems/core.md`, section 8 |
-| `core-step-4-plan.md` | the plan for step 4 (loot, trades, enchantments by absence) as the owner approved it, with his four answers | built 2026-12-05: `docs/systems/core.md`, section 7.1 |
+| `core-recipe-viewer-options.md` | how the recipe viewer catches up when a stage opens: options A to F with measurements | D-034 chose D (the quiet viewer); `docs/systems/unlocks.md`, section 4 |
+| `core-step-4-plan.md` | the plan for step 4 (loot, trades, enchantments by absence) as the owner approved it, with his four answers | built 2026-12-05: `docs/systems/unlocks.md`, section 3.1 |
+| `2026-12-06-core.md` | the document of `divine_core` (the stages and what exists yet, in one mod) as it stood just before the split | `docs/systems/stage.md`, `docs/systems/unlocks.md`, `docs/systems/README.md` (D-040) |
 | `worldgen-proposal-2026-11-29.md` | the `divine_worldgen` proposal: comparison with History Stages, AStages and Dimension Separator, then dated notes of everything built | `docs/systems/worldgen.md` |
 | `worldgen-compat-test-plan.md` | the plan for testing the old instance's worldgen mods (carried out 2026-12-02) | results: `analysis/worldgen/compat-summary.md`, `compat-matrix.md` |
 | `progression-format-proposal-2026-11-28.md` | the proposal for the progression design format (D-014), written when History Stages was the expected core; also suggests Obsidian for reading the docs | `docs/progression/README.md` |
@@ -31,6 +32,7 @@
 | `2026-12-05-backlog-snapshot.md` | the complete backlog from the start of the project to 2026-12-05: M0 (workspace and toolchain), the `divine_worldgen` work, the test tools, step 3 of the core, with every measurement |
 | `2026-12-05-big-stages.md` | the stage-opening performance round (D-034): 19 things tried, what each measured, what was kept |
 | `2026-12-05-core-step-4.md` | step 4 of the core: what the merchant mods and the game's code said, the tests written first, what leaked before, what was tried and measured |
+| `2026-12-06-mod-split.md` | the split of `divine_core` into `divine_stage` and `divine_unlocks`, the test kit and probe merged into `divine_tools`, and `divine_worldgen` asking `divine_stage` (D-040): what moved where, and every test run again |
 
 ## Writing a worklog, when a round of work ends
 One file, `YYYY-MM-DD-<topic>.md` (the day it ended):

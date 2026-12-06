@@ -2,7 +2,7 @@
 
 # Progression tech: all the options (D-015, decided 2026-12-02: our own core)
 
-> **Decided:** our own `divine_core`. See `docs/systems/core.md`, `docs/archive/core-stage-mods-survey.md` and `docs/systems/core.md`. The rest of this document is the earlier survey, kept for reference.
+> **Decided:** our own `divine_core`. See `docs/archive/2026-12-06-core.md`, `docs/archive/core-stage-mods-survey.md` and `docs/archive/2026-12-06-core.md`. The rest of this document is the earlier survey, kept for reference.
 
 Researched 2026-11-28 on Modrinth, CurseForge and GitHub, for Forge 1.20.1 only.
 Goal: one consistent toolset with one owner per job, data-driven and versioned in `pack/`.

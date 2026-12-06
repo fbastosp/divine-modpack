@@ -59,7 +59,7 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 - [x] Progression design format approved (D-014); all tech options surveyed in `docs/archive/core-tech-options.md`
 - [ ] **(you)** Sign in to GitHub once: `gh auth login` (the steps are in the session handoff)
 - [x] Progression core picked (D-015, 2026-12-02): our own `divine_core`
-- [x] Design `docs/systems/core.md` approved by the owner (2026-12-02); question 4 (who owns rates and attributes) stays open, to brainstorm
+- [x] Design `docs/archive/2026-12-06-core.md` approved by the owner (2026-12-02); question 4 (who owns rates and attributes) stays open, to brainstorm
 
 ## Next: M1, foundation
 - [x] Test tools (2026-12-04, `docs/guides/test-tools.md`): a test player for the headless server and an automated client test with JEI inspection, screenshots and frame times. First scripted test: `tests/client/jei-stage.json` (passes)
@@ -73,7 +73,7 @@ Items marked **(you)** are the owner's; everything else is Claude's.
 - [x] Each recipe's stages are worked out once, when the rules or tags load (2026-12-05). In the old instance with 65 mods behind one kill the server's recipe step at the opening went from 0.15-0.27 s to 0.02 s and the client's from 0.26 s to 0.10 s. It did nothing at first: a player in their own world is sent the rules the game already holds, and receiving them threw the memory away; the same rules arriving again now change nothing
 - [ ] The frame at the kill is about 0.3 s when a stage brings 65 mods (0.06 s for one mod): entries back in JEI's list 0.11 s, the client's recipe list 0.10 s, the recipe book 0.05 s. Polish; a real stage is far smaller
 - [ ] **Open:** locking BetterEnd/BetterNether worldgen (Fabric, through Connector) boots and runs, but the Nether and End were not surveyed
-- [ ] Build `divine_core` in the order of `docs/systems/core.md`: steps 1 (stages), 2 (triggers, generator) and 3 (recipes; server side) done 2026-12-02; next is step 4 (loot and trades)
+- [ ] Build `divine_core` in the order of `docs/archive/2026-12-06-core.md`: steps 1 (stages), 2 (triggers, generator) and 3 (recipes; server side) done 2026-12-02; next is step 4 (loot and trades)
 - [ ] Reconcile the foundation lists (Foundations mod list, Fantasia Foundations, Performance, Utility, the current instance) into `docs/modlist.md`: one row per mod, with conflicts flagged and a recommendation for each. Known conflicts: Embeddium + Chloride vs Xenon; EMI vs JEI; Connectivity vs Packet Fixer; Recipe Essentials vs Not Enough Recipe Book.
 - [ ] **(you)** Approve the list
 - [ ] Add the mods to `pack/`, mark client/server sides, boot-test the server, sync the client

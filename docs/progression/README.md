@@ -3,8 +3,8 @@
 > **Status:** current · **Updated:** 2026-12-05
 > **Scope:** the files that describe the pack's progression (which stage opens what, and how), and their format.
 > **Read when:** designing or changing the progression, or writing a test design.
-> **Decisions:** D-014 (the format), D-019 (the previous board is a starting point, not the plan), D-015 (our own core reads it).
-> **Related:** how stages work in the game: `docs/systems/core.md`.
+> **Decisions:** D-014 (the format), D-019 (the previous board is a starting point, not the plan), D-015 and D-040 (`divine_stage` reads it; values by stage go to the mod that applies them).
+> **Related:** how stages work in the game: `docs/systems/stage.md`; which of our mods owns what: `docs/systems/README.md`.
 
 **The real progression is not designed yet.** It will be `progression.yaml` in this folder, drafted from the previous
 board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the design lives here, in git.
@@ -20,7 +20,7 @@ board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the desig
 
 ## How it is used
 1. The owner says what he wants in chat ("move the Aether after the Nether"), or edits the YAML.
-2. `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_core.json` (what `divine_core` reads) and `<Out>\map.md` (a Mermaid picture, never edited by hand). It writes nothing on an error.
+2. `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_stage.json` (what `divine_stage` reads) and `<Out>\map.md` (a Mermaid picture, never edited by hand). It writes nothing on an error.
 3. Boot test, then the test player and the client tests (`docs/guides/test-tools.md`).
 
 ## Format

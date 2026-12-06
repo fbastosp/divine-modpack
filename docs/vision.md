@@ -70,7 +70,7 @@ its decision (`decisions.md`).
 |---|---|---|
 | **The player never notices a lock** | Content that isn't unlocked yet is hidden or doesn't exist, and appears gradually before the player interacts with it. No lock icons, messages or barriers: "visually locked content kills the sandbox element of the game". | D-031 |
 | **Prevent, don't block** | Wherever the game chooses from a set (recipes, spawns, loot, trades, enchantments, structure pieces), a locked thing is taken out of the set before the choice. Refusing after the fact is only an invisible safety net. | D-033 |
-| **Whole mod by default, specifics where the design needs them** | A stage opens whole mods; single items, structures, ores and mobs can be placed independently of their mod. | owner's answers, 2026-12-02 (`systems/core.md`, section 6) |
+| **Whole mod by default, specifics where the design needs them** | A stage opens whole mods; single items, structures, ores and mobs can be placed independently of their mod. | owner's answers, 2026-12-02 (`systems/stage.md`, section 5) |
 | **Things appear in new land and everywhere at once** | After a stage: structures and ores in newly generated land, mobs everywhere. | owner's answers, 2026-12-02 (`systems/worldgen.md`, section 1) |
 | **A locked item that slips through stays usable** | The leak is recorded, the player isn't punished. | owner's answers, 2026-12-02 |
 | **Every kind of mod is covered** | The pack is heavily modded; the gates must hold for add-ons (JER, JEP, JEED, Just Enough Breeding) and for Fabric mods running through Sinytra Connector, which will be part of the pack. | owner, after the step 3 playtest and on 2026-12-05 |
@@ -95,6 +95,6 @@ its decision (`decisions.md`).
 | **Design belongs to the owner** | Claude proposes with trade-offs; nothing about progression, theme or mod choice is settled silently. | D-013, `CLAUDE.md` rule 4 |
 
 ## Open, to brainstorm with the owner
-- Who owns rates and attributes: our mod, existing mods, or both (`systems/core.md`, section 9). What they must do is decided (D-039).
+- Who owns rates and attributes: our mods, existing mods, or both (`systems/README.md`, "Values by stage"). What they must do is decided (D-039); which of our mods each belongs to is decided (D-040).
 - The guidance system: minimalist; postponed (2026-12-02).
 - How the Nether's content is staged (D-032).

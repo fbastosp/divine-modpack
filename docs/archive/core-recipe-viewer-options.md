@@ -1,4 +1,4 @@
-> **ARCHIVED 2026-12-05. Not current.** D-034 chose option D (the quiet viewer); how it works now is section 8 of `docs/systems/core.md`. Kept for the options not chosen and their measurements.
+> **ARCHIVED 2026-12-05. Not current.** D-034 chose option D (the quiet viewer); how it works now is section 8 of `docs/archive/2026-12-06-core.md`. Kept for the options not chosen and their measurements.
 
 # When a stage opens: how the recipe viewer catches up
 

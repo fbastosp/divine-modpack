@@ -1,6 +1,6 @@
 # The docs: start here
 
-> **Status:** current · **Updated:** 2026-12-05
+> **Status:** current · **Updated:** 2026-12-06
 > **Scope:** the index of every document, which ones are current, and where a new piece of information goes.
 > **For an agent or tool picking this project up:** read the "Current documents" table top to bottom as far as your
 > task needs. Everything current is listed there. `archive/` and `reference/` are **not current**: don't read them
@@ -16,7 +16,10 @@ Each topic has exactly one current document.
 | always | [`backlog.md`](backlog.md) | open work only, by system and milestone; the owner's items marked **(you)** |
 | for design | [`vision.md`](vision.md) | part 1: the owner's pitch and core principles, verbatim. Part 2: every principle he has stated while building (the player never notices a lock, prevent don't block, vanilla stays vanilla, general mechanisms, ...), each with its source. Only the owner decides what goes here |
 | for a decision's reason | [`decisions.md`](decisions.md) | the decision log (`D-###`), append-only, with an index by topic |
-| for the stage core | [`systems/core.md`](systems/core.md) | `divine_core`: what it is, how it works as built, what is planned, measurements, limits, next step |
+| for our mods | [`systems/README.md`](systems/README.md) | our six mods (D-040): what each owns and never contains, how they connect, the settings each offers, the values that change with the stage and who owns them, the owner's requirements and which mod answers each |
+| for the stages | [`systems/stage.md`](systems/stage.md) | `divine_stage`: the stages, what opens and what belongs to each, how the other mods follow them, the design file's settings |
+| for what exists yet | [`systems/unlocks.md`](systems/unlocks.md) | `divine_unlocks`: recipes, the recipe viewer (JEI), loot, trades, enchantments and the safety nets, as built, with measurements, limits, next step |
+| for how strong things are | [`systems/scaling.md`](systems/scaling.md) | `divine_scaling` (planned): mob stats, the player's power and item stats; what is decided and what waits on the owner |
 | for world generation | [`systems/worldgen.md`](systems/worldgen.md) | `divine_worldgen`: progressive generation and overworld copies, as built, with measurements and limits |
 | for the game's progression | [`progression/README.md`](progression/README.md) | the design file format, the test designs, the previous Miro board (a starting point, D-019) |
 | for mods | [`modlist.md`](modlist.md), [`mods/`](mods/) | the mod list (why each mod earns its place) and one evaluation per mod under consideration |
@@ -39,6 +42,7 @@ Outside `docs/`: `analysis/` holds generated reports (regenerable; `analysis/REA
 | A choice between options, made by the owner | `decisions.md` (new id; add it to the topic index) |
 | A rule about how we work, test or report | `workflow.md`, part 2 (new `E-`, `T-` or `R-` number, with what taught it) |
 | Work to do | `backlog.md` |
+| Which of our mods owns a feature, and the settings each offers | `systems/README.md` (ask the owner when it isn't obvious: E-11) |
 | How a system works, its state, measurements, limits, next step | `systems/<name>.md`: one file per system, updated in place |
 | A plan for a step, waiting for the owner's approval | `systems/<name>-step-N-plan.md`; once built, its content is folded into `systems/<name>.md` and the plan moves to `archive/` |
 | The game's progression design | `progression/` |

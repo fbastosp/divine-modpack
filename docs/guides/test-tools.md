@@ -3,7 +3,7 @@
 > **Status:** current · **Scope:** how to use the test player (`/testkit`) and the automated client test (`tools\client-test.ps1`), the script format, their limits.
 > **Read when:** before verifying anything a player does or sees, and before asking the owner for a run (`docs/workflow.md`, T-01 to T-10).
 
-Built 2026-12-04, asked for by the owner ("why can't you run these tests yourself, can't you mimic a player"). Before them, anything that needed a real player or a game window was a run by the owner. Both tools live in the dev-only mod `mods-src/divine_testkit`, which is never shipped.
+Built 2026-12-04, asked for by the owner ("why can't you run these tests yourself, can't you mimic a player"). Before them, anything that needed a real player or a game window was a run by the owner. Both tools are the test kit of the dev-only mod `mods-src/divine_tools` (until 2026-12-06 a mod of its own, `divine_testkit`), which is never shipped; the test kit keeps its own folder in the game folder, `divine_testkit/`.
 
 | Tool | For | Needs a window | Time |
 |---|---|---|---|
@@ -15,11 +15,11 @@ What neither can do: judge whether something is fun, looks good or reads well. T
 ## The test player (server)
 A real player object joined to the server through a connection that leads nowhere. Because it is the game's own player, everything that happens for a player happens for it: advancements, kill credit, inventory, chunks loading around it, mobs spawning near it. Forge's own "fake player" can't do this: it never joins, and the game refuses it advancements.
 
-Run it on the test server by adding the testkit jar and using its commands:
+Run it on the test server by adding the tools jar (with our mods) and using its commands:
 
 ```
-tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\divine_core-1.0.0.jar, .cache\mods-build\divine_worldgen-1.0.0.jar, .cache\mods-build\divine_testkit-1.0.0.jar `
-  -ExtraConfig <divine_core.json> -Commands 'testkit player spawn Tester', 'testkit kill Tester minecraft:zombie', 'divine stage list'
+tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\divine_stage-1.0.0.jar, .cache\mods-build\divine_unlocks-1.0.0.jar, .cache\mods-build\divine_worldgen-1.0.0.jar, .cache\mods-build\divine_tools-1.0.0.jar `
+  -ExtraConfig <divine_stage.json> -Commands 'testkit player spawn Tester', 'testkit kill Tester minecraft:zombie', 'divine stage list'
 ```
 
 | Command | Does |
@@ -33,8 +33,8 @@ tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\di
 
 `PLAYER` is a test player's name, a person's name, or `-` for whoever is online (the person, in a client test).
 
-### What a player can get (step 4 of `divine_core`)
-Commands that do what a player does to get things, many times, and count what came out. Each writes `divine_testkit/LABEL-KIND.json` in the server folder (per source: rolls, stacks, the spread, every item with how often it came out, and anything locked, as `divine_core` judges it at that moment).
+### What a player can get (step 4, `divine_unlocks`)
+Commands that do what a player does to get things, many times, and count what came out. Each writes `divine_testkit/LABEL-KIND.json` in the server folder (per source: rolls, stacks, the spread, every item with how often it came out, and anything locked, as `divine_stage` judges it at that moment).
 
 | Command | Does |
 |---|---|
@@ -59,18 +59,18 @@ tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Lock quark -Name qu
 | `yardstick` | the locked mods not installed at all: what "as without them" means (as much, and the same things) (a mod that needs a locked one is left out too: found from the failed boot's "requires" line, then booted again) |
 | `norules` | every mod, no rules: what the world holds once everything is open |
 
-Checks: nothing locked comes out before the stage; every loot table, mob, profession level and merchant gives as much and the same things as in the yardstick (4.5 standard errors per source, 5.0 item by item: a locked mod's pool of vanilla things must be gone too); after the stage, as much and the same things as with no rules. In the rules world it also checks D-038 (section 5 of the report): villagers made with `testkit repick` before the stage may not pick their trades again when right-clicked; after the stage every one whose trades no player had seen must, and no other. The test player stands on the world spawn itself in every world (the `spawnRadius` game rule is set to 0 before it joins, T-14): what a mob is and drops follows the biome under it. The spawn can still sit a few blocks apart between worlds whose mods differ (3 blocks in the old instance). The bench times 200 rounds of vanilla's chest-like tables one by one and reports the mean, the median round and the fastest (one garbage-collection pause can move a short mean by half). The record of `divine_core`'s safety nets (`/divine nets`), the roll bench and the step's timings are in the report. Records in `.cache\absence\<Name>\<Label>\`, the report in `analysis\core\<Name>-<Label>.md`; exit code 0 = PASS. `-Worlds` reruns some worlds and keeps the others' records; `-BeforeOnly` runs only the first half of the `rules` world (a baseline of what leaks); `-Core`/`-Worldgen` test given jars instead of building `mods-src`. A full run on the old instance takes about 40 minutes: rolling every table with every mod open is the slow part (tables that make maps render a biome preview per roll).
+Checks: nothing locked comes out before the stage; every loot table, mob, profession level and merchant gives as much and the same things as in the yardstick (4.5 standard errors per source, 5.0 item by item: a locked mod's pool of vanilla things must be gone too); after the stage, as much and the same things as with no rules. In the rules world it also checks D-038 (section 5 of the report): villagers made with `testkit repick` before the stage may not pick their trades again when right-clicked; after the stage every one whose trades no player had seen must, and no other. The test player stands on the same spot in every world (T-14): the first world's spawn (X, Y and Z, kept in `spot.txt` in the run's folder), on a 9 by 9 stone floor built there in every world with the space above it cleared, and it is put back on it as each phase starts. What a mob is and drops follows the biome under it, and each world's own spawn can sit elsewhere when its mods differ (3 blocks across and 14 down, into another biome, on 2026-12-06); a spawn on a tree over a river also once left the player drifting 35 blocks downstream during a phase. Each phase prints where the player stands. What a kill leaves is gathered within 6 blocks of the player and, for a mob that moved itself before dying (Alex's Mobs' enderiophage drops to the ground below it), within 3 blocks of where it died; such mobs are named in the server log. The bench times 200 rounds of vanilla's chest-like tables one by one and reports the mean, the median round and the fastest (one garbage-collection pause can move a short mean by half). The record of `divine_unlocks`' safety nets (`/divine nets`), the roll bench and the step's timings are in the report. Records in `.cache\absence\<Name>\<Label>\`, the report in `analysis\core\<Name>-<Label>.md`; exit code 0 = PASS. `-Worlds` reruns some worlds and keeps the others' records; `-BeforeOnly` runs only the first half of the `rules` world (a baseline of what leaks); `-StageJar`/`-UnlocksJar`/`-WorldgenJar` test given jars instead of building `mods-src`. A full run on the old instance takes about 40 minutes: rolling every table with every mod open is the slow part (tables that make maps render a biome preview per roll).
 
 ## The client test
 `tools\client-test.ps1` starts the installed Forge client by itself (the same one the launcher starts), as an offline player "DivineTest", in a game folder of its own: `.cache\client\<Name>\`. It never touches the owner's dev client or the launcher's profiles; from `%APPDATA%\.minecraft` it only reads. The testkit mod then drives the game from a script: it makes a new world (the test server's seed), runs the steps, writes a result and closes the game.
 
 ```
 tools\client-test.ps1 -Name jei -ModsFrom .cache\client-mods\jei `
-  -ExtraConfig .cache\progression\dev\divine_core.json, .cache\progression\dev\divine_worldgen.json `
+  -ExtraConfig .cache\progression\test\config\divine_stage.json `
   -Script tests\client\jei-stage.json
 ```
 
-Exit code 0 means the script finished and every expectation held. The summary lists each command's answer, what JEI showed, the frame times after each mark, the failures and the screenshots (PNG files Claude can look at). Our three mods are built and added automatically.
+Exit code 0 means the script finished and every expectation held. The summary lists each command's answer, what JEI showed, the frame times after each mark, the failures and the screenshots (PNG files Claude can look at). Our four mods (`divine_stage`, `divine_unlocks`, `divine_worldgen`, `divine_tools`) are built and added automatically.
 
 ### The script
 A JSON file: `{"steps": [ ... ]}`, optionally `"world": {"seed": "divine", "mode": "creative"}` (or `false` for no world) and `"timeoutTicks"`. Each step is an object with one of:
