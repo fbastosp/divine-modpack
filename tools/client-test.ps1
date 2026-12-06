@@ -7,17 +7,17 @@
   (..\Divine Dev) or the launcher's profiles; from %APPDATA%\.minecraft it only reads (the Forge install, the
   libraries, the assets).
 
-  The dev-only mod divine_testkit drives the game from a script (-Script, JSON; format in docs\guides\test-tools.md): it
+  The dev-only mod divine_tools (its test kit) drives the game from a script (-Script, JSON; format in docs\guides\test-tools.md): it
   makes a new world, runs the steps (commands, waiting, looking at JEI, screenshots, frame timing), writes
   <game folder>\divine_testkit\result.json and closes the game. This tool then prints a summary. A game window
   opens on this PC while it runs.
 
   Mods: -ModsFrom <dir> (every jar in it) and/or -ExtraMods <jar>...; our own mods are built and added
-  (divine_core, divine_worldgen, divine_testkit) unless -NoOwnMods. -ExtraConfig <file>... go to config\.
+  (divine_stage, divine_unlocks, divine_worldgen, divine_tools) unless -NoOwnMods. -ExtraConfig <file>... go to config\.
   -Timeout: seconds before the game is killed (default 600). -Keep: don't empty the game folder first (worlds,
   options). Exit code 0 = the script finished and every "expect" in it held.
 .EXAMPLE
-  tools\client-test.ps1 -Name jei -ModsFrom .cache\client-mods\jei -ExtraConfig .cache\progression\dev\divine_core.json -Script tests\client\jei-stage.json
+  tools\client-test.ps1 -Name jei -ModsFrom .cache\client-mods\jei -ExtraConfig .cache\progression\dev\divine_stage.json -Script tests\client\jei-stage.json
 #>
 param(
   [string]$Name = 'test',
@@ -111,7 +111,7 @@ $modJars = @()
 if ($ModsFrom) { $modJars += Get-ChildItem -LiteralPath $ModsFrom -Filter *.jar | ForEach-Object { $_.FullName } }
 $modJars += $ExtraMods | ForEach-Object { (Resolve-Path -LiteralPath $_).Path }
 if (-not $NoOwnMods) {
-  foreach ($m in 'divine_core', 'divine_worldgen', 'divine_testkit') {
+  foreach ($m in 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_tools') { # divine_stage first: the others compile against it
     $built = & (Join-Path $PSScriptRoot 'build-mod.ps1') $m | Select-Object -Last 1
     if (-not $built -or -not (Test-Path -LiteralPath $built)) { throw "could not build $m" }
     $modJars += $built

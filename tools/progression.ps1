@@ -3,7 +3,7 @@
   Turn the progression design file into what the game reads (D-014, D-015).
 .DESCRIPTION
   Runs tools\Progression.java on a design file (YAML; the format is in that file's header) and writes
-    <Out>\config\divine_core.json   the stages and what opens them, read by divine_core
+    <Out>\config\divine_stage.json  the stages, what opens them and what belongs to each, read by divine_stage (D-040)
     <Out>\map.md                    a picture of the stages (Mermaid)
   The design is checked first: a wrong id, a stage that requires one that doesn't exist, stages that require each
   other in a circle or an unknown trigger stop the run with exit code 1 and nothing written.

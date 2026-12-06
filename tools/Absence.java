@@ -12,7 +12,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * Compares what a player can get in worlds tested by tools\absence-test.ps1 (step 4 of divine_core: loot, trades and
+ * Compares what a player can get in worlds tested by tools\absence-test.ps1 (step 4 of the stages, in divine_unlocks: loot, trades and
  * enchantments by absence) and writes the report.
  *
  * Usage: java tools/Absence.java RUN_DIR OUT_MD [TITLE]
@@ -20,9 +20,9 @@ import java.util.TreeSet;
  * RUN_DIR holds the test player's records, named WORLD-PHASE-KIND.json (divine_testkit's Absence), with WORLD one of
  * "rules" (the design's rules in force), "yardstick" (the locked mods not installed), "norules" (every mod, no rules),
  * PHASE "before" or "after" (the stage opened), KIND loot, kills, villagers, enchanting, merchants-<mob>. It may also
- * hold WORLD-PHASE-nets.txt (divine_core's record of what its safety nets caught), WORLD-bench.txt and WORLD-log.txt.
+ * hold WORLD-PHASE-nets.txt (divine_unlocks' record of what its safety nets caught), WORLD-bench.txt and WORLD-log.txt.
  *
- * Checks, as in the plan (docs/systems/core.md, step 4):
+ * Checks, as in the plan (docs/archive/core-step-4-plan.md; now docs/systems/unlocks.md, section 3.1):
  *  1. Leaks: anything locked that came out in "rules" before the stage.
  *  2. As without the locked mods: per source (loot table, mob, profession level, merchant), the average number of
  *     stacks (or offers) per roll in "rules" before the stage against "yardstick", and per item how often it comes

@@ -25,9 +25,9 @@ displayTest="IGNORE_ALL_VERSION"
     ordering="NONE"
     side="BOTH"
 
-# the world's stages come from the core (D-015)
+# the world's stages, and what belongs to each, come from divine_stage (D-015, D-040)
 [[dependencies.${mod_id}]]
-    modId="divine_core"
+    modId="divine_stage"
     mandatory=true
     versionRange="[1.0.0,)"
     ordering="AFTER"

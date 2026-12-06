@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Does divine_worldgen handle a worldgen mod without code written for it? (docs/archive/worldgen-compat-test-plan.md)
 
@@ -33,6 +33,7 @@ $work = Join-Path $ws ".cache\worldgen\$Name"
 $srvDir = Join-Path $ws ".cache\servers\$Name"
 $modDir = Join-Path $work 'mods'
 $cfgFile = Join-Path $work 'divine_worldgen.json'
+$stageFile = Join-Path $work 'divine_stage.json'
 $instMods = Join-Path (Resolve-Path -LiteralPath $Instance).Path 'mods'
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 
@@ -87,13 +88,16 @@ function Get-Jars([string]$mod, [bool]$withOptional = $false) {
 # ---------------------------------------------------------------- the test server
 function Send([string]$cmd) { return ((& $server -Name $Name -Rcon $cmd) -join ' ') }
 function Stop-Srv { try { & $server -Name $Name -Stop | Out-Null } catch { } }
-function Boot([string]$config, [string[]]$jars) {
+# $lock: mods put in a stage "test" of divine_stage.json (D-040: what belongs to each stage is divine_stage's); none = no rules
+function Boot([string]$config, [string[]]$jars, [string[]]$lock = @()) {
   Remove-Item -LiteralPath $modDir -Recurse -Force -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force -Path $modDir | Out-Null
   foreach ($j in $jars) { Copy-Item -LiteralPath $j -Destination $modDir }
   [IO.File]::WriteAllText($cfgFile, $config, $utf8)
+  $stages = if ($lock) { ([ordered]@{ stages = @([ordered]@{ id = 'test'; content = @($lock) }) }) | ConvertTo-Json -Depth 5 } else { '{"stages": []}' }
+  [IO.File]::WriteAllText($stageFile, $stages, $utf8)
   Remove-Item -Path (Join-Path $srvDir 'divine_worldgen\survey-*.json') -Force -ErrorAction SilentlyContinue
-  $out = & $server -Name $Name -ModsFrom $modDir -ExtraMods $script:jar -ExtraConfig $cfgFile -KeepRunning 2>&1
+  $out = & $server -Name $Name -ModsFrom $modDir -ExtraMods $script:jar -ExtraConfig $cfgFile, $stageFile -KeepRunning 2>&1
   $ok = ($LASTEXITCODE -eq 0) -and (($out -join ' ') -match 'still running')
   $log = Join-Path $srvDir 'logs\latest.log'
   $errors = 0; $ours = @()
@@ -208,8 +212,8 @@ if ($MatrixOnly) { Write-Matrix; Write-Output 'table written'; exit 0 }
 # ---------------------------------------------------------------- run
 Write-Output '== build divine_worldgen'
 # the stage core first: divine_worldgen needs it to compile and to run (D-015)
-$script:jar = @((& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_core | Select-Object -Last 1), (& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_worldgen | Select-Object -Last 1))
-$none = '{"locks": [], "dimensions": {}, "copies": []}'
+$script:jar = @((& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_stage | Select-Object -Last 1), (& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_worldgen | Select-Object -Last 1))
+$none = '{"dimensions": {}, "copies": []}'
 $vanFile = Join-Path $work '_vanilla.json'
 if (-not (Test-Path $vanFile)) {
   Write-Output '== a world without mods, twice'
@@ -263,7 +267,7 @@ foreach ($mod in $list) {
     if ($ownThings -lt 5) { $res.little = $true }
 
     # B: left out of the overworld; allowed in a copy on the same seed
-    $b = Boot ('{"locks": [], "dimensions": {"minecraft:overworld": {"mode": "blacklist", "match": ["' + $mod + '"]}}, "copies": [{"id": "same", "allow": ["' + $mod + '"], "seed": ' + $seed + '}]}') $j.jars
+    $b = Boot ('{"dimensions": {"minecraft:overworld": {"mode": "blacklist", "match": ["' + $mod + '"]}}, "copies": [{"id": "same", "allow": ["' + $mod + '"], "seed": ' + $seed + '}]}') $j.jars
     if (-not $b.ok) { $res.bootsOk = $false; $res.bootNote = 'the world with a copy'; Stop-Srv; throw 'boot' }
     try {
       $copyDim = 'divine_worldgen:same'
@@ -289,7 +293,7 @@ foreach ($mod in $list) {
     $res.kept = [ordered]@{ rows = $keptSnap; itsBlocks = $keptBlocks + (($keptSurveys | ForEach-Object { Of-Mod $_.blocks $mod }) | Measure-Object -Sum).Sum; itsMobs = (($keptSurveys | ForEach-Object { Of-Mod $_.mobs $mod }) | Measure-Object -Sum).Sum; itsStructures = (($keptSurveys | ForEach-Object { Of-Mod $_.structures $mod }) | Measure-Object -Sum).Sum; sameLists = ($keptListNote.Count -eq 0); listNote = (($keptListNote | Select-Object -First 4) -join ', '); top = (($keptSnap | Sort-Object different -Descending | Select-Object -First 1).top) }
 
     # C: locked behind a stage, then unlocked
-    $b = Boot ('{"locks": [{"stage": "test", "match": ["' + $mod + '"]}], "dimensions": {}, "copies": []}') $j.jars
+    $b = Boot '{"dimensions": {}, "copies": []}' $j.jars @($mod)
     if (-not $b.ok) { $res.bootsOk = $false; $res.bootNote = 'the world with a lock'; Stop-Srv; throw 'boot' }
     try {
       $locked = Survey 'minecraft:overworld' 'locked' $LockPlace

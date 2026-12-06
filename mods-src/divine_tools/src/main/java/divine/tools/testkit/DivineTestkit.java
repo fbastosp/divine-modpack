@@ -1,0 +1,145 @@
+package divine.tools.testkit;
+
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.logging.LogUtils;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.DimensionArgument;
+import net.minecraft.commands.arguments.ResourceArgument;
+import net.minecraft.commands.arguments.item.ItemArgument;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import org.slf4j.Logger;
+
+import java.util.function.Function;
+
+/**
+ * Divine Testkit: dev-only test tools, never shipped (docs/guides/test-tools.md).
+ * <ul>
+ * <li><b>Test players</b> (TestPlayers): real players with nobody behind them, for the headless test server.
+ * Commands (op level 2): /testkit player spawn NAME | remove NAME, and for a player (a test player's name, a person's
+ * name, or "-" for whoever is online): kill PLAYER MOB | give PLAYER ITEM [COUNT] | tp PLAYER X Y Z [DIMENSION] |
+ * advancements PLAYER PREFIX | inventory PLAYER.</li>
+ * <li><b>What a player can get</b> (Absence, step 4 of the stages, in divine_unlocks): loot PLAYER ROLLS LABEL WHICH | kills PLAYER COUNT
+ * LABEL WHICH | villagers PLAYER COUNT LABEL | merchants PLAYER MOB COUNT LABEL | enchanting PLAYER COUNT LABEL |
+ * bench PLAYER ROUNDS. Each writes divine_testkit/LABEL-KIND.json.</li>
+ * <li><b>The client driver</b> (client/ClientDriver): on a game client started by tools\client-test.ps1, runs the
+ * script in divine_testkit/script.json and writes divine_testkit/result.json.</li>
+ * </ul>
+ */
+public final class DivineTestkit {
+    /** the test kit's name: its folder in the game folder (scripts, results, counts) and its log lines */
+    public static final String NAME = "divine_testkit";
+    public static final Logger LOG = LogUtils.getLogger();
+
+    public DivineTestkit() {
+        MinecraftForge.EVENT_BUS.register(this);
+        if (FMLEnvironment.dist == Dist.CLIENT) divine.tools.testkit.client.ClientDriver.start();
+    }
+
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent e) {
+        if (e.phase == TickEvent.Phase.END) TestPlayers.tick();
+    }
+
+    @SubscribeEvent
+    public void onServerStopped(ServerStoppedEvent e) { TestPlayers.forgetAll(); }
+
+    @SubscribeEvent
+    public void onCommands(RegisterCommandsEvent e) {
+        e.getDispatcher().register(Commands.literal("testkit").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("player")
+                        .then(Commands.literal("spawn").then(Commands.argument("name", StringArgumentType.word())
+                                .executes(c -> say(c, TestPlayers.spawn(c.getSource().getServer(), StringArgumentType.getString(c, "name"))))))
+                        .then(Commands.literal("remove").then(Commands.argument("name", StringArgumentType.word())
+                                .executes(c -> say(c, TestPlayers.remove(c.getSource().getServer(), StringArgumentType.getString(c, "name")))))))
+                .then(Commands.literal("kill").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("mob", ResourceArgument.resource(e.getBuildContext(), Registries.ENTITY_TYPE)).executes(c -> {
+                            EntityType<?> type = ResourceArgument.getEntityType(c, "mob").value();
+                            return with(c, p -> TestPlayers.kill(p, type));
+                        }))))
+                .then(Commands.literal("give").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("item", ItemArgument.item(e.getBuildContext()))
+                                .executes(c -> with(c, p -> give(c, p, 1)))
+                                .then(Commands.argument("count", IntegerArgumentType.integer(1, 6400)).executes(c -> with(c, p -> give(c, p, IntegerArgumentType.getInteger(c, "count"))))))))
+                .then(Commands.literal("tp").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("x", DoubleArgumentType.doubleArg()).then(Commands.argument("y", DoubleArgumentType.doubleArg()).then(Commands.argument("z", DoubleArgumentType.doubleArg())
+                                .executes(c -> with(c, p -> TestPlayers.teleport(p, p.serverLevel(), DoubleArgumentType.getDouble(c, "x"), DoubleArgumentType.getDouble(c, "y"), DoubleArgumentType.getDouble(c, "z"))))
+                                .then(Commands.argument("dimension", DimensionArgument.dimension()).executes(c -> {
+                                    ServerLevel level = DimensionArgument.getDimension(c, "dimension");
+                                    return with(c, p -> TestPlayers.teleport(p, level, DoubleArgumentType.getDouble(c, "x"), DoubleArgumentType.getDouble(c, "y"), DoubleArgumentType.getDouble(c, "z")));
+                                })))))))
+                .then(Commands.literal("advancements").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("prefix", StringArgumentType.greedyString()).executes(c -> with(c, p -> TestPlayers.advancements(p, StringArgumentType.getString(c, "prefix")))))))
+                .then(Commands.literal("inventory").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::inventory))))
+                // step 4 of the stages (divine_unlocks): what a player can get from loot, mobs, merchants and the enchanting table (Absence)
+                .then(Commands.literal("loot").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("rolls", IntegerArgumentType.integer(1, 100000)).then(Commands.argument("label", StringArgumentType.word())
+                                .then(Commands.argument("which", StringArgumentType.greedyString()).executes(c -> with(c, p -> Absence.loot(p,
+                                        StringArgumentType.getString(c, "which"), IntegerArgumentType.getInteger(c, "rolls"), StringArgumentType.getString(c, "label")))))))))
+                .then(Commands.literal("kills").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("count", IntegerArgumentType.integer(1, 10000)).then(Commands.argument("label", StringArgumentType.word())
+                                .then(Commands.argument("which", StringArgumentType.greedyString()).executes(c -> with(c, p -> Absence.kills(p,
+                                        StringArgumentType.getString(c, "which"), IntegerArgumentType.getInteger(c, "count"), StringArgumentType.getString(c, "label")))))))))
+                .then(Commands.literal("villagers").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("count", IntegerArgumentType.integer(1, 10000)).then(Commands.argument("label", StringArgumentType.word())
+                                .executes(c -> with(c, p -> Absence.villagers(p, IntegerArgumentType.getInteger(c, "count"), StringArgumentType.getString(c, "label"), false)))
+                                // "maps": also the levels whose trades make maps (a world where the map search is quick)
+                                .then(Commands.literal("maps")
+                                        .executes(c -> with(c, p -> Absence.villagers(p, IntegerArgumentType.getInteger(c, "count"), StringArgumentType.getString(c, "label"), true))))))))
+                .then(Commands.literal("merchants").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("mob", ResourceArgument.resource(e.getBuildContext(), Registries.ENTITY_TYPE))
+                                .then(Commands.argument("count", IntegerArgumentType.integer(1, 10000)).then(Commands.argument("label", StringArgumentType.word())
+                                        .executes(c -> {
+                                            EntityType<?> type = ResourceArgument.getEntityType(c, "mob").value();
+                                            return with(c, p -> Absence.merchants(p, type, IntegerArgumentType.getInteger(c, "count"), StringArgumentType.getString(c, "label")));
+                                        }))))))
+                .then(Commands.literal("enchanting").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("count", IntegerArgumentType.integer(1, 10000)).then(Commands.argument("label", StringArgumentType.word())
+                                .executes(c -> with(c, p -> Absence.enchanting(p, IntegerArgumentType.getInteger(c, "count"), StringArgumentType.getString(c, "label"))))))))
+                // D-038: villagers whose trades no player has seen pick again after a stage opens; the others keep theirs
+                .then(Commands.literal("repick").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.literal("make").then(Commands.argument("count", IntegerArgumentType.integer(1, 100))
+                                .executes(c -> with(c, p -> Repick.make(p, IntegerArgumentType.getInteger(c, "count"))))))
+                        .then(Commands.literal("check")
+                                .then(Commands.literal("before").executes(c -> with(c, p -> Repick.check(p, "before"))))
+                                .then(Commands.literal("after").executes(c -> with(c, p -> Repick.check(p, "after")))))))
+                .then(Commands.literal("bench").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("rounds", IntegerArgumentType.integer(1, 10000))
+                                .executes(c -> with(c, p -> Absence.bench(p, IntegerArgumentType.getInteger(c, "rounds"))))))));
+    }
+
+    private static String give(CommandContext<CommandSourceStack> c, ServerPlayer p, int count) {
+        try { return TestPlayers.give(p, ItemArgument.getItem(c, "item").createItemStack(count, false)); }
+        catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) { return "can't make that item: " + ex.getMessage(); }
+    }
+
+    /** Runs something for the player the command names ("-": whoever is online). */
+    private static int with(CommandContext<CommandSourceStack> c, Function<ServerPlayer, String> action) {
+        String name = StringArgumentType.getString(c, "player");
+        ServerPlayer p = TestPlayers.resolve(c.getSource().getServer(), name.equals("-") ? null : name);
+        if (p == null) {
+            c.getSource().sendFailure(Component.literal("testkit: no player " + (name.equals("-") ? "online" : "called " + name) + " (make one with /testkit player spawn NAME)"));
+            return 0;
+        }
+        return say(c, action.apply(p));
+    }
+
+    private static int say(CommandContext<CommandSourceStack> c, String msg) {
+        c.getSource().sendSuccess(() -> Component.literal("testkit: " + msg), false);
+        return 1;
+    }
+}

@@ -26,8 +26,9 @@ import java.util.regex.Pattern;
 
 /**
  * The one question every hook asks: may this structure / feature / mob generate or spawn here (dimension) and
- * now (stage)? Rules come from config/divine_worldgen.json. Answers are cached per (kind, dimension, id) and the
- * cache is dropped whenever the rules or the unlocked stages change. Called from world-generation worker
+ * now (stage)? Which stage a thing belongs to is divine_stage's answer (Content, from the design file: D-040), the
+ * same one divine_unlocks gets; what each dimension allows comes from config/divine_worldgen.json. Answers are cached
+ * per (kind, dimension, id) and the cache is dropped whenever the rules or the open stages change. Called from world-generation worker
  * threads, so everything here is immutable snapshots plus concurrent maps.
  */
 public final class Rules {
@@ -51,8 +52,6 @@ public final class Rules {
         }
     }
 
-    record Lock(String stage, List<Matcher> match, Set<Kind> kinds) { }
-
     record DimFilter(boolean whitelist, List<Matcher> match, Set<Kind> kinds) { }
 
     /**
@@ -60,11 +59,12 @@ public final class Rules {
      * remaining mobs share the whole weight and the world stays as full as without the mod. false = the old way,
      * refusing after the pick (the picks are wasted; kept only so the two can be compared).
      */
-    record Config(List<Lock> locks, Map<String, DimFilter> dimensions, boolean filterSpawns) {
-        boolean empty() { return locks.isEmpty() && dimensions.isEmpty(); }
+    record Config(Map<String, DimFilter> dimensions, boolean filterSpawns) {
+        /** nothing to check: no dimension filters here, and no rules on what belongs to a stage in divine_stage */
+        boolean empty() { return dimensions.isEmpty() && !divine.stage.Content.hasRules(); }
     }
 
-    private static volatile Config config = new Config(List.of(), Map.of(), true);
+    private static volatile Config config = new Config(Map.of(), true);
 
     public static boolean filterSpawns() { return config.filterSpawns(); }
     private static volatile Set<String> unlocked = Set.of();
@@ -137,9 +137,11 @@ public final class Rules {
     }
 
     private static boolean compute(Config cfg, Set<String> open, Kind kind, String dim, ResourceLocation id, Supplier<Collection<String>> tags) {
-        for (Lock l : cfg.locks()) {
-            if (!l.kinds().contains(kind) || open.contains(l.stage())) continue;
-            for (Matcher m : l.match()) if (m.matches(id, tags)) return true;
+        // the stage it belongs to, by divine_stage's rules (the most specific rule wins; "always" rules never lock);
+        // a rule on a tag means this kind's tag here (a structure tag for a structure)
+        if (divine.stage.Content.hasRules()) {
+            String stage = divine.stage.Content.stageOf(id, tag -> tags.get().contains(tag));
+            if (stage != null && !open.contains(stage)) return true;
         }
         DimFilter f = cfg.dimensions().get(dim);
         if (f != null && f.kinds().contains(kind)) {
@@ -182,11 +184,9 @@ public final class Rules {
             }
             JsonObject root;
             try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) { root = JsonParser.parseReader(r).getAsJsonObject(); }
-            List<Lock> locks = new ArrayList<>();
-            if (root.has("locks")) for (JsonElement e : root.getAsJsonArray("locks")) {
-                JsonObject o = e.getAsJsonObject();
-                locks.add(new Lock(o.get("stage").getAsString(), matchers(o.getAsJsonArray("match")), kinds(o)));
-            }
+            // what belongs to each stage moved to divine_stage (D-040): an old file's own list is no longer read
+            boolean oldLocks = root.has("locks") && !root.getAsJsonArray("locks").isEmpty();
+            if (oldLocks) DivineWorldgen.LOG.warn("divine_worldgen: {} still has \"locks\"; they are no longer read: what belongs to each stage is in divine_stage.json (D-040)", file.getFileName());
             Map<String, DimFilter> dims = new HashMap<>();
             if (root.has("dimensions")) for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("dimensions").entrySet()) {
                 JsonObject o = e.getValue().getAsJsonObject();
@@ -198,11 +198,12 @@ public final class Rules {
             for (Copies.Copy cp : copies)
                 dims.putIfAbsent(cp.key().location().toString(), new DimFilter(true, withRequired(matchers(cp.allow())), EnumSet.allOf(Kind.class)));
             boolean filter = !root.has("spawnMode") || !root.get("spawnMode").getAsString().equalsIgnoreCase("check");
-            config = new Config(List.copyOf(locks), Map.copyOf(dims), filter);
+            config = new Config(Map.copyOf(dims), filter);
             clearCache();
             Copies.rulesChanged();
-            return locks.size() + " lock(s), " + dims.size() + " dimension filter(s) (" + copies.size() + " for overworld copies), spawns "
-                    + (filter ? "filtered before the pick" : "checked after the pick");
+            return divine.stage.Content.rules().size() + " rule(s) on what belongs to a stage (divine_stage), " + dims.size() + " dimension filter(s) ("
+                    + copies.size() + " for overworld copies), spawns " + (filter ? "filtered before the pick" : "checked after the pick")
+                    + (oldLocks ? "; the old \"locks\" in this file are no longer read" : "");
         } catch (Exception ex) {
             DivineWorldgen.LOG.error("divine_worldgen: could not read {}; keeping the previous rules", file, ex);
             return "error: " + ex.getMessage() + " (previous rules kept)";
@@ -246,10 +247,11 @@ public final class Rules {
     static final String DEFAULT = """
             {
               "_help": [
-                "Divine Worldgen. Locked content is skipped while land generates; land generated after the unlock gets it.",
-                "match: \\"iceandfire\\" = the whole mod, \\"iceandfire:silver_ore\\" = one id, \\"cataclysm:ignis*\\" = a glob, \\"#minecraft:village\\" = a tag.",
-                "kinds: any of structure, feature (ores, trees, plants, decorations), spawn (natural spawns). Default: all three.",
-                "dimensions: per dimension, mode whitelist (only these mods, plus vanilla) or blacklist (everything except these).",
+                "Divine Worldgen. Locked content is skipped while land generates; land generated after its stage opens gets it.",
+                "What belongs to each stage is divine_stage's (divine_stage.json, generated from the design file): not set here.",
+                "dimensions: per dimension, mode whitelist (only these mods, plus vanilla) or blacklist (everything except these);",
+                "  match: \\"iceandfire\\" = the whole mod, \\"iceandfire:silver_ore\\" = one id, \\"cataclysm:ignis*\\" = a glob, \\"#minecraft:village\\" = a tag;",
+                "  kinds: any of structure, feature (ores, trees, plants, decorations), spawn (natural spawns). Default: all three.",
                 "copies: plain vanilla overworlds, each its own dimension divine_worldgen:ID with its own seed; allow = the mods",
                 "  that may generate there, e.g. {\\"id\\": \\"dragon_lands\\", \\"allow\\": [\\"iceandfire\\"]}; optional \\"seed\\": a number.",
                 "  \\"portal\\": {\\"frame\\": \\"minecraft:dirt\\", \\"igniter\\": \\"minecraft:flint_and_steel\\", \\"color\\": \\"#C4A484\\"}: built like a",
@@ -257,7 +259,6 @@ public final class Rules {
                 "  Copies and portals are added or removed at restart; the allow lists reload with the rules.",
                 "Reload in game: /divineworldgen reload"
               ],
-              "locks": [],
               "dimensions": {},
               "copies": []
             }

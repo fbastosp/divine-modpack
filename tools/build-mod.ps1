@@ -6,8 +6,8 @@
   The first build of a fresh cache sets up Minecraft for ForgeGradle (download, decompile, patch, recompile):
   expect several minutes. Later builds take seconds. The reobfuscated jar is copied to .cache\mods-build\.
 .EXAMPLE
-  tools\build-mod.ps1 divine_probe              # -> .cache\mods-build\divine_probe-1.0.0.jar
-  tools\build-mod.ps1 divine_probe -Tasks clean,build
+  tools\build-mod.ps1 divine_tools              # -> .cache\mods-build\divine_tools-1.0.0.jar
+  tools\build-mod.ps1 divine_tools -Tasks clean,build
 #>
 param(
   [Parameter(Mandatory, Position = 0)][string]$Project,

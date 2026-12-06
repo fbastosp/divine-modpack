@@ -5,7 +5,7 @@
   1. Server mod set. -Instance: tools\Sides.java decides which jars are client-only and leaves them out.
      -Pack: packwiz's side markings decide (server sync).
   2. Boot on the test server with the instance's configs (config\, defaultconfigs\, kubejs\ and its world's
-     serverconfig\) plus the dev-only probe mod (mods-src\divine_probe), then /divineprobe dump.
+     serverconfig\) plus the dev-only tools mod with its probe (mods-src\divine_tools), then /divineprobe dump.
      The boot test is the final judge of sides: a mod that crashes the server by loading client classes is
      dropped and the boot retried; a dependency that was dropped wrongly is put back. If a mod crashes the
      server during the dump, the entity it was handling is skipped and the dump resumes where it stopped.
@@ -68,10 +68,10 @@ function Test-ServerUp {
 
 if (-not $AnalyzeOnly) {
   # ---------------------------------------------------------------- 1. build the probe
-  Write-Output '== build the probe mod (mods-src\divine_probe)'
-  $r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') divine_probe }
+  Write-Output '== build the probe (mods-src\divine_tools)'
+  $r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') divine_tools }
   if ($r.Code -ne 0) { throw "probe build failed:`n$($r.Out)" }
-  $probeJar = ($r.Out -split "`n" | Where-Object { $_ -match 'divine_probe-.*\.jar$' } | Select-Object -Last 1).Trim()
+  $probeJar = ($r.Out -split "`n" | Where-Object { $_ -match 'divine_tools-.*\.jar$' } | Select-Object -Last 1).Trim()
 
   # ---------------------------------------------------------------- 2. server mod set
   $exclude = [ordered]@{}   # jar -> reason (client-only)
@@ -131,7 +131,7 @@ if (-not $AnalyzeOnly) {
         $tail = $log.Substring($idx, [Math]::Min(20000, $log.Length - $idx))
         $culprit = $null
         foreach ($m in [regex]::Matches($tail, 'TRANSFORMER/([a-z0-9_\-]+)@')) {
-          if ($m.Groups[1].Value -notin @('minecraft', 'forge', 'divine_probe')) { $culprit = $m.Groups[1].Value; break }
+          if ($m.Groups[1].Value -notin @('minecraft', 'forge', 'divine_tools')) { $culprit = $m.Groups[1].Value; break }
         }
         if (-not $culprit -and $tail -match '\(([a-z0-9_]+)\) has failed to load correctly') { $culprit = $Matches[1] }
         $jar = if ($culprit) { $sides | Where-Object { $_.modIds -contains $culprit } | Select-Object -First 1 }
@@ -159,7 +159,7 @@ if (-not $AnalyzeOnly) {
         [IO.File]::WriteAllText((Join-Path $work "hang-$attempt.txt"), $dump, $utf8)
         $block = if ($dump -match '(?s)"Server thread".*?(?:\r?\n\r?\n|$)') { $Matches[0] } else { '' }
         $culprit = [regex]::Matches($block, '\(([a-z0-9_.\-]+)@[^/)]*/') | ForEach-Object { $_.Groups[1].Value } |
-          Where-Object { $_ -notin @('minecraft', 'forge', 'java.base', 'divine_probe', 'eventbus', 'fmlcore', 'javafmllanguage') } | Select-Object -First 1
+          Where-Object { $_ -notin @('minecraft', 'forge', 'java.base', 'divine_tools', 'eventbus', 'fmlcore', 'javafmllanguage') } | Select-Object -First 1
         $batch = @($(if ($st) { $st.batch } else { @() }) | Where-Object { $_ })
         $hit = @($batch | Where-Object { $culprit -and (($_ -replace '^datapack:', '') -like "${culprit}:*") })
         if ($hit.Count -eq 0) { $hit = $batch } # culprit unknown: skip the whole batch

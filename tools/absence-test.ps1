@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-  Test that locked content is absent from loot, mob drops, trades and enchanting (step 4 of divine_core, D-036).
+  Test that locked content is absent from loot, mob drops, trades and enchanting (step 4 of the stages, in divine_unlocks: D-036, D-040).
 .DESCRIPTION
   Boots the headless test server with an instance's mods (client-only jars left out, its configs), our mods and the
-  test player, and has the test player do what a player does to get things (divine_testkit's Absence):
+  test player, and has the test player do what a player does to get things (the test kit of divine_tools: Absence):
     loot        roll every loot table (chests, fishing, bartering, archaeology, gifts, block drops) -Rolls times
     kills       kill -Kills of every mob that exists, through the game's own death path
     villagers   raise -Villagers villagers of every profession through levels 1 to 5
@@ -22,7 +22,7 @@
 .EXAMPLE
   tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Design docs\progression\test-design-everything.yaml -Name all65
 .EXAMPLE
-  tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Lock quark -Name quark -Core .cache\step4\jars\divine_core-step3.jar -Label baseline
+  tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Lock quark -Name quark -UnlocksJar .cache\step4\jars\divine_unlocks-old.jar -Label baseline
 #>
 param(
   [Parameter(Mandatory)][string]$Instance,
@@ -31,8 +31,9 @@ param(
   [string]$Stage,                  # the stage the "after" phase opens (default: the design's first)
   [string]$Name = 'absence',
   [string]$Label = 'run',
-  [string]$Core,                   # a divine_core jar to test instead of building mods-src\divine_core
-  [string]$Worldgen,               # a divine_worldgen jar instead of building mods-src\divine_worldgen
+  [string]$StageJar,               # a divine_stage jar to test instead of building mods-src\divine_stage
+  [string]$UnlocksJar,             # a divine_unlocks jar instead of building mods-src\divine_unlocks
+  [string]$WorldgenJar,            # a divine_worldgen jar instead of building mods-src\divine_worldgen
   [string[]]$Worlds = @('rules', 'yardstick', 'norules'),
   [int]$Rolls = 100,
   [int]$Kills = 20,
@@ -70,10 +71,11 @@ New-Item -ItemType Directory -Force -Path $runDir | Out-Null
 foreach ($w in $Worlds) { Get-ChildItem -LiteralPath $runDir -File -Filter "$w-*" | Remove-Item }
 
 Write-Output '== builds'
-if (-not $Core) { $Core = Build 'divine_core' }
-if (-not $Worldgen) { $Worldgen = Build 'divine_worldgen' }
-$testkit = Build 'divine_testkit'
-Write-Output "   core: $Core`n   worldgen: $Worldgen`n   testkit: $testkit"
+if (-not $StageJar) { $StageJar = Build 'divine_stage' } # first: the others compile against it
+if (-not $UnlocksJar) { $UnlocksJar = Build 'divine_unlocks' }
+if (-not $WorldgenJar) { $WorldgenJar = Build 'divine_worldgen' }
+$toolsJar = Build 'divine_tools'
+Write-Output "   stage: $StageJar`n   unlocks: $UnlocksJar`n   worldgen: $WorldgenJar`n   tools: $toolsJar"
 
 Write-Output '== the design'
 $cfgDir = Join-Path $runDir 'config'
@@ -84,18 +86,15 @@ if ($Lock) {
 if (-not $Design) { throw 'give -Design or -Lock' }
 $r = Invoke-Native { & (Join-Path $PSScriptRoot 'progression.ps1') -Design $Design -Out $cfgDir }
 if ($r.Code -ne 0) { throw "the design has a problem:`n$($r.Out)" }
-$coreCfg = Join-Path $cfgDir 'config\divine_core.json'
-$coreJson = Get-Content -LiteralPath $coreCfg -Raw -Encoding UTF8 | ConvertFrom-Json
-if (-not $Stage) { $Stage = $coreJson.stages[0].id }
-# divine_worldgen keeps the same things out of world generation (mods by id, as the design's rules name them)
-$locks = @($coreJson.stages | ForEach-Object { [ordered]@{ stage = $_.id; match = @($_.content) } })
-$wgCfg = Join-Path $cfgDir 'divine_worldgen.json'
-[IO.File]::WriteAllText($wgCfg, (([ordered]@{ locks = $locks; dimensions = @{}; copies = @() }) | ConvertTo-Json -Depth 6), $utf8)
-$lockedMods = @($coreJson.stages | ForEach-Object { $_.content } | Where-Object { $_ -notmatch '[:#*]' } | Sort-Object -Unique)
+$stageCfg = Join-Path $cfgDir 'config\divine_stage.json'
+$stageJson = Get-Content -LiteralPath $stageCfg -Raw -Encoding UTF8 | ConvertFrom-Json
+if (-not $Stage) { $Stage = $stageJson.stages[0].id }
+# divine_worldgen keeps the same things out of world generation: it asks divine_stage (D-040), no config of its own
+$lockedMods = @($stageJson.stages | ForEach-Object { $_.content } | Where-Object { $_ -notmatch '[:#*]' } | Sort-Object -Unique)
 # the mobs whose kill opens a stage: never killed by the tests (that would open the stage before its time); the
 # "after" phase opens -Stage by killing its own trigger mob, the real way, or by command when it has none
 $triggerMobs = @(); $stageMob = $null
-foreach ($s in $coreJson.stages) {
+foreach ($s in $stageJson.stages) {
   if (-not $s.unlock) { continue }
   foreach ($c in $s.unlock.criteria.PSObject.Properties) {
     if ($c.Value.trigger -ne 'minecraft:player_killed_entity') { continue }
@@ -116,8 +115,8 @@ $lockedJars = @($sides | Where-Object { @($_.modIds | Where-Object { $lockedMods
 
 foreach ($w in $Worlds) {
   Write-Output "== world '$w'"
-  $args1 = @{ Name = $srvName; ModsFrom = (Join-Path $inst 'mods'); ConfigFrom = $inst; ExtraMods = @($Core, $Worldgen, $testkit); KeepRunning = $true; Memory = $Memory; ExcludeJars = $clientJars }
-  if ($w -eq 'rules') { $args1.ExtraConfig = @($coreCfg, $wgCfg) }
+  $args1 = @{ Name = $srvName; ModsFrom = (Join-Path $inst 'mods'); ConfigFrom = $inst; ExtraMods = @($StageJar, $UnlocksJar, $WorldgenJar, $toolsJar); KeepRunning = $true; Memory = $Memory; ExcludeJars = $clientJars }
+  if ($w -eq 'rules') { $args1.ExtraConfig = @($stageCfg) }
   if ($w -eq 'yardstick') { $args1.ExcludeJars = $clientJars + $lockedJars; Write-Output "   not installed: $($lockedJars.Count) jars" }
   for ($attempt = 1; $attempt -le 6; $attempt++) {
     $r = Invoke-Native { & $server @args1 }
@@ -137,11 +136,26 @@ foreach ($w in $Worlds) {
   if ($r.Code -ne 0) { throw "the server did not boot for world $w" }
   Remove-Item -LiteralPath (Join-Path $srvDir 'divine_testkit') -Recurse -Force -ErrorAction SilentlyContinue
   try {
-    # the test player stands on the world spawn itself in every world, not somewhere within 10 blocks of it: what
-    # a mob is and drops, and some loot, follow the biome under it (Ice and Fire's trolls), and a few blocks can
-    # cross a biome's edge
+    # the test player stands on the same spot in every world (T-14): what a mob is and drops, and some loot, follow
+    # the biome under it (Ice and Fire's trolls), and each world's own spawn can sit elsewhere when its mods differ (3
+    # blocks across and 14 down, into another biome, in a run of 2026-12-06). The spot is the first world's spawn,
+    # kept in spot.txt for reruns of single worlds. Every world gets the same small stone floor there, with the space
+    # above it cleared, and the player is put back on it as each phase starts: a spawn on a tree over a river once
+    # left the player drifting 35 blocks downstream during a phase
     Send 'gamerule spawnRadius 0' | Out-Null
-    Write-Output "   $(Send 'testkit player spawn Tester')"
+    $joined = Send 'testkit player spawn Tester'
+    Write-Output "   $joined"
+    $spotFile = Join-Path $runDir 'spot.txt'
+    if (-not (Test-Path -LiteralPath $spotFile) -and $joined -match 'joined at (-?\d+) (-?\d+) (-?\d+)') { [IO.File]::WriteAllText($spotFile, "$($Matches[1]) $($Matches[2]) $($Matches[3])", $utf8) }
+    $spot = @(((Get-Content -LiteralPath $spotFile -Raw).Trim() -split ' ') | ForEach-Object { [int]$_ })
+    if ($spot.Count -ne 3) { throw "spot.txt holds no X Y Z: $spotFile" }
+    function Put-OnSpot {
+      $x, $y, $z = $spot
+      Send "fill $($x - 4) $($y - 1) $($z - 4) $($x + 4) $($y - 1) $($z + 4) minecraft:stone" | Out-Null
+      Send "fill $($x - 4) $y $($z - 4) $($x + 4) $($y + 4) $($z + 4) minecraft:air" | Out-Null
+      Send "tp Tester $x.5 $y $z.5"
+    }
+    Write-Output "   $(Put-OnSpot)"
     $phases = if ($w -eq 'rules' -and -not $BeforeOnly) { @('before', 'after') } else { @('before') }
     foreach ($ph in $phases) {
       if ($ph -eq 'after') {
@@ -158,6 +172,9 @@ foreach ($w in $Worlds) {
       $cmds = @("testkit loot Tester $Rolls $lab all", "testkit kills Tester $Kills $lab all $except", "testkit villagers Tester $Villagers $lab$(if ($MapLevels) { ' maps' })")
       foreach ($m in $Merchants) { $cmds += "testkit merchants Tester $m $Wanderers $lab" }
       $cmds += "testkit enchanting Tester $Enchant $lab"
+      # back on the spot as each phase starts: what a kill leaves is gathered around the player (and where the mob died)
+      $null = Put-OnSpot
+      Write-Output "   $ph phase: $(Send 'data get entity Tester Pos')"
       foreach ($c in $cmds) {
         $t0 = Get-Date
         $ans = Send $c
@@ -181,7 +198,7 @@ foreach ($w in $Worlds) {
         Write-Output "   $bench"
         [IO.File]::WriteAllText((Join-Path $runDir "$w-bench.txt"), "$bench`n", $utf8)
         if ($Reload -and $w -eq 'rules') {
-          # step 4's share of a datapack reload, with the rules in force: divine_core logs it
+          # step 4's share of a datapack reload, with the rules in force: divine_unlocks logs it
           $t0 = Get-Date
           Write-Output "   $(Send 'reload')"
           Start-Sleep -Seconds 30
@@ -196,7 +213,7 @@ foreach ($w in $Worlds) {
   foreach ($f in Get-ChildItem -LiteralPath (Join-Path $srvDir 'divine_testkit') -Filter *.json -File -ErrorAction SilentlyContinue) { Copy-Item -LiteralPath $f.FullName -Destination $runDir -Force }
   $log = Join-Path $srvDir 'logs\latest.log'
   if (Test-Path -LiteralPath $log) {
-    $lines = Get-Content -LiteralPath $log -Encoding UTF8 | Where-Object { $_ -match 'divine_core: (step 4|loot|trades|enchant|nets|recipes|stage|open stages|potion)' -or $_ -match 'Done \(' }
+    $lines = Get-Content -LiteralPath $log -Encoding UTF8 | Where-Object { $_ -match 'divine_(stage|unlocks): (step 4|loot|trades|enchant|nets|recipes|stage|open stages|potion|quiet)' -or $_ -match 'Done \(' }
     [IO.File]::WriteAllText((Join-Path $runDir "$w-log.txt"), (($lines | ForEach-Object { $_ -replace '^\[[^\]]*\] \[[^\]]*\] ', '' }) -join "`n") + "`n", $utf8)
   }
 }

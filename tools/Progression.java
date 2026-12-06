@@ -1,7 +1,7 @@
 // The generator for the progression design (D-014, D-015): turns the design file into what the game reads.
 //
 // Usage:  java tools/Progression.java <design.yaml> <outDir>
-//   writes <outDir>/config/divine_core.json   the stages and what opens them, read by divine_core
+//   writes <outDir>/config/divine_stage.json  the stages, what opens them and what belongs to each, read by divine_stage (D-040)
 //          <outDir>/map.md                    a picture of the stages (Mermaid), never edited by hand
 // Exit code 1 and nothing written when the design has an error. Run it through tools\progression.ps1.
 //
@@ -114,7 +114,7 @@ public class Progression {
         config.put("_generated", "by tools/Progression.java from " + design.getFileName() + "; do not edit");
         if (!always.isEmpty()) config.put("always", always);
         config.put("stages", list);
-        Path file = out.resolve("config").resolve("divine_core.json");
+        Path file = out.resolve("config").resolve("divine_stage.json");
         Files.createDirectories(file.getParent());
         StringBuilder sb = new StringBuilder();
         json(config, sb, 0);

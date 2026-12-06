@@ -1,0 +1,29 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "divine.unlocks.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "divine_unlocks.refmap.json",
+  "mixins": [
+    "AbstractVillagerMixin",
+    "CompositeEntryBaseMixin",
+    "EnchantBookForEmeraldsMixin",
+    "EnchantRandomlyFunctionMixin",
+    "EnchantmentHelperMixin",
+    "ForgeHooksMixin",
+    "LootModifierManagerMixin",
+    "LootPoolEntryContainerMixin",
+    "LootPoolMixin",
+    "LootPoolSingletonContainerMixin",
+    "LootTableMixin",
+    "ServerPlayerMixin",
+    "TagEntryMixin",
+    "VillagerMixin"
+  ],
+  "client": [
+    "JeiStarterMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

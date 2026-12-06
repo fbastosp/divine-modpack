@@ -37,8 +37,8 @@ $src = Join-Path (Resolve-Path -LiteralPath $Instance).Path 'mods'
 foreach ($p in $Jars) { Copy-Item -Path (Join-Path $src $p) -Destination $modDir }
 foreach ($p in $ExtraJars) { Copy-Item -LiteralPath $p -Destination $modDir }
 Write-Output "== build divine_worldgen"
-# the stage core first: divine_worldgen needs it to compile and to run (D-015)
-$jar = @((& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_core | Select-Object -Last 1), (& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_worldgen | Select-Object -Last 1))
+# divine_stage first: divine_worldgen needs it to compile and to run (D-015, D-040)
+$jar = @((& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_stage | Select-Object -Last 1), (& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_worldgen | Select-Object -Last 1))
 $cfgFile = Join-Path $work 'divine_worldgen.json'
 
 function Send([string]$cmd) { return ((& $server -Name $Name -Rcon $cmd) -join ' ') }
@@ -59,7 +59,7 @@ function Read-Compare([string]$reply) {
 }
 
 Remove-Item -Path (Join-Path $srvDir 'divine_worldgen\snapshot-*.bin') -Force -ErrorAction SilentlyContinue
-$none = '{"locks": [], "dimensions": {}, "copies": []}'
+$none = '{"dimensions": {}, "copies": []}'
 Write-Output "== A: $Mod's own overworld, snapshots"
 Boot $none
 try {
@@ -75,7 +75,7 @@ try { Settle-Land 'minecraft:overworld'; $i = 0; foreach ($p in $Points) { $i++;
 finally { & $server -Name $Name -Stop | Out-Null }
 
 Write-Output "== C: a copy allowing $Mod, seed $seed"
-Boot ('{"locks": [], "dimensions": {}, "copies": [{"id": "same", "allow": [' + $allow + '], "seed": ' + $seed + '}]}')
+Boot ('{"dimensions": {}, "copies": [{"id": "same", "allow": [' + $allow + '], "seed": ' + $seed + '}]}')
 $copy = @()
 try { Settle-Land 'divine_worldgen:same'; $i = 0; foreach ($p in $Points) { $i++; $x, $z = $p -split ' '; $copy += Read-Compare (Send "execute in divine_worldgen:same positioned $x 64 $z run divineworldgen snapshot p$i $Radius") } }
 finally { & $server -Name $Name -Stop | Out-Null }

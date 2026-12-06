@@ -55,8 +55,10 @@ public final class DivineWorldgen {
 
     public DivineWorldgen() {
         MinecraftForge.EVENT_BUS.register(this);
-        // the stages live in the core (D-015); every change there redoes what the rules remember
-        divine.core.Stages.onChange(Rules::setUnlocked);
+        // the stages live in divine_stage (D-015, D-040): every change there, of the open stages or of what belongs to
+        // each, redoes what the rules remember; so does a datapack reload (a rule on a tag may cover other things now)
+        divine.stage.Stages.onChange(change -> Rules.setUnlocked(change.open()));
+        divine.stage.Stages.onDatapackReload(server -> Rules.clearCache());
         // the overworld copies' datapack, offered whenever the server builds its datapack list (see Copies)
         FMLJavaModLoadingContext.get().getModEventBus().addListener((AddPackFindersEvent e) -> {
             if (e.getPackType() == PackType.SERVER_DATA) e.addRepositorySource(Copies.packSource());
@@ -87,9 +89,9 @@ public final class DivineWorldgen {
     public void onLevelLoad(LevelEvent.Load e) {
         if (!(e.getLevel() instanceof ServerLevel l)) return;
         Dimensions.register(l);
-        if (l.dimension() == Level.OVERWORLD) { // the world's stages, read by the core, before the spawn area generates
-            divine.core.Stages.load(l.getServer());
-            Rules.setUnlocked(divine.core.Stages.open());
+        if (l.dimension() == Level.OVERWORLD) { // the world's stages, read by divine_stage, before the spawn area generates
+            divine.stage.Stages.load(l.getServer());
+            Rules.setUnlocked(divine.stage.Stages.open());
         }
         Copies.patchGenerator(l); // a copy decorates from pristine vanilla plus its allowed mods; before any chunk generates
         Eras.attach(l);
@@ -191,7 +193,7 @@ public final class DivineWorldgen {
                 .then(Commands.literal("status").executes(c -> say(c, "unlocked stages: " + Rules.unlocked()
                         + "; surveys queued: " + SURVEYS.size() + (SURVEYS.isEmpty() ? "" : " (" + SURVEYS.get(0).progress() + ")"))))
                 .then(Commands.literal("stage")
-                        .then(Commands.literal("list").executes(c -> say(c, "unlocked: " + divine.core.Stages.open())))
+                        .then(Commands.literal("list").executes(c -> say(c, "unlocked: " + divine.stage.Stages.open())))
                         .then(Commands.literal("unlock").then(Commands.argument("name", StringArgumentType.word()).executes(c -> stage(c, true))))
                         .then(Commands.literal("lock").then(Commands.argument("name", StringArgumentType.word()).executes(c -> stage(c, false)))))
                 .then(Commands.literal("structure").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id())
@@ -430,7 +432,7 @@ public final class DivineWorldgen {
 
     private static int stage(CommandContext<CommandSourceStack> c, boolean open) {
         String name = StringArgumentType.getString(c, "name");
-        boolean changed = divine.core.Stages.set(c.getSource().getServer(), name, open); // the same as /divine stage
+        boolean changed = divine.stage.Stages.set(c.getSource().getServer(), name, open); // the same as /divine stage
         return say(c, (open ? "unlocked " : "locked ") + name + (changed ? "" : " (no change)") + "; unlocked now: " + Rules.unlocked());
     }
 

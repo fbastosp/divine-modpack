@@ -78,15 +78,29 @@ function Wait-Survey([string]$survey) {
 }
 
 Write-Output '== build divine_worldgen'
-# the stage core first: divine_worldgen needs it to compile and to run (D-015)
-$r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') divine_core }
+# divine_stage first: divine_worldgen needs it to compile and to run, and asks it what belongs to each stage (D-015, D-040)
+$r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') divine_stage }
 if ($r.Code -ne 0) { throw "build failed:`n$($r.Out)" }
-$coreJar = ($r.Out -split "`n" | Where-Object { $_ -match 'divine_core-.*\.jar$' } | Select-Object -Last 1).Trim()
+$stageJar = ($r.Out -split "`n" | Where-Object { $_ -match 'divine_stage-.*\.jar$' } | Select-Object -Last 1).Trim()
 $r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') divine_worldgen }
 if ($r.Code -ne 0) { throw "build failed:`n$($r.Out)" }
 $jar = ($r.Out -split "`n" | Where-Object { $_ -match 'divine_worldgen-.*\.jar$' } | Select-Object -Last 1).Trim()
 
-$srvArgs = @{ Name = $Name; ExtraMods = @($coreJar, $jar); KeepRunning = $true; Memory = $Memory }
+$srvArgs = @{ Name = $Name; ExtraMods = @($stageJar, $jar); KeepRunning = $true; Memory = $Memory }
+# What belongs to each stage is divine_stage's (D-040): the locks of a test are a stage "test" in divine_stage.json,
+# opened by /divineworldgen stage unlock test. Written for every world, empty where there are no rules, so no file of
+# an earlier run is left in place.
+function Stage-Json([string[]]$content) {
+  if ($content) { return (([ordered]@{ stages = @([ordered]@{ id = 'test'; content = @($content) }) }) | ConvertTo-Json -Depth 5) }
+  '{"stages": []}'
+}
+function Write-StageFile([string]$dir, [string]$label, [string[]]$content) {
+  $sub = Join-Path $dir "stage-$label"
+  New-Item -ItemType Directory -Force -Path $sub | Out-Null
+  $file = Join-Path $sub 'divine_stage.json'
+  [IO.File]::WriteAllText($file, (Stage-Json $content), $utf8)
+  $file
+}
 if ($Instance) {
   $inst = (Resolve-Path -LiteralPath $Instance).Path
   $sidesOut = Join-Path $ws ".cache\worldgen\$Name"
@@ -103,13 +117,11 @@ if ($SpawnArea) {
   # no rules (what the area holds otherwise). Both surveys centre on the world spawn and count what is already there.
   $saveDir = Join-Path $ws ".cache\worldgen\$Name\spawn-area"
   New-Item -ItemType Directory -Force -Path $saveDir | Out-Null
-  $rulesFile = Join-Path $saveDir 'divine_worldgen.json'
-  [IO.File]::WriteAllText($rulesFile, (([ordered]@{ locks = @([ordered]@{ stage = 'test'; match = $Lock }); dimensions = @{} }) | ConvertTo-Json -Depth 5), $utf8)
   $res = [ordered]@{}
   foreach ($w in 'locked', 'none') {
     Write-Output "== world '$w': boot, fresh world$(if ($w -eq 'locked') { ' with the rules in place before it generates' })"
     $worldArgs = $srvArgs.Clone()
-    if ($w -eq 'locked') { $worldArgs.ExtraConfig = @($rulesFile) }
+    $worldArgs.ExtraConfig = @(Write-StageFile $saveDir $w $(if ($w -eq 'locked') { $Lock } else { @() }))
     $r = Invoke-Native { & $server @worldArgs }
     if ($r.Code -ne 0) { throw "server did not boot for world $w" }
     Remove-Item -LiteralPath (Join-Path $srvDir 'divine_worldgen') -Recurse -Force -ErrorAction SilentlyContinue
@@ -163,7 +175,7 @@ if ($Copies) {
   $saveDir = Join-Path $ws ".cache\worldgen\$Name\copies"
   New-Item -ItemType Directory -Force -Path $saveDir | Out-Null
   $rulesFile = Join-Path $saveDir 'divine_worldgen.json'
-  $cfg = [ordered]@{ locks = @(); dimensions = @{}; copies = @(
+  $cfg = [ordered]@{ dimensions = @{}; copies = @(
       [ordered]@{ id = 'plain'; allow = @() },
       [ordered]@{ id = 'allowed'; allow = @($Allow) },
       [ordered]@{ id = 'biomes'; allow = @($BiomeMod) }) }
@@ -193,7 +205,7 @@ if ($Copies) {
     $biomeChecks = Get-Content -LiteralPath $biomeFile -Raw -Encoding UTF8 | ConvertFrom-Json
   } else {
     Write-Output "== boot: fresh world, three copies in the config from the first boot"
-    $worldArgs = $srvArgs.Clone(); $worldArgs.ExtraConfig = @($rulesFile)
+    $worldArgs = $srvArgs.Clone(); $worldArgs.ExtraConfig = @($rulesFile, (Write-StageFile $saveDir 'none' @()))
     $r = Invoke-Native { & $server @worldArgs }
     if ($r.Code -ne 0) { throw 'server did not boot' }
     Remove-Item -LiteralPath (Join-Path $srvDir 'divine_worldgen') -Recurse -Force -ErrorAction SilentlyContinue
@@ -322,13 +334,13 @@ if ($Terrain) {
   New-Item -ItemType Directory -Force -Path $saveDir | Out-Null
   $rulesFile = Join-Path $saveDir 'divine_worldgen.json'
   $copyList = @([ordered]@{ id = 'plain'; allow = @() }) + @($TerrainMods | ForEach-Object { [ordered]@{ id = ($_ -replace '[^a-z0-9_]', '_'); allow = @($_) } })
-  $cfg = [ordered]@{ locks = @(); dimensions = [ordered]@{ 'minecraft:overworld' = [ordered]@{ mode = 'blacklist'; match = @($TerrainMods) } }; copies = $copyList }
+  $cfg = [ordered]@{ dimensions = [ordered]@{ 'minecraft:overworld' = [ordered]@{ mode = 'blacklist'; match = @($TerrainMods) } }; copies = $copyList }
   [IO.File]::WriteAllText($rulesFile, ($cfg | ConvertTo-Json -Depth 6), $utf8)
   $dims = [ordered]@{ 'overworld' = 'minecraft:overworld' }
   foreach ($c in $copyList) { $dims[$c.id] = "divine_worldgen:$($c.id)" }
   $res = [ordered]@{}; $mentions = [ordered]@{}; $biomeMods = [ordered]@{}; $examples = [ordered]@{}; $found = [ordered]@{}
   Write-Output "== boot: fresh world; main overworld without $($TerrainMods -join ', '); copies $(($copyList | ForEach-Object { $_.id }) -join ', ')"
-  $worldArgs = $srvArgs.Clone(); $worldArgs.ExtraConfig = @($rulesFile)
+  $worldArgs = $srvArgs.Clone(); $worldArgs.ExtraConfig = @($rulesFile, (Write-StageFile $saveDir 'none' @()))
   # a stand-in instance's Structurify settings switch vanilla structures off everywhere (the old pack replaced them
   # with YUNG's): they're emptied for this test, which is about what each dimension's own mods do
   $structurifyNote = ''
@@ -491,8 +503,8 @@ if ($Structures) {
   #          structure there; then the stage unlocks, /locate finds it again further out, and it is there.
   $saveDir = Join-Path $ws ".cache\worldgen\$Name\structures"
   New-Item -ItemType Directory -Force -Path $saveDir | Out-Null
-  $rulesFile = Join-Path $saveDir 'divine_worldgen.json'
-  [IO.File]::WriteAllText($rulesFile, (([ordered]@{ locks = @([ordered]@{ stage = 'test'; match = $Structures; kinds = @('structure') }); dimensions = @{} }) | ConvertTo-Json -Depth 5), $utf8)
+  # the structures' ids in a stage "test": a rule naming a structure's id locks that structure only
+  $rulesFile = Write-StageFile $saveDir 'locked' $Structures
   function Get-Locate([string]$at, [string]$id) {
     $o = Send "execute positioned $at run locate structure $id"
     if ($o -match '\[(-?\d+), [^,]+, (-?\d+)\]') { return [pscustomobject]@{ Found = $true; X = [int]$Matches[1]; Z = [int]$Matches[2]; Text = $o } }
@@ -502,7 +514,8 @@ if ($Structures) {
   foreach ($s in $Structures) { $rows[$s] = [ordered]@{ probe = $null; lockedLocate = $null; lockedAtSpot = $null; openLocate = $null; openAtSpot = $null } }
 
   Write-Output "== world 'probe': boot, fresh world, no rules"
-  $r = Invoke-Native { & $server @srvArgs }
+  $probeArgs = $srvArgs.Clone(); $probeArgs.ExtraConfig = @(Write-StageFile $saveDir 'none' @())
+  $r = Invoke-Native { & $server @probeArgs }
   if ($r.Code -ne 0) { throw 'server did not boot (probe)' }
   try {
     foreach ($s in $Structures) { $rows[$s].probe = Get-Locate "$Distance 64 $Distance" $s; Write-Output "   $s : $($rows[$s].probe.Text)" }
@@ -646,15 +659,15 @@ if ($Compare) {
   # The same seed and the same coordinates give the same land in every fresh world, so the only difference
   # between the three surveys is how locked mobs are handled.
   $worlds = [ordered]@{
-    'none'   = '{"locks": [], "dimensions": {}}'
-    'check'  = (([ordered]@{ spawnMode = 'check'; locks = @([ordered]@{ stage = 'test'; match = $Lock }); dimensions = @{} }) | ConvertTo-Json -Depth 5)
-    'filter' = (([ordered]@{ spawnMode = 'filter'; locks = @([ordered]@{ stage = 'test'; match = $Lock }); dimensions = @{} }) | ConvertTo-Json -Depth 5)
+    'none'   = @('{"dimensions": {}}', (Stage-Json @()))
+    'check'  = @('{"spawnMode": "check", "dimensions": {}}', (Stage-Json $Lock))
+    'filter' = @('{"spawnMode": "filter", "dimensions": {}}', (Stage-Json $Lock))
   }
   # the fair yardstick: the same land with the locked mods not installed at all (needs -Instance to know their jars)
   $withoutJars = @()
   if ($Instance) {
     $withoutJars = @($sides | Where-Object { @($_.modIds | Where-Object { $Lock -contains $_ }).Count -gt 0 } | ForEach-Object { $_.file })
-    if ($withoutJars.Count) { $worlds['without'] = '{"locks": [], "dimensions": {}}' }
+    if ($withoutJars.Count) { $worlds['without'] = @('{"dimensions": {}}', (Stage-Json @())) }
   }
   # Every finished world is saved at once under a folder named after the settings, and the summary is rewritten
   # after each world: an interrupted run keeps what it finished, and re-running the same settings only does the
@@ -686,7 +699,9 @@ if ($Compare) {
         if ($loc -match '\[(-?\d+), [^,]+, (-?\d+)\]') { $sx = [int]$Matches[1]; $sz = [int]$Matches[2]; Write-Output "   $Biome at $sx, $sz"; Set-Content -LiteralPath $locFile -Value "$sx,$sz" }
         else { throw "could not locate $Biome : $loc" }
       }
-      [IO.File]::WriteAllText((Join-Path $srvDir 'config\divine_worldgen.json'), $worlds[$w], $utf8)
+      [IO.File]::WriteAllText((Join-Path $srvDir 'config\divine_worldgen.json'), $worlds[$w][0], $utf8)
+      [IO.File]::WriteAllText((Join-Path $srvDir 'config\divine_stage.json'), $worlds[$w][1], $utf8)
+      Write-Output "   $(Send 'divine reload')"
       Write-Output "   $(Send 'divineworldgen reload')"
       Send "divineworldgen survey $w $sx $sz $Radius" | Out-Null
       $res[$w] = Wait-Survey $w
@@ -705,9 +720,8 @@ $r = Invoke-Native { & $server @srvArgs }
 if ($r.Code -ne 0) { throw 'server did not boot' }
 Remove-Item -LiteralPath (Join-Path $srvDir 'divine_worldgen') -Recurse -Force -ErrorAction SilentlyContinue
 try {
-  $cfg = [ordered]@{ locks = @([ordered]@{ stage = 'test'; match = $Lock }); dimensions = @{} }
-  [IO.File]::WriteAllText((Join-Path $srvDir 'config\divine_worldgen.json'), ($cfg | ConvertTo-Json -Depth 5), $utf8)
-  Write-Output "   $(Send 'divineworldgen reload')"
+  [IO.File]::WriteAllText((Join-Path $srvDir 'config\divine_stage.json'), (Stage-Json $Lock), $utf8)
+  Write-Output "   $(Send 'divine reload')"
   Write-Output "== A: locked ($($Lock -join ', '))"
   Send "${pre}divineworldgen survey A $Distance 0 $Radius" | Out-Null
   $a = Wait-Survey 'A'
@@ -715,8 +729,8 @@ try {
   Write-Output '== B: unlocked'
   Send "${pre}divineworldgen survey B -$Distance 0 $Radius" | Out-Null
   $b = Wait-Survey 'B'
-  [IO.File]::WriteAllText((Join-Path $srvDir 'config\divine_worldgen.json'), '{"locks": [], "dimensions": {}}', $utf8)
-  Write-Output "   $(Send 'divineworldgen reload')"
+  [IO.File]::WriteAllText((Join-Path $srvDir 'config\divine_stage.json'), (Stage-Json @()), $utf8)
+  Write-Output "   $(Send 'divine reload')"
   Write-Output '== C: no rules (speed baseline)'
   Send "${pre}divineworldgen survey C 0 $Distance $Radius" | Out-Null
   $c = Wait-Survey 'C'
