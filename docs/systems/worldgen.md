@@ -30,7 +30,7 @@ The stages, and what belongs to each, are `divine_stage`'s (D-040): this mod ask
 | Mods that generate in code (D-027, D-028), libraries and new land (D-029), removals (D-030) | built |
 | Stages read from `divine_stage` (`divine_core` until D-040) | built 2026-12-02 |
 | Compatibility run of the old instance's worldgen mods and its five fixes | done 2026-12-02 (`analysis/worldgen/compat-summary.md`) |
-| Rates by stage: spawn weights, structure spacing, ore amounts | to do (step 6; who owns each waits on the owner: `docs/systems/README.md`, "Values by stage") |
+| Rates by stage: spawn weights, structure spacing, ore amounts | to do: step 6, next (ours, D-043; built and tested the way loot by stage was: `docs/systems/unlocks.md`, section 3.2) |
 
 ## 3. How generation works, and the hooks
 - **The seed decides where; first exploration decides when.** Positions come from the seed, but blocks are placed the first time a chunk generates. A gate at that moment keeps locked content out of that chunk for good; land generated after the unlock gets it.
