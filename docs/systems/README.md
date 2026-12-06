@@ -48,7 +48,7 @@ Every value below must be tweakable per stage when the progression is traced; sc
 | What | Mod | State |
 |---|---|---|
 | Mob spawn weights, by mob, mod, biome and dimension | `divine_worldgen` | built 2026-12-06 (step 6), tested with a test design (`worldgen.md`, section 15) |
-| Structure rarity (the share of its spots a structure takes), by structure, set and dimension; new land only | `divine_worldgen`, on top of any fixed tuning (Structurify, Sparse Structures) | built 2026-12-06 (step 6); never more common than the pack places it |
+| Structure rarity (the share of its spots a structure takes, chosen evenly), by structure, set and dimension; new land only | `divine_worldgen`, on top of any fixed tuning (Structurify, Sparse Structures) | built 2026-12-06 (step 6); never more common than the pack places it |
 | Ore and feature amounts (buildings mods place as features too), by feature, biome and dimension; new land only | `divine_worldgen` | built 2026-12-06 (step 6) |
 | Loot: entries and pools added, entries removed or reweighted, tables swapped | `divine_unlocks` | built 2026-12-06, tested with a test design (`unlocks.md`, section 3.2) |
 | Mob stats at spawn | `divine_scaling` | to build (step 5) |

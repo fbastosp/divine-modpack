@@ -132,6 +132,13 @@ final class RatesDump {
             bySet.putIfAbsent(h.key().location().toString(), new TreeSet<>());
         bySet.forEach((k, v) -> sets.add(k, strings(v)));
         f.add("structureSets", sets);
+        // each set's grid: a random spread's spacing (its cells, in chunks), 0 for a placement without one
+        JsonObject grids = new JsonObject();
+        Map<String, Integer> sortedGrids = new TreeMap<>();
+        for (Holder.Reference<StructureSet> h : access.registryOrThrow(Registries.STRUCTURE_SET).holders().toList())
+            sortedGrids.put(h.key().location().toString(), h.value().placement() instanceof net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement spread ? spread.spacing() : 0);
+        sortedGrids.forEach(grids::addProperty);
+        f.add("setGrids", grids);
         // what each placed feature places
         JsonObject placed = new JsonObject();
         Map<String, String> pf = new TreeMap<>();

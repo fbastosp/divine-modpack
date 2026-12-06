@@ -1,11 +1,12 @@
 # Negative control for tools\rates-test.ps1 -CheckOnly: claims what docs/progression/test-design-rates.yaml never did.
 # Checked against that design's run, every claim below must fail (T-15): the spawn lists, the rates the mod reports,
-# what the rates did while land generated, and what came out in the land.
+# what the rates did while land generated, what came out in the land, and how evenly structures were spread.
 
 spawns:
   minecraft:creeper: 1                     # it was 0.5 from the start
 structures:
   "minecraft:mineshaft*": 1                # it was 0.25 from the start
+  minecraft:ruined_portals: 0.25           # from the start: it was 1 until rates_one (ruined portals side by side, as anywhere)
 features:
   "minecraft:ore_coal*": 2                 # it was 0.5: half, not twice
 
@@ -15,7 +16,7 @@ stages:
       minecraft:sheep: 1                   # it was 0: never in the lists
       minecraft:cow: 0.25                  # it was 4
     structures:
-      minecraft:ruined_portal: 1           # it was 0
+      minecraft:shipwrecks: 1              # it was 0
     features:
       "minecraft:ore_diamond*": 3          # it was 0.5
       "minecraft:ore_lapis*": 1            # it was 0

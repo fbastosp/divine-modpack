@@ -296,14 +296,20 @@ public final class Rates {
         final ResourceLocation id;
         final double factor;
         final long salt;
+        /** the size in chunks of its set's grid cells (a random spread's spacing), or 0 when its placement has no grid */
+        final int cell;
+        /** its set's name, hashed: every structure of a set uses the same pattern, so the set as a whole stays even */
+        final long setSalt;
         /** tried at a spot, given up there, given up where it could have been (recording only), placed */
         final LongAdder[] counts;
 
-        StructureRate(ResourceLocation id, double factor, LongAdder[] counts) {
+        StructureRate(ResourceLocation id, double factor, LongAdder[] counts, int cell, long setSalt) {
             this.id = id;
             this.factor = factor;
             this.salt = fnv(id.toString());
             this.counts = counts;
+            this.cell = cell;
+            this.setSalt = setSalt;
         }
 
         public void tried() { counts[0].increment(); }
@@ -319,11 +325,42 @@ public final class Rates {
         return t == null ? null : t.structures.get(structure);
     }
 
-    /** Whether the structure takes this spot: a fixed draw from the world's seed, the structure and the chunk. */
+    /**
+     * Whether the structure takes this spot. Where its set spreads its spots over a grid (a random spread: vanilla's, and
+     * mods' kinds built on it, YUNG's and Cataclysm's), the spots it keeps follow an even pattern over the grid's cells
+     * (an ordered dither, shifted for each set and world): at 0.5 every other cell like a checkerboard, so two kept spots
+     * are never side by side; at 0.25 one cell in four, never two in neighbouring cells; any other share as evenly. The
+     * pattern is nested: a spot kept at 0.25 stays kept at 0.5, so raising a rate at a stage only adds spots. Each
+     * structure still sits where the game puts it inside its cell, so the land doesn't show a grid. Placements without a
+     * grid (Structure Gel's) keep a fixed random draw from the world's seed, the structure and the chunk.
+     */
     public static boolean available(StructureRate r, long seed, ChunkPos pos) {
         if (r.factor >= 1) return true;
         if (r.factor <= 0) return false;
+        if (r.cell > 0) {
+            long shift = mix(seed ^ r.setSalt);
+            int x = Math.floorDiv(pos.x, r.cell) + (int) (shift & 7), z = Math.floorDiv(pos.z, r.cell) + (int) ((shift >>> 3) & 7);
+            return (DITHER[x & 7][z & 7] + 0.5) / 64.0 < r.factor;
+        }
         return unit(seed, r.salt, pos.x, pos.z) < r.factor;
+    }
+
+    /** an 8 by 8 ordered-dither matrix (Bayer): the cells under k/64 are as evenly spread as k cells of 64 can be */
+    private static final int[][] DITHER = dither(8);
+
+    private static int[][] dither(int n) {
+        if (n == 1) return new int[][]{{0}};
+        int[][] m = dither(n / 2), out = new int[n][n];
+        int h = n / 2;
+        for (int i = 0; i < h; i++)
+            for (int j = 0; j < h; j++) {
+                int v = 4 * m[i][j];
+                out[i][j] = v;
+                out[i][j + h] = v + 2;
+                out[i + h][j] = v + 3;
+                out[i + h][j + h] = v + 1;
+            }
+        return out;
     }
 
     public static boolean recording() { return recording; }
@@ -434,7 +471,7 @@ public final class Rates {
         for (Candidate<Structure> h : c.structures) {
             double f = effective(s, Kind.STRUCTURES, d, h.names(), null);
             if (f > 1) { capped.put(h.id().toString(), f); f = 1; }
-            if (f < 1) structures.put(h.value(), new StructureRate(h.id(), f, counters(d, "structure", h.id())));
+            if (f < 1) structures.put(h.value(), new StructureRate(h.id(), f, counters(d, "structure", h.id()), h.cell(), h.setSalt()));
         }
         Map<PlacedFeature, FeatureRate> features = new IdentityHashMap<>();
         Registry<Biome> biomes = server.registryAccess().registryOrThrow(Registries.BIOME);
@@ -445,8 +482,11 @@ public final class Rates {
         return new Tables(structures, features, features.size(), capped, c.knownFeatures);
     }
 
-    /** a thing some rule of its kind names (the rest of the game's things stay at 1 and are never looked at again) */
-    private record Candidate<T>(T value, ResourceLocation id, Holder<T> holder, Predicate<Rules.Matcher> names) { }
+    /**
+     * a thing some rule of its kind names (the rest of the game's things stay at 1 and are never looked at again); for a
+     * structure, also the grid of its set (cell size in chunks, 0 for none) and its set's name hashed
+     */
+    private record Candidate<T>(T value, ResourceLocation id, Holder<T> holder, Predicate<Rules.Matcher> names, int cell, long setSalt) { }
 
     /**
      * What any rule could name, worked out once per set of rules (not per stage change, nor per dimension): one pass over
@@ -480,19 +520,30 @@ public final class Rates {
             }
             if (!structureRules.isEmpty()) {
                 Map<Structure, List<ResourceLocation>> sets = setsOf(server);
+                Registry<StructureSet> setRegistry = server.registryAccess().registryOrThrow(Registries.STRUCTURE_SET);
                 for (Holder.Reference<Structure> h : server.registryAccess().registryOrThrow(Registries.STRUCTURE).holders().toList()) {
                     ResourceLocation id = h.key().location();
                     Supplier<Collection<String>> tags = memo(() -> h.tags().map(t -> t.location().toString()).toList());
                     List<ResourceLocation> inSets = sets.getOrDefault(h.value(), List.of());
                     Predicate<Rules.Matcher> names = m -> m.matches(id, tags) || (m.tag() == null && inSets.stream().anyMatch(set -> m.matches(set, List::of)));
-                    if (structureRules.stream().anyMatch(names)) c.structures.add(new Candidate<>(h.value(), id, h, names));
+                    if (!structureRules.stream().anyMatch(names)) continue;
+                    // the grid of its set (the first, in the rare case of several): a random spread's cells, spacing chunks wide
+                    int cell = 0;
+                    long setSalt = 0;
+                    if (!inSets.isEmpty()) {
+                        StructureSet set = setRegistry.get(inSets.get(0));
+                        setSalt = fnv(inSets.get(0).toString());
+                        if (set != null && set.placement() instanceof net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement spread)
+                            cell = Math.max(0, spread.spacing());
+                    }
+                    c.structures.add(new Candidate<>(h.value(), id, h, names, cell, setSalt));
                 }
             }
             for (Holder.Reference<PlacedFeature> h : server.registryAccess().registryOrThrow(Registries.PLACED_FEATURE).holders().toList()) {
                 c.knownFeatures.add(h.value());
                 if (featureRules.isEmpty()) continue;
                 ResourceLocation id = h.key().location();
-                if (featureRules.stream().anyMatch(featureNames(h.value(), id, h))) c.features.add(new Candidate<>(h.value(), id, h, featureNames(h.value(), id, h)));
+                if (featureRules.stream().anyMatch(featureNames(h.value(), id, h))) c.features.add(new Candidate<>(h.value(), id, h, featureNames(h.value(), id, h), 0, 0));
             }
             candidates = new CandidateSet(s.sections(), c);
             return c;

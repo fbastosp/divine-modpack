@@ -27,8 +27,8 @@ stages:
       alexsmobs: 2                         # (the old instance)
     structures:
       "minecraft:mineshaft*": 4            # 0.25 from the start, times 4: all its spots again
-      minecraft:ruined_portal: 0           # the plain ruined portal, none (its set's other portals as before)
-      minecraft:shipwrecks: 0.5            # a set's id: both shipwrecks
+      minecraft:shipwrecks: 0              # a set's id: both shipwrecks, none
+      minecraft:ruined_portals: 0.25       # every ruined portal: one spot in four, evenly (never two in neighbouring cells)
       bettermineshafts: 0.5                # (the old instance: YUNG's mineshafts)
     features:
       "minecraft:ore_diamond*": 0.5
@@ -47,6 +47,7 @@ stages:
     structures:
       "minecraft:mineshaft*": 0.5          # 0.25 x 4 x 0.5: half its spots
       minecraft:village_plains: 8          # more than the pack places: stays at all its spots (the generator warns, the game logs)
+      minecraft:ruined_portals: 2          # 0.25 x 2: every other spot, like a checkerboard (never two side by side)
     features:
       "minecraft:ore_diamond*": 4          # with rates_one's 0.5: twice the diamonds of a world without rules
       stalwart_dungeons: 0                 # none from here on

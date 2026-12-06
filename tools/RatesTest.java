@@ -90,6 +90,8 @@ public class RatesTest {
     /** the facts of the game, from a dump: tag -> kind -> members */
     static Map<String, Map<String, Set<String>>> TAGS = new HashMap<>();
     static Map<String, List<String>> STRUCTURE_SETS = new HashMap<>();
+    /** set -> the size of its grid's cells in chunks (a random spread's spacing), 0 for none */
+    static Map<String, Integer> SET_GRIDS = new HashMap<>();
     static Map<String, String> PLACED = new HashMap<>();
     static Set<String> MODS = new TreeSet<>();
 
@@ -205,6 +207,8 @@ public class RatesTest {
                     .append(fmt(num(path(dump, "cost", "spawnListsMsByThisDump")))).append(" ms (").append((long) num(path(dump, "cost", "spawnListsWorkedOutByThisDump"))).append(" lists) | ")
                     .append(surveyCost(land)).append(" | ").append(surveyCost(starts)).append(" |\n");
         }
+        // the control for the even spread: how often the judged sets' structures sit side by side with no rate thinning them
+        if (refStarts != null) checkSpread("norules", null, "minecraft:overworld", refStarts);
         checkLog(run.resolve("server.log"));
 
         // ------------------------------------------------------------------ the report
@@ -390,7 +394,52 @@ public class RatesTest {
                 if (before >= 20) check(phase, "structure " + id, after >= 0.5 * before && after <= 2 * before, counted + "; no rate in force: within half to double");
             } else check(phase, "structure " + id, false, "counted as rated (" + c + ") but its rate is 1");
         }
+        checkSpread(phase, open, dim, starts);
     }
+
+    /**
+     * Even spread: in a set with a grid, the spots kept follow an even pattern over its cells. Where every structure of the
+     * set takes at most half its spots, no two of them may be in cells side by side; at most a quarter, in no two
+     * neighbouring cells, corners included. Where no rate thins a set, the same count is shown (what random spots give).
+     */
+    static void checkSpread(String phase, Set<String> open, String dim, Map<String, Object> starts) {
+        Map<String, Object> positions = map(starts.get("structurePositions"));
+        Map<String, List<String>> bySet = new TreeMap<>();
+        for (Map.Entry<String, List<String>> e : STRUCTURE_SETS.entrySet()) for (String set : e.getValue()) bySet.computeIfAbsent(set, k -> new ArrayList<>()).add(e.getKey());
+        for (Map.Entry<String, List<String>> e : bySet.entrySet()) {
+            String set = e.getKey();
+            int cell = SET_GRIDS.getOrDefault(set, 0);
+            if (cell < 2) continue;
+            double most = 0;
+            List<int[]> cells = new ArrayList<>();
+            for (String id : e.getValue()) {
+                most = Math.max(most, open == null ? 1 : Math.min(1, effective("structures", open, dim, structure(id), null)));
+                for (Object p : list(positions.get(id))) {
+                    List<Object> xz = list(p);
+                    cells.add(new int[]{Math.floorDiv((int) num(xz.get(0)), cell), Math.floorDiv((int) num(xz.get(1)), cell)});
+                }
+            }
+            if (most <= 0 || cells.size() < 6) continue;
+            int side = 0, corner = 0;
+            for (int i = 0; i < cells.size(); i++)
+                for (int j = i + 1; j < cells.size(); j++) {
+                    int dx = Math.abs(cells.get(i)[0] - cells.get(j)[0]), dz = Math.abs(cells.get(i)[1] - cells.get(j)[1]);
+                    if (dx + dz == 1) side++;
+                    else if (dx == 1 && dz == 1) corner++;
+                }
+            String text = String.format(Locale.ROOT, "%d of its structures in %d-chunk cells: %d pairs side by side, %d at a corner", cells.size(), cell, side, corner);
+            if (open == null) {
+                if (SPREAD_SETS.contains(set)) NOTES.add(phase + ": spread of set " + set + " with no rate thinning it (the control): " + text);
+                continue;
+            }
+            if (most <= 0.5) SPREAD_SETS.add(set);
+            if (most <= 0.25) check(phase, "spread of set " + set, side + corner == 0, text + "; at most a quarter of its spots: none in neighbouring cells");
+            else if (most <= 0.5) check(phase, "spread of set " + set, side == 0, text + "; at most half of its spots: none side by side");
+        }
+    }
+
+    /** the sets whose spread some phase judged: the control (land with no rates) is shown for them */
+    static final Set<String> SPREAD_SETS = new TreeSet<>();
 
     // ------------------------------------------------------------------ 3: features, counters
     static void checkFeatureCounters(String phase, Set<String> open, Map<String, Object> survey, String dim) {
@@ -586,6 +635,7 @@ public class RatesTest {
             for (Map.Entry<String, Object> k : map(e.getValue()).entrySet()) kinds.computeIfAbsent(k.getKey(), x -> new TreeSet<>()).addAll(strs(k.getValue()));
         }
         for (Map.Entry<String, Object> e : map(f.get("structureSets")).entrySet()) STRUCTURE_SETS.put(e.getKey(), strs(e.getValue()));
+        for (Map.Entry<String, Object> e : map(f.get("setGrids")).entrySet()) SET_GRIDS.put(e.getKey(), (int) num(e.getValue()));
         for (Map.Entry<String, Object> e : map(f.get("placedFeatures")).entrySet()) PLACED.put(e.getKey(), String.valueOf(e.getValue()));
         MODS.addAll(strs(f.get("mods")));
     }

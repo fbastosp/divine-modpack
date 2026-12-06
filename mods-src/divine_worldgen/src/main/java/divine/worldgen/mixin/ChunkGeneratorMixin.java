@@ -60,16 +60,18 @@ public abstract class ChunkGeneratorMixin {
             cir.setReturnValue(false);
             return;
         }
-        // Rarity by stage (step 6): a structure takes its share of its spots, by a fixed draw per spot. A spot it gives
-        // up goes to the rest of its set (the game's own loop tries them, as when this one's biome isn't there); the
-        // set's spots don't move, so searches still find what old land holds.
+        // Rarity by stage (step 6): a structure takes its share of its spots, chosen evenly over its set's grid (or by a
+        // fixed draw where there is no grid). A spot it gives up goes to the rest of its set (the game's own loop tries
+        // them, as when this one's biome isn't there); the set's spots don't move, so searches still find what old land holds.
         divine.worldgen.Rates.StructureRate rate = divine.worldgen.Rates.structure(dim, holder.value());
         if (rate != null) {
             long t0 = System.nanoTime();
             rate.tried();
             boolean takes = divine.worldgen.Rates.available(rate, seed, chunkPos);
+            if (!takes) rate.givenUp();
+            // the rate's own time; the test's question below is the test's, not the game's
+            divine.worldgen.Rates.NANOS.add(System.nanoTime() - t0);
             if (!takes) {
-                rate.givenUp();
                 // test surveys only: could it have been here? (the check the game's own search makes)
                 if (divine.worldgen.Rates.recording()) {
                     Structure s = holder.value();
@@ -80,9 +82,6 @@ public abstract class ChunkGeneratorMixin {
                                 templateManager, seed, chunkPos, chunk, biomes::contains)).isPresent()) rate.givenUpWhereValid();
                     } catch (RuntimeException ignored) { /* a structure whose check needs more than a context: not counted */ }
                 }
-            }
-            divine.worldgen.Rates.NANOS.add(System.nanoTime() - t0);
-            if (!takes) {
                 cir.setReturnValue(false);
                 return;
             }

@@ -129,8 +129,13 @@ final class Survey {
             if (id == null) continue;
             structures.merge(id.getNamespace(), 1, Integer::sum);
             structureIds.merge(id.toString(), 1, Integer::sum);
+            // where it started (its chunk): how evenly a rarer structure is spread (the rates test)
+            startPositions.computeIfAbsent(id.toString(), k -> new java.util.ArrayList<>()).add(new int[]{e.getValue().getChunkPos().x, e.getValue().getChunkPos().z});
         }
     }
+
+    /** structure -> the chunks its starts are in (starts-only surveys) */
+    private final Map<String, java.util.List<int[]>> startPositions = new TreeMap<>();
 
     private void count(LevelChunk chunk) {
         // the biome Minecraft reads for this chunk's animals (top of the world at the chunk's corner), and its list
@@ -242,6 +247,15 @@ final class Survey {
         o.add("blocksByMod", map(blocks));
         o.add("entitiesByMod", map(mobs));
         o.addProperty("startsOnly", startsOnly);
+        if (startsOnly) {
+            JsonObject at = new JsonObject();
+            startPositions.forEach((id, list) -> {
+                com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+                for (int[] p : list) { com.google.gson.JsonArray xz = new com.google.gson.JsonArray(); xz.add(p[0]); xz.add(p[1]); a.add(xz); }
+                at.add(id, a);
+            });
+            o.add("structurePositions", at);
+        }
         // the values by stage (step 6): what they did while this land generated, and the rates in force here
         o.add("rates", Rates.countersJson());
         o.add("ratesNow", Rates.describe(level.dimension()));
