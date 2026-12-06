@@ -36,9 +36,9 @@ import java.util.TreeSet;
  * world for a structure); it is judged by the structures it holds. The librarian's enchanted book is not judged:
  * what it picks from is the list of enchantments, which is filtered where the pick is made (Enchants).
  * <p>
- * Villagers someone has traded with keep the trades they have (the owner's answer, 2026-12-02); newly possible trades
- * are picked up when a villager next gains a level, and by new villagers, as in vanilla. Villagers nobody has traded
- * with pick again after a stage opens (D-037, Villagers). Merchants of mods that keep their own lists
+ * Villagers whose trades a player has seen keep them (the owner's answer, 2026-12-02); newly possible trades are
+ * picked up when a villager next gains a level, and by new villagers, as in vanilla. Villagers whose trades no player
+ * has seen pick again after a stage opens (D-038, Villagers). Merchants of mods that keep their own lists
  * (Goblin Traders, Ice and Fire's myrmex, Rediscovered's pigmen) aren't reached here: the net at the trading screen
  * covers them (Nets.offers).
  */

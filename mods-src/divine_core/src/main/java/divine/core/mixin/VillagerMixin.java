@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** D-037: when a villager picks trades (its first offers, or a new level), it remembers the stages open then. */
+/** D-038: when a villager picks trades (its first offers, or a new level), it remembers the stages open then. */
 @Mixin(Villager.class)
 public abstract class VillagerMixin {
     @Inject(method = "updateTrades", at = @At("RETURN"))

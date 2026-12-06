@@ -140,8 +140,8 @@ public final class DivineCore {
     }
 
     /**
-     * D-037: a player is about to trade with a villager (Forge asks this before the villager answers the click): one
-     * nobody has traded with picks again if the stages changed since it picked.
+     * D-038: a player is about to trade with a villager (Forge asks this before the villager answers the click): one
+     * whose trades no player has seen picks again if the stages changed since it picked.
      */
     @SubscribeEvent
     public void onInteract(net.minecraftforge.event.entity.player.PlayerInteractEvent.EntityInteract e) {

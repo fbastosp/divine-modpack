@@ -232,7 +232,7 @@ public final class Content {
     private static volatile int openSignatureVersion = -1;
     private static volatile String openSignature = "";
 
-    /** The stages open now, sorted and joined: what a villager remembers it picked its trades under (D-037). */
+    /** The stages open now, sorted and joined: what a villager remembers it picked its trades under (D-038). */
     static String openSignature() {
         int v = version;
         if (openSignatureVersion != v) {
