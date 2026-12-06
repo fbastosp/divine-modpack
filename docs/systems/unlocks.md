@@ -214,7 +214,7 @@ Step 4's limits (loot, trades, enchantments):
 - The nets record catches but don't tell the player anything (by design); the record is lost when the server stops.
 - What other mods read of loot tables (JER's pages in JEI) is the table as installed, also for a table that rolls another version while a mod is locked: such a page shows the installed (locked mod's) version and is hidden while it shows locked things.
 
-**Next:** in this mod, step 8 (advancement tabs of locked mods). The values by stage of the other mods come first (D-043: step 6 in `divine_worldgen`, then step 5 in `divine_scaling`). What a step plan must contain:
+**Next:** in this mod, step 8 (advancement tabs of locked mods). The values by stage of the other mods come first (D-043: step 6 in `divine_worldgen`, built 2026-12-06, then step 5 in `divine_scaling`). What a step plan must contain:
 1. Where each list lives in the game, read from the game's code, and where mods add to them in code instead of data.
 2. How locked entries come out of each list and when (world load, stage change), with nothing done during play.
 3. The hard cases named up front: which mods in the old instance do it in code, and what happens for each.

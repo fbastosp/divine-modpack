@@ -3,9 +3,9 @@
 > **Status:** current, the one document for this system · **Updated:** 2026-12-06
 > **Scope:** what `divine_worldgen` is, how it works as built, what is measured, its limits, what is open.
 > **Read when:** working on what generates or spawns, per stage or per dimension; overworld copies; worldgen mods.
-> **Code:** `mods-src/divine_worldgen` (needs `divine_stage`: build that first) · **Decisions:** D-022 to D-030, D-035, D-040 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
-> **Not here:** the original proposal with its comparison of existing mods and dated prototype notes (`docs/archive/worldgen-proposal-2026-11-29.md`), the compatibility test plan (`docs/archive/worldgen-compat-test-plan.md`), open work (`docs/backlog.md`).
-> **Test reports:** `analysis/worldgen/` (regenerable with `tools\worldgen-test.ps1`, `tools\worldgen-1to1.ps1`, `tools\worldgen-compat.ps1`).
+> **Code:** `mods-src/divine_worldgen` (needs `divine_stage`: build that first) · **Decisions:** D-022 to D-030, D-035, D-040, D-043, D-044 and D-045 (proposed) · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
+> **Not here:** the original proposal with its comparison of existing mods and dated prototype notes (`docs/archive/worldgen-proposal-2026-11-29.md`), the compatibility test plan (`docs/archive/worldgen-compat-test-plan.md`), the round that built rates by stage (`docs/archive/2026-12-06-rates-by-stage.md`), the mods read for it (`docs/mods/structurify.md`, `sparsestructures.md`, `featurify.md`), open work (`docs/backlog.md`).
+> **Test reports:** `analysis/worldgen/` (regenerable with `tools\worldgen-test.ps1`, `tools\worldgen-1to1.ps1`, `tools\worldgen-compat.ps1`, `tools\rates-test.ps1`).
 
 ## 1. What it is
 The owner's two mod ideas (D-022), in one engine, because both ask the same question at the same places: *may this thing generate or spawn here (dimension) and now (stage)?*
@@ -30,7 +30,7 @@ The stages, and what belongs to each, are `divine_stage`'s (D-040): this mod ask
 | Mods that generate in code (D-027, D-028), libraries and new land (D-029), removals (D-030) | built |
 | Stages read from `divine_stage` (`divine_core` until D-040) | built 2026-12-02 |
 | Compatibility run of the old instance's worldgen mods and its five fixes | done 2026-12-02 (`analysis/worldgen/compat-summary.md`) |
-| Rates by stage: spawn weights, structure spacing, ore amounts | to do: step 6, next (ours, D-043; built and tested the way loot by stage was: `docs/systems/unlocks.md`, section 3.2) |
+| Rates by stage (step 6, D-043): spawn weights, the share of their spots structures take, ore and feature amounts, from the start and from each stage on | built 2026-12-06, tested with a test design on vanilla and on the old instance (section 15) |
 
 ## 3. How generation works, and the hooks
 - **The seed decides where; first exploration decides when.** Positions come from the seed, but blocks are placed the first time a chunk generates. A gate at that moment keeps locked content out of that chunk for good; land generated after the unlock gets it.
@@ -145,6 +145,8 @@ Also fixed on the way: Blueprint's slice order changed at every restart (now sor
 | `find <structure>`, `starts <x> <z>` | the nearest structure without mods' `/locate` redirects; what starts in a chunk |
 | `terrain`, `decorations <biome>` | which mods a dimension's terrain mentions and which biomes it can have; a biome's feature list here |
 | `era`, `snowline`, `cost` | the chunk's era; where snow starts; what the checks cost, measured on the spot |
+| `rates`, `rates dump NAME` | the rates by stage in force (section 15); everything the rates test reads |
+| `ores <radius>` | ore blocks per chunk around you, at every height, with the land's era: land made before a stage against land made after |
 | `survey`, `snapshot`, `compare`, `blocks`, `testportal` | used by the test tools |
 
 ## 12. Measured
@@ -193,7 +195,50 @@ The options put to the owner: (A, chosen for now) biome mods aren't locked by st
 
 The question for the brainstorm: is such a border acceptable in some form (far from where players have been; only in the Nether and the End, where terrain shape doesn't change and it is milder), or do biome mods simply belong to places the player reaches later?
 
-## 15. Where the code is
+## 15. Rates by stage (step 6, D-043)
+Built 2026-12-06 as a tool and proved with a test design (the owner: "just want to make sure we have the system first"). How often things spawn and how much of them generates changes as stages open, as the design file says at its top (from the world's start) and under each stage (`spawns:`, `structures:`, `features:`; the format and examples: `docs/progression/README.md`). The generator writes them into this mod's settings, `divine_worldgen.json` (`rates`, D-041); `/divine reload` (or `/divineworldgen reload`) reads them again.
+
+| Kind | What a factor changes | Where it acts, and when |
+|---|---|---|
+| `spawns` | a mob's weight in every spawn list the game picks from: each biome's list, and a structure's own list (a fortress's, a witch hut's) with the rules that name no biomes. 2 = twice its weight against the others there; 0 takes it out of the list | before the pick (D-033), in the lists the spawn filter already rebuilds without locked mobs (section 5); everywhere at once. A list a factor changes counts its weights in hundredths, so a weight of 1 at 0.5 still has half the others' share |
+| `structures` | the share of the spots its set gives it that a structure takes: 0.5 half, 0 none, never above 1 (the pack's own) | where the game tries a structure at a spot (the same place locked ones are kept out, section 7): a fixed draw from the world's seed, the structure and the chunk. A spot it gives up goes to the rest of its set, as when its biome isn't there. New land only |
+| `features` | how many times a feature of a biome's decorations is placed in a chunk: ores, plants, mods' decorations, and **the buildings some mods place as features** | its own placement (count, rarity, height, biome: how the game picks where it goes) runs as many times as the factor's whole part above it, through the game's own method, and each place a run picks is kept with the rest of the chance: 0.5 keeps half the places (an ore keeps its spread, with half the veins), 2 runs it twice (a building gets two tries a chunk). Nested features follow their parent. New land only |
+
+**How factors combine** (proposed, D-044): within one section (the top of the design, or one stage) the rule naming a thing most precisely applies (an id, then a pattern, then a `#tag`, then a whole mod; then one limited to biomes or dimensions; then the one written later); the start's factor and every open stage's **multiply**. A thing a stage still keeps out (`opens`) stays out whatever its factor. The generator's map shows what each rate reaches once each stage is open.
+
+**Why the spots of structures don't move** (proposed, D-045). Structurify and Sparse Structures make structures rarer by spreading their set's spots (spacing). Changing spacing at a stage would move every spot in new land, and explorer maps and `/locate` look where the grid says, so they would stop finding what old land holds; spacing also exists only for some kinds of placement (Structurify patches each mod's own kind). A share of the spots works for every kind of placement, mods' own included, per dimension, and searches stay right: a search asks the same draw before it generates land to look (`StructureCheckMixin`), so a spot a structure gives up in land not yet made is answered "not here" at once. The price: a structure is never more common than the pack places it. To make it commoner later, start it rarer (the top of the design); to make a set denser for the whole pack, fixed tuning (Structurify, Sparse Structures: `docs/mods/`).
+
+**Structures mods place as features.** Read for this step: in the old instance, Stalwart Dungeons places its three dungeons from features whose chance is written in their code (one in 167 chunks), and Unearthed Journey places its ruined portals from one generic feature with a rarity in its data; neither has a structure or a set, so Structurify can't reach them (what the owner saw with MCreator mods). Born in Chaos, also made with MCreator, has 32 real structures. Such buildings are written under `features:` (`/divineworldgen decorations <biome>` lists a biome's features); a factor of 2 gives them two tries a chunk, each with their own chance.
+
+**How it works** (`Rates`, `FeatureRuns`, `RatesDump`): the rules are read with the rest of the settings. When they are read, when the stages change and after a datapack reload, every loaded dimension's table of the structures and features whose rate isn't 1 is worked out again (a dimension loading later works its own out on first use), and the spawn lists are dropped to be worked out again as each is next used. While land generates and mobs spawn, only those tables and lists are read (E-03).
+
+| Hook | Does |
+|---|---|
+| `SpawnFilter` (the spawn lists, as in section 5) | each mob's weight times its factor, after locked mobs leave the list |
+| `ChunkGeneratorMixin` (`tryGenerateStructure`) | the draw: a structure takes its share of its spots |
+| `StructureCheckMixin` (`checkStart`) | searches: a spot given up, in land not yet decided, is "not here" without generating it |
+| `PlacedFeatureMixin` (`placeWithBiomeCheck`, the places a run picked), `PlacedFeatureInvoker` | features: the runs, and the places kept |
+
+**Commands:** `/divineworldgen rates` (the rules, the open stages, the last change and its cost; here, the structures and features whose rate isn't 1); `/divineworldgen rates dump NAME` (everything the test reads, `divine_worldgen/rates-NAME.json`); `/divineworldgen spawns <category>` shows each mob's factor beside its weight; `/divineworldgen survey NAME X Z R starts` (only as far as structure starts: a large square cheaply).
+
+**Tested** with `tools\rates-test.ps1` (`docs/guides/test-tools.md`; design `docs/progression/test-design-rates.yaml`; reports `analysis/worldgen/rates-test.md`, `rates-old-instance.md`), 2026-12-06. Every rule checked against what the checker works out from the design by itself, in eight phases (no rates; every stage open with no rates; the rates with no stage, so only the start's; each of three stages; every stage locked again; after `/reload`), each in fresh land. **On vanilla with our mods only: all 491 checks passing.** Spawn lists, exactly (549 lists in 3 dimensions in every phase): sheep out of all 24 lists that have them; cows at 4 then 2 times their weight; zombies at 3 in forests and 0.5 elsewhere, then 6 and 1; creepers at 0.25 (the start's 0.5 times a stage's "every vanilla mob 0.5", while skeletons keep 1 by their own rule); witches out of 54 lists until their stage opens, then at 2; ghasts at 1.5 in the Nether only. Ores, against what each phase's land would hold with no rates (the yardstick's density per block of rock, part by part; a rate other than 0 is judged only where the two lands share their biomes, compared biome by biome and height by height; by height alone the ratio is reported, T-16): coal 0.50 at a factor of 0.5 (0.48 to 0.53 in the other phases, by height); diamonds 1.97 at 2 (by height 2.01 to 2.03, and 0.52 at 0.5); lapis 0 blocks where about 7,000 were due; the Nether's gold 0 where 4,500 to 5,900 were due while the overworld's stayed at 1.01 (0.90 to 0.96 by height); quartz gone from the nether wastes (31 to 141 blocks where 11,000 to 17,000 were due: veins reaching in across a biome's edge) and 0.98 to 1.19 elsewhere. The feature counters: 49.7% of coal's picked places kept at 0.5, two and three runs a chunk where the factor asks. Structures, in 16,641 chunks per phase: the plain ruined portal took none of its spots at 0 (2 to 10 spots a phase); mineshafts took 17 of 59 and 26 of 72 at 0.25, and 39 to 46 of 66 to 73 at 0.5 (together a little above their factor: 33% and 56%, about two standard errors), 61 and 65 at 1 where the land with no rates had 65; shipwrecks 8 of 17 and 5 of 12 at 0.5; the plains village, asked for 8, kept at 1 and logged. The same run checked against a design of false claims (`test-design-rates-wrong.yaml`) fails every claim, in every phase where it differs from what happened: 395 of 423 checks.
+
+**On the old instance's mods and settings (152 server jars, 15 dimensions): all 2,748 checks passing,** after a bug the run found was fixed: BetterNether keeps vanilla's Nether mobs in its biomes' lists at a weight of 0 (never picked), and a factor turned that 0 into 1; a weight of 0 now stays 0. Spawn lists exactly, 3,465 lists and 31,830 entries in every phase, Alex's Mobs at twice their weight everywhere; lapis 0 blocks where 4,000 to 5,000 were due and the Nether's gold 0 where 1,000 to 7,000 were due; coal 0.54 at 0.5, diamonds 1.76 at 2 and the overworld's gold 0.87 at 1 where the lands shared their biomes; Stalwart Dungeons, an MCreator mod placing its dungeons as features: at 3, its awful dungeon ran three times in each of 83 Nether chunks and was placed 4 times (168 of its blocks), at 0 none, and none in as much land with no rates. Structures there are four times rarer than vanilla's (Structurify doubles every set's spacing and switches vanilla's mineshafts off): too few in 6,561 chunks a phase to judge a share (the ruined portal's 0 held), so their rates were checked as the mod reports them, in all 15 dimensions.
+
+**Cost** (2026-12-06). A stage opening: 0 to 2 ms on vanilla; 12 to 18 ms on the old instance with 270 structure and 215 feature rates over 15 dimensions, 1 ms with no stage open (169 ms before only what some rule names was looked at, worked out once per set of rules). Spawn lists are worked out again as each is next used: every list of every dimension (the dump forces them all) took 0.4 to 4.2 ms on vanilla (549 lists) and 15 to 215 ms on the old instance (10,320 lists); in play, only the lists of biomes where mobs spawn, spread over time; a spawn itself costs nothing more. New land: 65 to 74 ms a chunk on vanilla with rates against 69 with none, 358 to 603 ms on the old instance against 375 (each phase is other land; no difference shows); the rates' own time 0.05 to 0.2 ms a chunk on vanilla and at most 0.84 ms on the old instance, the test's own extra checks included: under 0.3% of generation.
+
+**Limits:**
+- A structure is never more common than the pack places it (D-045): a product above 1 stays at 1, and the game logs it.
+- In a set whose structures share biomes (Dungeons Arise's 31 in one set), a spot one of them gives up goes to the others: the set keeps its count and the others gain. Exact for a structure alone in its set (199 of the old instance's 246 sets) or in a set split by biome (villages).
+- Spawn entries a mod adds at the last moment (Forge's potential-spawns event) get no factor; in the old instance only a library and two performance mods listen to that event, and none adds entries.
+- Features a mod places outside the biomes' lists (Quark's generators through Zeta, Chaos Persists' own generator) don't follow feature amounts.
+- A rule with biomes is decided at each place a feature's placement picks; a vein placed near a biome's edge can reach into the next biome.
+- A structure's spot decided before a stage keeps its decision even where its land is decorated after the stage (the edge of explored land, about 8 chunks, as in section 7).
+- Rates apply in the default spawn mode (lists filtered before the pick), not in the old "check" mode kept for comparisons.
+- How many mobs there are at once (the mob caps per category) is not a value by stage: not asked; a different knob from weights.
+- Existing worlds: land already generated keeps what it has; spawn weights follow at once.
+
+## 16. Where the code is
 | File (`mods-src/divine_worldgen/src/main/java/divine/worldgen/`) | What |
 |---|---|
 | `DivineWorldgen` | set-up and commands |
@@ -203,5 +248,6 @@ The question for the brainstorm: is such a border acceptable in some form (far f
 | `ModScope` | mods that generate in code; whose code is running |
 | `TerraBlenderCompat`, `BlueprintCompat`, `TectonicCompat` | the biome frameworks and the Tectonic exception |
 | `Portals`, `Eras`, `EraNetwork`, `EraClient` | portals and chunk eras |
+| `Rates`, `FeatureRuns`, `RatesDump` | rates by stage (section 15): the rules, the tables, the feature runs, the dump the test reads |
 | `Survey` | what the test tools read |
 | `mixin/` | the hooks |

@@ -20,7 +20,7 @@ Each topic has exactly one current document.
 | for the stages | [`systems/stage.md`](systems/stage.md) | `divine_stage`: the stages, what opens and what belongs to each, how the other mods follow them, the design file's settings |
 | for what exists yet | [`systems/unlocks.md`](systems/unlocks.md) | `divine_unlocks`: recipes, the recipe viewer (JEI), loot, trades, enchantments and the safety nets, as built, with measurements, limits, next step |
 | for how strong things are | [`systems/scaling.md`](systems/scaling.md) | `divine_scaling` (planned): mob stats, the player's power and item stats; what is decided and what waits on the owner |
-| for world generation | [`systems/worldgen.md`](systems/worldgen.md) | `divine_worldgen`: progressive generation and overworld copies, as built, with measurements and limits |
+| for world generation | [`systems/worldgen.md`](systems/worldgen.md) | `divine_worldgen`: progressive generation, rates by stage (spawns, structures, features) and overworld copies, as built, with measurements and limits |
 | for the game's progression | [`progression/README.md`](progression/README.md) | the design file format, the test designs, the previous Miro board (a starting point, D-019) |
 | for mods | [`modlist.md`](modlist.md), [`mods/`](mods/) | the mod list (why each mod earns its place) and one evaluation per mod under consideration |
 | for our tools | [`guides/test-tools.md`](guides/test-tools.md), [`guides/balance-toolkit.md`](guides/balance-toolkit.md), [`guides/mod-intake.md`](guides/mod-intake.md) | how the test player and client test, the balance toolkit and mod intake work |
