@@ -15,7 +15,7 @@ The mod that makes a closed stage's content **not exist** wherever a player coul
 | 3 | Recipes absent, with JEI and its add-ons, the recipe book and brewing following | done; verified by the client tests and by the owner in the large pack (2026-12-05) |
 | 4 | Loot, trades and enchantments, by taking locked entries out of what the game picks from | built 2026-12-05 (D-036); every absence check passed on the large pack with 65 mods locked and with Quark alone, and both client tests in single player (section 3.1); passed again after the split (2026-12-06) |
 | | Split from `divine_core` (D-040) | done 2026-12-06 |
-| | Loot by stage: entries added, removed or made more or less likely, pools added, whole tables swapped, each from a stage on | built 2026-12-06 (D-043); every check passed with a test design on vanilla (section 3.2) |
+| | Loot by stage: entries added, removed or made more or less likely, pools added, whole tables swapped, each from a stage on | built 2026-12-06 (D-043); every check passed with a test design, on vanilla and on the old instance (section 3.2); tried by the owner in the dev client the same day: working |
 | 8 | Advancement tabs of locked mods hidden | to do |
 
 ## 3. Absence, by kind of content
