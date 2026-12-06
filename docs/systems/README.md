@@ -50,13 +50,13 @@ Every value below must be tweakable per stage when the progression is traced; sc
 | Mob spawn weights, by mob, mod, biome and dimension | `divine_worldgen` | to build (step 6) |
 | Structure rarity (spacing), by structure and dimension; new land only | `divine_worldgen`, beside Structurify's fixed tuning | to build (step 6) |
 | Ore and feature amounts; new land only | `divine_worldgen` | to build (step 6) |
-| Loot: entries added, removed or reweighted, tables swapped | `divine_unlocks` | to build |
+| Loot: entries added, removed or reweighted, tables swapped | `divine_unlocks` | to build: next (D-043) |
 | Mob stats at spawn | `divine_scaling` | to build (step 5) |
 | The player's own power | `divine_scaling` | to build |
 | Vanilla's local difficulty | `divine_scaling` | open: tie it to the stages or keep vanilla's |
 | Item stats | `divine_scaling`, fixed (not by stage) | to build |
 
-**Open: who owns each value, ours or existing mods?** The owner is still deciding (2026-12-06); he notes that Structurify has limits (it doesn't work for MCreator mods) and that Sparse Structures is worth a look; the refactor comes first. Claude's picks: ours for spawn rates, ore amounts, loot by stage and the player's power; ours alongside Structurify (or Sparse Structures) for structure rarity; ours for mob stats after a side-by-side test. Read in their source on 2026-12-02 (not tested in game):
+**Decided (D-043): every value by stage gets our own mechanism,** built now as a tool and proved with test designs, like trades and world generation; the real values come with the progression design. Order: loot by stage, then step 6, then step 5. Existing mods can still serve for fixed, pack-wide tuning: Structurify doesn't reach MCreator mods (the owner), and Sparse Structures is to evaluate. The comparison that led here, read in their source on 2026-12-02 (not tested in game):
 
 | Job | Existing mod | What it does, and its limits | Ours |
 |---|---|---|---|

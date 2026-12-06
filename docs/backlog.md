@@ -5,13 +5,13 @@
 > **Not here:** finished work (worklogs in `docs/archive/`; the complete backlog up to 2026-12-05, with every measurement, is `docs/archive/2026-12-05-backlog-snapshot.md`); how each system works and where it stands (`docs/systems/<name>.md`; who owns what: `docs/systems/README.md`).
 
 ## Next session first
-1. **Loot by stage** (the owner, 2026-12-06: "we need to tackle the loot tables"): better or rarer loot as stages open, new entries in existing tables, whole tables swapped; in `divine_unlocks` (D-040), written in the design file under each stage (D-041). One question first: ours, or KubeJS with LootJS (Claude's pick: ours). Then a step plan for the owner's approval, with examples, before building.
+1. **Values by stage, our own mechanisms, built now as tools** (D-043; the owner: "just want to make sure we have the system first"), each written in the design file under its stage (D-041) and proved with a test design: **loot by stage** first (`divine_unlocks`, on step 4's marks: entries added, removed or made rarer, tables swapped), then step 6 (`divine_worldgen`: spawn rates, structure rarity, ore and feature amounts), then step 5 (`divine_scaling`: mob stats, the player's power, item stats).
 2. Then the next step that doesn't wait on a brainstorm: step 7 (the checker, with the leak check: the generator and `divine_tools`) or step 8 (advancement tabs of locked mods: `divine_unlocks`), the owner's pick.
 3. **(you)** Playtest step 4's trades in the dev client (set up again 2026-12-06 with the split mods: the old instance's 173 jars and settings, our build, the 65-mod design: `tools\sync-client.ps1 -ExtraMods <the old instance's jars and ours> -ConfigFrom "..\Eyes of Divine (Copy)" -ExtraConfig .cache\progression\all\config\divine_stage.json`). In a new world with cheats on: `/divine trades "minecraft:cartographer" 2` and `5` (each possible trade, in or out), villagers and wandering traders summoned before and after a zombie kill opens `first_blood`, `/divine nets`. Avoid cartographers at levels 2 and 3 there: their map search can freeze the game for minutes (the open problem in the performance phase). D-038 to see too: a villager summoned before the kill and first opened after it offers a pick from the opened lists; one opened before the kill keeps its trades. A world made before 2026-12-06 keeps its open stages (carried over from `divine_core`'s name), but its villagers count as never seen.
 
 ## Waiting on the owner **(you)**
 - D-038 (villagers whose trades no player has seen pick again after a stage opens) may be revisited: the owner, 2026-12-06. Treat it as open to change.
-- Brainstorm: who owns each value by stage, ours or existing mods or both (`docs/systems/README.md`, "Values by stage"); and whether vanilla's local difficulty (mobs' gear and enchantments rising with world age and time spent in a chunk) is tied to stages, as D-039's "stages only" suggests. The owner's notes (2026-12-06): Structurify doesn't work for MCreator mods; Sparse Structures is worth a look for structure rarity. Claude to evaluate both when this comes up (`tools\intake.ps1`).
+- Vanilla's local difficulty (mobs' gear and enchantments rising with world age and time spent in a chunk): tied to the stages, as D-039's "stages only" suggests, or left as vanilla has it. For fixed, pack-wide structure tuning, the owner's notes (2026-12-06): Structurify doesn't work for MCreator mods; Sparse Structures is worth a look. Claude to evaluate both (`tools\intake.ps1`).
 - Brainstorm: the guidance system (minimalist; postponed by the owner 2026-12-02). It would probably come from a quest-log mod reading our stages (the owner, 2026-12-06); not designed yet.
 - Progression revision sessions: draft `docs/progression/progression.yaml` and its map from the previous board, then iterate together. Claude brings alternative ideas (D-013, D-019).
 - Mod-list decisions that the stage work depends on: EMI or JEI; which JEI version (the quiet viewer's patch is tied to JEI 15.20; Just Enough Breeding 3.1.2 needs a newer JEI).
@@ -36,7 +36,7 @@ How it works and where it stands: `docs/systems/unlocks.md`.
 ## `divine_worldgen` (progressive generation and overworld copies, D-022)
 How it works and where it stands: `docs/systems/worldgen.md`.
 - [ ] **(you)** Brainstorm, postponed by the owner (2026-12-05): biome mods and stages. For now a mod's biomes are not locked by stage (D-035, provisional). Why a biome can't simply be locked, and the options: `docs/systems/worldgen.md`, section 14; surveys `analysis/worldgen/wgnether.md`, `wgend.md`.
-- [ ] Step 6: spawn rates, structure rarity and ore and feature amounts by stage, once the owner decides who owns each (`docs/systems/README.md`, "Values by stage").
+- [ ] Step 6: spawn rates, structure rarity and ore and feature amounts by stage (D-043), after loot by stage.
 - [ ] Dungeon spawners: Forge lets mods add their mobs to vanilla dungeon spawners (`DungeonHooks`); no mod in the old instance does (checked 2026-12-05). If a mod in the pack ever does, its mob would appear in vanilla dungeons while locked: a fix in the spawn handling here, and a check for the checker (step 7).
 - [ ] **Postponed by the owner (2026-12-02), to pick up later:** the full-instance regression after the five fixes (also the only test of the Waystones fix), a regression pass over mods that passed before, the second pass for 35 mods whose content wasn't at the test places, and the open items in `analysis/worldgen/compat-summary.md` (Dungeons Plus tower, single spawn-list differences).
 - [ ] Mods that generate in code (D-027): a left-out mod's blocks and creatures are kept out by what is placed, and a copy answers "the overworld" to its allowed mods' own rules. Limits still open: vanilla blocks a left-out mod's code places aren't caught.
@@ -46,7 +46,7 @@ How it works and where it stands: `docs/systems/worldgen.md`.
 
 ## `divine_scaling` (how strong mobs, the player and items are; planned, D-040)
 What it will own and what is decided: `docs/systems/scaling.md`.
-- [ ] Step 5: mob stats by stage, fixed at spawn, once the owner decides who owns them (ours after a side-by-side test with In Control! and Majrusz's Progressive Difficulty, Claude's pick); then the player's power; then item stats, a general mechanism of fixed tuning (the owner, 2026-12-06).
+- [ ] Step 5: mob stats by stage, fixed at spawn (ours, D-043), after step 6; then the player's power; then item stats, a general mechanism of fixed tuning (the owner, 2026-12-06).
 - [ ] Vanilla's local difficulty, if the owner ties it to the stages.
 
 ## `divine_patches` (fixes and tweaks to other mods, unrelated to stages; planned, D-040, D-026)

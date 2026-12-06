@@ -19,10 +19,10 @@ A mod that follows `divine_stage` like `divine_unlocks` and `divine_worldgen` do
 ## 2. The shape of a value by stage
 The same everywhere a value changes with the stage (here, in `divine_worldgen` and in `divine_unlocks`): a base value, and overrides that apply once a stage is open (the latest opened wins). Each override names its stage; the design file says it once and the generator writes it into this mod's settings, refusing a stage name that doesn't exist. In the game this mod works out what it needs when the world loads and again once when a stage opens, never per spawn or per tick beyond applying what was worked out.
 
-## 3. What waits on the owner
-- **Who owns mob stats: ours, In Control! or Majrusz's Progressive Difficulty.** Claude's pick: ours, after a fair side-by-side test (build the step, set up the same rule in In Control!, compare the values and the cost per spawn). In Control! (not in the old instance) has world-wide "phases" our stages could switch; Majrusz's (in the old instance) runs its own Normal, Expert and Master stages, to check against "stages only" (D-039); so is L2Hostility, the third candidate on the earlier backlog. The comparison of existing mods is in `docs/systems/README.md`, "Values by stage".
-- **Vanilla's local difficulty:** keep it, or tie it to the stages. Claude's pick: tie it to the stages (D-039).
-- The steps' order and plan once those are settled: mob stats first (step 5), then the player's power, then item stats.
+## 3. Decided, and what still waits on the owner
+- **Who owns mob stats: ours** (D-043, 2026-12-06), like every value by stage: built now as a tool and proved with a test design, after loot by stage and step 6. Weighed and set aside: In Control! (world-wide "phases" our stages could switch), Majrusz's Progressive Difficulty (its own Normal, Expert and Master stages, against "stages only", D-039) and L2Hostility (the earlier backlog's third candidate); the comparison is in `docs/systems/README.md`, "Values by stage".
+- **Vanilla's local difficulty:** keep it, or tie it to the stages. Claude's pick: tie it to the stages (D-039). Open.
+- Order within this mod: mob stats first (step 5), then the player's power, then item stats.
 
 ## 4. Requirements this system will answer
 From the owner's list ("full control of the pack", 2026-12-02; the whole list is in `docs/systems/README.md`): 14 to 16, mob attributes, item properties and the player's own power.
