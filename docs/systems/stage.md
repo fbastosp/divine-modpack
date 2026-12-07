@@ -29,6 +29,7 @@ The steps after these belong to other mods: 3, 4 and 8 to `divine_unlocks`, 5 to
 - A stage may require other stages. Its trigger is remembered if it fires early, and applied once those are open.
 - When the set changes, each mod that follows recomputes what it needs once. Nothing is checked per tick.
 - Saved in the overworld's data as `divine_stage`. A world from before the split carries its stages over from `divine_core_stages` (or, older still, `divine_worldgen_stages`) the first time it loads.
+- The order the stages opened in is kept and saved with them (`Stages.order()`; a stage locked and opened again goes last; worlds saved before 2026-12-06 kept them sorted by name). The values by stage use it: where two open stages set the same thing, the stage opened last wins (D-044). Tested 2026-12-07 on a test server with this mod alone: three stages opened out of name order, the server stopped and started, `/divine stage list` gave the same order; one of them locked and opened again went last. The rates and loot tests check the order in every phase.
 
 ## 4. What opens a stage
 A stage opens when **any player earns a hidden advancement** tied to it. Minecraft already detects kills, places entered, items obtained and more at no extra cost. The mod writes one advancement per stage (`divine_stage:stage/<id>`, no display: no toast, no chat line, no place in the advancement screen) into a datapack of its own at `<gamedir>/divine_stage/trigger-pack`.
@@ -62,6 +63,7 @@ The bridge between this mod and the mods that act on the stages:
 | They | Through |
 |---|---|
 | ask whether a stage is open | `Stages.isOpen(id)`, `Stages.open()`; on a player's computer `Stages.clientOpen()` |
+| ask the order the open stages opened in (the values by stage: the stage opened last wins, D-044) | `Stages.order()` |
 | ask which stage a thing belongs to, and whether it is locked | `Content` (`stageOf`, `locked`, `stagesOf`, ...) |
 | hear of a change before players' games are told | `Stages.beforeTelling(change -> ...)`: what players' games ask for as soon as they hear (the recipe list) is ready by then |
 | hear of a change after players' games were told | `Stages.onChange(change -> ...)`: also when the world's stages are read at start and after `/divine reload`; `change.why()` says which |
@@ -89,7 +91,7 @@ always: [alexsmobs:banana]
 ## 8. Commands (admins only)
 | Command | Does |
 |---|---|
-| `/divine stage list` | the open stages |
+| `/divine stage list` | the open stages (and, with two or more, the order they opened in) |
 | `/divine stage info <id>` | open or not, what it requires, whether its trigger is loaded |
 | `/divine stage unlock <id>`, `lock <id>`, `reset` | change the stages |
 | `/divine stage fire <id>` | as if its trigger fired: opens it if what it requires is open, otherwise it waits |
