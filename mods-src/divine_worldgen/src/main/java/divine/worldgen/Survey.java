@@ -111,6 +111,7 @@ final class Survey {
                 var chunk = level.getChunk(cx, cz, net.minecraft.world.level.chunk.ChunkStatus.STRUCTURE_STARTS, true);
                 genNanos += System.nanoTime() - t0;
                 countStarts(chunk);
+                sampleBiome(cx, cz);
             } else {
                 LevelChunk chunk = level.getChunk(cx, cz); // generates to FULL if new
                 genNanos += System.nanoTime() - t0;
@@ -136,6 +137,24 @@ final class Survey {
 
     /** structure -> the chunks its starts are in (starts-only surveys) */
     private final Map<String, java.util.List<int[]>> startPositions = new TreeMap<>();
+
+    /** biome -> chunks whose middle has it at the land's surface (starts-only surveys: the land's biomes, before they are generated) */
+    private final Map<String, Integer> chunksByBiome = new TreeMap<>();
+
+    /**
+     * The biome a chunk's middle has at the land's surface (the sea floor under water), asked of the generator as the
+     * land isn't made yet: what a structure checks before it starts there, so the rates test compares a structure's
+     * count with as much land of the biomes it can be in (T-16).
+     */
+    private void sampleBiome(int cx, int cz) {
+        var source = level.getChunkSource();
+        var gen = source.getGenerator();
+        int x = (cx << 4) + 8, z = (cz << 4) + 8;
+        int y = gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, source.randomState());
+        Holder<Biome> b = gen.getBiomeSource().getNoiseBiome(net.minecraft.core.QuartPos.fromBlock(x), net.minecraft.core.QuartPos.fromBlock(y),
+                net.minecraft.core.QuartPos.fromBlock(z), source.randomState().sampler());
+        b.unwrapKey().ifPresent(k -> chunksByBiome.merge(k.location().toString(), 1, Integer::sum));
+    }
 
     private void count(LevelChunk chunk) {
         // the biome Minecraft reads for this chunk's animals (top of the world at the chunk's corner), and its list
@@ -255,6 +274,9 @@ final class Survey {
                 at.add(id, a);
             });
             o.add("structurePositions", at);
+            JsonObject biomes = new JsonObject();
+            chunksByBiome.forEach(biomes::addProperty);
+            o.add("chunksByBiome", biomes);
         }
         // the values by stage (step 6): what they did while this land generated, and the rates in force here
         o.add("rates", Rates.countersJson());

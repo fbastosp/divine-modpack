@@ -95,6 +95,8 @@ public class RatesTest {
     static Map<String, List<String>> STRUCTURE_SETS = new HashMap<>();
     /** set -> the size of its grid's cells in chunks (a random spread's spacing), 0 for none */
     static Map<String, Integer> SET_GRIDS = new HashMap<>();
+    /** structure -> the biomes it can start in */
+    static Map<String, List<String>> STRUCTURE_BIOMES = new HashMap<>();
     static Map<String, String> PLACED = new HashMap<>();
     static Set<String> MODS = new TreeSet<>();
 
@@ -388,6 +390,7 @@ public class RatesTest {
         double scale = num(refStarts.get("chunks")) / Math.max(1, num(starts.get("chunks")));
         Set<String> ids = new TreeSet<>(union(now.keySet(), was.keySet()));
         for (String id : STRUCTURE_SETS.keySet()) if (effective("structures", open, dim, structure(id), null) != 1) ids.add(id);
+        int rare = 0; // structures with no rate too rare in the yardstick's land to compare
         for (String id : ids) {
             double f = Math.min(1, effective("structures", open, dim, structure(id), null));
             Map<String, Object> c = map(counts.get(id));
@@ -395,6 +398,16 @@ public class RatesTest {
             long n = placed + validGivenUp;
             double before = num(was.get(id)) / scale, after = num(now.get(id));
             String counted = String.format(Locale.ROOT, "%s: %d in this land, %.0f in as much land with no rates", id, (long) after, before);
+            // like with like (T-16): the yardstick's count over as much land of the biomes it can start in as this land has
+            double[] like = likeForLike(id, starts, refStarts);
+            boolean compared = true;
+            if (like != null) {
+                before = like[0];
+                counted = String.format(Locale.ROOT, "%s: %d in this land (%.0f chunks of its biomes), %.0f in as much land of its biomes with no rates", id, (long) after, like[1], before);
+            } else if (before >= 20 && f > 0) {
+                NOTES.add(phase + ": " + id + ": " + (long) after + " in this land, " + Math.round(before) + " in as much land with no rates; not compared: the two lands share too little of its biomes");
+                before = 0; compared = false; // judged by its counters only
+            }
             if (f < 1) {
                 if (n == 0) { NOTES.add(phase + ": " + id + " (rate " + f + ") was never at a spot it could take in the land surveyed (tried " + tried + ")"); continue; }
                 // a share between 0 and 1 is judged from 10 spots on (fewer pass whatever happens: T-15); a rate of 0 from one
@@ -404,11 +417,30 @@ public class RatesTest {
                 check(phase, "structure " + id, ok, String.format(Locale.ROOT, "took %d of the %d spots it could have been at (%s), rate %s", placed, n, pct(share), f));
                 if (f == 0) check(phase, "structure " + id, after == 0, counted + "; rate 0: none");
                 else if (f <= 0.5 && before >= 20) check(phase, "structure " + id, after <= 0.8 * before, counted + "; rate " + f + ": clearly fewer");
+                else if (f <= 0.5 && compared) NOTES.add(phase + ": " + counted + "; rate " + f + ": too few in the land with no rates to judge \"clearly fewer\" (under 20 there); judged by the spots it took");
             } else if (!counts.containsKey(id) || n == 0) {
                 if (before >= 20) check(phase, "structure " + id, after >= 0.5 * before && after <= 2 * before, counted + "; no rate in force: within half to double");
+                else if (compared) rare++;
             } else check(phase, "structure " + id, false, "counted as rated (" + c + ") but its rate is 1");
         }
+        if (rare > 0) NOTES.add(phase + ": " + rare + " structure(s) with no rate in force too rare to compare with the land with no rates (under 20 there)");
         checkSpread(phase, open, dim, starts);
+    }
+
+    /**
+     * A structure's count in the yardstick's land brought to this land's share of the biomes it can start in (T-16: an
+     * ocean ruin follows the oceans, an igloo the snow; two lands differ): {the yardstick's count over as many chunks of
+     * its biomes as this land has, this land's chunks of its biomes}. Null when its biomes aren't known or either land has
+     * too little of them to compare (under 2% of its chunks: a cave structure's biomes are never at the surface).
+     */
+    static double[] likeForLike(String id, Map<String, Object> starts, Map<String, Object> ref) {
+        List<String> biomes = STRUCTURE_BIOMES.get(id);
+        Map<String, Object> nowB = map(starts.get("chunksByBiome")), refB = map(ref.get("chunksByBiome"));
+        if (biomes == null || biomes.isEmpty() || nowB.isEmpty() || refB.isEmpty()) return null;
+        double nowValid = 0, refValid = 0;
+        for (String b : biomes) { nowValid += num(nowB.get(b)); refValid += num(refB.get(b)); }
+        if (nowValid < 0.02 * num(starts.get("chunks")) || refValid < 0.02 * num(ref.get("chunks"))) return null;
+        return new double[]{num(map(ref.get("structures")).get(id)) * nowValid / refValid, nowValid};
     }
 
     /**
@@ -650,6 +682,7 @@ public class RatesTest {
         }
         for (Map.Entry<String, Object> e : map(f.get("structureSets")).entrySet()) STRUCTURE_SETS.put(e.getKey(), strs(e.getValue()));
         for (Map.Entry<String, Object> e : map(f.get("setGrids")).entrySet()) SET_GRIDS.put(e.getKey(), (int) num(e.getValue()));
+        for (Map.Entry<String, Object> e : map(f.get("structureBiomes")).entrySet()) STRUCTURE_BIOMES.put(e.getKey(), strs(e.getValue()));
         for (Map.Entry<String, Object> e : map(f.get("placedFeatures")).entrySet()) PLACED.put(e.getKey(), String.valueOf(e.getValue()));
         MODS.addAll(strs(f.get("mods")));
     }

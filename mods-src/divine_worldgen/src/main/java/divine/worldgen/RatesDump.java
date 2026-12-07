@@ -23,6 +23,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -140,6 +142,17 @@ final class RatesDump {
             sortedGrids.put(h.key().location().toString(), h.value().placement() instanceof net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement spread ? spread.spacing() : 0);
         sortedGrids.forEach(grids::addProperty);
         f.add("setGrids", grids);
+        // the biomes each structure can start in: the rates test compares a structure with as much land of them (T-16)
+        JsonObject structureBiomes = new JsonObject();
+        Map<String, List<String>> sortedBiomes = new TreeMap<>();
+        for (Holder.Reference<Structure> h : access.registryOrThrow(Registries.STRUCTURE).holders().toList()) {
+            List<String> bs = new ArrayList<>();
+            for (Holder<Biome> b : h.value().biomes()) b.unwrapKey().ifPresent(k -> bs.add(k.location().toString()));
+            java.util.Collections.sort(bs);
+            sortedBiomes.put(h.key().location().toString(), bs);
+        }
+        sortedBiomes.forEach((k, v) -> structureBiomes.add(k, strings(v)));
+        f.add("structureBiomes", structureBiomes);
         // what each placed feature places
         JsonObject placed = new JsonObject();
         Map<String, String> pf = new TreeMap<>();
