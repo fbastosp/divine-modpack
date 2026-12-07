@@ -1,9 +1,9 @@
 # Our mods: who owns what
 
-> **Status:** current · **Updated:** 2026-12-06
+> **Status:** current · **Updated:** 2026-12-07
 > **Scope:** our six mods, what each owns and never contains, how they connect, the settings each offers, the values that change with the stage and who owns them, and the requirements each answers.
 > **Read when:** deciding where a feature belongs (ask the owner unless it's obvious: E-11), or before working on any of our mods. Each mod's own document says how it works.
-> **Decisions:** D-015, D-026, D-039, D-040.
+> **Decisions:** D-015, D-026, D-039, D-040, D-046.
 
 ## 1. The six mods (D-040)
 | Mod | Owns | Never contains | State | Document |
@@ -12,12 +12,12 @@
 | `divine_unlocks` | what a player can make, find, trade and look up: recipes, brewing, the recipe book, the recipe viewer (JEI), loot, trades and the villager rule, enchantments, the safety nets, loot by stage; later advancement tabs | world generation; a list of what belongs to each stage | built (steps 3 and 4, loot by stage); step 8 to do | `unlocks.md` |
 | `divine_worldgen` | what generates and spawns, where and how often: structures, ores, features, natural spawns; overworld copies and portals; worldgen mods per dimension; biome mods once decided; chunk eras; spawn rates, structure rarity and ore and feature amounts by stage | a list of what belongs to each stage; mods' behaviours per dimension (D-026) | built (rates by stage: step 6) | `worldgen.md` |
 | `divine_scaling` | how strong mobs, the player and items are: mob stats by stage (fixed at spawn), the player's power by stage, vanilla's local difficulty if tied to stages, item stats as fixed tuning (D-039) | what exists (that's `divine_unlocks`); how often things spawn (that's `divine_worldgen`) | to build | `scaling.md` |
-| `divine_patches` | fixes and tweaks to other mods, unrelated to stages: performance (the structure search, unless an existing mod covers it), bugs, memory leaks, compatibility, starting items where a mod's config can't, a mod's behaviour in one dimension (D-026) | progression rules | to build | none yet (open items in `docs/backlog.md`) |
+| `divine_patches` | fixes and tweaks to other mods, unrelated to stages: performance (the structure search, unless an existing mod covers it), bugs, memory leaks, compatibility, starting items where a mod's config can't, a mod's behaviour in one dimension (D-026); one switch per fix (D-046) | progression rules | built 2026-12-07: one fix (Chaos Persists freezing a stopping world) | `patches.md` |
 | `divine_tools` | dev only, never shipped: the test kit (test player, client driver) and the balance probe | anything a player's game needs | built | `docs/guides/test-tools.md`, `docs/guides/balance-toolkit.md` |
 
 Outside the mods: the design file and its generator (`tools\progression.ps1`, `docs/progression/`), the checker (step 7: its design checks in the generator, its leak check a dev-only command of `divine_tools`), mod intake and the dev client sync (scripts in `tools\`). Quests come from an existing mod (FTB Quests can open a stage with one command); guidance is postponed by the owner.
 
-**Code aimed at one mod.** Rules stay general (E-05). Code aimed at one mod stays with the mod it serves: the quiet JEI viewer in `divine_unlocks`, TerraBlender, Tectonic and Blueprint support in `divine_worldgen`. Everything else aimed at one mod goes to `divine_patches`.
+**Code aimed at one mod.** Rules stay general (E-05). Code aimed at one mod stays with the mod it serves: the quiet JEI viewer in `divine_unlocks`, TerraBlender, Tectonic and Blueprint support and Chaos Persists' generator following our rules (D-028) in `divine_worldgen`. Everything else aimed at one mod goes to `divine_patches`, a bug of that mod's own included, whichever test finds it (D-046).
 
 **A new feature** goes in a mod only after asking the owner which one, unless it's obvious (E-11).
 
@@ -39,7 +39,7 @@ Every mod reads one file in `config/`. **Everything you tune is written in one p
 | `divine_unlocks` | `divine_unlocks.json` | the generator, from the design file (the mod writes its defaults when the file is missing) | loot by stage: entries and pools added, entries removed or made more or less likely, tables swapped, each tied to a stage (the design file's `loot:`); `quiet_viewer` (the recipe viewer keeps up without restarting; its default, until the design file has technical switches) | |
 | `divine_worldgen` | `divine_worldgen.json` | the generator, from the design file (rates); copies and dimensions still the mod's defaults or a test's | rates by stage: spawn weights, the share of their spots structures take, feature amounts, from the start and from each stage on (the design file's `spawns:`, `structures:`, `features:`); dimensions (which mods may generate in each), overworld copies and their portals, how spawns are filtered | copies and dimensions from the design file |
 | `divine_scaling` | `divine_scaling.json` | the generator (to build) | | mob stats and the player's power by stage, local difficulty (from the design file); item stats, fixed |
-| `divine_patches` | `divine_patches.json` | the generator (to build) | | one switch per fix, so any fix can be turned off; lists such as the starting items to take away |
+| `divine_patches` | `divine_patches.json` | the mod, with every fix on, when the file is missing (the generator: later) | one switch per fix, so any fix can be turned off: `chaospersists_saving_world_freeze` | lists such as the starting items to take away |
 | `divine_tools` | none in the pack | | the test scripts and the balance toolkit's options, set by the tools that run them | |
 
 ## 4. Values by stage (D-039)
@@ -89,5 +89,5 @@ The owner's list ("full control of the pack", 2026-12-02).
 | 17 | Every kind of loot, able to change with the stage | `divine_unlocks` | locked loot absent: done (step 4); loot by stage: done (tested with a test design) |
 | 18 | One design file, generated into each tool's format, with a checker | the generator, `divine_tools` | generator done; checker step 7 |
 | 19 | Each control's cost measured | all | done for what is built |
-| 20 | Changes to other mods' code kept apart from progression | `divine_patches` | to build |
+| 20 | Changes to other mods' code kept apart from progression | `divine_patches` | built 2026-12-07 (one fix so far) |
 | 21 | A very minimalist guidance system | postponed by the owner | |
