@@ -19,6 +19,8 @@
       table's own entries give it);
     - a removed item never comes out while the remove is the last word on every entry giving it (#tags: the tag's
       items, from the game);
+    - an item a rule names that the table gives on its own still comes out while nothing in force takes it out
+      (judged when the phase's rolls should give it 10 times or more; a rarer one is listed as not judged);
     - a factor of 0 means never; 2 or more, clearly more often; 0.5 or less, clearly less often (than with no rules);
     - a replaced table gives what the replacement of the stage opened last gives (rolled in the same phase), and
       something the table itself never gives;
@@ -268,6 +270,7 @@ function Get-LockStage([string]$item) {
 $checks = New-Object System.Collections.Generic.List[object]
 function Add-Check([string]$phase, [string]$table, [bool]$ok, [string]$what) { $checks.Add([pscustomobject]@{ Phase = $phase; Table = $table; Ok = $ok; What = $what }) }
 $shareRows = [ordered]@{}   # "table|item" -> phase -> share, for the report
+$notJudged = New-Object System.Collections.Generic.List[string]   # what the rolls can't say, listed rather than skipped
 
 # Too few rolls make every share meaningless: the test kit stops rolling a table that is slow, which a table that
 # makes a map is (every map searches the world: the dungeon's chest in the old instance, a second a roll)
@@ -365,7 +368,12 @@ foreach ($ph in $phases) {
       elseif ($ownOut) { Add-Check $ph.Name $t ($s1 -eq 0) "$desc; $why, the last word on it$(if ($addedOut.Count) { '; added by ' + ($addedOut -join ', ') }): never" }
       elseif ($addedOut.Count -and $s0 -eq 0) { Add-Check $ph.Name $t ($s1 -eq 0) "$desc; added by $($addedOut -join ', '): never" }
       elseif ($addedBy.Count -and $s0 -eq 0) { Add-Check $ph.Name $t ($s1 -eq 0) "$desc; added by $($addedBy -join ', '), not open: never" }
-      elseif ($s0 -ge 0.10) { Add-Check $ph.Name $t ($s1 -gt 0) "$desc; the table's own, nothing taking it out now: comes out" }
+      elseif ($s0 -gt 0) {
+        # judged when this phase's rolls should give it 10 times or more: none at all is then all but impossible by chance
+        $expect = $s0 * [int]$now.rolls
+        if ($expect -ge 10) { Add-Check $ph.Name $t ($s1 -gt 0) "$desc; the table's own, nothing taking it out now: comes out" }
+        else { $notJudged.Add(("{0}: ``{1}``: {2}; the table's own, nothing taking it out now: about {3:N1} expected in this phase's rolls, too few to judge whether it still comes out (10 or more)" -f $ph.Name, $t, $desc, $expect)) }
+      }
       if (-not $lockedNow -and -not $addedIn.Count -and -not $ownOut -and $f -gt 0 -and $s0 -gt 0) {
         if ($f -ge 2) { Add-Check $ph.Name $t ($s1 -ge 1.25 * $s0) ("{0}; {1}: clearly more often" -f $desc, $why) }
         elseif ($f -le 0.5) { Add-Check $ph.Name $t ($s1 -le 0.8 * $s0) ("{0}; {1}: clearly less often" -f $desc, $why) }
@@ -444,6 +452,14 @@ foreach ($grp in ($checks | Group-Object Phase)) {
   [void]$md.AppendLine()
   foreach ($c in $grp.Group) { [void]$md.AppendLine("- $(if ($c.Ok) { 'PASS' } else { '**FAIL**' }) ``$($c.Table)``: $($c.What)") }
 }
+if ($notJudged.Count) {
+  [void]$md.AppendLine()
+  [void]$md.AppendLine('## Not judged')
+  [void]$md.AppendLine()
+  [void]$md.AppendLine('Too rare in the rolls to judge (more rolls, `-Rolls` or `-Kills`, would judge them):')
+  [void]$md.AppendLine()
+  foreach ($n in $notJudged) { [void]$md.AppendLine("- $n") }
+}
 [void]$md.AppendLine()
 [void]$md.AppendLine('## Cost')
 [void]$md.AppendLine()
@@ -459,6 +475,7 @@ else { $reportDir = Join-Path $ws 'analysis\core'; New-Item -ItemType Directory 
 [IO.File]::WriteAllText($report, $md.ToString(), $utf8)
 
 foreach ($c in $failed) { Write-Output "   FAIL [$($c.Phase)] $($c.Table): $($c.What)" }
+if ($notJudged.Count) { Write-Output "   not judged (too rare in the rolls): $($notJudged.Count), listed in the report" }
 Write-Output "== $result -> $report"
 if ($failed.Count) { exit 1 }
 exit 0
