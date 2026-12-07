@@ -300,6 +300,8 @@ public final class Rates {
         final int cell;
         /** its set's name, hashed: every structure of a set uses the same pattern, so the set as a whole stays even */
         final long setSalt;
+        /** how many of every 4096 cells it keeps (the factor to the nearest 1/4096, at least 1 above 0) */
+        final int cellsOf4096;
         /** tried at a spot, given up there, given up where it could have been (recording only), placed */
         final LongAdder[] counts;
 
@@ -310,6 +312,7 @@ public final class Rates {
             this.counts = counts;
             this.cell = cell;
             this.setSalt = setSalt;
+            this.cellsOf4096 = factor <= 0 ? 0 : (int) Math.max(1, Math.min(4096, Math.round(factor * 4096)));
         }
 
         public void tried() { counts[0].increment(); }
@@ -328,25 +331,31 @@ public final class Rates {
     /**
      * Whether the structure takes this spot. Where its set spreads its spots over a grid (a random spread: vanilla's, and
      * mods' kinds built on it, YUNG's and Cataclysm's), the spots it keeps follow an even pattern over the grid's cells
-     * (an ordered dither, shifted for each set and world): at 0.5 every other cell like a checkerboard, so two kept spots
-     * are never side by side; at 0.25 one cell in four, never two in neighbouring cells; any other share as evenly. The
-     * pattern is nested: a spot kept at 0.25 stays kept at 0.5, so raising a rate at a stage only adds spots. Each
-     * structure still sits where the game puts it inside its cell, so the land doesn't show a grid. Placements without a
-     * grid (Structure Gel's) keep a fixed random draw from the world's seed, the structure and the chunk.
+     * (an ordered dither, 64 by 64 cells, shifted for each set and world): at 0.5 every other cell like a checkerboard,
+     * so two kept spots are never side by side; at 0.25 one cell in four, never two in neighbouring cells; at 1/16 one
+     * cell in 16 (4 apart); any other share as evenly, to the nearest 1/4096, and never fewer than one cell in 4096 for
+     * a rate above 0 (only 0 means none). The pattern is nested: a spot kept at 0.25 stays kept at 0.5, so raising a
+     * rate at a stage only adds spots. Each structure still sits where the game puts it inside its cell, so the land
+     * doesn't show a grid. Placements without a grid (Structure Gel's) keep a fixed random draw from the world's seed,
+     * the structure and the chunk.
      */
     public static boolean available(StructureRate r, long seed, ChunkPos pos) {
         if (r.factor >= 1) return true;
         if (r.factor <= 0) return false;
         if (r.cell > 0) {
             long shift = mix(seed ^ r.setSalt);
-            int x = Math.floorDiv(pos.x, r.cell) + (int) (shift & 7), z = Math.floorDiv(pos.z, r.cell) + (int) ((shift >>> 3) & 7);
-            return (DITHER[x & 7][z & 7] + 0.5) / 64.0 < r.factor;
+            int x = Math.floorDiv(pos.x, r.cell) + (int) (shift & 63), z = Math.floorDiv(pos.z, r.cell) + (int) ((shift >>> 6) & 63);
+            return DITHER[x & 63][z & 63] < r.cellsOf4096;
         }
         return unit(seed, r.salt, pos.x, pos.z) < r.factor;
     }
 
-    /** an 8 by 8 ordered-dither matrix (Bayer): the cells under k/64 are as evenly spread as k cells of 64 can be */
-    private static final int[][] DITHER = dither(8);
+    /**
+     * A 64 by 64 ordered-dither matrix (Bayer): every number from 0 to 4095 once, so the cells under k are exactly k of
+     * 4096, as evenly spread as k cells can be (the cells under 1024 are those with both coordinates even, under 2048 a
+     * checkerboard).
+     */
+    private static final int[][] DITHER = dither(64);
 
     private static int[][] dither(int n) {
         if (n == 1) return new int[][]{{0}};
