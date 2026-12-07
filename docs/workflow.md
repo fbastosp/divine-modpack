@@ -64,6 +64,20 @@
 `vision.md` says what the pack must be; these rules say how the work is done so that it gets there without the
 owner finding the problems himself. Numbers are stable: `E-` design, `T-` testing, `R-` reporting.
 
+## Before building: the checklist
+Go through it before writing code for a feature or a fix (the owner, 2026-12-07), and say in the report how each point was met. Each line points to where its rule lives; nothing here replaces them.
+
+1. **Who owns it?** Which of our mods (`systems/README.md`, section 1). Ask the owner when it isn't obvious (E-11).
+2. **Did a test or playtest turn it up?** Then report it with the options, and build only on the owner's answer (E-14). Don't stretch an old decision to cover it.
+3. **Least code first:** a mod's config, a datapack, KubeJS, before our own code (`CLAUDE.md` rule 8).
+4. **General before specific:** it works for any mod, by what a thing is, never by mod (`vision.md`, "General mechanisms"; E-05). A fix that names a mod is an exception the owner approves; a bug of another mod's own goes to `divine_patches`, with a switch (D-046).
+5. **Before the pick, decided early:** locked things are taken out of what the game picks from (D-033, E-01); the work is done when the world loads or a stage changes, never during play, and remembered (E-02, E-03).
+6. **The player notices nothing, and vanilla stays vanilla:** no lock icons, messages or barriers (D-031); say what it changes in vanilla (D-032).
+7. **Cost:** what it adds where the game spends its time (each new chunk, each spawn, each tick), how it will be measured, and on the large pack (`vision.md`, "Everything optimized"; E-04, E-07). The report gives the numbers.
+8. **Another mod's code:** reaching into its internals is a last resort, with a fallback, tied to its version (E-08). A hook that may not apply (an optional one) fails silently: a test must show that it applied.
+9. **Tests:** with our tools (`guides/test-tools.md`): checks that can fail (T-15), nothing left out unsaid (T-18), one test server at a time (T-19); on vanilla, then on the old instance before calling it finished.
+10. **Docs, decisions, report:** the definition of done (below); a decision in `decisions.md`, a principle in `vision.md` part 2, a lesson as a rule here.
+
 ## Definition of done (also in `CLAUDE.md`)
 - The change lives in `pack/` or `mods-src/`, never only in an instance.
 - Server boot test passes: reaches "Done", with no new ERROR lines attributable to the change.

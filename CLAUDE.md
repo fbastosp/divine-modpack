@@ -5,7 +5,7 @@
 > Claude is the lead developer: research, implementation, testing, documentation.
 
 Before starting work, read `docs/README.md` (the index: every current document, and where each kind of information goes), `docs/workflow.md` (how we work, and the rules for building, testing and reporting) and `docs/backlog.md` (what's next).
-Read `docs/vision.md` (the owner's pitch, and every principle of the pack in one place) before any design-related task, and, before working on one of our mods, `docs/systems/README.md` (our six mods and who owns what, D-040) and that mod's document (`docs/systems/stage.md`, `unlocks.md`, `worldgen.md`, `scaling.md`, `patches.md`). Ask the owner which mod a new feature belongs to, unless it's obvious (E-11), and ask before building a sizeable fix a test turns up (E-14).
+Read `docs/vision.md` (the owner's pitch, and every principle of the pack in one place) before any design-related task, and, before working on one of our mods, `docs/systems/README.md` (our six mods and who owns what, D-040) and that mod's document (`docs/systems/stage.md`, `unlocks.md`, `worldgen.md`, `scaling.md`, `patches.md`). Ask the owner which mod a new feature belongs to, unless it's obvious (E-11), and ask before building a sizeable fix a test turns up (E-14). **Before building any feature or fix, go through the checklist in `docs/workflow.md` (part 2, "Before building: the checklist")** and say in the report how each point was met.
 `docs/archive/` and `docs/reference/` are not current: read them only for why something was decided or what was already tried.
 
 ## Hard rules
