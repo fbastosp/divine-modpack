@@ -1,0 +1,19 @@
+# Playtest design for rates by stage (step 6, D-043): not a design for the pack. Chaos Persists alone with our mods
+# (the owner, 2026-12-07: "put its structure very rare but mobs more common"). From the world's start each of its
+# structures takes one spot in ten, evenly (its own generator builds them, and follows the same spots since
+# 2026-12-07), and its mobs spawn at four times their weight. The one stage puts both back as the mod has them, so a
+# single world shows the two side by side: open it by command, then fly to land not generated yet.
+
+# from the world's start
+spawns:
+  chaospersists: 4                         # every Chaos Persists mob at four times its weight, in every list
+structures:
+  chaospersists: 0.1                       # one spot in ten of each of its structures (the overworld's, its dimensions', the End's)
+
+stages:
+  - id: chaos_normal
+    name: "Chaos Persists as it comes"
+    spawns:
+      chaospersists: 1                     # its own weights again (the start's 4 overridden)
+    structures:
+      chaospersists: 1                     # all its spots again, in new land
