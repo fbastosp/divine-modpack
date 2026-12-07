@@ -228,6 +228,10 @@ $props = [ordered]@{
 [IO.File]::WriteAllText((Join-Path $dir 'server.properties'), (($props.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join "`n") + "`n", $utf8)
 
 # ---------------------------------------------------------------- boot
+# Every test server uses the same two ports. One left running (a hung one, say) keeps them, and a new server then
+# boots without its remote console: it never hears "stop" and looks hung itself (2026-12-07).
+$holders = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in 25566, $RconPort } | Select-Object -ExpandProperty OwningProcess -Unique)
+if ($holders.Count) { throw "ports 25566/$RconPort are taken by process $($holders -join ', ') (another test server still running?): stop it first" }
 $stdout = Join-Path $dir 'stdout.log'; $stderr = Join-Path $dir 'stderr.log'
 Remove-Item -LiteralPath $stdout, $stderr -ErrorAction SilentlyContinue
 $jarsBefore = @(Get-ChildItem -LiteralPath (Join-Path $dir 'mods') -Filter *.jar -File -ErrorAction SilentlyContinue).Count
