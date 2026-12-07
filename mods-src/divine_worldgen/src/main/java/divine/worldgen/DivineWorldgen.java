@@ -274,8 +274,9 @@ public final class DivineWorldgen {
         ServerLevel level = c.getSource().getLevel();
         com.google.gson.JsonObject here = Rates.describe(level.dimension());
         int s = here.getAsJsonObject("structures").size(), f = here.getAsJsonObject("features").size();
-        return say(c, "Rates: " + Rates.summary() + ". Here: " + s + " structure(s) and " + f + " feature(s) not at 1",
-                "rates: " + Rates.summary() + "; in " + level.dimension().location() + ": " + here);
+        String own = Rates.ownGeneratorSummary();
+        return say(c, "Rates: " + Rates.summary() + ". Here: " + s + " structure(s) and " + f + " feature(s) not at 1" + (own == null ? "" : ". All dimensions, since the world loaded (or the last survey): " + own),
+                "rates: " + Rates.summary() + "; in " + level.dimension().location() + ": " + here + (own == null ? "" : "; " + own));
     }
 
     /**
