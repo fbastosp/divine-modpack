@@ -23,6 +23,7 @@ public final class Stages {
     private static final Pattern NAME = Pattern.compile("[a-z0-9_]{1,64}");
 
     private static volatile Set<String> open = Set.of();
+    private static volatile List<String> order = List.of();
     private static volatile int version;
     private static volatile MinecraftServer loadedFor;
     private static final List<Consumer<Change>> BEFORE = new CopyOnWriteArrayList<>();
@@ -49,6 +50,13 @@ public final class Stages {
 
     /** The open stages, sorted. Never changes: a change makes a new set. */
     public static Set<String> open() { return open; }
+
+    /**
+     * The open stages in the order they opened, the first first; a stage locked and opened again goes to the end.
+     * Saved with the world. For the values by stage: where two open stages set the same value, the stage opened last
+     * wins (D-044). Never changes: a change makes a new list.
+     */
+    public static List<String> order() { return order; }
 
     /** Goes up at every change, for what other parts remember about the stages. */
     public static int version() { return version; }
@@ -102,8 +110,8 @@ public final class Stages {
             }
         }
         loadedFor = server;
-        publish(Set.copyOf(new TreeSet<>(data.stages)), null, false);
-        DivineStage.LOG.info("divine_stage: open stages: {}", open);
+        publish(List.copyOf(data.stages), null, false);
+        DivineStage.LOG.info("divine_stage: open stages: {} (in the order they opened: {})", open, order);
     }
 
     /** Opens or closes a stage. Returns whether anything changed. Server thread. */
@@ -111,10 +119,10 @@ public final class Stages {
         if (!validName(stage)) throw new IllegalArgumentException("not a stage name: " + stage);
         load(server);
         StageData data = data(server);
-        boolean changed = opened ? data.stages.add(stage) : data.stages.remove(stage);
+        boolean changed = opened ? data.stages.add(stage) : data.stages.remove(stage); // an opened stage goes last
         if (!changed) return false;
         data.setDirty();
-        publish(Set.copyOf(new TreeSet<>(data.stages)), stage, opened); // the followers, and the players' games
+        publish(List.copyOf(data.stages), stage, opened); // the followers, and the players' games
         Triggers.changed(server, stage, opened); // its commands, and the stages that were waiting for it
         return true;
     }
@@ -129,7 +137,7 @@ public final class Stages {
         if (n == 0) return 0;
         data.stages.clear();
         data.setDirty();
-        publish(Set.of(), null, false);
+        publish(List.of(), null, false);
         return n;
     }
 
@@ -140,6 +148,7 @@ public final class Stages {
     static synchronized void forget() {
         loadedFor = null;
         open = Set.of();
+        order = List.of();
         version++;
     }
 
@@ -147,9 +156,10 @@ public final class Stages {
         return server.overworld().getDataStorage().computeIfAbsent(StageData::load, StageData::new, StageData.NAME);
     }
 
-    private static void publish(Set<String> now, String changed, boolean opened) {
-        // sorted for display; lookups stay constant-time
-        open = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(new TreeSet<>(now)));
+    private static void publish(List<String> inOrder, String changed, boolean opened) {
+        // the order they opened in, for the values by stage (D-044); sorted for display, lookups constant-time
+        order = List.copyOf(inOrder);
+        open = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(new TreeSet<>(inOrder)));
         version++;
         tell(new Change(open, STAGES), false);
         MinecraftForge.EVENT_BUS.post(new StagesChangedEvent(open, changed, opened));

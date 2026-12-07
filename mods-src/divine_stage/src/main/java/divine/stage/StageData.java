@@ -6,6 +6,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -15,7 +16,11 @@ final class StageData extends SavedData {
     /** where they were kept before, in the same format: by divine_core (this mod's name until D-040), and by divine_worldgen's stand-in list */
     static final String[] OLD_NAMES = { "divine_core_stages", "divine_worldgen_stages" };
 
-    final Set<String> stages = new TreeSet<>();
+    /**
+     * In the order they opened, the first first (a stage opened again goes to the end), and saved in that order: where
+     * two open stages set the same value, the stage opened last wins (D-044). Worlds saved before kept them sorted.
+     */
+    final Set<String> stages = new LinkedHashSet<>();
     /** stages whose trigger fired while a stage they require was still closed: they open when it does */
     final Set<String> fired = new TreeSet<>();
 

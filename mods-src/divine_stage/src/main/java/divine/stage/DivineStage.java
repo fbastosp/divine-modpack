@@ -109,7 +109,8 @@ public final class DivineStage {
                     return say(c, "design: " + summary + ". Changed triggers need /reload to take effect");
                 }))
                 .then(Commands.literal("stage")
-                        .then(Commands.literal("list").executes(c -> say(c, "open stages: " + shown())))
+                        .then(Commands.literal("list").executes(c -> say(c, "open stages: " + shown()
+                                + (Stages.order().size() > 1 ? " (in the order they opened: " + String.join(", ", Stages.order()) + ")" : ""))))
                         .then(Commands.literal("info").then(Commands.argument("name", StringArgumentType.word()).suggests(designed).executes(DivineStage::info)))
                         .then(Commands.literal("unlock").then(Commands.argument("name", StringArgumentType.word()).suggests(designed).executes(c -> stage(c, true))))
                         .then(Commands.literal("fire").then(Commands.argument("name", StringArgumentType.word()).suggests(designed).executes(c -> {
