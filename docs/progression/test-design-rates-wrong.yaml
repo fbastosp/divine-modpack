@@ -1,35 +1,70 @@
 # Negative control for tools\rates-test.ps1 -CheckOnly: claims what docs/progression/test-design-rates.yaml never did.
-# Checked against that design's run, every claim below must fail (T-15): the spawn lists, the rates the mod reports,
-# what the rates did while land generated, what came out in the land, and how evenly structures were spread.
+# Checked against that design's run, every claim marked below must fail (T-15): the spawn lists, the rates the mod
+# reports, what the rates did while land generated, what came out in the land, and how evenly structures were spread.
+# Most are what the stages would have given if they combined by multiplying instead of the stage opened last winning
+# (D-044); the rest are as the design wrote them.
 
 spawns:
-  minecraft:creeper: 1                     # it was 0.5 from the start
+  minecraft:creeper: 0.25
 structures:
-  "minecraft:mineshaft*": 1                # it was 0.25 from the start
-  minecraft:ruined_portals: 0.25           # from the start: it was 1 until rates_one (ruined portals side by side, as anywhere)
+  "minecraft:mineshaft*": 0.25
 features:
-  "minecraft:ore_coal*": 2                 # it was 0.5: half, not twice
+  "minecraft:ore_coal*": 0.5
 
 stages:
   - id: rates_one
     spawns:
-      minecraft:sheep: 1                   # it was 0: never in the lists
-      minecraft:cow: 0.25                  # it was 4
+      minecraft: 0.5
+      minecraft:creeper: 0.125             # multiplying: 0.25 x 0.5 (it was 0.5)
+      minecraft:skeleton: 1
+      minecraft:sheep: 0
+      minecraft:cow: 4
+      minecraft:zombie: { factor: 3, biomes: ["#minecraft:is_forest"] }
+      minecraft:witch: 4
+      alexsmobs: 2
     structures:
-      minecraft:shipwrecks: 1              # it was 0
+      "minecraft:mineshaft*": 0.25         # multiplying: 0.25 x 1 (it was 1)
+      minecraft:shipwrecks: 0
+      minecraft:ruined_portals: 0.25
+      bettermineshafts: 0.5
     features:
-      "minecraft:ore_diamond*": 3          # it was 0.5
-      "minecraft:ore_lapis*": 1            # it was 0
-      minecraft:ore_quartz_nether: 1       # it was 0 in the nether wastes
+      "minecraft:ore_diamond*": 0.5
+      "minecraft:ore_lapis*": 0
+      "minecraft:ore_gold*": { factor: 0, dimensions: [minecraft:the_nether] }
+      minecraft:ore_quartz_nether: { factor: 0, biomes: [minecraft:nether_wastes] }
+      stalwart_dungeons: 3
+
   - id: rates_two
     requires: [rates_one]
+    spawns:
+      minecraft: 0.5                       # multiplying: 0.5 x 1 (it was 1)
+      minecraft:creeper: 0.125             # multiplying (it was 1)
+      minecraft:skeleton: 1
+      minecraft:sheep: 0                   # multiplying: 0 x 1 (it was 1: back in the lists)
+      minecraft:cow: 2                     # multiplying: 4 x 0.5 (it was 0.5)
+      minecraft:zombie: [ { factor: 1 }, { factor: 6, biomes: ["#minecraft:is_forest"] } ]   # multiplying (it was 2 everywhere)
+      minecraft:ghast: { factor: 1.5, dimensions: [minecraft:the_nether] }                 # multiplying: 0.5 x 3 (it was 3)
+    structures:
+      "minecraft:mineshaft*": 0.125        # multiplying: 0.25 x 1 x 0.5 (it was 0.5)
+      minecraft:village_plains: 8
+      minecraft:ruined_portals: 0.125      # multiplying: 0.25 x 0.5 (it was 0.5: a checkerboard, cells meeting at corners)
+    features:
+      "minecraft:ore_diamond*": 1          # multiplying: 0.5 x 2 (it was 2)
+      stalwart_dungeons: 0
+
   - id: rates_three
     requires: [rates_two]
-    # it opened minecraft:witch: here it claims witches were never kept out
+    opens: [minecraft:witch]
+    spawns:
+      minecraft:witch: 2                   # multiplying: 4 x 0.5 (it was 0.5)
+      minecraft:zombie: { factor: 0, biomes: ["#minecraft:is_forest"] }
+    features:
+      "minecraft:ore_coal*": 0.5           # multiplying: 0.5 x 1 (it was 1)
 
 test:
   blocks:
     "minecraft:ore_coal*": [minecraft:coal_ore, minecraft:deepslate_coal_ore]
     "minecraft:ore_diamond*": [minecraft:diamond_ore, minecraft:deepslate_diamond_ore]
     "minecraft:ore_lapis*": [minecraft:lapis_ore, minecraft:deepslate_lapis_ore]
+    "minecraft:ore_gold*": [minecraft:gold_ore, minecraft:deepslate_gold_ore, minecraft:nether_gold_ore]
     minecraft:ore_quartz_nether: [minecraft:nether_quartz_ore]

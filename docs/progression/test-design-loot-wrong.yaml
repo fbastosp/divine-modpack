@@ -1,5 +1,6 @@
 # Negative control for tools\loot-test.ps1 -CheckOnly: claims what docs/progression/test-design-loot.yaml never did.
-# Checked against that design's rolls, every claim below must fail.
+# Checked against that design's rolls, every claim below must fail. Most are what the stages would have given if they
+# combined by multiplying, or if a remove held while its stage is open, instead of the stage opened last winning (D-044).
 stages:
   - id: loot_one
     loot:
@@ -14,5 +15,12 @@ stages:
         remove: [minecraft:rotten_flesh]                       # never removed
   - id: loot_two
     requires: [loot_one]
+    loot:
+      minecraft:chests/abandoned_mineshaft:
+        weight: { minecraft:golden_apple: 2 }                  # multiplying: 4 x 0.5 (it was 0.5: less often, not more)
   - id: loot_three
     requires: [loot_two]
+    loot:
+      minecraft:chests/abandoned_mineshaft:
+        remove: [minecraft:emerald]                            # a remove holding while its stage is open (loot_three added them back)
+        weight: { minecraft:name_tag: 0 }                      # multiplying: 0 x 1 (it was 1: name tags came back)

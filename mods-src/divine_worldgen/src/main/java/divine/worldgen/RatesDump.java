@@ -44,6 +44,7 @@ final class RatesDump {
         JsonObject o = new JsonObject();
         o.addProperty("name", name);
         o.add("open", strings(divine.stage.Stages.open()));
+        o.add("order", strings(divine.stage.Stages.order())); // the order they opened: the last one wins (D-044)
         o.add("sections", strings(Rates.sectionStages()));
         o.addProperty("summary", Rates.summary());
         JsonObject dims = new JsonObject();

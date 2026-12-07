@@ -9,13 +9,19 @@
     base      the loot rules read in game (/divine reload, as when tuning), no stage open: nothing may change yet
     <stage>   each stage of the design opened by command, in the design's order, one more per phase
     locked    every stage locked again: as with no rules
-    reloaded  every stage open again, then a datapack reload (/reload, new loot tables): as in the last stage's phase
-  Then checks every rule against what came out:
-    - an added item comes out once its stage is open, and never before (unless the table's own entries give it);
-    - a removed item never comes out while the stage that removes it is open (#tags: the tag's items, from the game);
+    reordered every stage open again, in the reverse order: where stages say something about the same entry or
+              table, the one opened last (the design's first) wins (D-044)
+    reloaded  then a datapack reload (/reload, new loot tables): as reordered
+  Then checks every rule against what came out. Stages override each other (D-044): on each entry, the last word of
+  the open stages, in the order the phase opened them, wins (a remove, a weight, or, on an entry a stage adds, its add);
+  within one stage, a remove beats its weight, and its weight reaches what it adds.
+    - an added item comes out once its stage is open and no later stage removed it, and never before (unless the
+      table's own entries give it);
+    - a removed item never comes out while the remove is the last word on every entry giving it (#tags: the tag's
+      items, from the game);
     - a factor of 0 means never; 2 or more, clearly more often; 0.5 or less, clearly less often (than with no rules);
-    - a replaced table gives what its replacement gives (rolled in the same phase), and something the table itself
-      never gives;
+    - a replaced table gives what the replacement of the stage opened last gives (rolled in the same phase), and
+      something the table itself never gives;
     - an item that waits for a stage in step 4 (the design's "opens") waits for it here too, even when a stage adds it;
     - a table with no rule in force gives what it gives with no rules (each item in 10% of rolls or more, within half
       to double);
@@ -192,14 +198,18 @@ try {
   for ($i = $order.Count - 1; $i -ge 0; $i--) { Send "divine stage lock $($order[$i])" | Out-Null }
   Write-Output "   $(Send 'divine stage list')"
   Roll 'locked' @()
-  foreach ($s in $order) { Send "divine stage unlock $s" | Out-Null }
+  # every stage open again, in the reverse order: the one opened last wins where stages say the same thing (D-044)
+  $reverse = @($order[($order.Count - 1)..0])
+  foreach ($s in $reverse) { Send "divine stage unlock $s" | Out-Null }
+  Write-Output "   $(Send 'divine stage list')"
+  Roll 'reordered' $reverse
   Write-Output "   $(Send 'reload')"
   # the reload finishes over the next ticks: roll only once divine_unlocks says it worked the new loot out
   $reloaded = $false
   # (a large pack's reload takes tens of seconds)
   for ($i = 0; $i -lt 90 -and -not $reloaded; $i++) { Start-Sleep -Seconds 2; $reloaded = (Send 'divine loot') -match '\(datapack reload\)' }
   if (-not $reloaded) { throw 'after /reload, divine_unlocks never said it worked the new loot out (180 s)' }
-  Roll 'reloaded' $order
+  Roll 'reloaded' $reverse
 } finally {
   & $server -Name $srvName -Stop | Out-Null
 }
@@ -278,9 +288,9 @@ foreach ($ph in $phases) {
     $ref = Get-Tally 'norules' $t
     if (-not $now -or [int]$now.rolls -eq 0 -or -not $ref) { Add-Check $ph.Name $t $false 'not rolled: no report for this phase or for norules'; continue }
     if (-not (Test-Enough $ph.Name $t $now) -or -not (Test-Enough 'norules' $t $ref)) { continue }
-    # a replacement: of the open stages that replace the table, the one written last
+    # a replacement: of the open stages that replace the table, the one opened last ($open is in the order they opened)
     $with = $null; $by = $null
-    foreach ($s in $order) { $rule = Get-Rule $s $t; if ($open -contains $s -and $rule -and $rule.replace) { $with = $rule.replace; $by = $s } }
+    foreach ($s in $open) { $rule = Get-Rule $s $t; if ($rule -and $rule.replace) { $with = $rule.replace; $by = $s } }
     if ($with) {
       if (-not (Test-Enough $ph.Name $with (Get-Tally $ph.Name $with))) { continue }
       $theirs = Get-Items (Get-Tally $ph.Name $with)
@@ -308,23 +318,41 @@ foreach ($ph in $phases) {
       }
     }
     foreach ($k in $named) {
-      $addedBy = @(); $removedBy = @(); $f = 1.0
+      # what the open stages say about the entries giving this item, in the order the phase opened them: a remove or a
+      # weight factor. The last word on each entry wins (D-044)
+      $addedBy = @()
       foreach ($s in $order) {
         $rule = Get-Rule $s $t; if (-not $rule) { continue }
         $adds = @(@(@($rule.add) + @($(if ($rule.add_pool) { $rule.add_pool.entries }))) | Where-Object { $_ -and $_.item -eq $k })
         if ($adds.Count) { $addedBy += $s }
-        if ($open -notcontains $s) { continue }
-        if (@(@($rule.remove) | Where-Object { $_ -and (Test-ItemKey $k $_) }).Count) { $removedBy += $s }
+      }
+      $words = New-Object System.Collections.Generic.List[object]
+      foreach ($s in $open) {
+        $rule = Get-Rule $s $t; if (-not $rule) { continue }
+        if (@(@($rule.remove) | Where-Object { $_ -and (Test-ItemKey $k $_) }).Count) { $words.Add([pscustomobject]@{ Stage = $s; Remove = $true; F = 0.0 }); continue }
         if ($rule.weight) {
           $direct = $rule.weight.PSObject.Properties[$k]
-          if ($direct) { $f *= [double]$direct.Value }
+          if ($direct) { $words.Add([pscustomobject]@{ Stage = $s; Remove = $false; F = [double]$direct.Value }) }
           else {
             $tagHit = @($rule.weight.PSObject.Properties | Where-Object { $_.Name.StartsWith('#') -and (Test-ItemKey $k $_.Name) })
-            if ($tagHit.Count) { $f *= [double]$tagHit[0].Value }
+            if ($tagHit.Count) { $words.Add([pscustomobject]@{ Stage = $s; Remove = $false; F = [double]$tagHit[0].Value }) }
           }
         }
       }
-      $addedOpen = @($addedBy | Where-Object { $open -contains $_ })
+      # the table's own entries giving it: the last word, if any
+      $ownLast = if ($words.Count) { $words[$words.Count - 1] } else { $null }
+      $f = if ($ownLast) { $ownLast.F } else { 1.0 }
+      $ownOut = [bool]($ownLast -and ($ownLast.Remove -or $ownLast.F -eq 0))
+      $why = if (-not $ownLast) { '' } elseif ($ownLast.Remove) { "removed by $($ownLast.Stage)" } else { "weight factor $($ownLast.F) from $($ownLast.Stage)" }
+      # each entry an open stage adds: its add is a word at its stage's place; words from that stage on count after it
+      # (within one stage, a remove beats its add and a weight reaches it)
+      $addedIn = @(); $addedOut = @()
+      foreach ($a in @($addedBy | Where-Object { $open -contains $_ })) {
+        $pos = [array]::IndexOf(@($open), $a)
+        $last = $null
+        foreach ($w in $words) { if ([array]::IndexOf(@($open), $w.Stage) -ge $pos) { $last = $w } }
+        if (-not $last -or (-not $last.Remove -and $last.F -gt 0)) { $addedIn += $a } else { $addedOut += "$a (then $(if ($last.Remove) { 'removed' } else { 'weight 0' }) by $($last.Stage))" }
+      }
       $lock = Get-LockStage $k
       $lockedNow = ($lock -and $lock -ne 'unknown' -and $open -notcontains $lock)
       $s0 = Get-Share $ref $k; $s1 = Get-Share $now $k
@@ -332,15 +360,15 @@ foreach ($ph in $phases) {
       if (-not $shareRows.Contains($row)) { $shareRows[$row] = @{ norules = $s0 } }
       $shareRows[$row][$ph.Name] = $s1
       $desc = "{0}: in {1:P1} of rolls (no rules: {2:P1})" -f $k, $s1, $s0
-      if ($removedBy.Count) { Add-Check $ph.Name $t ($s1 -eq 0) "$desc; removed by $($removedBy -join ', '): never" }
-      elseif ($lockedNow) { Add-Check $ph.Name $t ($s1 -eq 0) "$desc; doesn't exist before $lock (step 4): never" }
-      elseif ($f -eq 0) { Add-Check $ph.Name $t ($s1 -eq 0) "$desc; weight factor 0: never" }
-      elseif ($addedOpen.Count) { Add-Check $ph.Name $t ($s1 -gt 0) "$desc; added by $($addedOpen -join ', '): comes out" }
+      if ($lockedNow) { Add-Check $ph.Name $t ($s1 -eq 0) "$desc; doesn't exist before $lock (step 4): never" }
+      elseif ($addedIn.Count) { Add-Check $ph.Name $t ($s1 -gt 0) "$desc; added by $($addedIn -join ', '), nothing after taking it out: comes out" }
+      elseif ($ownOut) { Add-Check $ph.Name $t ($s1 -eq 0) "$desc; $why, the last word on it$(if ($addedOut.Count) { '; added by ' + ($addedOut -join ', ') }): never" }
+      elseif ($addedOut.Count -and $s0 -eq 0) { Add-Check $ph.Name $t ($s1 -eq 0) "$desc; added by $($addedOut -join ', '): never" }
       elseif ($addedBy.Count -and $s0 -eq 0) { Add-Check $ph.Name $t ($s1 -eq 0) "$desc; added by $($addedBy -join ', '), not open: never" }
-      elseif ($s0 -ge 0.10) { Add-Check $ph.Name $t ($s1 -gt 0) "$desc; the table's own, nothing removing it now: comes out" }
-      if (-not $removedBy.Count -and -not $lockedNow -and $f -gt 0 -and $s0 -gt 0) {
-        if ($f -ge 2) { Add-Check $ph.Name $t ($s1 -ge 1.25 * $s0) ("{0}; factor {1}: clearly more often" -f $desc, $f) }
-        elseif ($f -le 0.5) { Add-Check $ph.Name $t ($s1 -le 0.8 * $s0) ("{0}; factor {1}: clearly less often" -f $desc, $f) }
+      elseif ($s0 -ge 0.10) { Add-Check $ph.Name $t ($s1 -gt 0) "$desc; the table's own, nothing taking it out now: comes out" }
+      if (-not $lockedNow -and -not $addedIn.Count -and -not $ownOut -and $f -gt 0 -and $s0 -gt 0) {
+        if ($f -ge 2) { Add-Check $ph.Name $t ($s1 -ge 1.25 * $s0) ("{0}; {1}: clearly more often" -f $desc, $why) }
+        elseif ($f -le 0.5) { Add-Check $ph.Name $t ($s1 -le 0.8 * $s0) ("{0}; {1}: clearly less often" -f $desc, $why) }
       }
     }
     if (-not $active.Count) {
@@ -389,7 +417,8 @@ foreach ($ph in $phases) {
     'norules' { 'the tables as the game has them (loot rules left out): the yardstick' }
     'base' { 'the rules read in game (/divine reload), no stage open: nothing changes yet' }
     'locked' { 'every stage locked again: as with no rules' }
-    'reloaded' { 'every stage open again, then /reload (new loot tables): the rules put back on them' }
+    'reordered' { 'every stage open again, in the reverse order: the stage opened last (the design''s first) wins where stages say the same thing (D-044)' }
+    'reloaded' { 'then /reload (new loot tables): the rules put back on them, as reordered' }
     default { "$($ph.Name) opened by command" }
   }
   [void]$md.AppendLine("| $($ph.Name) | $(if ($ph.Open.Count) { $ph.Open -join ', ' } else { '-' }) | $why |")

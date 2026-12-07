@@ -1,14 +1,16 @@
 # Test design for rates by stage (step 6, D-043): not a design for the pack. Vanilla's mobs, structures and features,
 # plus a few of the old instance's mods (a run on vanilla reports them as not installed and leaves them unchecked), so
 # tools\rates-test.ps1 runs it on a server with nothing but our mods, or on an instance (-Instance), and the owner can
-# try it in the dev client. The stages have no "unlock": they open by command, in this order. Every kind of rate is
-# here, and the ways they meet: the start's factor and each stage's multiplying, a later stage undoing an earlier one,
-# rules limited to biomes or a dimension, the most precise rule of a stage winning, a structure asked to be more
+# try it in the dev client. The stages have no "unlock": they open by command, in this order (and, in the test's
+# "reordered" phase, in the reverse order). Every kind of rate is here, and the ways they meet (D-044: a factor is
+# against the game's own value, and the stage opened last wins): a later stage replacing an earlier stage's value and
+# the start's, a later stage's rule for a whole mod overriding an earlier rule for one mob, rules limited to biomes or
+# a dimension overriding only there, the most precise rule of a stage winning within it, a structure asked to be more
 # common than the pack places it, and a rate on a mob that step 4 keeps out until a later stage.
 
 # from the world's start
 spawns:
-  minecraft:creeper: 0.5                   # half its weight in every list
+  minecraft:creeper: 0.25                  # a quarter of its weight in every list
 structures:
   "minecraft:mineshaft*": 0.25             # a quarter of its spots (both of vanilla's mineshafts, by a pattern)
 features:
@@ -18,15 +20,15 @@ stages:
   - id: rates_one
     name: "Rates one"
     spawns:
-      minecraft: 0.5                       # every vanilla mob at half its weight...
-      minecraft:skeleton: 1                # ...but skeletons: the most precise rule of a stage wins
+      minecraft: 0.5                       # every vanilla mob at half its weight, creepers too (the start's 0.25 overridden)...
+      minecraft:skeleton: 1                # ...but skeletons: the most precise rule of a stage wins within it
       minecraft:sheep: 0                   # out of every list
       minecraft:cow: 4                     # four times its weight
       minecraft:zombie: { factor: 3, biomes: ["#minecraft:is_forest"] }   # in forests only; elsewhere the "minecraft" rule
       minecraft:witch: 4                   # waits for rates_three all the same (step 4: it doesn't exist before)
       alexsmobs: 2                         # (the old instance)
     structures:
-      "minecraft:mineshaft*": 4            # 0.25 from the start, times 4: all its spots again
+      "minecraft:mineshaft*": 1            # all its spots again (the start's 0.25 overridden)
       minecraft:shipwrecks: 0              # a set's id: both shipwrecks, none
       minecraft:ruined_portals: 0.25       # every ruined portal: one spot in four, evenly (never two in neighbouring cells)
       bettermineshafts: 0.5                # (the old instance: YUNG's mineshafts)
@@ -41,15 +43,16 @@ stages:
     name: "Rates two"
     requires: [rates_one]
     spawns:
-      minecraft:cow: 0.5                   # with rates_one's 4: twice its weight
-      minecraft:zombie: 2                  # everywhere: 1 outside forests (with rates_one's 0.5), 6 in forests (with its 3)
+      minecraft: 1                         # every vanilla mob back to its own weight: sheep back, creepers at 1
+      minecraft:cow: 0.5                   # half its weight (rates_one's 4 overridden)
+      minecraft:zombie: 2                  # twice, in forests too (rates_one's 3 there overridden)
       minecraft:ghast: { factor: 3, dimensions: [minecraft:the_nether] }
     structures:
-      "minecraft:mineshaft*": 0.5          # 0.25 x 4 x 0.5: half its spots
+      "minecraft:mineshaft*": 0.5          # half its spots
       minecraft:village_plains: 8          # more than the pack places: stays at all its spots (the generator warns, the game logs)
-      minecraft:ruined_portals: 2          # 0.25 x 2: every other spot, like a checkerboard (never two side by side)
+      minecraft:ruined_portals: 0.5        # every other spot, like a checkerboard (never two side by side)
     features:
-      "minecraft:ore_diamond*": 4          # with rates_one's 0.5: twice the diamonds of a world without rules
+      "minecraft:ore_diamond*": 2          # twice the diamonds of a world without rules (rates_one's 0.5 overridden)
       stalwart_dungeons: 0                 # none from here on
 
   - id: rates_three
@@ -57,7 +60,10 @@ stages:
     requires: [rates_two]
     opens: [minecraft:witch]               # step 4: witches spawn from this stage on, and only then
     spawns:
-      minecraft:witch: 0.5                 # with rates_one's 4: twice its weight
+      minecraft:witch: 0.5                 # half its weight (rates_one's 4 overridden)
+      minecraft:zombie: { factor: 0, biomes: ["#minecraft:is_forest"] }   # none in forests; elsewhere rates_two's 2
+    features:
+      "minecraft:ore_coal*": 1             # coal as the pack has it again (the start's 0.5 overridden)
 
 # Not part of any design: read by tools\rates-test.ps1 only. The blocks in which each feature rule's amount shows,
 # counted in the land each phase generates against the rock they sit in, biome by biome and height by height.

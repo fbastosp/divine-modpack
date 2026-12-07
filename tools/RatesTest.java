@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -26,9 +27,11 @@ import java.util.regex.Pattern;
  * server.log. CONFIG_DIR is the generator's output for the design being checked: config\divine_worldgen.json (the
  * rates), config\divine_stage.json (the stages and what belongs to each) and test.json (the design's test section).
  *
- * The rates are worked out here again from the design, independently of the mod (the same rules: within a section the
- * rule naming a thing most precisely wins, sections multiply), with the game's own facts from the dump (tag members,
- * structure sets, what each placed feature places). Checks, in every phase but the yardsticks:
+ * The rates are worked out here again from the design, independently of the mod (the same rules: a thing gets the factor
+ * of the last section in force naming it, the start's first and then the open stages' in the order the phase opened
+ * them, D-044; within a section the rule naming a thing most precisely wins), with the game's own facts from the dump
+ * (tag members, structure sets, what each placed feature places). Checks, in every phase but the yardsticks:
+ *  0. The order the game has the stages opened in, against the order the test opened them in (phases.txt).
  *  1. Spawn lists, exactly: every list of every biome (and every structure's own list) of every dimension, against the
  *     same list with every stage open and no rates (phase norules_open): each mob's share is its weight times its
  *     factor over the list's; a mob a stage still keeps out (step 4) is not there.
@@ -102,10 +105,16 @@ public class RatesTest {
         return out;
     }
 
+    /**
+     * A thing's factor: that of the last section in force naming it (D-044: the start's first, then the open stages' in
+     * the order they opened, which `open` keeps), in that section the most precise rule; 1 if none names it.
+     */
     static double effective(String kind, Set<String> open, String dim, Predicate<M> names, Predicate<M> inBiome) {
         double f = 1;
-        for (Section s : SECTIONS) {
-            if (s.stage != null && !open.contains(s.stage)) continue;
+        List<Section> inForce = new ArrayList<>();
+        for (Section s : SECTIONS) if (s.stage == null) inForce.add(s);
+        for (String stage : open) for (Section s : SECTIONS) if (stage.equals(s.stage)) inForce.add(s);
+        for (Section s : inForce) {
             Rule best = null;
             for (Rule r : s.byKind.getOrDefault(kind, List.of())) {
                 if (!r.dims.isEmpty() && (dim == null || !r.dims.contains(dim))) continue;
@@ -118,7 +127,7 @@ public class RatesTest {
                 if (!names.test(r.target)) continue;
                 if (best == null || r.before(best)) best = r;
             }
-            if (best != null) f *= best.factor;
+            if (best != null) f = best.factor; // a later section overrides an earlier one
         }
         return f;
     }
@@ -186,12 +195,17 @@ public class RatesTest {
         List<String> phaseRows = new ArrayList<>();
         for (String[] ph : phases) {
             String name = ph[0];
-            Set<String> open = new TreeSet<>();
+            // in the order the test opened them: the stage opened last wins where two set the same thing (D-044)
+            Set<String> open = new LinkedHashSet<>();
             for (String s : ph[1].split(",")) if (!s.isBlank()) open.add(s.trim());
             phaseRows.add("| " + name + " | " + (open.isEmpty() ? "-" : String.join(", ", open)) + " |");
             if (name.startsWith("norules")) continue;
             Map<String, Object> dump = json(data.resolve("rates-" + name + ".json"));
             if (dump == null) { check(name, "dump", false, "no dump for this phase"); continue; }
+            List<String> gameOrder = new ArrayList<>();
+            for (Object o : list(dump.get("order"))) gameOrder.add(str(o));
+            check(name, "the order the stages opened in", gameOrder.equals(new ArrayList<>(open)),
+                    "the game has " + (gameOrder.isEmpty() ? "none open" : String.join(", ", gameOrder)) + "; the test opened " + (open.isEmpty() ? "none" : String.join(", ", open)));
             checkSpawnLists(name, open, ref, dump);
             checkReported(name, open, dump);
             Map<String, Object> land = json(data.resolve("survey-" + name + "-land.json"));

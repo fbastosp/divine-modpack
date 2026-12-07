@@ -25,6 +25,7 @@ import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -43,13 +44,15 @@ import java.util.TreeSet;
  * <li><b>add_pool</b>: a pool of its own, rolled beside the others once its stage is open (extra loot that takes
  * nothing away from the rest);</li>
  * <li><b>remove</b>: every entry of the table that gives one of these items (an id or a #tag), gone once the stage is
- * open; this reaches what earlier stages added too;</li>
- * <li><b>weight</b>: every entry of the table that gives one of these items, picked that many times as often once
- * the stage is open (0: never; the factors of several open stages multiply; the original weight comes back if the
- * stage closes);</li>
- * <li><b>replace</b>: the whole table rolls another one once its stage is open (of several, the stage written last in
- * the design wins).</li>
+ * open; this reaches what other stages add too;</li>
+ * <li><b>weight</b>: every entry of the table that gives one of these items, picked that many times as often as the
+ * pack has it once the stage is open (0: never; the original weight comes back if the stage closes);</li>
+ * <li><b>replace</b>: the whole table rolls another one once its stage is open.</li>
  * </ul>
+ * Stages override each other (D-044, the owner's rule): where several open stages say something about the same entry
+ * (remove it, reweight it, or, for an entry a stage added, add it) or replace the same table, the stage opened last
+ * wins (divine_stage keeps the order, saved with the world). A factor is always against the pack's own weight, never
+ * against an earlier stage's. Within one stage, a remove beats its weight, and its weight reaches what it adds.
  * Built on step 4: an added entry is an ordinary entry in its pool, judged for absence like any other (if it gives
  * something of a locked mod, it waits for that mod too), and kept out of rolls the same way, by a mark the roll
  * reads. Worked out when the loot loads and when the stages change; a roll only reads marks, weights and the
@@ -336,18 +339,35 @@ final class LootByStage {
     static synchronized void apply(LootDataManager data) {
         if (GATES.isEmpty() && REWEIGHTS.isEmpty() && REPLACES.isEmpty()) { closedNow = reweightedNow = replacedNow = 0; return; }
         Set<String> open = divine.stage.Stages.open();
+        // where open stages say something about the same entry or table, the one opened last wins (D-044)
+        Map<String, Integer> when = new HashMap<>();
+        List<String> order = divine.stage.Stages.order();
+        for (int i = 0; i < order.size(); i++) when.put(order.get(i), i);
         int closed = 0, reweighted = 0, replaced = 0;
         for (Map.Entry<Loot.Gated, Gate> e : GATES.entrySet()) {
             Gate g = e.getValue();
-            boolean out = !open.containsAll(g.needs);
-            for (String s : g.goneWith) if (open.contains(s)) { out = true; break; }
+            boolean out = !open.containsAll(g.needs); // an added entry waits for the stage that adds it
+            if (!out) {
+                // removed if a remove is the last word on it: no stage that adds or reweights it opened after
+                int removedAt = latest(g.goneWith, when);
+                if (removedAt >= 0) {
+                    Reweight rw = e.getKey() instanceof Loot.Weighted w ? REWEIGHTS.get(w) : null;
+                    int keptAt = Math.max(latest(g.needs, when), rw == null ? -1 : latestFactor(rw, when));
+                    out = removedAt >= keptAt; // within one stage, its remove beats what it adds or reweights
+                }
+            }
             e.getKey().divine$setClosed(out);
             if (out) closed++;
         }
         for (Map.Entry<Loot.Weighted, Reweight> e : REWEIGHTS.entrySet()) {
             Reweight r = e.getValue();
             double f = 1;
-            for (Map.Entry<String, Double> x : r.factors) if (open.contains(x.getKey())) f *= x.getValue();
+            int at = latestFactor(r, when);
+            if (at >= 0) {
+                f = r.factors.stream().filter(x -> when.containsKey(x.getKey()) && when.get(x.getKey()) == at).findFirst().get().getValue();
+                Gate g = e.getKey() instanceof Loot.Gated gated ? GATES.get(gated) : null;
+                if (g != null && latest(g.needs, when) > at) f = 1; // the stage that added it opened later: its own weight
+            }
             int w = f == 1 ? r.original : f <= 0 ? 0 : Math.max(1, (int) Math.round(r.original * f));
             e.getKey().divine$setWeight(w);
             if (w != r.original) reweighted++;
@@ -355,11 +375,13 @@ final class LootByStage {
         Set<String> missing = new LinkedHashSet<>();
         for (Map.Entry<Loot.Replaceable, List<String[]>> e : REPLACES.entrySet()) {
             LootTable with = null;
-            for (String[] sr : e.getValue())
-                if (open.contains(sr[0])) {
-                    LootTable t = data.getElement(new LootDataId<>(LootDataType.TABLE, new ResourceLocation(sr[1])));
-                    if (t != null && t != LootTable.EMPTY) with = t; else missing.add(sr[1] + " (stage " + sr[0] + ")");
-                }
+            int withAt = -1;
+            for (String[] sr : e.getValue()) {
+                Integer at = when.get(sr[0]);
+                if (at == null || at < withAt) continue;
+                LootTable t = data.getElement(new LootDataId<>(LootDataType.TABLE, new ResourceLocation(sr[1])));
+                if (t != null && t != LootTable.EMPTY) { with = t; withAt = at; } else missing.add(sr[1] + " (stage " + sr[0] + ")");
+            }
             e.getKey().divine$setReplacement(with);
             if (with != null) replaced++;
         }
@@ -367,6 +389,20 @@ final class LootByStage {
         closedNow = closed; reweightedNow = reweighted; replacedNow = replaced;
         DivineUnlocks.LOG.info("divine_unlocks: loot by stage: {} entries added ({} pool(s) of their own); {} entries out now (added ones whose stage is closed, removed ones whose stage is open); {} reweighted now; {} table(s) rolling another now",
                 added, addedPools, closed, reweighted, replaced);
+    }
+
+    /** The place in the opening order of the last open stage of these, or -1 if none is open. */
+    private static int latest(Set<String> stages, Map<String, Integer> when) {
+        int at = -1;
+        for (String s : stages) { Integer w = when.get(s); if (w != null && w > at) at = w; }
+        return at;
+    }
+
+    /** The place in the opening order of the last open stage that reweights this entry, or -1 if none is open. */
+    private static int latestFactor(Reweight r, Map<String, Integer> when) {
+        int at = -1;
+        for (Map.Entry<String, Double> x : r.factors) { Integer w = when.get(x.getKey()); if (w != null && w > at) at = w; }
+        return at;
     }
 
     /** The server stopped: the tables as they were loaded, nothing kept. */

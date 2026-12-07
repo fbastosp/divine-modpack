@@ -13,7 +13,9 @@
     base          the rates read in game (/divine reload, as when tuning), no stage open: only those from the start
     <stage>       each stage of the design opened by command, in the design's order, one more per phase
     locked        every stage locked again: as base
-    reloaded      every stage open again, then a datapack reload (/reload): as the last stage's phase
+    reordered     every stage open again, in the reverse order: where stages set the same thing, the one opened last
+                  (the design's first) wins (D-044)
+    reloaded      then a datapack reload (/reload): as reordered
   Then tools\RatesTest.java works every rate out again from the design, by itself, and checks the spawn lists exactly,
   the rates the mod reports, what the rates did while land generated, what came out in the land, and the log.
   Report: analysis\worldgen\rates-<Name>.md; the dumps, surveys, phases and server log stay in .cache\rates-test\<Name>\.
@@ -162,14 +164,19 @@ try {
   Write-Output "   $(Send 'divine stage list')"
   $i++
   Phase 'locked' @() $i
-  foreach ($s in $order) { Send "divine stage unlock $s" | Out-Null }
+  # every stage open again, in the reverse order: where stages set the same thing, the one opened last wins (D-044)
+  $reverse = @($order[($order.Count - 1)..0])
+  foreach ($s in $reverse) { Send "divine stage unlock $s" | Out-Null }
+  Write-Output "   $(Send 'divine stage list')"
+  $i++
+  Phase 'reordered' $reverse $i
   Write-Output "   $(Send 'reload')"
   # the reload finishes over the next ticks: go on once divine_worldgen says it followed it
   $done = $false
   for ($k = 0; $k -lt 90 -and -not $done; $k++) { Start-Sleep -Seconds 2; $done = (Send 'divineworldgen rates') -match 'last change: datapack reload' }
   if (-not $done) { throw 'after /reload, divine_worldgen never said it followed the datapack reload (180 s)' }
   $i++
-  Phase 'reloaded' $order $i
+  Phase 'reloaded' $reverse $i
 } finally {
   & $server -Name $srvName -Stop | Out-Null
 }

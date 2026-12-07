@@ -1,8 +1,10 @@
 # Test design for loot by stage (D-043): not a design for the pack. Vanilla's tables only, so tools\loot-test.ps1
 # runs it on a server with nothing but our mods, or on an instance (-Instance), and the owner can try it in the dev
-# client. The stages have no "unlock": they open by command, in this order. Every kind of change is here, and the
-# ways they meet: a later stage removing what an earlier one added, factors multiplying, the stage written last
-# winning a replacement, and an added item that step 4 still keeps out until its own stage.
+# client. The stages have no "unlock": they open by command, in this order (and, in the test's "reordered" phase, in
+# the reverse order). Every kind of change is here, and the ways they meet (D-044: a factor is against the pack's own
+# weight, and the stage opened last wins): a later stage removing what an earlier one added, a later stage adding back
+# what an earlier one removed, a later factor replacing an earlier one (a 0 too), the stage opened last winning a
+# replacement, and an added item that step 4 still keeps out until its own stage.
 # The mineshaft's chest, not the dungeon's: in the old instance a mod adds a treasure map to the dungeon's chest, and
 # every map searches the world (one to two seconds a roll).
 stages:
@@ -20,7 +22,6 @@ stages:
         replace: minecraft:chests/end_city_treasure
       minecraft:entities/zombie:
         add_pool: { rolls: 1, entries: [ { item: minecraft:emerald, count: 2 } ] }
-
   - id: loot_two
     name: "Loot two"
     requires: [loot_one]
@@ -29,13 +30,17 @@ stages:
         add:
           - { item: minecraft:nether_star, weight: 25 }
         remove: [minecraft:emerald, minecraft:diamond]   # what loot_one added, and the table's own diamonds
-        weight: { minecraft:golden_apple: 2 }            # with loot_one's 4: 8 times as often
+        weight: { minecraft:golden_apple: 0.5 }          # half as often as the pack has it (loot_one's 4 overridden)
       minecraft:chests/village/village_weaponsmith:
-        replace: minecraft:chests/bastion_treasure       # written after loot_one's: this one wins
+        replace: minecraft:chests/bastion_treasure       # opened after loot_one: this one wins
       minecraft:entities/zombie:
         remove: [minecraft:emerald]                      # the pool loot_one added
-
   - id: loot_three
     name: "Loot three"
     requires: [loot_two]
     opens: [minecraft:heart_of_the_sea]                  # step 4: the heart of the sea doesn't exist before this stage
+    loot:
+      minecraft:chests/abandoned_mineshaft:
+        add:
+          - { item: minecraft:emerald, weight: 10 }      # emeralds again: added after loot_two removed them
+        weight: { minecraft:name_tag: 1 }                # name tags as the pack has them again (loot_one's 0 overridden)

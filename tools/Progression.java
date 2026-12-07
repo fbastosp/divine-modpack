@@ -33,9 +33,11 @@
 //           remove: [minecraft:saddle, "#minecraft:music_discs"]   # every entry giving these, added ones too
 //           weight: { minecraft:golden_apple: 2, minecraft:name_tag: 0 }   # factors: 2 = twice as often, 0 = never
 //         minecraft:chests/village/village_weaponsmith:
-//           replace: minecraft:chests/end_city_treasure   # rolls that table instead (the stage written last wins)
+//           replace: minecraft:chests/end_city_treasure   # rolls that table instead
 // weight in an entry: how often it is picked against the pool's others (1 if left out); count: a number or [min, max].
-// Factors of several open stages multiply. Ids are checked here for their shape only; the game says what it can't find.
+// A factor is against the pack's own weight, never an earlier stage's. Stages override each other (D-044): where open
+// stages say something about the same entry or table, the stage opened last wins. Ids are checked here for their shape
+// only; the game says what it can't find.
 //
 // Rates by stage (D-043, step 6): how world generation changes, at the top of the file (from the world's start) or
 // under a stage (from that stage on), read by divine_worldgen:
@@ -44,8 +46,11 @@
 //   features:    { "minecraft:ore_diamond*": 0.5 }         # how many times a feature is placed (ores, plants, buildings placed as features)
 // The key is a mod, an id, a pattern with * or a #tag (a structure also by its set's id; a feature by its placed or
 // configured id). The value is a factor (2, or x2), or { factor: 2, biomes: [...], dimensions: [...] } to limit it
-// (structures take dimensions only), or a list of those. Within a section the rule naming a thing most precisely
-// applies; the start's factor and every open stage's multiply.
+// (structures take dimensions only), or a list of those. A factor is always against the game's own value (2 = twice
+// what the pack has), never against an earlier stage's. Stages override each other (D-044): a thing gets the factor of
+// the last section that names it, the start first and then the open stages in the order they opened (the stage opened
+// last wins); within a section the rule naming a thing most precisely applies. Two stages that can open in either order
+// and set the same thing are noted.
 //
 // Pure ASCII on purpose: Java 17 reads single-file sources as Windows-1252.
 
@@ -124,6 +129,7 @@ public class Progression {
         }
         for (Stage s : stages) if (s.criteria.isEmpty() && s.advancements.isEmpty()) warnings.add(s.id + " has no \"unlock\": only a command opens it");
         structureCeiling(stages);
+        if (errors.isEmpty()) eitherOrder(stages);
 
         for (String w : warnings) System.out.println("note: " + w);
         if (!errors.isEmpty()) {
@@ -390,36 +396,128 @@ public class Progression {
     }
 
     /**
-     * A structure is never more common than the pack places it: the game keeps its share at 1 at most. Warn where the
-     * factors written for one key multiply past 1 over the start and every stage (other keys may name it too: the game
-     * logs what it caps).
+     * A structure is never more common than the pack places it: the game keeps its share at 1 at most. Warn where a
+     * structure rule asks for more.
      */
     @SuppressWarnings("unchecked")
     static void structureCeiling(List<Stage> stages) {
-        Map<String, Double> product = new LinkedHashMap<>();
-        List<Map<String, Object>> sections = new ArrayList<>();
-        sections.add(startRates);
-        for (Stage s : stages) sections.add(s.rates);
-        for (Map<String, Object> sec : sections) {
-            Object rules = sec.get("structures");
-            if (!(rules instanceof List<?> l)) continue;
-            Map<String, Double> most = new LinkedHashMap<>();
+        Map<String, Map<String, Object>> sections = new LinkedHashMap<>();
+        sections.put("(start)", startRates);
+        for (Stage s : stages) sections.put(s.id, s.rates);
+        sections.forEach((where, sec) -> {
+            if (!(sec.get("structures") instanceof List<?> l)) return;
             for (Object o : l) {
                 Map<String, Object> r = (Map<String, Object>) o;
-                String key = r.get("match") + (r.get("dimensions") == null ? "" : " in " + r.get("dimensions"));
-                most.merge(key, (Double) r.get("factor"), Math::max);
+                double f = (Double) r.get("factor");
+                if (f > 1 + 1e-9) warnings.add(where + ".structures." + r.get("match") + (r.get("dimensions") == null ? "" : " in " + r.get("dimensions"))
+                        + ": " + f + " is more than the pack places it; a structure takes at most all of its spots (1), so it stays at 1");
             }
-            most.forEach((k, f) -> product.merge(k, f, (a, b) -> a * b));
-        }
-        product.forEach((k, f) -> {
-            if (f > 1 + 1e-9) warnings.add("structures." + k + ": its factors multiply to " + f + " with every stage open; a structure takes at most all of its spots (1), so it stays at 1 there");
         });
     }
 
     /**
-     * For the map: the value each rate reaches once a stage and everything it requires are open (the start's factor
-     * times theirs), by the key each rule is written with. Where rules of different keys name the same thing, the game
-     * applies the most precise one of each stage (docs/progression/README.md).
+     * Stages override each other: of two open stages that set the same thing, the one opened last wins (D-044). Two
+     * stages that can open in either order (neither requires the other) and set the same thing are noted: which one
+     * wins would depend on what players do first. Things are compared as written: a mod and its ids, a pattern and the
+     * ids it matches, the same id or #tag (a tag's members aren't known here); biomes and dimensions must meet too.
+     */
+    @SuppressWarnings("unchecked")
+    static void eitherOrder(List<Stage> stages) {
+        Map<String, Stage> byId = new LinkedHashMap<>();
+        for (Stage s : stages) byId.put(s.id, s);
+        Map<String, Set<String>> required = new LinkedHashMap<>();
+        for (Stage s : stages) { Set<String> r = new LinkedHashSet<>(); collectRequired(s, byId, r); r.remove(s.id); required.put(s.id, r); }
+        for (int i = 0; i < stages.size(); i++)
+            for (int j = i + 1; j < stages.size(); j++) {
+                Stage x = stages.get(i), y = stages.get(j);
+                if (required.get(x.id).contains(y.id) || required.get(y.id).contains(x.id)) continue;
+                String pair = x.id + " and " + y.id + " can open in either order and both ";
+                for (String kind : RATE_KINDS) {
+                    if (!(x.rates.get(kind) instanceof List<?> lx) || !(y.rates.get(kind) instanceof List<?> ly)) continue;
+                    Set<String> said = new LinkedHashSet<>();
+                    for (Object ox : lx)
+                        for (Object oy : ly) {
+                            Map<String, Object> rx = (Map<String, Object>) ox, ry = (Map<String, Object>) oy;
+                            String a = String.valueOf(rx.get("match")), b = String.valueOf(ry.get("match"));
+                            if (!sameThings(a, b) || !limitsMeet(rx.get("biomes"), ry.get("biomes")) || !limitsMeet(rx.get("dimensions"), ry.get("dimensions"))) continue;
+                            said.add(a.equals(b) ? a : a + " / " + b);
+                        }
+                    for (String what : said) warnings.add(pair + "set " + kind + " " + what + ": the one opened last wins");
+                }
+                for (Map.Entry<String, Object> t : x.loot.entrySet()) {
+                    if (!(y.loot.get(t.getKey()) instanceof Map<?, ?> ty)) continue;
+                    Map<String, Object> tx = (Map<String, Object>) t.getValue();
+                    if (tx.get("replace") != null && ty.get("replace") != null) warnings.add(pair + "replace " + t.getKey() + ": the one opened last wins");
+                    Set<String> cx = lootItems(tx), cy = lootItems((Map<String, Object>) ty), both = new java.util.TreeSet<>(cx);
+                    both.retainAll(cy);
+                    for (String item : both) warnings.add(pair + "change " + item + " in " + t.getKey() + ": the one opened last wins");
+                }
+            }
+    }
+
+    /** What a stage's loot rule for one table says something about: the items and #tags it removes, reweights or adds. */
+    @SuppressWarnings("unchecked")
+    static Set<String> lootItems(Map<String, Object> rule) {
+        Set<String> out = new LinkedHashSet<>();
+        if (rule.get("remove") instanceof List<?> l) for (Object o : l) out.add(String.valueOf(o));
+        if (rule.get("weight") instanceof Map<?, ?> w) for (Object k : w.keySet()) out.add(String.valueOf(k));
+        if (rule.get("add") instanceof List<?> l) for (Object o : l) if (o instanceof Map<?, ?> e) out.add(String.valueOf(e.get("item")));
+        return out;
+    }
+
+    /** Whether two keys, as written, can name the same thing (a #tag only itself: its members aren't known here). */
+    static boolean sameThings(String a, String b) {
+        if (a.equals(b)) return true;
+        if (a.startsWith("#") || b.startsWith("#")) return false;
+        boolean modA = !a.contains(":"), modB = !b.contains(":");
+        if (modA || modB) return !(modA && modB) && (modA ? b.startsWith(a + ":") : a.startsWith(b + ":"));
+        boolean patA = a.contains("*"), patB = b.contains("*");
+        if (patA && !patB) return b.matches(glob(a));
+        if (patB && !patA) return a.matches(glob(b));
+        if (patA) { String pa = a.substring(0, a.indexOf('*')), pb = b.substring(0, b.indexOf('*')); return pa.startsWith(pb) || pb.startsWith(pa); }
+        return false;
+    }
+
+    static String glob(String pattern) { return java.util.regex.Pattern.quote(pattern).replace("*", "\\E.*\\Q"); }
+
+    /** Whether two biome or dimension limits can meet (null: anywhere; a #tag may hold anything). */
+    @SuppressWarnings("unchecked")
+    static boolean limitsMeet(Object x, Object y) {
+        if (x == null || y == null) return true;
+        for (Object a : (List<Object>) x)
+            for (Object b : (List<Object>) y) {
+                String s = String.valueOf(a), t = String.valueOf(b);
+                if (s.startsWith("#") || t.startsWith("#") || sameThings(s, t)) return true;
+            }
+        return false;
+    }
+
+    /**
+     * The order a stage and everything it requires open in: each after the stages it requires, and between stages
+     * neither requires, the design's order (the stage itself last). For the map.
+     */
+    static List<String> openingOrder(Stage s, Map<String, Stage> byId, List<Stage> stages) {
+        Set<String> need = new LinkedHashSet<>();
+        collectRequired(s, byId, need);
+        List<String> out = new ArrayList<>();
+        while (out.size() < need.size()) {
+            boolean placed = false;
+            for (Stage t : stages) {
+                if (!need.contains(t.id) || out.contains(t.id)) continue;
+                boolean ready = true;
+                for (String r : t.requires) if (need.contains(r) && !out.contains(r)) { ready = false; break; }
+                if (ready) { out.add(t.id); placed = true; break; }
+            }
+            if (!placed) break; // stages requiring each other in a circle: reported as an error
+        }
+        return out;
+    }
+
+    /**
+     * For the map: the value each rate has once a stage and everything it requires are open, opened in order (each
+     * after what it requires; between stages neither requires, the design's order), by the key each rule is written
+     * with. Stages override each other (D-044): a key gets the factor of the last section that writes it; a thing named
+     * by its id what the game gives it, the last section naming it in any way (docs/progression/README.md).
      */
     @SuppressWarnings("unchecked")
     static String ratesTable(List<Stage> stages) {
@@ -427,19 +525,18 @@ public class Progression {
         for (Stage s : stages) byId.put(s.id, s);
         boolean any = rateRuleCount(startRates) > 0 || stages.stream().anyMatch(s -> !s.rates.isEmpty());
         if (!any) return "";
-        StringBuilder sb = new StringBuilder("\n## Rates once each stage is open\n\nWith everything it requires open, and nothing else. A thing named by its id: what the game gives it (in each section the most precise rule naming it, its mod's or a pattern's included; the start's factor times each open stage's). Other keys: their own factors multiplied. A #tag's members aren't known here; a thing a stage keeps out (`opens`) stays out whatever its factor.\n\n| stage | spawns | structures | features |\n|---|---|---|---|\n");
+        StringBuilder sb = new StringBuilder("\n## Rates once each stage is open\n\nWith everything it requires open before it (between stages neither requires, in the design's order), and nothing else. Stages override each other: the stage opened last wins (D-044). A factor is against the game's own value. A thing named by its id: what the game gives it (the last section naming it in any way, its mod's or a pattern's rule included; within a section the most precise rule). Other keys: the factor of the last section that writes them. A #tag's members aren't known here; a thing a stage keeps out (`opens`) stays out whatever its factor.\n\n| stage | spawns | structures | features |\n|---|---|---|---|\n");
         List<String> rows = new ArrayList<>();
         rows.add("(start)");
         for (Stage s : stages) rows.add(s.id);
         for (String row : rows) {
-            Set<String> open = new LinkedHashSet<>();
-            if (!row.equals("(start)")) collectRequired(byId.get(row), byId, open);
+            List<String> opened = row.equals("(start)") ? List.of() : openingOrder(byId.get(row), byId, stages);
             sb.append("| ").append(row);
             for (String kind : RATE_KINDS) {
                 Map<String, Double> product = new LinkedHashMap<>();
                 List<Map<String, Object>> sections = new ArrayList<>();
                 sections.add(startRates);
-                for (Stage s : stages) if (open.contains(s.id)) sections.add(s.rates);
+                for (String id : opened) sections.add(byId.get(id).rates);
                 for (Map<String, Object> sec : sections)
                     if (sec.get(kind) instanceof List<?> l)
                         for (Object o : l) {
@@ -450,7 +547,7 @@ public class Progression {
                             // a thing named by its id gets what the game gives it: each section's most precise rule
                             // that names it (its mod's, a pattern's), not only the rules written with its id
                             if (match.contains(":") && !match.contains("*") && !match.startsWith("#")) product.put(key, effectiveFor(match, kind, sections, r.get("biomes"), r.get("dimensions")));
-                            else product.merge(key, (Double) r.get("factor"), (a, b) -> a * b);
+                            else product.put(key, (Double) r.get("factor")); // a later section's overrides
                         }
                 List<String> cells = new ArrayList<>();
                 product.forEach((k, f) -> cells.add("`" + k + "` x" + (f == Math.rint(f) ? String.valueOf(f.longValue()) : String.valueOf(Math.round(f * 1000) / 1000.0))
@@ -463,8 +560,9 @@ public class Progression {
     }
 
     /**
-     * The factor the game gives one id where these biomes and dimensions hold (null: anywhere): in each section, the most
-     * precise rule naming it among those limited the same way or not at all. #tags can't be known here.
+     * The factor the game gives one id where these biomes and dimensions hold (null: anywhere): that of the last section
+     * naming it (stages override each other, D-044), and in that section the most precise rule naming it among those
+     * limited the same way or not at all. #tags can't be known here.
      */
     @SuppressWarnings("unchecked")
     static double effectiveFor(String id, String kind, List<Map<String, Object>> sections, Object biomes, Object dims) {
@@ -487,7 +585,7 @@ public class Progression {
                     best = (Double) r.get("factor"); bestRank = rank; bestPlace = place; bestOrder = order;
                 }
             }
-            if (best != null) f *= best;
+            if (best != null) f = best; // a later section overrides an earlier one
         }
         return f;
     }

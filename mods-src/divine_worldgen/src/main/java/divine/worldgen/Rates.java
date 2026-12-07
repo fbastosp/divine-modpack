@@ -43,16 +43,21 @@ import java.util.function.Supplier;
  * divine_worldgen.json, which the generator writes from the design file: rules from the world's start ("from_start")
  * and from each stage on ("by_stage").
  * <p>
- * Within one section (the start, or one stage) the rule naming a thing most precisely applies: an id, then a pattern,
- * then a #tag, then a whole mod; between those, one limited to biomes or dimensions before one that isn't; then the one
- * written later. The start's factor and those of every open stage multiply (the same as loot by stage's weights).
+ * A factor is always against the game's own value (2: twice what the pack has), never against what an earlier stage
+ * set. Sections override each other (D-044, the owner's rule, 2026-12-06): a thing gets the factor of the last section
+ * in force that names it, the sections in force being the start's and then each open stage's in the order the stages
+ * opened (divine_stage keeps it, saved with the world), so the stage opened last wins; what no section in force names
+ * keeps the game's own value. Within one section the rule naming a thing most precisely applies: an id, then a
+ * pattern, then a #tag, then a whole mod; between those, one limited to biomes or dimensions before one that isn't;
+ * then the one written later. A rule limited to biomes or dimensions names the thing only there: elsewhere an earlier
+ * section's rule still applies.
  * <ul>
  *   <li>Spawns: a mob's weight in the lists the game picks from, before the pick (D-033), in SpawnFilter; 0 takes it out.
  *       Biome lists get every rule; a structure's own list (a fortress's, a witch hut's) the rules without biomes.</li>
- *   <li>Structures: the share of its spots a structure takes, by a fixed draw per spot (the world's seed, the structure,
- *       the chunk). A spot it gives up goes to the rest of its set, as when its biome isn't there; the set's spots
- *       themselves (its spacing) never move, so searches keep finding what old land holds. Never more than 1: a
- *       structure is never more common than the pack places it.</li>
+ *   <li>Structures: the share of its spots a structure takes, chosen evenly over its set's grid (available()). A spot it
+ *       gives up goes to the rest of its set, as when its biome isn't there; the set's spots themselves (its spacing)
+ *       never move, so searches keep finding what old land holds. Never more than 1: a structure is never more common
+ *       than the pack places it.</li>
  *   <li>Features: how many times each feature of a biome's decorations is placed in a chunk (ores, plants, and the
  *       buildings mods place as features): its own placement is run as many times as the factor's whole part above
  *       it, and each place it picks is kept with the rest of the chance. Nested features follow their parent.</li>
@@ -80,8 +85,20 @@ public final class Rates {
         List<Rule> of(Kind k) { return k == Kind.SPAWNS ? spawns : k == Kind.STRUCTURES ? structures : features; }
     }
 
-    private record State(List<Section> sections, Set<String> open, int spawnRules, int structureRules, int featureRules) {
-        static final State EMPTY = new State(List.of(), Set.of(), 0, 0, 0);
+    /**
+     * The design's sections, the open stages in the order they opened, and the sections in force in the order they
+     * override each other: the start's first, then each open stage's in the order it opened (the last one wins).
+     */
+    private record State(List<Section> sections, List<String> order, List<Section> active, int spawnRules, int structureRules, int featureRules) {
+        static final State EMPTY = new State(List.of(), List.of(), List.of(), 0, 0, 0);
+
+        static State of(List<Section> sections, List<String> order, int spawnRules, int structureRules, int featureRules) {
+            List<Section> active = new ArrayList<>();
+            for (Section sec : sections) if (sec.stage() == null) active.add(sec);
+            for (String stage : order)
+                for (Section sec : sections) if (stage.equals(sec.stage())) active.add(sec);
+            return new State(sections, List.copyOf(order), List.copyOf(active), spawnRules, structureRules, featureRules);
+        }
     }
 
     private static volatile State state = State.EMPTY;
@@ -115,7 +132,7 @@ public final class Rates {
                 for (Map.Entry<String, JsonElement> e : rates.getAsJsonObject("by_stage").entrySet())
                     if (e.getValue().isJsonObject()) sections.add(section(e.getKey(), e.getValue().getAsJsonObject(), problems, counts));
         }
-        state = new State(List.copyOf(sections), state.open(), counts[0], counts[1], counts[2]);
+        state = State.of(List.copyOf(sections), state.order(), counts[0], counts[1], counts[2]);
         for (String p : problems) DivineWorldgen.LOG.warn("divine_worldgen: rates: {}", p);
         recompute("settings read");
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
@@ -171,11 +188,14 @@ public final class Rates {
     public static boolean hasFeatureRules() { return state.featureRules() > 0; }
 
     // ================================================================== following the stages
-    /** The open stages changed (or were read at world start). */
+    /** The open stages changed (or were read at world start). Their order is divine_stage's: the order they opened. */
     static void setOpen(Set<String> open) {
+        List<String> order = new ArrayList<>();
+        for (String stage : divine.stage.Stages.order()) if (open.contains(stage)) order.add(stage);
+        for (String stage : new TreeSet<>(open)) if (!order.contains(stage)) order.add(stage);
         State s = state;
-        state = new State(s.sections(), Set.copyOf(open), s.spawnRules(), s.structureRules(), s.featureRules());
-        recompute("stages " + (open.isEmpty() ? "(none open)" : String.join(", ", new TreeSet<>(open))));
+        state = State.of(s.sections(), order, s.spawnRules(), s.structureRules(), s.featureRules());
+        recompute("stages " + (order.isEmpty() ? "(none open)" : String.join(", ", order)));
     }
 
     /**
@@ -206,10 +226,10 @@ public final class Rates {
     }
 
     // ================================================================== the factor of one thing
+    /** The factor of the last section in force that names the thing here (the stage opened last wins); 1 if none does. */
     private static double effective(State s, Kind kind, String dim, Predicate<Rules.Matcher> names, Predicate<Rules.Matcher> inBiome) {
         double f = 1;
-        for (Section sec : s.sections()) {
-            if (sec.stage() != null && !s.open().contains(sec.stage())) continue;
+        for (Section sec : s.active()) {
             Rule best = null;
             for (Rule r : sec.of(kind)) {
                 if (!r.dimensions().isEmpty() && (dim == null || !r.dimensions().contains(dim))) continue;
@@ -222,15 +242,14 @@ public final class Rates {
                 if (!names.test(r.target())) continue;
                 if (best == null || r.before(best)) best = r;
             }
-            if (best != null) f *= best.factor();
+            if (best != null) f = best.factor(); // a later section overrides an earlier one
         }
         return f;
     }
 
     /** Whether some rule of this kind could name this thing here in some biome (its biomes aside). */
     private static boolean namedWithBiomes(State s, Kind kind, String dim, Predicate<Rules.Matcher> names) {
-        for (Section sec : s.sections()) {
-            if (sec.stage() != null && !s.open().contains(sec.stage())) continue;
+        for (Section sec : s.active()) {
             for (Rule r : sec.of(kind))
                 if (!r.biomes().isEmpty() && (r.dimensions().isEmpty() || (dim != null && r.dimensions().contains(dim))) && names.test(r.target())) return true;
         }
@@ -691,7 +710,7 @@ public final class Rates {
     static String summary() {
         State s = state;
         return s.spawnRules() + " spawn, " + s.structureRules() + " structure, " + s.featureRules() + " feature rule(s) in " + s.sections().size()
-                + " section(s); open stages " + s.open() + "; last change: " + lastChange;
+                + " section(s); open stages " + s.order() + " (in the order they opened: the last one wins); last change: " + lastChange;
     }
 
     /** Every #tag the rules name (targets and biomes), without the #. */
