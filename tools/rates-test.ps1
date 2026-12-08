@@ -73,6 +73,7 @@ if ($CheckOnly) {
   Write-Output '== our mods (divine_stage first: the others compile against it)'
   $stageJar = Build 'divine_stage'
   $worldgenJar = Build 'divine_worldgen'
+  $patchesJar = Build 'divine_patches' # as they ship: its fixes are part of what a world looks like (D-050)
   $toolsJar = Build 'divine_tools'
 }
 
@@ -92,7 +93,7 @@ $noRates = Join-Path $runDir 'norules'
 New-Item -ItemType Directory -Force -Path $noRates | Out-Null
 $emptyWorldgen = Join-Path $noRates 'divine_worldgen.json'
 [IO.File]::WriteAllText($emptyWorldgen, "{ `"_about`": `"tools\\rates-test.ps1: the norules phases`" }`n", $utf8)
-$bootArgs = @{ Name = $srvName; ExtraMods = @($stageJar, $worldgenJar, $toolsJar); ExtraConfig = @($stageCfg, $emptyWorldgen); KeepRunning = $true; Memory = $Memory }
+$bootArgs = @{ Name = $srvName; ExtraMods = @($stageJar, $worldgenJar, $patchesJar, $toolsJar); ExtraConfig = @($stageCfg, $emptyWorldgen); KeepRunning = $true; Memory = $Memory }
 if ($Instance) {
   $inst = (Resolve-Path -LiteralPath $Instance).Path
   Write-Output "== the server ($inst's mods, its settings, and ours), no rates at first"
@@ -103,13 +104,13 @@ if ($Instance) {
   $bootArgs.ModsFrom = Join-Path $inst 'mods'
   $bootArgs.ConfigFrom = $inst
   $bootArgs.ExcludeJars = @($sides | Where-Object { $_.side -eq 'client' } | ForEach-Object { $_.file })
-  $serverDesc = "the mods of ``$(Split-Path -Leaf $inst)`` but its client-only ones and its structure-spacing mods (T-20), with its settings, and ``divine_stage``, ``divine_worldgen`` and ``divine_tools``"
+  $serverDesc = "the mods of ``$(Split-Path -Leaf $inst)`` but its client-only ones and its structure-spacing mods (T-20), with its settings, and ``divine_stage``, ``divine_worldgen``, ``divine_patches`` and ``divine_tools``"
 } else {
   Write-Output '== the server (vanilla and our mods), no rates at first'
   $noMods = Join-Path $runDir 'no-mods'
   New-Item -ItemType Directory -Force -Path $noMods | Out-Null
   $bootArgs.ModsFrom = $noMods
-  $serverDesc = 'vanilla 1.20.1 with `divine_stage`, `divine_worldgen` and `divine_tools` only'
+  $serverDesc = 'vanilla 1.20.1 with `divine_stage`, `divine_worldgen`, `divine_patches` and `divine_tools` only'
 }
 $serverDesc += "; squares: overworld radius $LandRadius, Nether $NetherRadius, structure starts $StartsRadius (chunks)"
 [IO.File]::WriteAllText((Join-Path $runDir 'server.txt'), $serverDesc, $utf8)

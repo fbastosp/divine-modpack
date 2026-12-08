@@ -13,7 +13,7 @@
   opens on this PC while it runs.
 
   Mods: -ModsFrom <dir> (every jar in it) and/or -ExtraMods <jar>...; our own mods are built and added
-  (divine_stage, divine_unlocks, divine_worldgen, divine_tools) unless -NoOwnMods. -ExtraConfig <file>... go to config\.
+  (divine_stage, divine_unlocks, divine_worldgen, divine_patches, divine_tools) unless -NoOwnMods. -ExtraConfig <file>... go to config\.
   -Timeout: seconds before the game is killed (default 600). -Keep: don't empty the game folder first (worlds,
   options). Exit code 0 = the script finished and every "expect" in it held.
 .EXAMPLE
@@ -111,7 +111,7 @@ $modJars = @()
 if ($ModsFrom) { $modJars += Get-ChildItem -LiteralPath $ModsFrom -Filter *.jar | ForEach-Object { $_.FullName } }
 $modJars += $ExtraMods | ForEach-Object { (Resolve-Path -LiteralPath $_).Path }
 if (-not $NoOwnMods) {
-  foreach ($m in 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_tools') { # divine_stage first: the others compile against it
+  foreach ($m in 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_patches', 'divine_tools') { # divine_stage first: the others compile against it
     $built = & (Join-Path $PSScriptRoot 'build-mod.ps1') $m | Select-Object -Last 1
     if (-not $built -or -not (Test-Path -LiteralPath $built)) { throw "could not build $m" }
     $modJars += $built

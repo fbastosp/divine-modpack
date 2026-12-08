@@ -1,6 +1,7 @@
-package divine.patches.mixin;
+package divine.patches.fixes.chaospersists.mixin;
 
 import divine.patches.DivinePatches;
+import divine.patches.fixes.chaospersists.ChaosPersistsFixes;
 import net.minecraft.server.MinecraftServer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -23,7 +24,7 @@ public abstract class ChaosPersistsSavingWorldMixin {
             target = "Lnet/minecraft/server/MinecraftServer;execute(Ljava/lang/Runnable;)V", remap = false), remap = false, require = 0)
     private static void divine$notWhileStopping(MinecraftServer server, Runnable task) {
         if (!server.isRunning() && !server.isSameThread()) { // stopping: execute() would run it here, on the light engine's thread
-            if (DivinePatches.on(DivinePatches.CHAOSPERSISTS_SAVING_WORLD)) {
+            if (DivinePatches.on(ChaosPersistsFixes.SAVING_WORLD)) {
                 DivinePatches.LOG.info("divine_patches: the server is stopping: Chaos Persists' last relight step for a chunk left out (chaospersists_saving_world_freeze)");
                 return;
             }

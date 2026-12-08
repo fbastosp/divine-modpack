@@ -6,7 +6,7 @@
   "refmap": "divine_worldgen.refmap.json",
   "mixins": [
     "BiomeMixin",
-    "BlueprintSliceOrderMixin",
+    "BlueprintCopySlicesMixin",
     "ChaosPersistsRelightMixin",
     "ChaosPersistsWorldMixin",
     "ChunkGeneratorAccessor",

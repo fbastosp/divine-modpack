@@ -85,8 +85,12 @@ $stageJar = ($r.Out -split "`n" | Where-Object { $_ -match 'divine_stage-.*\.jar
 $r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') divine_worldgen }
 if ($r.Code -ne 0) { throw "build failed:`n$($r.Out)" }
 $jar = ($r.Out -split "`n" | Where-Object { $_ -match 'divine_worldgen-.*\.jar$' } | Select-Object -Last 1).Trim()
+# divine_patches beside them, as they ship: its fixes (Blueprint's slice order) are part of what a world looks like (D-050)
+$r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') divine_patches }
+if ($r.Code -ne 0) { throw "build failed:`n$($r.Out)" }
+$patchesJar = ($r.Out -split "`n" | Where-Object { $_ -match 'divine_patches-.*\.jar$' } | Select-Object -Last 1).Trim()
 
-$srvArgs = @{ Name = $Name; ExtraMods = @($stageJar, $jar); KeepRunning = $true; Memory = $Memory }
+$srvArgs = @{ Name = $Name; ExtraMods = @($stageJar, $jar, $patchesJar); KeepRunning = $true; Memory = $Memory }
 # What belongs to each stage is divine_stage's (D-040): the locks of a test are a stage "test" in divine_stage.json,
 # opened by /divineworldgen stage unlock test. Written for every world, empty where there are no rules, so no file of
 # an earlier run is left in place.

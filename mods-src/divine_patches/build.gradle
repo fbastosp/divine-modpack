@@ -35,9 +35,15 @@ minecraft {
     }
 }
 
+// Every mixin config under src/main/resources: one per folder in fixes/ (fixes/MOD/mixins.json, D-050). The jar lists
+// all it finds, so a new folder needs no line here.
+def resourcesDir = file('src/main/resources')
+def mixinConfigs = fileTree(resourcesDir).matching { include '**/*mixins.json' }.files
+        .collect { resourcesDir.toPath().relativize(it.toPath()).toString().replace(File.separator, '/') }.sort()
+
 mixin {
     add sourceSets.main, "${mod_id}.refmap.json"
-    config "${mod_id}.mixins.json"
+    mixinConfigs.each { config it }
 }
 
 dependencies {
@@ -68,7 +74,7 @@ tasks.named('jar', Jar).configure {
                 'Implementation-Title'    : project.name,
                 'Implementation-Version'  : project.jar.archiveVersion,
                 'Implementation-Vendor'   : mod_authors,
-                'MixinConfigs'            : "${mod_id}.mixins.json"
+                'MixinConfigs'            : mixinConfigs.join(',')
         ])
     }
     finalizedBy 'reobfJar'

@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "divine.patches.fixes.blueprint.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "divine_patches.refmap.json",
+  "mixins": [
+    "BlueprintSliceOrderMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
