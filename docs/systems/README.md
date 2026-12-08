@@ -1,9 +1,9 @@
 # Our mods: who owns what
 
-> **Status:** current · **Updated:** 2026-12-07
-> **Scope:** our six mods, what each owns and never contains, how they connect, the settings each offers, the values that change with the stage and who owns them, and the requirements each answers.
+> **Status:** current · **Updated:** 2026-12-08
+> **Scope:** our six mods, what each owns and never contains, where code for another mod goes (D-050), how they connect, the settings each offers, the values that change with the stage and who owns them, the requirements each answers, and the index of the code we have for other mods.
 > **Read when:** deciding where a feature belongs (ask the owner unless it's obvious: E-11), or before working on any of our mods. Each mod's own document says how it works.
-> **Decisions:** D-015, D-026, D-039, D-040, D-046.
+> **Decisions:** D-015, D-026, D-039, D-040, D-046, D-050.
 
 ## 1. The six mods (D-040)
 | Mod | Owns | Never contains | State | Document |
@@ -12,12 +12,17 @@
 | `divine_unlocks` | what a player can make, find, trade and look up: recipes, brewing, the recipe book, the recipe viewer (JEI), loot, trades and the villager rule, enchantments, the safety nets, loot by stage; later advancement tabs | world generation; a list of what belongs to each stage | built (steps 3 and 4, loot by stage); step 8 to do | `unlocks.md` |
 | `divine_worldgen` | what generates and spawns, where and how often: structures, ores, features, natural spawns; overworld copies and portals; worldgen mods per dimension; biome mods once decided; chunk eras; spawn rates, structure rarity and ore and feature amounts by stage | a list of what belongs to each stage; mods' behaviours per dimension (D-026) | built (rates by stage: step 6) | `worldgen.md` |
 | `divine_scaling` | how strong mobs, the player and items are: mob stats by stage (fixed at spawn), the player's power by stage, vanilla's local difficulty if tied to stages, item stats as fixed tuning (D-039) | what exists (that's `divine_unlocks`); how often things spawn (that's `divine_worldgen`) | to build | `scaling.md` |
-| `divine_patches` | fixes and tweaks to other mods, unrelated to stages: performance (the structure search, unless an existing mod covers it), bugs, memory leaks, compatibility, starting items where a mod's config can't, a mod's behaviour in one dimension (D-026); one switch per fix (D-046) | progression rules | built 2026-12-07: one fix (Chaos Persists freezing a stopping world) | `patches.md` |
+| `divine_patches` | fixes and tweaks to other mods that we'd want even if our progression didn't exist (D-050): performance (the structure search, unless an existing mod covers it), bugs, memory leaks, two mods clashing, starting items where a mod's config can't, a mod's behaviour in one dimension (D-026); one switch per fix (D-046) | progression rules; code that makes one of our features work with another mod (it stays with the feature, D-050) | built 2026-12-07: one fix (Chaos Persists freezing a stopping world) | `patches.md` |
 | `divine_tools` | dev only, never shipped: the test kit (test player, client driver) and the balance probe | anything a player's game needs | built | `docs/guides/test-tools.md`, `docs/guides/balance-toolkit.md` |
 
 Outside the mods: the design file and its generator (`tools\progression.ps1`, `docs/progression/`), the checker (step 7: its design checks in the generator, its leak check a dev-only command of `divine_tools`), mod intake and the dev client sync (scripts in `tools\`). Quests come from an existing mod (FTB Quests can open a stage with one command); guidance is postponed by the owner.
 
-**Code aimed at one mod.** Rules stay general (E-05). Code aimed at one mod stays with the mod it serves: the quiet JEI viewer in `divine_unlocks`, TerraBlender, Tectonic and Blueprint support and Chaos Persists' generator following our rules (D-028) in `divine_worldgen`. Everything else aimed at one mod goes to `divine_patches`, a bug of that mod's own included, whichever test finds it (D-046). **Proposed, D-050** (wording approved by the owner, 2026-12-08; where these pieces go still open): everything written for one particular mod lives in `divine_patches`, adapters included, and our other mods never name a mod (`docs/systems/patches-adapters-plan.md`).
+**Code for another mod** (D-050, the owner, 2026-12-08). Rules stay general (E-05): code written for one mod is an exception the owner approves. One question decides where it goes: **would we want it even if our progression didn't exist?**
+- **Yes:** it fixes or tweaks the other mod for its own sake (its bug, its performance, two mods clashing, starting items its config can't remove, its behaviour in one dimension), whichever test finds it. It goes in `divine_patches`, with a switch (D-046).
+- **No:** it exists so one of our features works with that mod: copies with a biome library, locks and rates reaching a mod's own generator, the recipe viewer, the copies' portals on the library they are built on. It goes in the mod that owns that feature, in a folder named after the other mod (`compat/<mod>/`).
+- **Either way:** our general code never names a mod (a search shows it); code for another mod holds no stage logic (it reports what the mod does and asks our general code what to do); every hook shows that it applied (a log line or a counter) and a test covers it; and it has a row in the index (section 6), with the version it was checked against.
+
+Getting there from today (folders, one fix to move, one tangle to undo): `docs/systems/code-for-other-mods-plan.md`.
 
 **A new feature** goes in a mod only after asking the owner which one, unless it's obvious (E-11).
 
@@ -89,5 +94,22 @@ The owner's list ("full control of the pack", 2026-12-02).
 | 17 | Every kind of loot, able to change with the stage | `divine_unlocks` | locked loot absent: done (step 4); loot by stage: done (tested with a test design) |
 | 18 | One design file, generated into each tool's format, with a checker | the generator, `divine_tools` | generator done; checker step 7 |
 | 19 | Each control's cost measured | all | done for what is built |
-| 20 | Changes to other mods' code kept apart from progression | `divine_patches` | built 2026-12-07 (one fix so far) |
+| 20 | Changes to other mods' code kept apart from progression | `divine_patches` for fixes and tweaks; code that makes our features work with other mods in a folder per mod inside the feature's mod (D-050) | built 2026-12-07 (one fix so far); every piece listed in section 6 |
 | 21 | A very minimalist guidance system | postponed by the owner | |
+
+## 6. Code for other mods (the index)
+Every piece of code in our mods written for one particular mod (D-050), found by searching the code of the four mods that ship on 2026-12-08. When a mod updates or leaves the pack, its rows are the checklist. The test kit (`divine_tools`) never ships and isn't listed: its client driver reads JEI's contents to check the viewer.
+
+| Mod | What we have for it | Kind | Where (today) | Checked against | Test |
+|---|---|---|---|---|---|
+| Chaos Persists | a stopping world no longer freezes in its relight (D-046) | fix | `divine_patches` (switch `chaospersists_saving_world_freeze`) | 0.9.2 | stopped right after starting, 3 of 3 (`patches.md`) |
+| Chaos Persists | its own generator skipped where a lock keeps it out; told "the overworld" in a copy that allows it; its relight given the copy's real name (D-028) | compatibility: locks, copies | `divine_worldgen` (two hooks) | 0.9.2 | `tools\worldgen-1to1.ps1 -Mod chaospersists`; left out of the overworld, none of its blocks |
+| Chaos Persists | its buildings follow the structure rules | none of its own: the general answer to other code asking for spots (D-047) | `divine_worldgen`, general | 0.9.2 | the Chaos Persists checks (`worldgen.md`, section 15) |
+| Chaos Persists | its generator's kinds (ores, crops, plants, hills, rocks) following rates by stage (D-049) | compatibility: rates | planned: `divine_worldgen`, its folder | 0.9.2 | planned |
+| Zeta (Quark and the mods built on it) | their generators skipped where their mod is kept out; told "the overworld" in a copy that allows it (D-029) | compatibility: locks, copies | `divine_worldgen` (one hook) | Zeta 1.0-30, Quark 4.0-462 | the compatibility run (`analysis/worldgen/compat-summary.md`) |
+| TerraBlender | a copy gets only its allowed mods' biomes; vanilla's layout read without them (D-025) | compatibility: copies | `divine_worldgen` (three hooks, a helper, part of the copies' setup) | 3.0.1.10 | `tools\worldgen-test.ps1 -Copies`, `-Terrain` |
+| Blueprint | its biome slices in a fixed order, so a world lays out the same after a restart | fix | `divine_worldgen` today; moves to `divine_patches` | 7.1.3 | found and checked with the copies' tests (`worldgen.md`, section 9) |
+| Blueprint | a copy's slices laid out like the overworld's; its slice files written for the copies (D-030) | compatibility: copies | `divine_worldgen` (one hook, a helper) | 7.1.3 | `-Copies`, `-Terrain` with Environmental |
+| Tectonic | its lower ocean monuments and higher snow line undone where it isn't allowed, the snow line on the player's game too (D-025) | compatibility: worldgen mods per dimension | `divine_worldgen` (a helper, three hooks on vanilla code, calls in our general hooks, a message to the player's game, a command) | 3.0.17 | `-Terrain` |
+| JEI | nothing locked shown, add-ons' pages included; no rebuild when a stage opens (D-034) | library: the viewer `divine_unlocks` drives | `divine_unlocks` (`compat/`: its plugin; one hook into its inner code; one line of `Subjects`) | 15.20.0.118 | the client tests (`tests/client/`) |
+| Custom Portal API Reforged | the copies' portals (D-023), optional | library: the copies' portals | `divine_worldgen` (`Portals`) | 1.0.2 | lit on the test server with each copy's frame and item (`docs/mods/custom-portal-api-reforged.md`) |

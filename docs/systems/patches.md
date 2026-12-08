@@ -1,9 +1,9 @@
 # `divine_patches`: fixes and tweaks to other mods
 
-> **Status:** current · **Updated:** 2026-12-07
-> **Scope:** `divine_patches`, built 2026-12-07: fixes and tweaks to other mods that have nothing to do with the stages (D-040, D-046). What it fixes, its switches, how each fix was tested, its limits.
-> **Read when:** another mod misbehaves in a way that isn't about progression: a bug, a freeze, a leak, slowness, starting items its config can't switch off, a behaviour that must not run in one dimension (D-026). Code that makes another mod follow one of our rules stays with that rule's mod instead (`docs/systems/README.md`, section 1).
-> **Decisions:** D-026, D-040, D-046. **Proposed (D-050, wording approved 2026-12-08):** everything written for one particular mod would live here, including adapters that split a mod's own way of doing things into named things our stage mods drive; first one planned: Chaos Persists' generator (D-049). Plan, and what moves here: `docs/systems/patches-adapters-plan.md`.
+> **Status:** current · **Updated:** 2026-12-08
+> **Scope:** `divine_patches`, built 2026-12-07: fixes and tweaks to other mods that we'd want even if our progression didn't exist (D-040, D-046, D-050). What it fixes, its switches, how each fix was tested, its limits.
+> **Read when:** another mod misbehaves in a way that isn't about progression: a bug, a freeze, a leak, slowness, two mods clashing, starting items its config can't switch off, a behaviour that must not run in one dimension (D-026). Code that makes one of our features work with another mod stays in that feature's mod, in its folder for that mod (D-050; every piece: `docs/systems/README.md`, section 6).
+> **Decisions:** D-026, D-040, D-046, D-050. Next here: Blueprint's restart fix, moved from `divine_worldgen` (`docs/systems/code-for-other-mods-plan.md`, change 1).
 
 ## 1. What it is
 A mod of its own, so changes to other mods' code stay apart from the progression rules. Each fix is aimed at one mod and one behaviour, does nothing when that mod isn't installed, and has a switch.
