@@ -1,6 +1,6 @@
 # Plan: `divine_patches` holds everything written for one mod; its first adapter, Chaos Persists' generator
 
-> **Status:** plan, waiting on the owner; nothing built. The rule (section 1) is D-050, proposed: the owner approved its wording on 2026-12-08 ("perfect!") and asked for the six pieces written for one mod that live elsewhere today to move gradually ("include this 6 gradual changes on the plan"): what moves and what stays for each is section 3, the order section 6. The first adapter (section 2) is D-049: the owner chose one knob per kind, in `divine_patches`.
+> **Status:** plan, waiting on the owner; nothing built. The rule (section 1) is D-050, proposed: the owner approved its wording on 2026-12-08 ("perfect!") and asked for the pieces written for one mod that live elsewhere today to move gradually ("include this 6 gradual changes on the plan"): what moves and what stays for each is section 3, the order section 6. Six were listed first; a search of all our mods' code, asked by the owner the same day, found a seventh (the copies' portals, 3.7) and nothing for Terralith (3.8). The first adapter (section 2) is D-049: the owner chose one knob per kind, in `divine_patches`.
 > **Replaces:** the plan of the same day for a hook in `divine_worldgen` (its "version 1", the whole generator as one knob, was not chosen).
 > **Once built:** folded into `docs/systems/patches.md`, `worldgen.md`, `unlocks.md` and `systems/README.md`; this plan moves to `docs/archive/`.
 
@@ -16,7 +16,7 @@
 
 What it changes against today:
 - **The split of our mods (D-040):** the line between `divine_patches` and the others moves from "has to do with stages or not" to "written for one mod or general". `divine_patches` keeps what it holds today (bugs, performance, memory leaks, compatibility, starting items where a mod's config can't, a mod's behaviour in one dimension: D-026, D-046).
-- **`docs/systems/README.md`**, which today says the opposite ("code aimed at one mod stays with the mod it serves", naming the six pieces of section 3), and `patches.md`, the checklist's fourth point, `CLAUDE.md`'s layout line.
+- **`docs/systems/README.md`**, which today says the opposite ("code aimed at one mod stays with the mod it serves", naming five of the pieces of section 3), and `patches.md`, the checklist's fourth point, `CLAUDE.md`'s layout line.
 - **Unchanged:** a piece of code that names a mod is still an exception the owner approves (E-05); D-049 is one.
 - **How the design file sees an adapter's things:** under its usual sections, by name, like any mod's things. The generator writes them into `divine_worldgen.json` as now; `divine_patches` never reads the design file.
 - **Dependencies:** `divine_patches` builds against `divine_stage`, `divine_worldgen` and `divine_unlocks` (today it stands alone). Each adapter applies only when the mod it serves is installed; its fixes keep working on their own.
@@ -77,8 +77,10 @@ Their own knobs (`.../plants`, `.../hills`, as above: each knob does one thing, 
 9. **Tests:** as above.
 10. **Docs:** `patches.md`, `worldgen.md`, `systems/README.md`, D-049, D-050, backlog, worklog.
 
-## 3. The six pieces: what moves to `divine_patches`, what stays
+## 3. The seven pieces: what moves to `divine_patches`, what stays
 The line is the same in each. **What knows the other mod moves:** its classes and methods, the format of its files, its settings, and the hooks on vanilla code that exist only because of it. **The general logic stays** where it is and becomes an entry point (section 4) that the adapter calls. Nothing changes for the player.
+
+**How they were found** (2026-12-08): every line of code in the mods that ship (`divine_stage`, `divine_unlocks`, `divine_worldgen`, `divine_patches`), comments aside, searched for other mods' ids, their class names, checks of whether a mod is installed, and the names of the mods our work has met (Terralith, Tectonic, Galosphere, Environmental, Waystones, Caverns & Chasms, YUNG's, BetterNether, BetterEnd, ModernFix, Quark and others). Seven pieces name another mod; everything else names them only in comments, as examples of what a general mechanism handles (3.8).
 
 ### 3.1 Chaos Persists' generator (`divine_worldgen` today, D-028)
 - **Today:** two hooks, one on its generator (`ChaosWorld.generate`), one on its relight queue (`ChaosPersists.queueChunkRelight`). They skip its generator where the rules keep Chaos Persists out (a stage lock, or a dimension that leaves it out), so none of its blocks appear, not even the vanilla ores it adds; tell its code "you are in the overworld" while it runs in an overworld copy that allows it; and give its relight queue the copy's real name, or the relight would go to the overworld.
@@ -107,17 +109,28 @@ The line is the same in each. **What knows the other mod moves:** its classes an
 - **Switches:** `blueprint_slice_order` (the fix), `blueprint_copies` (the adapter). **Tests again:** (a) the same world lays out the same after a restart; (b) `-Copies` and `-Terrain` with Environmental.
 
 ### 3.5 Tectonic (`divine_worldgen` today, D-025)
-- **Today:** Tectonic makes taller mountains and deeper oceans, and to fit them changes two things in code in every dimension: ocean monuments sit 30 blocks lower, and the snow line starts 128 blocks higher (its defaults). Where Tectonic isn't allowed (the main overworld, when a copy has it), our piece undoes both: a helper (`TectonicCompat`) reads Tectonic's settings (its two offsets, whether it is on) and applies the opposite shift through three hooks on vanilla code that exist only for this (the snow line in vanilla's temperature, frozen oceans' warmer patches, the ocean monument's starting box); calls inside our general generation hooks tell it which dimension a structure is placed or a chunk decorated for; a message to each player's game carries "Tectonic is left out here" (rain or snow is drawn there); a command (`/divineworldgen snowline`) reports how often the snow line was put back.
+- **Today:** Tectonic makes taller mountains and deeper oceans, and to fit them changes two things in code in every dimension: ocean monuments sit 30 blocks lower, and the snow line starts 128 blocks higher (its defaults). Where Tectonic isn't allowed (the main overworld, when a copy has it), our piece undoes both: a helper (`TectonicCompat`) reads Tectonic's settings (its two offsets, whether it is on) and applies the opposite shift through three hooks on vanilla code that exist only for this (the snow line in vanilla's temperature, frozen oceans' warmer patches, the ocean monument's starting box); calls inside our general hooks tell it which dimension a structure is placed in, a chunk decorated for or a level ticked for; a message to each player's game carries "Tectonic is left out here" (rain or snow is drawn there); a command (`/divineworldgen snowline`) reports how often the snow line was put back.
 - **Moves:** reading Tectonic's settings, the opposite shift, the three vanilla hooks, the command (as one of `divine_patches`').
 - **Stays in `divine_worldgen`:** the rules ("is Tectonic left out of this dimension?"), and two general services built from what is there: "which dimension is this thread working for" (a structure placed, a chunk decorated, a level ticking, a command; on the player's game, the dimension the player is in), and a message telling each player's game which mods the dimension it is in leaves out, in place of the Tectonic-only flag.
 - **Switch:** `tectonic_per_dimension`. **Tests again:** `-Terrain` (monument depth and snow line in each dimension), and the snow drawn on the player's game (an automated client test, or the owner).
 
 ### 3.6 JEI, the quiet viewer (`divine_unlocks` today, D-034)
 - **Today:** nothing locked is listed or shown in JEI, add-ons' pages included, and opening a stage doesn't rebuild JEI (which froze the old instance for 4.2 s at every stage opening): JEI is shown every recipe once, when it builds, and our code then hides and shows quietly. The JEI plugin (`JeiCompat`, through JEI's public interface), one hook into JEI's inner code (`JeiStarterMixin`, checked against JEI 15.20), the quiet update on the player's game (`ViewerRecipes`), and a helper that finds what an add-on's page is about (`Subjects`, which names no add-on).
-- **Moves (the JEI adapter):** the plugin's walk through JEI (each kind of ingredient it lists, each category's pages, JEI's hide and show calls, its record of what it hides, the work spread over ticks and finished at once if a JEI screen opens), and the hook into JEI's inner code (hold its start until the server's word is in, give it the full recipe list exactly while it builds, no rebuild during the quiet update).
+- **Moves (the JEI adapter):** the plugin's walk through JEI (each kind of ingredient it lists, each category's pages, JEI's hide and show calls, its record of what it hides, the work spread over ticks and finished at once if a JEI screen opens), and the hook into JEI's inner code (hold its start until the server's word is in, give it the full recipe list exactly while it builds, no rebuild during the quiet update). Also one line of `Subjects` that skips JEI's own classes when it searches a page: the adapter tells the helper which classes are the viewer's own.
 - **Stays in `divine_unlocks`:** the deciding, taken out of the plugin into a part that names no viewer ("does this thing exist yet?" for any ingredient: an item with what it carries, a fluid, anything else by its id; "is this page about something locked?": its slots, its own id, its subject); the quiet update (`ViewerRecipes`) as the contract any viewer follows ("a viewer is starting, has started, is stopping"; "the recipes as they are now"; "a stage opened: what to show again"); `Subjects`; the setting `quiet_viewer` in `divine_unlocks.json` (how our mod updates any viewer).
 - **Switch:** `jei_viewer` (for finding problems: off, JEI shows everything). **Tests again:** the client tests (`tests/client/`: JEI's contents, the stage opening with the inventory open or closed, frame times).
 - **With EMI:** an EMI adapter written against the same entry points; `divine_unlocks` unchanged.
+
+### 3.7 The copies' portals, on Custom Portal API (`divine_worldgen` today, D-023)
+- **Today:** each overworld copy has a nether-style portal: a frame of the copy's own block, lit with its item, tinted its colour, usable in any dimension. They are built on the library Custom Portal API Reforged (`cpapireforged`), called by reflection so it stays optional: without it, copies are reached with `/divineworldgen tp`. `Portals.java` registers one portal per copy with the library at mod setup (on the server and on each player's game) and lights a frame when its item is used on it.
+- **Moves:** everything that knows the library: its classes and methods (the portal builder, the placer that lights a frame, the source that lights it), its mod id, and the reflection that keeps it optional.
+- **Stays in `divine_worldgen`:** the copies' portals as the settings describe them (each copy's frame block, item, colour and destination), offered as an entry point, and `/divineworldgen tp`.
+- **Switch:** `custom_portal_api_copies`. **Tests again:** a copy's portal built and lit, a player through it into the copy and back (the test player).
+
+### 3.8 Not pieces
+- **Terralith:** there is no code for it in our mods. It shapes the overworld through data files (its biomes, and 35 of vanilla's biomes it rewrites), and the general mechanisms built for D-025 handle it with no mod named: each dimension's terrain is built only from the data of the mods it allows (`DataStacks`), a vanilla file a mod rewrote is put back where that mod isn't allowed (`Shadows`), and a biome source with its own list of biomes, Terralith's for one, is filtered (`Layouts`). Terralith is named only in comments, as the example that led to them. Nothing moves.
+- **Named only in comments, nothing to move:** Galosphere, Caverns & Chasms, Environmental (what a general mechanism handles), Waystones and Quark (what is placed in new land, D-029), YUNG's (structure placements read as vanilla's kinds), BetterNether (a weight of 0 stays 0), BetterEnd and Alex's Mobs (examples), ModernFix (a search, as other code asking for spots, D-047), Ice and Fire and Cataclysm (examples in a help text).
+- **`divine_tools`, the test kit:** its client driver reads JEI's contents (`JeiProbe`) to check what the viewer shows. It never ships, and a test of JEI has to look inside JEI, so Claude's proposal is that the rule covers the mods that ship and the test kit stays as it is; the owner's call.
 
 ## 4. The entry points our mods would offer
 | Entry point | In | What it answers | Used by |
@@ -133,6 +146,7 @@ The line is the same in each. **What knows the other mod moves:** its classes an
 | left-out mods on the player's game | `divine_worldgen` (new, replaces a Tectonic-only flag) | which mods the player's dimension leaves out | 3.5 |
 | exists yet? / page about something locked? | `divine_unlocks` (taken out of the JEI plugin) | for any ingredient or page | 3.6 (later EMI) |
 | the viewer contract | `divine_unlocks` (exists, made public) | starting, started, stopping; the recipes now; a stage opened | 3.6 (later EMI) |
+| the copies' portals | `divine_worldgen` (exists, made public) | each copy's portal: frame block, item, colour, destination | 3.7 |
 
 ## 5. The role of `divine_patches`, under the rule
 | | Today | Under the rule |
@@ -140,7 +154,7 @@ The line is the same in each. **What knows the other mod moves:** its classes an
 | **Holds** | fixes and tweaks to other mods unrelated to stages: bugs, performance, memory leaks, compatibility, starting items where a mod's config can't, a mod's behaviour in one dimension | everything written for one particular mod: the same fixes and tweaks, and **adapters** that let our stage mods reach what a mod does its own way (section 3) |
 | **Never holds** | progression rules | stage logic: what belongs to a stage, values by stage (those come from the design file through our stage mods, which an adapter asks) |
 | **Switches** | one per fix | one per fix and per adapter part; off, the mod behaves as without us |
-| **Our other mods** | general, with six exceptions (section 3) | general, never naming a mod; they offer the entry points of section 4 |
+| **Our other mods** | general, with seven exceptions (section 3) | general, never naming a mod; they offer the entry points of section 4 |
 
 ## 6. The six gradual changes (order of work, once the owner says go)
 **First:** D-050 recorded as decided; `systems/README.md`, `patches.md`, `unlocks.md`, the checklist's fourth point and `CLAUDE.md` updated; `divine_patches` built against our other mods.
@@ -148,11 +162,12 @@ Then one change at a time, each passing its tests before the next starts:
 1. **Chaos Persists (3.1), with its adapter (section 2):** the "how many runs" door, the adapter with today's two hooks moved in, the six kinds. When the owner says go.
 2. **Blueprint's bug fix (3.4 a):** moved as a fix with its own switch. Small, any time (it breaks today's rule too).
 3. **Zeta (3.2):** when Quark is decided for the pack, or its generators need rates.
-4. **TerraBlender and Blueprint's copies part (3.3, 3.4 b):** with the copies' entry points. When copies are next worked on.
+4. **The copies' libraries: TerraBlender, Blueprint's copies part and the portals on Custom Portal API (3.3, 3.4 b, 3.7):** with the copies' entry points. When copies are next worked on.
 5. **JEI (3.6):** together with the EMI-or-JEI decision.
 6. **Tectonic (3.5):** last, the most tangled.
 
 ## 7. For the owner
 - Plants and hills: their own knobs or the spawn factor of what they release (2.4).
 - Two switches for the Chaos Persists adapter, or one (2.3).
-- When to start (change 1), and anything to change in the six or their order.
+- When to start (change 1), and anything to change in the seven pieces or their order.
+- Whether the rule covers only the mods that ship, leaving the test kit as it is (3.8).
