@@ -125,6 +125,11 @@ JEI expectations, each a number with an optional `=`, `<`, `<=`, `>`, `>=` in fr
 | `blank`, `blank.CATEGORY` | pages shown with a hole: a slot whose every entry JEI has hidden |
 | `starts` | how many times JEI has started in this run (it goes up when JEI restarts) |
 
+### Who asked for a reload
+A datapack reload while a player is in the world (what `/reload` does) reloads every recipe, tag and loot table and makes JEI rebuild itself. The test kit logs, for every one, the chain of calls that asked for it (`divine_testkit: the server reads its data packs again during play ... asked by:`, in the game's log; `ReloadWatch`): the first frames outside the game and Forge name the mod. A test step's own `reload` shows up there too.
+
+With the old instance's mods, **ProbeJS** (a tool for people writing KubeJS scripts: it dumps the game's contents for a code editor) asks for one at the first join in a game folder where it has never run: its default settings have its "aggressive" dump on, which runs `/reload` when a player with cheats joins a single-player world and the mod list differs from its last dump; after that first dump it switches the setting off in `kubejs\config\probejs.json`. So a run in a fresh game folder starts JEI twice and a run with `-Keep` (the world removed) once (found 2026-12-08: `big-all.json`, fresh folder: one reload, from `ProbeJSEvents.playerJoined`; kept folder: none, JEI started once).
+
 ### Frame times
 Every frame's length is recorded. For each mark the report gives the number of frames, the longest, how many were over 50 and 100 ms, and when the long ones happened. A pause is a single long frame.
 
