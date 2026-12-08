@@ -48,4 +48,4 @@ full report: C:\Users\kico1\Documents\Minecraft Project\Divine\.cache\servers\in
 - **Risks:** none seen for our use. It must be on both sides (client renders the portal).
 
 ## Fit in the progression
-`divine_worldgen` registers one portal per copy from `config/divine_worldgen.json` (frame, igniter, colour; light brown by default), calling this mod by reflection so it stays optional (without it, copies are reached by command). Tested on the test server: portals light in the overworld with their own frame and item; a second copy reusing a frame block gets no portal and a clear error.
+`divine_worldgen` registers one portal per copy from `config/divine_worldgen.json` (frame, igniter, colour; light brown by default), calling this mod by reflection so it stays optional (without it, copies are reached by command); those calls are in its folder, `divine_worldgen` `compat/customportalapi` (D-050). Tested on the test server: portals light in the overworld with their own frame and item; a second copy reusing a frame block gets no portal and a clear error.

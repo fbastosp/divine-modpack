@@ -112,8 +112,8 @@ The owner's goal: a copy shaped by Tectonic, another by Terralith, the main over
 | How the mod changes worldgen | Examples | In a dimension that leaves it out |
 |---|---|---|
 | Rewrites vanilla's data files | Terralith, Tectonic | a copy's data comes from vanilla plus its allowed mods only; in the main overworld the files it rewrote go back to the other mods' and vanilla's versions |
-| Adds biomes through TerraBlender | BWG, Quark, Ancient Aether | its regions are left out |
-| Adds biomes through Blueprint's slices | Atmospheric, Environmental | its slices are left out; a copy lays slices out from its own seed and the overworld's name (D-030) |
+| Adds biomes through TerraBlender | BWG, Quark, Ancient Aether | its regions are left out (TerraBlender's folder, `compat/terrablender`) |
+| Adds biomes through Blueprint's slices | Atmospheric, Environmental | its slices are left out; a copy lays slices out from its own seed and the overworld's name (D-030; Blueprint's folder, `compat/blueprint`) |
 | Adds biomes to vanilla's layout in code | Galosphere | the layout is written out without them |
 | Switches vanilla structures off in code | YUNG's Better Strongholds, Mineshafts, Ocean Monuments, Temples, Witch Huts, Fortresses | the vanilla structure is placed and searched for as vanilla does |
 | Generators run through a library | Quark through Zeta | each Zeta generator follows the rules of the mod whose jar holds it (D-029; its folder `compat/zeta`) |
@@ -132,7 +132,7 @@ The owner's goal: a copy shaped by Tectonic, another by Terralith, the main over
 Also fixed on the way: Blueprint's slice order changed at every restart (now sorted, a bug of Blueprint's own: fixed in `divine_patches` since 2026-12-08, `docs/systems/patches.md`, D-050); a crash building Minecraft's biome definitions with Galosphere but without TerraBlender.
 
 ## 10. Portals and chunk eras
-- **Portals (D-023):** one nether-style portal per copy, built from that copy's frame block and lit with its item, tinted its colour; lightable in any dimension, and inside its own copy it leads back to the overworld. Built on Custom Portal API Reforged (`docs/mods/custom-portal-api-reforged.md`), optional. The config must be the same on server and clients.
+- **Portals (D-023):** one nether-style portal per copy, built from that copy's frame block and lit with its item, tinted its colour; lightable in any dimension, and inside its own copy it leads back to the overworld. Built on Custom Portal API Reforged (`docs/mods/custom-portal-api-reforged.md`), optional: its calls are in its folder (`compat/customportalapi`, D-050), which sets itself as the portals' library when it is installed; the portals' settings and the igniter's click are general (`Portals`). Without it, copies are reached with `/divineworldgen tp`. The config must be the same on server and clients.
 - **Chunk eras (D-024):** each chunk records the stages open when its land was decorated. The client shows `Divine era: ...` on F3. A client without the mod still joins, without the line.
 
 ## 11. Commands (admins only, `/divineworldgen ...`)
@@ -275,12 +275,13 @@ A part that is a method of its own is skipped at its start, or run again at once
 | `DivineWorldgen` | set-up and commands |
 | `Rules`, `Dimensions` | the settings, per-dimension lists, and asking `divine_stage` what belongs to a stage |
 | `SpawnFilter`, `BiomeRebuild` | spawn lists and biome decorations rebuilt without the mods kept out |
-| `Copies`, `DataStacks`, `Shadows`, `Layouts`, `CopyTags`, `VanillaStructures` | overworld copies |
+| `Copies`, `DataStacks`, `Shadows`, `Layouts`, `CopyTags`, `VanillaStructures` | overworld copies; the short list of folders that add to the copies' datapack (`Copies.addDataHelper`) |
+| `VanillaLayout` | vanilla's biome layout as Minecraft's code builds it, without the biomes mods add to it in code: for Minecraft's own definitions, and while a biome library lays a copy out (a folder can name its library's placeholder biome as always kept) |
 | `ModScope` | mods that generate in code; whose code is running |
-| `TerraBlenderCompat`, `BlueprintCompat`, `TectonicCompat` | the biome frameworks and the Tectonic exception |
-| `Portals`, `Eras`, `EraNetwork`, `EraClient` | portals and chunk eras |
+| `TectonicCompat` | the Tectonic exception |
+| `Portals`, `Eras`, `EraNetwork`, `EraClient` | portals (their settings and the igniter's click; the library they are built on sets itself with `Portals.setLibrary`) and chunk eras |
 | `Rates`, `FeatureRuns`, `RatesDump` | rates by stage (section 15): the rules, the tables, the feature runs, the kinds of mods' own generators ("how many runs"), the dump the test reads |
 | `HookCounts` | what every hook into another mod's code did, by dimension (E-08) |
 | `Survey` | what the test tools read |
 | `mixin/` | the hooks on the game's code |
-| `compat/<mod>/` | everything for one other mod (D-050; the index: `docs/systems/README.md`, section 6), with its hooks in `mixin/` and their settings in `resources/divine/worldgen/compat/<mod>/mixins.json`: `chaospersists` (its generator kept out by locks, run in a copy, its kinds by rates: `ChaosPersistsCompat`, `Generator`), `zeta` (its generators by the rules of the mod whose jar holds them: `ZetaCompat`). Each hook logs the first time it applies in a dimension (`divine_worldgen: hook NAME applies in DIM`) |
+| `compat/<mod>/` | everything for one other mod (D-050; the index: `docs/systems/README.md`, section 6), with its hooks in `mixin/` and their settings in `resources/divine/worldgen/compat/<mod>/mixins.json`: `chaospersists` (its generator kept out by locks, run in a copy, its kinds by rates: `ChaosPersistsCompat`, `Generator`), `zeta` (its generators by the rules of the mod whose jar holds them: `ZetaCompat`), `terrablender` (a copy's region layout and its tag in the copies' datapack: `TerraBlenderCompat`), `blueprint` (a copy's slice files and slice layout: `BlueprintCompat`), `customportalapi` (the library the copies' portals are built on: `CustomPortalApiCompat`). Each hook logs the first time it applies in a dimension (`divine_worldgen: hook NAME applies in DIM`) |

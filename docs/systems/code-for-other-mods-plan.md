@@ -1,6 +1,6 @@
 # Plan: code for other mods, organized by D-050; the Chaos Persists knobs (D-049)
 
-> **Status:** the rule is decided (D-050, 2026-12-08, the owner: "yes! thats an excellent criteria!"), and its record is written: the rule and the index of every piece of code we have for another mod (`docs/systems/README.md`, section 1 and section 6) and the checklist's first point (`docs/workflow.md`, part 2). The owner gave the go for every change of section 5 (2026-12-08), to be built one at a time in a new session; he is asked only for an important decision that goes beyond or against this plan. **Being built since 2026-12-08**, one change at a time (worklog `docs/archive/2026-12-08-code-for-other-mods.md`): changes 1 to 3 done.
+> **Status:** the rule is decided (D-050, 2026-12-08, the owner: "yes! thats an excellent criteria!"), and its record is written: the rule and the index of every piece of code we have for another mod (`docs/systems/README.md`, section 1 and section 6) and the checklist's first point (`docs/workflow.md`, part 2). The owner gave the go for every change of section 5 (2026-12-08), to be built one at a time in a new session; he is asked only for an important decision that goes beyond or against this plan. **Being built since 2026-12-08**, one change at a time (worklog `docs/archive/2026-12-08-code-for-other-mods.md`): changes 1 to 4 done.
 > **Replaces:** the plan of the same day that moved every piece of code written for one mod into `divine_patches` (D-050's first proposal), and before it the plan for one hook on Chaos Persists' generator.
 > **Once done:** the Chaos Persists knobs are folded into `docs/systems/worldgen.md` (section 15) and each mod's document says where its folders are; this plan moves to `docs/archive/`.
 
@@ -94,7 +94,7 @@ The owner gave the go for all six (2026-12-08), in this order, in a new session.
 1. **Blueprint's restart fix to `divine_patches`** (`fixes/blueprint`, with its switch), and `divine_patches`' own fix into `fixes/chaospersists`. Small, any time. **Done 2026-12-08** (`docs/systems/patches.md`; worklog `docs/archive/2026-12-08-code-for-other-mods.md`).
 2. **Chaos Persists:** its folder in `divine_worldgen` with the D-028 hooks moved in, and the knobs (section 4). **Done 2026-12-08** (`docs/systems/worldgen.md`, section 15).
 3. **Zeta's folder.** **Done 2026-12-08.**
-4. **The copies' libraries:** TerraBlender, Blueprint's copies part and Custom Portal API into their folders, with the list the copies' setup goes through.
+4. **The copies' libraries:** **Done 2026-12-08.** TerraBlender, Blueprint's copies part and Custom Portal API into their folders, with the list the copies' setup goes through.
 5. **JEI's folder** in `divine_unlocks`, with its hook and `Subjects` told the viewer's classes. Any time: it doesn't wait on the EMI-or-JEI decision (the owner leans to JEI, 2026-12-08); were EMI ever chosen, its folder would sit beside JEI's and `divine_unlocks` wouldn't change.
 6. **Tectonic:** its folder, and its calls taken out of our general generation code. Last, the most tangled.
 
