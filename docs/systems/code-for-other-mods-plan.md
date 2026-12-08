@@ -1,6 +1,6 @@
 # Plan: code for other mods, organized by D-050; the Chaos Persists knobs (D-049)
 
-> **Status:** the rule is decided (D-050, 2026-12-08, the owner: "yes! thats an excellent criteria!"), and its record is written: the rule and the index of every piece of code we have for another mod (`docs/systems/README.md`, section 1 and section 6) and the checklist's first point (`docs/workflow.md`, part 2). The changes in section 5 wait on the owner's go, one at a time. Nothing built.
+> **Status:** the rule is decided (D-050, 2026-12-08, the owner: "yes! thats an excellent criteria!"), and its record is written: the rule and the index of every piece of code we have for another mod (`docs/systems/README.md`, section 1 and section 6) and the checklist's first point (`docs/workflow.md`, part 2). The owner gave the go for every change of section 5 (2026-12-08), to be built one at a time in a new session; he is asked only for an important decision that goes beyond or against this plan. Nothing built yet.
 > **Replaces:** the plan of the same day that moved every piece of code written for one mod into `divine_patches` (D-050's first proposal), and before it the plan for one hook on Chaos Persists' generator.
 > **Once done:** the Chaos Persists knobs are folded into `docs/systems/worldgen.md` (section 15) and each mod's document says where its folders are; this plan moves to `docs/archive/`.
 
@@ -68,8 +68,8 @@ Written under `features:` like any feature, from the start or under a stage, lim
 - **In `compat/chaospersists`:** a hook on each part of its generator (the sections of `generateOres` and the Nether's ores, the crop, plant, hill and rock methods, and their Nether and End versions). Before a part runs, the hook asks the answer: skip it, run it once, or run it again with a new random roll. The two hooks of D-028 move in beside them, so everything we have for Chaos Persists' generator is in one folder.
 - **What stays the mod's own:** what its plants and hills release afterwards (fewer plants and hills, fewer creatures; more, more), its own dimensions' decoration, and its buildings (ours already, through D-047).
 
-### 4.4 One choice for the owner: plants and hills
-Their own knobs (`.../plants`, `.../hills`, as above: each knob does one thing, and the design says what it wants), or the spawn factor of the creature they release (a stage making its mobs ten times as common would then also place ten times the plants in new land, without a line of its own). Claude's pick: their own knobs.
+### 4.4 Plants and hills: their own knobs
+Decided by the owner (2026-12-08: "lets go with your pick"): `.../plants` and `.../hills` are knobs of their own, each doing one thing, and the design says what it wants. They don't follow the spawn factor of the creature they release (with that, a stage making its mobs ten times as common would also place ten times the plants in new land, without a line of its own).
 
 ### 4.5 Size, cost, tests
 - **Size:** the "how many runs" answer (small), about ten hooks into private methods of Chaos Persists 0.9.2, the two moved hooks, tests. About a day.
@@ -89,16 +89,14 @@ Their own knobs (`.../plants`, `.../hills`, as above: each knob does one thing, 
 10. **Docs:** `worldgen.md`, the index, D-049, backlog, worklog.
 
 ## 5. The gradual changes
-One at a time, each passing the tests in its index rows before the next starts; nothing changes for the player.
+The owner gave the go for all six (2026-12-08), in this order, in a new session. One at a time, each passing the tests in its index rows before the next starts; nothing changes for the player but the knobs (change 2) and the Blueprint fix's switch (change 1).
 - **Done (2026-12-08):** the rule (D-050), the index, the checklist's first point.
 1. **Blueprint's restart fix to `divine_patches`** (`fixes/blueprint`, with its switch), and `divine_patches`' own fix into `fixes/chaospersists`. Small, any time.
-2. **Chaos Persists:** its folder in `divine_worldgen` with the D-028 hooks moved in, and the knobs (section 4). When the owner says go.
-3. **Zeta's folder.** When Quark is decided for the pack, or its generators need rates.
-4. **The copies' libraries:** TerraBlender, Blueprint's copies part and Custom Portal API into their folders, with the list the copies' setup goes through. When copies are next worked on.
+2. **Chaos Persists:** its folder in `divine_worldgen` with the D-028 hooks moved in, and the knobs (section 4).
+3. **Zeta's folder.**
+4. **The copies' libraries:** TerraBlender, Blueprint's copies part and Custom Portal API into their folders, with the list the copies' setup goes through.
 5. **JEI's folder** in `divine_unlocks`, with its hook and `Subjects` told the viewer's classes. Any time: it doesn't wait on the EMI-or-JEI decision (the owner leans to JEI, 2026-12-08); were EMI ever chosen, its folder would sit beside JEI's and `divine_unlocks` wouldn't change.
 6. **Tectonic:** its folder, and its calls taken out of our general generation code. Last, the most tangled.
 
 ## 6. For the owner
-- The go for change 2 (the Chaos Persists knobs), and when.
-- Plants and hills: their own knobs, or the spawn factor of what they release (4.4).
-- Change 1 can be done any time; it changes nothing in play.
+Nothing left to decide: the go is given for every change, and plants and hills have their own knobs (4.4). The owner is asked only for an important decision that goes beyond or against this plan; a run that goes wrong (low memory, a crash, a hang) is restarted or worked around without asking (his permission, 2026-12-08). At the end, his playtest of the knobs in the dev client.
