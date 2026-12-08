@@ -25,6 +25,7 @@
 | `mods/history-stages.md` | a stage mod; D-015 chose our own core |
 | `mods/lootr.md` | came in as History Stages' dependency |
 | `mods/dimension-separator.md` | reference only: its approach to per-dimension gating is what `divine_worldgen` reuses with stages added |
+| `mods/structurify.md` | fixed structure spacing, read for step 6 (rates by stage); not used (D-048) after its cost was measured: the game's structure-spot answer 16 times as slow as vanilla's in the old instance |
 
 ## Worklogs: what was done, tried and measured
 | File | What |

@@ -18,7 +18,7 @@ Makes structures rarer (or commoner) by one "spread factor" for every structure 
 A rule naming a structure changes its whole set ("if you put the name of a structure, all structures in its set will be modified").
 
 ## What it can't reach, and why
-- **Buildings a mod places as features** (Stalwart Dungeons, most of Unearthed Journey's: see `structurify.md`): they have no structure set.
+- **Buildings a mod places as features** (Stalwart Dungeons, most of Unearthed Journey's: see `docs/archive/mods/structurify.md`): they have no structure set.
 - **Sets not written as data files**, and placements whose data has no `spacing` field (Twilight Forest's landmarks, YUNG's stronghold placement). A mod's own placement that does have `spacing` and `separation` fields gets them multiplied whatever they mean to it: general, but blind.
 - **By dimension, by stage:** the data is edited once, for every dimension; a change needs a restart.
 - **One structure of a shared set**, as Structurify.

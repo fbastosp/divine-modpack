@@ -48,7 +48,7 @@ Every value below must be tweakable per stage when the progression is traced; sc
 | What | Mod | State |
 |---|---|---|
 | Mob spawn weights, by mob, mod, biome and dimension | `divine_worldgen` | built 2026-12-06 (step 6), tested with a test design (`worldgen.md`, section 15) |
-| Structure rarity (the share of its spots a structure takes, chosen evenly), by structure, set and dimension; new land only | `divine_worldgen`, on top of any fixed tuning (Structurify, Sparse Structures) | built 2026-12-06 (step 6); never more common than the pack places it |
+| Structure rarity (the share of its spots a structure takes, chosen evenly), by structure, set and dimension; new land only | `divine_worldgen`, on top of any fixed tuning (Sparse Structures, if chosen; Structurify won't be used, D-048) | built 2026-12-06 (step 6); never more common than the pack places it |
 | Ore and feature amounts (buildings mods place as features too), by feature, biome and dimension; new land only | `divine_worldgen` | built 2026-12-06 (step 6) |
 | Loot: entries and pools added, entries removed or reweighted, tables swapped | `divine_unlocks` | built 2026-12-06, tested with a test design (`unlocks.md`, section 3.2) |
 | Mob stats at spawn | `divine_scaling` | to build (step 5) |
@@ -56,7 +56,7 @@ Every value below must be tweakable per stage when the progression is traced; sc
 | Vanilla's local difficulty | `divine_scaling` | open: tie it to the stages or keep vanilla's |
 | Item stats | `divine_scaling`, fixed (not by stage) | to build |
 
-**Decided (D-043): every value by stage gets our own mechanism,** built now as a tool and proved with test designs, like trades and world generation; the real values come with the progression design. Order: loot by stage (built 2026-12-06), then step 6 (built 2026-12-06), then step 5. Existing mods can still serve for fixed, pack-wide tuning; read for step 6 (`docs/mods/structurify.md`, `sparsestructures.md`, `featurify.md`): none reaches the buildings mods place as features (why Structurify missed the MCreator mods), none works by dimension or stage, and none clashes with ours. The comparison that led here, read in their source on 2026-12-02 (not tested in game):
+**Decided (D-043): every value by stage gets our own mechanism,** built now as a tool and proved with test designs, like trades and world generation; the real values come with the progression design. Order: loot by stage (built 2026-12-06), then step 6 (built 2026-12-06), then step 5. Existing mods can still serve for fixed, pack-wide tuning; read for step 6 (`docs/mods/sparsestructures.md`, `featurify.md`; Structurify, not used since D-048: `docs/archive/mods/structurify.md`): none reaches the buildings mods place as features (why Structurify missed the MCreator mods), none works by dimension or stage, and none clashes with ours. The comparison that led here, read in their source on 2026-12-02 (not tested in game):
 
 | Job | Existing mod | What it does, and its limits | Ours |
 |---|---|---|---|
@@ -64,7 +64,7 @@ Every value below must be tweakable per stage when the progression is traced; sc
 | Mob attributes, by its own difficulty | Majrusz's Progressive Difficulty (in the old instance) | its own Normal, Expert and Master stages: to check against "stages only" | |
 | Mob attributes, fixed | AttributeSetter | defaults from datapack files; not by stage | covered by the first row |
 | Mob spawning | In Control! | allows or denies after the game picked the mob, which wastes the pick (the "empty world" problem). No spawn weights | already better: lists rebuilt before the pick |
-| Structure spacing | Structurify | mature, with special handling for many mods. Pack-wide and fixed: not by dimension or stage. Doesn't reach buildings mods place as features (what the owner saw with MCreator mods) | built (step 6): the share of its spots a structure takes, by stage and dimension, for every kind of placement; spots never move |
+| Structure spacing | Structurify (**not used**, D-048) | mature, with special handling for many mods. Pack-wide and fixed: not by dimension or stage. Doesn't reach buildings mods place as features (what the owner saw with MCreator mods). In the old instance it makes the game's structure-spot answer 16 times as slow as vanilla's | built (step 6): the share of its spots a structure takes, by stage and dimension, for every kind of placement; spots never move |
 | Structure spacing | Sparse Structures | one spread factor, set by set, edited into the data as it loads; pack-wide and fixed | read 2026-12-06 (`docs/mods/sparsestructures.md`) |
 | Features and ores | Featurify | early development: on and off, no amounts | built (step 6): amounts by stage, biome and dimension |
 | Loot | KubeJS with LootJS | scripts; can check a condition at each roll | one filter plus rules by stage |

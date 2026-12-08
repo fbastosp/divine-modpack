@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-12-08. Not current.** The owner: "we wont be using it" (D-048), once its cost was measured ("Cost", below). Kept for why rates by stage don't move structure spots (`docs/systems/worldgen.md`, section 15). Tests on an instance leave it out (T-20).
+
 # Structurify
 
 > **Reference study, 2026-12-06,** for step 6 (rates by stage in `divine_worldgen`, D-043): not an intake (no boot test, no verdict). Whether it joins the pack, for fixed pack-wide tuning, is the owner's decision.
