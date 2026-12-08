@@ -94,7 +94,7 @@ tools\client-test.ps1 -Name jei -ModsFrom .cache\client-mods\jei `
   -Script tests\client\jei-stage.json
 ```
 
-Exit code 0 means the script finished and every expectation held. The summary lists each command's answer, what JEI showed, the frame times after each mark, the failures and the screenshots (PNG files Claude can look at). Our four mods (`divine_stage`, `divine_unlocks`, `divine_worldgen`, `divine_tools`) are built and added automatically.
+Exit code 0 means the script finished and every expectation held. The summary lists each command's answer, what JEI showed, the frame times after each mark, the failures and the screenshots (PNG files Claude can look at). Our mods (`divine_stage`, `divine_unlocks`, `divine_worldgen`, `divine_patches`, `divine_tools`) are built and added automatically.
 
 ### The script
 A JSON file: `{"steps": [ ... ]}`, optionally `"world": {"seed": "divine", "mode": "creative"}` (or `false` for no world) and `"timeoutTicks"`. Each step is an object with one of:

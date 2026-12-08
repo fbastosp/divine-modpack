@@ -54,11 +54,10 @@ What it will own and what is decided: `docs/systems/scaling.md`.
 - [ ] Vanilla's local difficulty, if the owner ties it to the stages.
 
 ## `divine_patches` (fixes and tweaks to other mods that we'd want even if our progression didn't exist, one switch per fix; D-040, D-026, D-046, D-050)
-Built 2026-12-07 with its first fix, Chaos Persists freezing a stopping world (`docs/systems/patches.md`). Candidates:
+Built 2026-12-07 with its first fix, Chaos Persists freezing a stopping world; Blueprint's slice order joined it 2026-12-08, each fix in a folder named after its mod (`docs/systems/patches.md`). Candidates:
 - [ ] **Open:** Alex's Mobs gives its guide book to new players before its stage (found by the test tools); in the owner's playtest of 2026-12-05 Unearthed Journey gave its Journey Guide at joining. The owner's rule (2026-12-06): switch starting items off in each mod's own config; where a config can't, a fix here.
 - [ ] The structure search (the open problem in the performance phase, below), unless an existing mod covers it.
 - [ ] A specific mod's behaviour that must not run in one dimension (D-026), when one is needed.
-- [ ] Blueprint's restart fix, moved here from `divine_worldgen` with a switch, and this mod's own fix into a folder per mod (D-050; `docs/systems/code-for-other-mods-plan.md`, change 1). Small, any time; nothing changes in play.
 
 ## Code for other mods (D-050)
 - [ ] The rest of the code we have for other mods into a folder per mod, in the mod whose feature it serves, one change at a time, the go given for all (2026-12-08): Chaos Persists with its knobs (D-049), Zeta, the copies' libraries (TerraBlender, Blueprint's copies part, Custom Portal API), JEI, Tectonic last, its calls taken out of the general generation code (`docs/systems/code-for-other-mods-plan.md`, changes 2 to 6). Each change keeps the index (`docs/systems/README.md`, section 6) up to date.

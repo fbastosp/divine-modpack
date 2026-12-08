@@ -128,7 +128,7 @@ The owner's goal: a copy shaped by Tectonic, another by Terralith, the main over
 
 **Out of scope** (D-026): mods' events and behaviours per dimension. Those go in a separate patches mod, per behaviour.
 
-Also fixed on the way: Blueprint's slice order changed at every restart (now sorted); a crash building Minecraft's biome definitions with Galosphere but without TerraBlender.
+Also fixed on the way: Blueprint's slice order changed at every restart (now sorted, a bug of Blueprint's own: fixed in `divine_patches` since 2026-12-08, `docs/systems/patches.md`, D-050); a crash building Minecraft's biome definitions with Galosphere but without TerraBlender.
 
 ## 10. Portals and chunk eras
 - **Portals (D-023):** one nether-style portal per copy, built from that copy's frame block and lit with its item, tinted its colour; lightable in any dimension, and inside its own copy it leads back to the overworld. Built on Custom Portal API Reforged (`docs/mods/custom-portal-api-reforged.md`), optional. The config must be the same on server and clients.
