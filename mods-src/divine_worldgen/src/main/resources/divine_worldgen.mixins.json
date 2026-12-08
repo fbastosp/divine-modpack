@@ -31,7 +31,6 @@
     "SpawnPlacementsMixin",
     "TerraBlenderRegionsMixin",
     "WorldGenRegionMixin",
-    "ZetaGeneratorMixin",
     "StructureTemplatePoolMixin",
     "SinglePoolElementAccessor",
     "PlacedFeatureMixin",

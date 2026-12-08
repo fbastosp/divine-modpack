@@ -163,7 +163,8 @@ function Write-Matrix {
   $L.Add(''); $L.Add('| Mod | Tier | Boots | Copy | Kept out | Lock | Verdict |'); $L.Add('|---|---:|---|---|---|---|---|')
   $notes = New-Object Collections.Generic.List[string]
   $tierOf = @{}; foreach ($t in $Tiers.Keys) { foreach ($m in $Tiers[$t]) { $tierOf[$m] = $t } }
-  $files = @(Get-ChildItem -LiteralPath $work -Filter *.json | Where-Object { $_.Name -notlike '_*' -and $_.Name -ne 'divine_worldgen.json' })
+  # the mods' results only: not the test's own settings files (divine_worldgen.json, and divine_stage.json since D-040)
+  $files = @(Get-ChildItem -LiteralPath $work -Filter *.json | Where-Object { $_.Name -notlike '_*' -and $_.Name -notin @('divine_worldgen.json', 'divine_stage.json') })
   $rows = foreach ($f in $files) { Get-Content $f.FullName -Raw | ConvertFrom-Json }
   foreach ($r in ($rows | Sort-Object @{ e = { [int]$tierOf[$_.mod] } }, mod)) {
     $bad = New-Object Collections.Generic.List[string]; $gap = New-Object Collections.Generic.List[string]

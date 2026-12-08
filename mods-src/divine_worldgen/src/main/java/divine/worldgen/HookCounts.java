@@ -37,6 +37,8 @@ public final class HookCounts {
             if (c == null) c = byDimension.computeIfAbsent(key, k -> {
                 LongAdder[] a = new LongAdder[what.length];
                 for (int i = 0; i < a.length; i++) a[i] = new LongAdder();
+                // once per hook and dimension: the log shows that it applied (E-08)
+                DivineWorldgen.LOG.info("divine_worldgen: hook {} applies{}", name, dim == null ? "" : " in " + dim.location());
                 return a;
             });
             return c;
