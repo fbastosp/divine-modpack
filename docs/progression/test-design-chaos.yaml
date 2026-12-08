@@ -1,19 +1,26 @@
 # Playtest design for rates by stage (step 6, D-043): not a design for the pack. Chaos Persists alone with our mods
-# (the owner, 2026-12-07: "put its structure very rare but mobs more common"). From the world's start each of its
-# structures takes one spot in ten, evenly (its own generator builds them, and follows the same spots since
-# 2026-12-07), and its mobs spawn at four times their weight. The one stage puts both back as the mod has them, so a
-# single world shows the two side by side: open it by command, then fly to land not generated yet.
+# (the owner, 2026-12-08: "make its structures, mobs, features extremely rare on the small vanilla pack and then make
+# a stage where the mobs become very common"; the first version, 2026-12-07: its structures very rare, its mobs more
+# common). From the world's start each of its structures takes one spot in a hundred, evenly (its own generator builds
+# them, at the same spots: D-047), its mobs spawn at a hundredth of their weight and its features at a hundredth of
+# their amount. The one stage makes its mobs ten times as common as the mod has them; its structures and features stay
+# as rare (the stage doesn't name them, so the start's values stay in force: D-044). Open it by command, then wait for
+# the night, or fly to land not generated yet for its animals.
+# What these rates can't reach (docs/systems/worldgen.md, section 15, limits): Chaos Persists' ores, crops, rocks and
+# ant nests in the overworld come from its own generator after a chunk loads, not from the biomes' feature lists (its
+# only listed feature is in its own village dimension); the butterflies, moths and mosquitos that generator puts in the
+# world don't come from the spawn lists.
 
 # from the world's start
 spawns:
-  chaospersists: 4                         # every Chaos Persists mob at four times its weight, in every list
+  chaospersists: 0.01                      # every Chaos Persists mob at a hundredth of its weight, in every list
 structures:
-  chaospersists: 0.1                       # one spot in ten of each of its structures (the overworld's, its dimensions', the End's)
+  chaospersists: 0.01                      # one spot in a hundred of each of its structures, evenly
+features:
+  chaospersists: 0.01                      # a hundredth of its features in biomes' lists
 
 stages:
-  - id: chaos_normal
-    name: "Chaos Persists as it comes"
+  - id: chaos_swarm
+    name: "Chaos Persists swarms"
     spawns:
-      chaospersists: 1                     # its own weights again (the start's 4 overridden)
-    structures:
-      chaospersists: 1                     # all its spots again, in new land
+      chaospersists: 10                    # ten times its own weight (the start's 0.01 overridden)

@@ -20,7 +20,7 @@ board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the desig
 | `test-design-loot.yaml` | loot by stage on vanilla's tables: every kind of change, and the ways they meet, over three stages | used by `tools\loot-test.ps1` |
 | `test-design-loot-wrong.yaml` | the negative control: claims what `test-design-loot.yaml` never did; each claim must fail | `tools\loot-test.ps1 -CheckOnly` |
 | `test-design-rates.yaml` | rates by stage (step 6): spawns, structures and features over three stages and from the start, every way they meet; vanilla's things plus a few of the old instance's mods | used by `tools\rates-test.ps1` |
-| `test-design-chaos.yaml` | rates by stage on one mod: Chaos Persists' structures at 0.1 and its mobs at 4 from the start, one stage putting both back | the owner's playtest (2026-12-07) |
+| `test-design-chaos.yaml` | rates by stage on one mod: Chaos Persists' structures, mobs and features at 0.01 from the start, one stage (`chaos_swarm`) making its mobs ten times as common as the mod has them | the owner's playtest (2026-12-08; the first version, 2026-12-07: structures at 0.1, mobs at 4) |
 | `test-design-rates-wrong.yaml` | the negative control: claims what `test-design-rates.yaml` never did; each claim must fail | `tools\rates-test.ps1 -CheckOnly` |
 
 ## How it is used (D-041)
