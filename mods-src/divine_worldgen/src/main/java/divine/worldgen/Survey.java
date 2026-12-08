@@ -31,6 +31,9 @@ import java.util.TreeMap;
  * Test tool: generates a square of chunks (a few per tick, so the server stays responsive), then counts what landed
  * there, by mod: structure starts, blocks (ores and decorations show up here) and mobs spawned with the land.
  * Also reports generation time and how much of it the rule checks took. Result: divine_worldgen/survey-NAME.json.
+ * With a settling time, the land is generated first and counted only after that many seconds: some mods decorate a
+ * chunk a little after it is made, from their own queue (Chaos Persists' generator), and what they place, and the
+ * creatures they bring, are counted with the rest.
  */
 final class Survey {
     private final String name;
@@ -41,6 +44,11 @@ final class Survey {
      * structure's spot is decided at that point, so the land then keeps it.
      */
     private final boolean startsOnly;
+    /** server ticks to wait between generating the land and counting it (0: each chunk counted as it is made) */
+    private final int settleTicks;
+    /** 0 generating, 1 settling, 2 counting (after settling), 3 done */
+    private int phase;
+    private int waited, countIndex;
     private boolean started;
     private int index;
     private long genNanos;
@@ -63,12 +71,17 @@ final class Survey {
     boolean done;
 
     Survey(String name, ServerLevel level, int blockX, int blockZ, int radius, boolean startsOnly) {
+        this(name, level, blockX, blockZ, radius, startsOnly, 0);
+    }
+
+    Survey(String name, ServerLevel level, int blockX, int blockZ, int radius, boolean startsOnly, int settleSeconds) {
         this.name = name;
         this.level = level;
         this.cx0 = blockX >> 4;
         this.cz0 = blockZ >> 4;
         this.radius = radius;
         this.startsOnly = startsOnly;
+        this.settleTicks = startsOnly ? 0 : Math.max(0, settleSeconds) * 20;
         this.total = (2 * radius + 1) * (2 * radius + 1);
         for (int k = 0; k < 3; k++) { checks0[k] = Rules.CHECKS[k].sum(); blocked0[k] = Rules.BLOCKED[k].sum(); }
         nanos0 = Rules.NANOS.sum();
@@ -92,34 +105,49 @@ final class Survey {
         return Math.abs(cx - cx0) <= radius && Math.abs(cz - cz0) <= radius;
     }
 
-    String progress() { return name + ": " + index + "/" + total + " chunks"; }
+    String progress() {
+        return name + ": " + index + "/" + total + " chunks" + (phase == 1 ? ", settling " + waited / 20 + "/" + settleTicks / 20 + " s" : phase == 2 ? ", counted " + countIndex : "");
+    }
 
-    /** One tick of work: generate and count up to ~40 ms of chunks. */
+    /** One tick of work: generate and count up to ~40 ms of chunks (with a settling time: generate, wait, then count). */
     void tick() {
         if (!started) {
-            // what the rates (step 6) did is counted from here: surveys run one at a time
+            // what the rates (step 6) and the hooks into other mods did is counted from here: surveys run one at a time
             started = true;
             Rates.resetCounters();
+            HookCounts.reset();
             Rates.recording = true;
         }
         long deadline = System.nanoTime() + 40_000_000L;
-        while (index < total && System.nanoTime() < deadline) {
-            int side = 2 * radius + 1;
-            int cx = cx0 - radius + index % side, cz = cz0 - radius + index / side;
-            long t0 = System.nanoTime();
-            if (startsOnly) {
-                var chunk = level.getChunk(cx, cz, net.minecraft.world.level.chunk.ChunkStatus.STRUCTURE_STARTS, true);
-                genNanos += System.nanoTime() - t0;
-                countStarts(chunk);
-                sampleBiome(cx, cz);
-            } else {
-                LevelChunk chunk = level.getChunk(cx, cz); // generates to FULL if new
-                genNanos += System.nanoTime() - t0;
-                count(chunk);
+        int side = 2 * radius + 1;
+        if (phase == 0) {
+            while (index < total && System.nanoTime() < deadline) {
+                int cx = cx0 - radius + index % side, cz = cz0 - radius + index / side;
+                long t0 = System.nanoTime();
+                if (startsOnly) {
+                    var chunk = level.getChunk(cx, cz, net.minecraft.world.level.chunk.ChunkStatus.STRUCTURE_STARTS, true);
+                    genNanos += System.nanoTime() - t0;
+                    countStarts(chunk);
+                    sampleBiome(cx, cz);
+                } else {
+                    LevelChunk chunk = level.getChunk(cx, cz); // generates to FULL if new
+                    genNanos += System.nanoTime() - t0;
+                    if (settleTicks == 0) count(chunk);
+                }
+                index++;
             }
-            index++;
+            if (index >= total) phase = settleTicks > 0 ? 1 : 3;
         }
-        if (index >= total && !done) { done = true; Rates.recording = false; write(); }
+        if (phase == 1 && ++waited >= settleTicks) phase = 2;
+        if (phase == 2) {
+            while (countIndex < total && System.nanoTime() < deadline) {
+                int cx = cx0 - radius + countIndex % side, cz = cz0 - radius + countIndex / side;
+                count(level.getChunk(cx, cz)); // made already: loaded again if it was put away
+                countIndex++;
+            }
+            if (countIndex >= total) phase = 3;
+        }
+        if (phase == 3 && !done) { done = true; Rates.recording = false; write(); }
     }
 
     private void countStarts(net.minecraft.world.level.chunk.ChunkAccess chunk) {
@@ -216,6 +244,7 @@ final class Survey {
         o.addProperty("dimension", level.dimension().location().toString());
         o.addProperty("centerChunk", cx0 + "," + cz0);
         o.addProperty("chunks", total);
+        o.addProperty("settleSeconds", settleTicks / 20);
         o.add("unlockedStages", com.google.gson.JsonParser.parseString(new com.google.gson.Gson().toJson(Rules.unlocked())));
         o.addProperty("generationMs", genNanos / 1e6);
         o.addProperty("msPerChunk", genNanos / 1e6 / total);
@@ -281,6 +310,8 @@ final class Survey {
         // the values by stage (step 6): what they did while this land generated, and the rates in force here
         o.add("rates", Rates.countersJson());
         o.add("ratesNow", Rates.describe(level.dimension()));
+        // what the hooks into other mods' code did meanwhile, by dimension (E-08: each shows that it applied)
+        o.add("hooks", HookCounts.json());
         // the game's spot question (D-047): how often it was asked, by whom, and what our answer costs, measured warmed up
         o.add("spotQuestion", StructureSpots.json(level));
         if (!startsOnly) {

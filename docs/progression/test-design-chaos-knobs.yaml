@@ -1,0 +1,62 @@
+# Test design for the Chaos Persists knobs (D-049): not a design for the pack. Chaos Persists' own generator, which
+# decorates each chunk after it is made (not through the biomes' lists), split into six kinds a design names under
+# features: chaospersists:generator/ores, egg_ores, crops, plants, hills, rocks (docs/systems/worldgen.md, section 15).
+# Every way a kind's rate can be written is here: the mod-wide rule (every kind at once), a more precise rule winning
+# within a section, a share of the chunks, none, as the mod makes it, more than once (twice), a rule limited to a
+# dimension and one limited to biomes, a stage bringing a kind back in new land, and a later stage's mod-wide rule
+# overriding every earlier rule (D-044). Its buildings at half their spots (D-047: its generator asks the game's spot
+# question, so they follow). Run by tools\rates-test.ps1 with Chaos Persists added (-ExtraMods) and the land counted
+# after its generator has decorated it (-Settle); the stages open by command, in this order.
+
+# from the world's start
+structures:
+  chaospersists: 0.5                        # its buildings at half their spots, evenly
+features:
+  chaospersists: 0.5                        # every kind of its generator in half the chunks (the mod-wide rule)...
+  chaospersists:generator/crops: 2          # ...but its crops run twice in every chunk (the most precise rule of a section wins)
+  chaospersists:generator/plants: 0         # none of its plants (butterflies', moths', fireflies', mosquitos')
+  chaospersists:generator/hills:
+    - 1                                     # its ant and termite hills as the mod makes them...
+    - { factor: 0, dimensions: [minecraft:the_nether] }   # ...but none in the Nether
+  chaospersists:generator/egg_ores: 0.25    # its egg ores in one chunk in four
+
+stages:
+  - id: knobs_one
+    name: "Knobs one"
+    features:
+      chaospersists:generator/plants: 1     # its plants back, in new land
+      chaospersists:generator/crops: 0      # no crops from here on (the start's 2 overridden)
+      chaospersists:generator/ores: 2       # twice its ores (the start's mod-wide 0.5 overridden)
+
+  - id: knobs_two
+    name: "Knobs two"
+    requires: [knobs_one]
+    features:
+      chaospersists: 1                      # every kind as the mod makes it: a later mod-wide rule overrides every earlier rule
+      chaospersists:generator/crops: { factor: 0, biomes: ["#minecraft:is_forest"] }   # but no crops in forests (strawberries grow only there)
+
+# Not part of any design: read by tools\rates-test.ps1 only. The blocks each kind places (counted in the land against
+# the ground they sit in: rock for ores, grass or netherrack for what grows on the surface), and its creatures.
+test:
+  blocks:
+    chaospersists:generator/ores: [chaospersists:oreuranium, chaospersists:deepslate_oreuranium, chaospersists:oretitanium, chaospersists:deepslate_oretitanium,
+      chaospersists:oreamethyst, chaospersists:deepslate_oreamethyst, chaospersists:oresalt, chaospersists:deepslate_oresalt, chaospersists:oreruby,
+      chaospersists:deepslate_oreruby, chaospersists:redanttroll, chaospersists:deepslate_redanttroll, chaospersists:termitetroll, chaospersists:deepslate_termitetroll,
+      chaospersists:lavafoam]
+    chaospersists:generator/egg_ores: ["chaospersists:ore*", "!chaospersists:oreuranium", "!chaospersists:oretitanium", "!chaospersists:oreamethyst",
+      "!chaospersists:oresalt", "!chaospersists:oreruby"]
+    chaospersists:generator/crops: [chaospersists:strawberry_plant, chaospersists:corn_plant0, chaospersists:corn_plant1, chaospersists:corn_plant2,
+      chaospersists:corn_plant3, chaospersists:tomato_plant0, chaospersists:tomato_plant1, chaospersists:tomato_plant2, chaospersists:tomato_plant3,
+      chaospersists:radish_plant, chaospersists:lettuce_0, chaospersists:duplicatortreelog]
+    chaospersists:generator/plants: [chaospersists:butterfly_plant, chaospersists:moth_plant, chaospersists:firefly_plant, chaospersists:mosquito_plant]
+    chaospersists:generator/hills: [chaospersists:antblock, chaospersists:redantblock, chaospersists:termiteblock, chaospersists:rainbowantblock,
+      chaospersists:unstableantblock]
+  ground:
+    chaospersists:generator/crops: [minecraft:grass_block]
+    chaospersists:generator/plants: [minecraft:grass_block, minecraft:netherrack]
+    chaospersists:generator/hills: [minecraft:grass_block, minecraft:netherrack]
+  cut:                                      # its ores and egg ores follow the rock and the height, not the biome (its generateOres checks no biome)
+    chaospersists:generator/ores: height
+    chaospersists:generator/egg_ores: height
+  entities:
+    chaospersists:generator/rocks: [chaospersists:rock]

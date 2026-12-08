@@ -50,7 +50,7 @@ import java.util.Set;
 @Mod(DivineWorldgen.MOD_ID)
 public final class DivineWorldgen {
     public static final String MOD_ID = "divine_worldgen";
-    static final Logger LOG = LogUtils.getLogger();
+    public static final Logger LOG = LogUtils.getLogger();
     private static final List<Survey> SURVEYS = new ArrayList<>();
 
     public DivineWorldgen() {
@@ -216,7 +216,8 @@ public final class DivineWorldgen {
                         }))))
                 .then(Commands.literal("terrain").executes(DivineWorldgen::terrainInfo))
                 .then(Commands.literal("snowline").executes(DivineWorldgen::snowLine))
-                .then(Commands.literal("cost").executes(c -> say(c, ModScope.cost() + "; " + ModScope.benchmark(c.getSource().getLevel().getChunkAt(BlockPos.containing(c.getSource().getPosition())), BlockPos.containing(c.getSource().getPosition())))))
+                .then(Commands.literal("cost").executes(c -> say(c, ModScope.cost() + "; " + ModScope.benchmark(c.getSource().getLevel().getChunkAt(BlockPos.containing(c.getSource().getPosition())), BlockPos.containing(c.getSource().getPosition()))
+                        + "; " + HookCounts.summary())))
                 .then(Commands.literal("spawncheck").then(Commands.argument("mod", StringArgumentType.word()).executes(DivineWorldgen::spawnCheck)))
                 .then(Commands.literal("compare").then(Commands.argument("with", net.minecraft.commands.arguments.DimensionArgument.dimension())
                         .then(Commands.argument("radius", IntegerArgumentType.integer(0, 8))
@@ -254,30 +255,39 @@ public final class DivineWorldgen {
                                 .then(Commands.argument("radius", IntegerArgumentType.integer(0, 128))
                                         .executes(c -> survey(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"), false))
                                         // "starts": only as far as structure starts, a large square cheaply (counting structures)
-                                        .then(Commands.literal("starts").executes(c -> survey(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"), true))))))))
+                                        .then(Commands.literal("starts").executes(c -> survey(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"), true)))
+                                        // "settle S": the land generated first, counted S seconds later (mods that decorate a chunk after it is made)
+                                        .then(Commands.literal("settle").then(Commands.argument("seconds", IntegerArgumentType.integer(0, 600))
+                                                .executes(c -> survey(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"), false,
+                                                        IntegerArgumentType.getInteger(c, "seconds"))))))))))
                 // the values by stage (step 6): what is in force, and everything the rates test reads
                 .then(Commands.literal("rates").executes(DivineWorldgen::rates)
                         .then(Commands.literal("dump").then(Commands.argument("name", StringArgumentType.word())
                                 .executes(c -> RatesDump.write(c.getSource().getServer(), StringArgumentType.getString(c, "name"), msg -> say(c, msg)))))));
     }
 
-    private static int survey(CommandContext<CommandSourceStack> c, int x, int z, boolean startsOnly) {
+    private static int survey(CommandContext<CommandSourceStack> c, int x, int z, boolean startsOnly) { return survey(c, x, z, startsOnly, 0); }
+
+    private static int survey(CommandContext<CommandSourceStack> c, int x, int z, boolean startsOnly, int settleSeconds) {
         ServerLevel level = c.getSource().getLevel();
         int radius = IntegerArgumentType.getInteger(c, "radius");
         if (!startsOnly && radius > 64) return say(c, "a full survey goes up to radius 64 (\"starts\" up to 128)");
-        Survey s = new Survey(StringArgumentType.getString(c, "name"), level, x, z, radius, startsOnly);
+        Survey s = new Survey(StringArgumentType.getString(c, "name"), level, x, z, radius, startsOnly, settleSeconds);
         SURVEYS.add(s);
-        return say(c, "survey queued: " + s.progress() + (startsOnly ? " (structure starts only)" : "") + " in " + level.dimension().location() + " around " + x + ", " + z);
+        return say(c, "survey queued: " + s.progress() + (startsOnly ? " (structure starts only)" : settleSeconds > 0 ? " (counted " + settleSeconds + " s after it is made)" : "")
+                + " in " + level.dimension().location() + " around " + x + ", " + z);
     }
 
     /** "/divineworldgen rates": the values by stage in force, and in this dimension the structures and features whose rate isn't 1. */
     private static int rates(CommandContext<CommandSourceStack> c) {
         ServerLevel level = c.getSource().getLevel();
         com.google.gson.JsonObject here = Rates.describe(level.dimension());
-        int s = here.getAsJsonObject("structures").size(), f = here.getAsJsonObject("features").size();
+        int s = here.getAsJsonObject("structures").size(), f = here.getAsJsonObject("features").size(), k = here.getAsJsonObject("kinds").size();
         String own = StructureSpots.summary();
-        return say(c, "Rates: " + Rates.summary() + ". Here: " + s + " structure(s) and " + f + " feature(s) not at 1" + (own == null ? "" : ". All dimensions, since the world loaded (or the last survey): " + own),
-                "rates: " + Rates.summary() + "; in " + level.dimension().location() + ": " + here + (own == null ? "" : "; " + own));
+        String kinds = Rates.kindsRun(level.dimension());
+        return say(c, "Rates: " + Rates.summary() + ". Here: " + s + " structure(s), " + f + " feature(s) and " + k + " kind(s) of mods' own generators not at 1"
+                        + (kinds.isEmpty() ? "" : "; since the world loaded (or the last survey) " + kinds) + (own == null ? "" : ". All dimensions, since the world loaded (or the last survey): " + own),
+                "rates: " + Rates.summary() + "; in " + level.dimension().location() + ": " + here + (kinds.isEmpty() ? "" : "; " + kinds) + (own == null ? "" : "; " + own));
     }
 
     /**

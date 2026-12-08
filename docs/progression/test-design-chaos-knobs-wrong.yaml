@@ -1,0 +1,53 @@
+# The negative control for test-design-chaos-knobs.yaml (T-15): the same stages, each claiming what didn't happen.
+# tools\rates-test.ps1 -CheckOnly -Name chaos-knobs -Design docs\progression\test-design-chaos-knobs-wrong.yaml must
+# fail on every false claim, in every phase where it differs from what happened: kinds' rates as reported, their
+# counters, every hook's counts, and the blocks where the land can judge them. Not a design for the pack.
+
+# from the world's start
+structures:
+  chaospersists: 0.5                        # (as the real design)
+features:
+  chaospersists: 0.5
+  chaospersists:generator/crops: 1          # claims once (it ran twice)
+  chaospersists:generator/plants: 0.5       # claims half (none ran)
+  chaospersists:generator/hills: 1          # claims the Nether's hills too (they were kept out there)
+  chaospersists:generator/egg_ores: 0.5     # claims half (one chunk in four)
+
+stages:
+  - id: knobs_one
+    name: "Knobs one"
+    features:
+      chaospersists:generator/plants: 1
+      chaospersists:generator/crops: 0
+      chaospersists:generator/ores: 1       # claims once (they ran twice)
+
+  - id: knobs_two
+    name: "Knobs two"
+    requires: [knobs_one]
+    features:
+      chaospersists: 1
+      # claims nothing about forests (no crops grew there)
+
+test:
+  blocks:
+    chaospersists:generator/ores: [chaospersists:oreuranium, chaospersists:deepslate_oreuranium, chaospersists:oretitanium, chaospersists:deepslate_oretitanium,
+      chaospersists:oreamethyst, chaospersists:deepslate_oreamethyst, chaospersists:oresalt, chaospersists:deepslate_oresalt, chaospersists:oreruby,
+      chaospersists:deepslate_oreruby, chaospersists:redanttroll, chaospersists:deepslate_redanttroll, chaospersists:termitetroll, chaospersists:deepslate_termitetroll,
+      chaospersists:lavafoam]
+    chaospersists:generator/egg_ores: ["chaospersists:ore*", "!chaospersists:oreuranium", "!chaospersists:oretitanium", "!chaospersists:oreamethyst",
+      "!chaospersists:oresalt", "!chaospersists:oreruby"]
+    chaospersists:generator/crops: [chaospersists:strawberry_plant, chaospersists:corn_plant0, chaospersists:corn_plant1, chaospersists:corn_plant2,
+      chaospersists:corn_plant3, chaospersists:tomato_plant0, chaospersists:tomato_plant1, chaospersists:tomato_plant2, chaospersists:tomato_plant3,
+      chaospersists:radish_plant, chaospersists:lettuce_0, chaospersists:duplicatortreelog]
+    chaospersists:generator/plants: [chaospersists:butterfly_plant, chaospersists:moth_plant, chaospersists:firefly_plant, chaospersists:mosquito_plant]
+    chaospersists:generator/hills: [chaospersists:antblock, chaospersists:redantblock, chaospersists:termiteblock, chaospersists:rainbowantblock,
+      chaospersists:unstableantblock]
+  ground:
+    chaospersists:generator/crops: [minecraft:grass_block]
+    chaospersists:generator/plants: [minecraft:grass_block, minecraft:netherrack]
+    chaospersists:generator/hills: [minecraft:grass_block, minecraft:netherrack]
+  cut:                                      # its ores and egg ores follow the rock and the height, not the biome (its generateOres checks no biome)
+    chaospersists:generator/ores: height
+    chaospersists:generator/egg_ores: height
+  entities:
+    chaospersists:generator/rocks: [chaospersists:rock]

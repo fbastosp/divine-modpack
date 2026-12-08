@@ -206,6 +206,16 @@ public final class ModScope {
         f.depth++;
     }
 
+    /**
+     * The dimension a level really is, whatever a copy answers to the code asking: for a hook that runs inside another
+     * mod's code (it would be told "the overworld" there, in a copy that allows that mod).
+     */
+    public static ResourceKey<Level> realDimension(Level level) {
+        if (!viewing) return level.dimension();
+        suspendScope();
+        try { return level.dimension(); } finally { exitScope(); }
+    }
+
     /** A new server tick: nothing can still be running on this thread, whatever an error left behind. */
     public static void newTick() {
         Frames f = FRAMES.get();

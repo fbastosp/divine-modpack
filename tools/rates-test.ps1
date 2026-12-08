@@ -24,6 +24,10 @@
   and its settings, 6 GB, smaller squares by default; one test at a time on this PC (T-09).
   -CheckOnly: no server; the last run checked again against -Design (with a design that claims what didn't happen, to
   see the checks fail: T-15); the report goes to .cache\rates-test\<Name>\check.md.
+  -ExtraMods <jar>...: jars added to the server (a mod whose own generator a design's kinds name: Chaos Persists, with
+  vanilla or on top of an instance). -Settle <s>: the full land surveys counted that many seconds after the land is
+  made, so a mod that decorates a chunk after it is made (Chaos Persists) has done so; then a generator of its own must
+  have decorated every chunk of the land (its hook's count), and its kinds and hooks are checked (D-049).
 .EXAMPLE
   tools\rates-test.ps1
   tools\rates-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Name old-instance
@@ -37,6 +41,8 @@ param(
   [int]$NetherRadius = -1,   # and of the Nether
   [int]$StartsRadius = -1,   # structure starts only: (2r+1)^2 chunks per phase
   [string]$Memory,
+  [string[]]$ExtraMods = @(), # jars added to the server's mods (a mod to test with vanilla or an instance: Chaos Persists)
+  [int]$Settle = 0,           # full land surveys counted this many seconds after the land is made (mods that decorate a chunk after it is made)
   [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -93,7 +99,8 @@ $noRates = Join-Path $runDir 'norules'
 New-Item -ItemType Directory -Force -Path $noRates | Out-Null
 $emptyWorldgen = Join-Path $noRates 'divine_worldgen.json'
 [IO.File]::WriteAllText($emptyWorldgen, "{ `"_about`": `"tools\\rates-test.ps1: the norules phases`" }`n", $utf8)
-$bootArgs = @{ Name = $srvName; ExtraMods = @($stageJar, $worldgenJar, $patchesJar, $toolsJar); ExtraConfig = @($stageCfg, $emptyWorldgen); KeepRunning = $true; Memory = $Memory }
+$extraJars = @($ExtraMods | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
+$bootArgs = @{ Name = $srvName; ExtraMods = @($extraJars) + @($stageJar, $worldgenJar, $patchesJar, $toolsJar); ExtraConfig = @($stageCfg, $emptyWorldgen); KeepRunning = $true; Memory = $Memory }
 if ($Instance) {
   $inst = (Resolve-Path -LiteralPath $Instance).Path
   Write-Output "== the server ($inst's mods, its settings, and ours), no rates at first"
@@ -112,7 +119,9 @@ if ($Instance) {
   $bootArgs.ModsFrom = $noMods
   $serverDesc = 'vanilla 1.20.1 with `divine_stage`, `divine_worldgen`, `divine_patches` and `divine_tools` only'
 }
+if ($extraJars.Count) { $serverDesc += ', with ' + (($extraJars | ForEach-Object { '`' + (Split-Path -Leaf $_) + '`' }) -join ', ') + ' added' }
 $serverDesc += "; squares: overworld radius $LandRadius, Nether $NetherRadius, structure starts $StartsRadius (chunks)"
+if ($Settle -gt 0) { $serverDesc += "; full surveys counted $Settle s after the land was made" }
 [IO.File]::WriteAllText((Join-Path $runDir 'server.txt'), $serverDesc, $utf8)
 $r = Invoke-Native { & $server @bootArgs }
 Write-Output ($r.Out -split "`n" | Select-Object -First 3)
@@ -135,8 +144,9 @@ function Phase([string]$phase, [string[]]$open, [int]$i, [switch]$DumpOnly) {
   if (-not $DumpOnly) {
     # fresh land for every phase, far from every other phase's
     $x = 2000 + 5000 * $i
-    Write-Output "   [$phase] $(Send "divineworldgen survey $phase-land $x 2000 $LandRadius")"
-    Write-Output "   [$phase] $(Send "execute in minecraft:the_nether run divineworldgen survey $phase-nether $(4000 * $i) 0 $NetherRadius")"
+    $settled = if ($Settle -gt 0) { " settle $Settle" } else { '' }
+    Write-Output "   [$phase] $(Send "divineworldgen survey $phase-land $x 2000 $LandRadius$settled")"
+    Write-Output "   [$phase] $(Send "execute in minecraft:the_nether run divineworldgen survey $phase-nether $(4000 * $i) 0 $NetherRadius$settled")"
     Write-Output "   [$phase] $(Send "divineworldgen survey $phase-starts $x -6000 $StartsRadius starts")"
     $t = Get-Date
     Wait-File (Join-Path $outDir "survey-$phase-starts.json") 60
@@ -182,6 +192,27 @@ try {
 } finally {
   & $server -Name $srvName -Stop | Out-Null
 }
+$srvLog = Join-Path $srvDir 'logs\latest.log'
+if (Test-Path -LiteralPath $srvLog) { Copy-Item -LiteralPath $srvLog -Destination (Join-Path $runDir 'server.log') -Force }
+if ($Settle -gt 0) {
+  # The same land with no rates: a fresh world on the same seed, no rates, the base phase's land and Nether surveyed
+  # again (phase 1 of Phase: x = 2000 + 5000, the Nether's at 4000), so the kinds of a mod's own generator are compared
+  # on the very same land: their parts follow things a survey can't see, such as the biome under a chunk's corner, and
+  # two different lands don't compare (T-16)
+  Write-Output '== the same land with no rates (a fresh world on the same seed): the base phase''s land again'
+  $r = Invoke-Native { & $server @bootArgs }
+  if ($r.Code -ne 0) { & $server -Name $srvName -Stop | Out-Null; throw 'the server did not boot for the same land' }
+  try {
+    Get-ChildItem -LiteralPath $outDir -Filter 'survey-sameland-*.json' -File -ErrorAction SilentlyContinue | Remove-Item -Force
+    Write-Output "   [sameland] $(Send "divineworldgen survey sameland-land $(2000 + 5000) 2000 $LandRadius settle $Settle")"
+    Write-Output "   [sameland] $(Send "execute in minecraft:the_nether run divineworldgen survey sameland-nether 4000 0 $NetherRadius settle $Settle")"
+    Wait-File (Join-Path $outDir 'survey-sameland-nether.json') 60
+    $phases.Add('sameland|')
+  } finally {
+    & $server -Name $srvName -Stop | Out-Null
+  }
+  if (Test-Path -LiteralPath $srvLog) { Copy-Item -LiteralPath $srvLog -Destination (Join-Path $runDir 'server-sameland.log') -Force }
+}
 Write-Output ("== surveyed in {0:N0} s; checking" -f ((Get-Date) - $t0Run).TotalSeconds)
 $data = Join-Path $runDir 'data'
 New-Item -ItemType Directory -Force -Path $data | Out-Null
@@ -189,8 +220,6 @@ foreach ($f in Get-ChildItem -LiteralPath $outDir -Filter *.json -File -ErrorAct
   if ($f.Name -like 'survey-*' -or $f.Name -like 'rates-*') { Copy-Item -LiteralPath $f.FullName -Destination $data -Force }
 }
 [IO.File]::WriteAllText((Join-Path $runDir 'phases.txt'), (($phases -join "`n") + "`n"), $utf8)
-$srvLog = Join-Path $srvDir 'logs\latest.log'
-if (Test-Path -LiteralPath $srvLog) { Copy-Item -LiteralPath $srvLog -Destination (Join-Path $runDir 'server.log') -Force }
 }
 
 if ($CheckOnly) { $report = Join-Path $runDir 'check.md' }

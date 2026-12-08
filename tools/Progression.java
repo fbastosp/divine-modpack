@@ -45,7 +45,7 @@
 //   structures:  { minecraft:village_desert: 0.5 }          # the share of its spots a structure takes (at most 1: the pack's own)
 //   features:    { "minecraft:ore_diamond*": 0.5 }         # how many times a feature is placed (ores, plants, buildings placed as features)
 // The key is a mod, an id, a pattern with * or a #tag (a structure also by its set's id; a feature by its placed or
-// configured id). The value is a factor (2, or x2), or { factor: 2, biomes: [...], dimensions: [...] } to limit it
+// configured id, or a kind of a mod's own generator by its name, as "chaospersists:generator/crops": D-049). The value is a factor (2, or x2), or { factor: 2, biomes: [...], dimensions: [...] } to limit it
 // (structures take dimensions only), or a list of those. A factor is always against the game's own value (2 = twice
 // what the pack has), never against an earlier stage's. Stages override each other (D-044): a thing gets the factor of
 // the last section that names it, the start first and then the open stages in the order they opened (the stage opened

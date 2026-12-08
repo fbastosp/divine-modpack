@@ -160,6 +160,8 @@ final class RatesDump {
             pf.put(h.key().location().toString(), h.value().feature().unwrapKey().map(k -> k.location().toString()).orElse(""));
         pf.forEach(placed::addProperty);
         f.add("placedFeatures", placed);
+        // the kinds of mods' own generators a design can name under features (declared by the folders for those mods)
+        f.add("kinds", strings(Rates.kindNames()));
         f.add("mods", strings(new TreeSet<>(ModList.get().getMods().stream().map(m -> m.getModId()).toList())));
         f.add("entityTypes", strings(new TreeSet<>(ForgeRegistries.ENTITY_TYPES.getKeys().stream().map(ResourceLocation::toString).toList())));
         return f;

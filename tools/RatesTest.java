@@ -43,6 +43,14 @@ import java.util.regex.Pattern;
  *     less; within half to double for 1), the blocks of the features the test section names (per rock: none, or the
  *     factor within 0.6 to 1.6 of it; by biome where a rule names biomes), and animals placed with new land (none of a
  *     mob at 0).
+ *  Kinds of mods' own generators (D-049: a folder for a mod declares them, the dump lists them as facts.kinds), named
+ *  under features like features: 2. their rates as the mod reports them; 3. the general answer's counters (the share
+ *  of chunks given each extra run, exactly whole runs elsewhere) and every hook into that mod's generator (named
+ *  KIND|METHOD: called, skipped, run again, against the kind's factor in that dimension; each must have been called:
+ *  E-08); 4. their blocks against the ground they sit in (the test section's "ground", by biome; rock by default) and
+ *  their creatures (its "entities": none at 0); a generator of its own (a hook counting "ran") must have decorated every
+ *  chunk of the land before it was counted; the game's spot question asked by other code (a mod building structures
+ *  at the game's spots): none refused where its set's structures all take their spots.
  *  5. The log: no ERROR from our mods; every rule naming nothing names a mod that isn't installed.
  * Pure ASCII (Java 17 reads source files as Windows-1252).
  */
@@ -99,6 +107,8 @@ public class RatesTest {
     static Map<String, List<String>> STRUCTURE_BIOMES = new HashMap<>();
     static Map<String, String> PLACED = new HashMap<>();
     static Set<String> MODS = new TreeSet<>();
+    /** the kinds of mods' own generators the folders for those mods declared (named under features) */
+    static Set<String> KINDS = new TreeSet<>();
 
     static Set<String> tagsOf(String kind, String id) {
         Set<String> out = new TreeSet<>();
@@ -167,6 +177,8 @@ public class RatesTest {
 
     static final List<Check> CHECKS = new ArrayList<>();
     static final List<String> NOTES = new ArrayList<>();
+    /** phases the run stopped during (phases.txt's third field): a survey they lack is noted, not failed */
+    static final Set<String> STOPPED = new TreeSet<>();
 
     static void check(String phase, String what, boolean ok, String text) { CHECKS.add(new Check(phase, what, ok, text)); }
 
@@ -179,6 +191,9 @@ public class RatesTest {
             if (line.isBlank()) continue;
             String[] p = line.trim().split("\\|", -1);
             phases.add(new String[]{p[0], p.length > 1 ? p[1] : ""});
+            // "NAME|stages|stopped": the run stopped during this phase (low memory, a crash): what it never surveyed is
+            // noted, not failed (T-18); what it surveyed is checked as usual
+            if (p.length > 2 && p[2].equals("stopped")) STOPPED.add(p[0]);
         }
         Path data = run.resolve("data");
         Map<String, Object> ref = json(data.resolve("rates-norules_open.json"));
@@ -192,6 +207,18 @@ public class RatesTest {
         Map<String, Object> refNether = json(data.resolve("survey-norules-nether.json"));
         Map<String, Object> refStarts = json(data.resolve("survey-norules-starts.json"));
         Map<String, Map<String, Object>> test = testSection(cfg);
+        // every phase's land, for the kinds of mods' own generators: any land where a kind ran as its mod makes it is a
+        // yardstick for it (pooled: the no-rates land alone may lack the biomes a kind grows in)
+        for (String[] ph : phases) {
+            Set<String> open = new LinkedHashSet<>();
+            for (String s : ph[1].split(",")) if (!s.isBlank()) open.add(s.trim());
+            if (ph[0].equals("norules_open")) continue;
+            for (String which : List.of("land", "nether")) {
+                Map<String, Object> s = json(data.resolve("survey-" + ph[0] + "-" + which + ".json"));
+                // the no-rates phase and the same land with no rates: nothing rated there
+                if (s != null) LANDS.add(new Land(ph[0], ph[0].equals("norules") || ph[0].equals("sameland") ? null : open, which, s));
+            }
+        }
 
         StringBuilder costs = new StringBuilder();
         List<String> phaseRows = new ArrayList<>();
@@ -200,8 +227,9 @@ public class RatesTest {
             // in the order the test opened them: the stage opened last wins where two set the same thing (D-044)
             Set<String> open = new LinkedHashSet<>();
             for (String s : ph[1].split(",")) if (!s.isBlank()) open.add(s.trim());
-            phaseRows.add("| " + name + " | " + (open.isEmpty() ? "-" : String.join(", ", open)) + " |");
+            phaseRows.add("| " + name + (STOPPED.contains(name) ? " (the run stopped during it)" : "") + " | " + (open.isEmpty() ? "-" : String.join(", ", open)) + " |");
             if (name.startsWith("norules")) continue;
+            if (name.equals("sameland")) { checkSameLand(test); continue; }
             Map<String, Object> dump = json(data.resolve("rates-" + name + ".json"));
             if (dump == null) { check(name, "dump", false, "no dump for this phase"); continue; }
             List<String> gameOrder = new ArrayList<>();
@@ -216,9 +244,13 @@ public class RatesTest {
             checkStructures(name, open, starts, refStarts);
             checkFeatureCounters(name, open, land, "minecraft:overworld");
             checkFeatureCounters(name, open, nether, "minecraft:the_nether");
-            checkBlocks(name, open, land, refLand, "minecraft:overworld", test);
-            checkBlocks(name, open, nether, refNether, "minecraft:the_nether", test);
+            checkKinds(name, open, land, "minecraft:overworld");
+            checkKinds(name, open, nether, "minecraft:the_nether");
+            checkBlocks(name, open, land, refLand, "minecraft:overworld", test, "land");
+            checkBlocks(name, open, nether, refNether, "minecraft:the_nether", test, "nether");
+            checkKindEntities(name, open, land, refLand, "minecraft:overworld", test);
             checkAnimals(name, open, land, refLand, "minecraft:overworld");
+            checkSpotAsks(name, open, land);
             costs.append("| ").append(name).append(" | ").append(str(path(dump, "cost", "lastChange"))).append(" | ")
                     .append(fmt(num(path(dump, "cost", "spawnListsMsByThisDump")))).append(" ms (").append((long) num(path(dump, "cost", "spawnListsWorkedOutByThisDump"))).append(" lists) | ")
                     .append(surveyCost(land)).append(" | ").append(surveyCost(starts)).append(" | ").append(spotCost(starts)).append(" |\n");
@@ -392,12 +424,157 @@ public class RatesTest {
                 check(phase, "rate of feature " + id + " in " + dim, bad.isEmpty(), "worked out here: " + trim(flat) + (byBiome.isEmpty() ? "" : ", by biome " + byBiome)
                         + (bad.isEmpty() ? "; the mod has the same" : "; the mod: " + String.join(", ", bad)));
             }
+            // the kinds of mods' own generators (D-049): named like features; a kind has no tags
+            Map<String, Object> rk = map(rates.get("kinds"));
+            for (String id : KINDS) {
+                Predicate<M> names = kind(id);
+                double flat = effective("features", open, dim, names, null);
+                Map<String, Double> byBiome = new TreeMap<>();
+                if (biomeRuleFor(open, dim, names)) for (String b : universeBiomes) {
+                    double fb = effective("features", open, dim, names, biome(b));
+                    if (fb != flat) byBiome.put(b, fb);
+                }
+                boolean rated = flat != 1 || !byBiome.isEmpty();
+                if (!rated && !rk.containsKey(id)) { quiet++; continue; }
+                Map<String, Object> got = map(rk.get(id));
+                List<String> bad = new ArrayList<>();
+                if (rated != rk.containsKey(id)) bad.add(rated ? "none reported" : "reported " + got + " where none is expected");
+                else {
+                    if (Math.abs(num(got.get("factor")) - flat) > 1e-9) bad.add("factor " + got.get("factor"));
+                    Map<String, Object> gb = map(got.get("byBiome"));
+                    for (Map.Entry<String, Double> e : byBiome.entrySet())
+                        if (!gb.containsKey(e.getKey()) || Math.abs(num(gb.get(e.getKey())) - e.getValue()) > 1e-9) bad.add("in " + e.getKey() + " " + gb.get(e.getKey()) + ", expected " + e.getValue());
+                    for (String b : gb.keySet())
+                        if (universeBiomes.contains(b) && !byBiome.containsKey(b)) bad.add("in " + b + " " + gb.get(b) + ", expected " + flat);
+                }
+                check(phase, "rate of kind " + id + " in " + dim, bad.isEmpty(), "worked out here: " + trim(flat) + (byBiome.isEmpty() ? "" : ", by biome " + byBiome)
+                        + (bad.isEmpty() ? "; the mod has the same" : "; the mod: " + String.join(", ", bad)));
+            }
         }
-        check(phase, "rates in force", true, quiet + " other structures and features over " + dims.size() + " dimensions at 1, here and in the mod");
+        check(phase, "rates in force", true, quiet + " other structures, features and kinds over " + dims.size() + " dimensions at 1, here and in the mod");
+    }
+
+    /** A kind of a mod's own generator is named by its id, its mod or a pattern (it has no tags). */
+    static Predicate<M> kind(String id) { return m -> m.matches(id, Set.of()); }
+
+    /** Whether a rule in force here, limited to biomes, names the thing. */
+    static boolean biomeRuleFor(Set<String> open, String dim, Predicate<M> names) {
+        for (Section s : SECTIONS)
+            if (s.stage == null || open.contains(s.stage))
+                for (Rule r : s.byKind.getOrDefault("features", List.of()))
+                    if (!r.biomes.isEmpty() && (r.dims.isEmpty() || r.dims.contains(dim)) && names.test(r.target)) return true;
+        return false;
+    }
+
+    // ------------------------------------------------------------------ 3: kinds of mods' own generators
+    /**
+     * The general answer's counters (chunks asked, runs, chunks with none, chunks with more than one), and every hook into
+     * the mod's generator (KIND|METHOD: called, skipped, again), against the kind's factor in this dimension. A share is
+     * judged within Z standard errors (the pattern is even, so usually far closer); whole runs exactly. Also: a generator
+     * of the mod's own (a hook counting "ran") decorated every chunk of the land before it was counted.
+     */
+    static void checkKinds(String phase, Set<String> open, Map<String, Object> survey, String dim) {
+        if (survey == null || KINDS.isEmpty()) return;
+        double chunks = num(survey.get("chunks"));
+        Map<String, Object> counts = map(path(survey, "rates", "kind", dim));
+        for (String id : KINDS) {
+            double f = effective("features", open, dim, kind(id), null);
+            Map<String, Object> c = map(counts.get(id));
+            if (biomeRuleFor(open, dim, kind(id))) {
+                NOTES.add(phase + ": kind " + id + " in " + dim + ": its rate follows biomes; its counters mix them (" + c + "); checked by its blocks");
+                continue;
+            }
+            if (f == 1) {
+                if (!c.isEmpty()) check(phase, "kind " + id + " in " + dim, false, "counted as rated (" + c + ") but its rate is 1");
+                continue;
+            }
+            long n = (long) num(c.get("chunks")), runs = (long) num(c.get("runs")), skipped = (long) num(c.get("skipped"));
+            if (n == 0) { NOTES.add(phase + ": kind " + id + " (rate " + trim(f) + ") in " + dim + ": no chunk of this land reached it"); continue; }
+            int whole = (int) Math.floor(f + 1e-9);
+            double rest = f - whole;
+            long extra = runs - whole * n; // the chunks given one run more than the whole part
+            boolean ok = extra >= 0 && extra <= n && skipped == (whole == 0 ? n - extra : 0)
+                    && (rest < 1e-9 ? extra == 0 : Math.abs(extra / (double) n - rest) <= Z * Math.sqrt(rest * (1 - rest) / n) + 1e-9);
+            check(phase, "kind " + id + " in " + dim, ok, String.format(Locale.ROOT, "rate %s: %d chunks, %d runs (%d chunks with none, %d with one more than %d: %s; expected %s)",
+                    trim(f), n, runs, skipped, extra, whole, pct(extra / (double) n), pct(rest)));
+        }
+        // every hook into a mod's generator, named after its kind
+        Map<String, Object> hooks = map(survey.get("hooks"));
+        for (String name : new TreeSet<>(hooks.keySet())) {
+            Map<String, Object> h = map(map(hooks.get(name)).get(dim));
+            int bar = name.indexOf('|');
+            String kindId = bar < 0 ? "" : name.substring(0, bar);
+            if (h.containsKey("ran") && num(survey.get("settleSeconds")) > 0) {
+                long ran = (long) num(h.get("ran")), keptOut = (long) num(h.get("keptOut"));
+                check(phase, "hook " + name + " in " + dim, ran + keptOut >= chunks, ran + " chunks decorated by the mod's own generator (and " + keptOut + " kept out by the rules) while this land of "
+                        + (long) chunks + " chunks was made and settled: every chunk of it, and others the mod had waiting");
+            }
+            if (!KINDS.contains(kindId) || h.isEmpty()) continue;
+            double f = effective("features", open, dim, kind(kindId), null);
+            long called = (long) num(h.get("called")), skipped = (long) num(h.get("skipped")), again = (long) num(h.get("again"));
+            if (called == 0) { NOTES.add(phase + ": hook " + name + " in " + dim + ": not called in this land"); continue; }
+            if (biomeRuleFor(open, dim, kind(kindId))) { NOTES.add(phase + ": hook " + name + " in " + dim + ": called " + called + ", skipped " + skipped + ", again " + again + " (its rate follows biomes)"); continue; }
+            int whole = (int) Math.floor(f + 1e-9);
+            double rest = f - whole;
+            long ranOnce = called - skipped, extraRuns = again - (long) Math.max(0, whole - 1) * ranOnce;
+            boolean ok;
+            String expect;
+            if (f == 0) { ok = skipped == called && again == 0; expect = "every call skipped"; }
+            else if (whole == 0) { ok = again == 0 && Math.abs(ranOnce / (double) called - rest) <= Z * Math.sqrt(rest * (1 - rest) / called) + 1e-9; expect = "run in " + pct(rest) + " of calls"; }
+            else if (rest < 1e-9) { ok = skipped == 0 && again == (long) (whole - 1) * called; expect = whole == 1 ? "run once each, none skipped" : "run " + whole + " times each"; }
+            else { ok = skipped == 0 && extraRuns >= 0 && Math.abs(extraRuns / (double) called - rest) <= Z * Math.sqrt(rest * (1 - rest) / called) + 1e-9; expect = "run " + whole + " times each, once more in " + pct(rest); }
+            check(phase, "hook " + name + " in " + dim, ok, String.format(Locale.ROOT, "rate %s: called %d, skipped %d, run again %d (%s)", trim(f), called, skipped, again, expect));
+        }
+    }
+
+    /** A kind's creatures (the test section's "entities"): none where its rate is 0; otherwise the ratio, noted (two lands differ: T-16). */
+    static void checkKindEntities(String phase, Set<String> open, Map<String, Object> land, Map<String, Object> ref, String dim, Map<String, Map<String, Object>> test) {
+        if (land == null || ref == null) return;
+        Map<String, Object> entities = test.getOrDefault("entities", Map.of());
+        for (String key : entities.keySet()) {
+            if (!MODS.contains(namespaceOf(key))) { NOTES.add(key + ": its mod isn't installed here"); continue; }
+            String some = null;
+            for (String k : KINDS) if (kind(k).test(M.parse(key))) { some = k; break; }
+            if (some == null) { NOTES.add(key + ": names no kind here"); continue; }
+            double f = effective("features", open, dim, kind(some), null);
+            double now = 0, was = 0;
+            for (String id : strs(entities.get(key))) { now += num(map(land.get("entities")).get(id)); was += num(map(ref.get("entities")).get(id)); }
+            double perChunkNow = now / Math.max(1, num(land.get("chunks"))), perChunkWas = was / Math.max(1, num(ref.get("chunks")));
+            String text = String.format(Locale.ROOT, "%s: %d in this land (%.3f a chunk), %d in the land with no rates (%.3f a chunk), rate %s", key, (long) now, perChunkNow, (long) was, perChunkWas, trim(f));
+            if (f == 0 && was >= 3) check(phase, "creatures of " + key + " in " + dim, now == 0, text + ": none");
+            else NOTES.add(phase + ": creatures of " + text + "; not judged by land (they follow a few biomes; two lands differ: T-16), the rate by its counters");
+        }
+    }
+
+    /**
+     * The game's spot question asked by other code in this land (a mod building structures at the game's spots, D-047): by
+     * set, how often and how often refused. None may be refused where every structure of the set takes all its spots; all
+     * where none takes any. Otherwise noted (a few spots a land).
+     */
+    static void checkSpotAsks(String phase, Set<String> open, Map<String, Object> land) {
+        if (land == null) return;
+        Map<String, Object> bySet = map(path(land, "spotQuestion", "otherBySet"));
+        for (String key : new TreeSet<>(bySet.keySet())) {
+            int bar = key.indexOf('|');
+            String dim = key.substring(0, bar), set = key.substring(bar + 1);
+            Map<String, Object> c = map(bySet.get(key));
+            long asked = (long) num(c.get("asked")), refused = (long) num(c.get("refused"));
+            double lo = 1, hi = 0;
+            for (Map.Entry<String, List<String>> e : STRUCTURE_SETS.entrySet())
+                if (e.getValue().contains(set)) {
+                    double f = Math.min(1, effective("structures", open, dim, structure(e.getKey()), null));
+                    lo = Math.min(lo, f); hi = Math.max(hi, f);
+                }
+            String text = "set " + set + " in " + dim + ": other code asked at " + asked + " of its spots, " + refused + " refused";
+            if (lo >= 1) check(phase, "spots asked by other code", refused == 0, text + "; its structures take all their spots: none refused");
+            else if (hi <= 0) check(phase, "spots asked by other code", refused == asked, text + "; its structures take none: all refused");
+            else NOTES.add(phase + ": " + text + " (its structures take " + trim(lo) + (hi != lo ? " to " + trim(hi) : "") + " of their spots)");
+        }
     }
 
     // ------------------------------------------------------------------ 3 and 4: structures
     static void checkStructures(String phase, Set<String> open, Map<String, Object> starts, Map<String, Object> refStarts) {
+        if (starts == null && STOPPED.contains(phase)) { NOTES.add(phase + ": structures not checked: the run stopped before this phase's structure-starts survey"); return; }
         if (starts == null || refStarts == null) { check(phase, "structures", false, "no structure-starts survey for this phase or for norules"); return; }
         String dim = "minecraft:overworld";
         Map<String, Object> counts = map(path(starts, "rates", "structure", dim));
@@ -504,6 +681,7 @@ public class RatesTest {
 
     // ------------------------------------------------------------------ 3: features, counters
     static void checkFeatureCounters(String phase, Set<String> open, Map<String, Object> survey, String dim) {
+        if (survey == null && STOPPED.contains(phase)) { NOTES.add(phase + ": features in " + dim + " not checked: the run stopped before this survey"); return; }
         if (survey == null) { check(phase, "features in " + dim, false, "no survey of " + dim + " for this phase"); return; }
         Map<String, Object> counts = map(path(survey, "rates", "feature", dim));
         for (String id : new TreeSet<>(counts.keySet())) {
@@ -529,32 +707,148 @@ public class RatesTest {
             "minecraft:overworld", Set.of("minecraft:stone", "minecraft:deepslate", "minecraft:granite", "minecraft:diorite", "minecraft:andesite", "minecraft:tuff"),
             "minecraft:the_nether", Set.of("minecraft:netherrack"));
 
-    static void checkBlocks(String phase, Set<String> open, Map<String, Object> survey, Map<String, Object> ref, String dim, Map<String, Map<String, Object>> test) {
+    /** A phase's land (or Nether): its stages in the order opened (null: the no-rates phase, where nothing is rated). */
+    record Land(String phase, Set<String> open, String which, Map<String, Object> survey) { }
+
+    static Land land(String phase, String which) {
+        for (Land l : LANDS) if (l.phase.equals(phase) && l.which.equals(which)) return l;
+        return null;
+    }
+
+    /**
+     * The same land with no rates (tools\rates-test.ps1 -Settle: a fresh world on the same seed, the base phase's land and
+     * Nether surveyed again): every key of the test section compared on the very same land, the base phase's rates (the
+     * start's) against none. The land is checked to be the same (its biomes, chunk by chunk counted), then totals: a
+     * factor of 0, none; another, within 0.6 to 1.6 of it, judged from 20 expected on (fewer noted, T-18).
+     */
+    static void checkSameLand(Map<String, Map<String, Object>> test) {
+        Set<String> open = new LinkedHashSet<>(); // the base phase: no stage open, the start's rates
+        for (String which : List.of("land", "nether")) {
+            String dim = which.equals("land") ? "minecraft:overworld" : "minecraft:the_nether";
+            Land base = land("base", which), same = land("sameland", which);
+            if (base == null || same == null) { check("sameland", "the same land", false, "no survey of the base phase's " + which + ", or of the same land with no rates"); continue; }
+            Map<String, Object> bb = map(base.survey.get("spawnListsByBiome")), sb = map(same.survey.get("spawnListsByBiome"));
+            int differ = 0;
+            for (String b : union(bb.keySet(), sb.keySet())) if (num(map(bb.get(b)).get("chunks")) != num(map(sb.get(b)).get("chunks"))) differ++;
+            check("sameland", "the same land in " + dim, differ == 0, (long) num(base.survey.get("chunks")) + " chunks at " + base.survey.get("centerChunk") + ": "
+                    + (differ == 0 ? "the same biomes, chunk by chunk counted (" + sb.size() + " biomes)" : differ + " biomes with another number of chunks"));
+            for (String part : List.of("blocks", "entities")) {
+                Map<String, Object> keys = test.getOrDefault(part, Map.of());
+                for (String key : keys.keySet()) {
+                    if (!MODS.contains(namespaceOf(key))) continue;
+                    M km = M.parse(key);
+                    Predicate<M> names = null;
+                    for (String pf : PLACED.keySet()) if (feature(pf).test(km)) { names = feature(pf); break; }
+                    if (names == null) for (String k : KINDS) if (kind(k).test(km)) { names = kind(k); break; }
+                    if (names == null) continue;
+                    if (biomeRuleFor(open, dim, names)) { NOTES.add("sameland: " + key + " in " + dim + ": its rate follows biomes here; not compared by totals"); continue; }
+                    double f = effective("features", open, dim, names, null);
+                    List<String> ids = strs(keys.get(key));
+                    double now = 0, was = 0;
+                    for (Map.Entry<String, Object> e : map(base.survey.get(part)).entrySet()) if (listed(e.getKey(), ids)) now += num(e.getValue());
+                    for (Map.Entry<String, Object> e : map(same.survey.get(part)).entrySet()) if (listed(e.getKey(), ids)) was += num(e.getValue());
+                    String what = (part.equals("blocks") ? "blocks of " : "creatures of ") + key + " in " + dim + ", on the same land";
+                    String text = String.format(Locale.ROOT, "%d with the start's rates, %d with none: %.2f times, rate %s", (long) now, (long) was, was == 0 ? 0 : now / was, trim(f));
+                    if (f == 0) {
+                        if (was >= 5) check("sameland", what, now <= 0.05 * was, text + ": none");
+                        else NOTES.add("sameland: " + what + ": " + text + "; too few with none to judge \"none\"");
+                    } else if (f * was < 20) NOTES.add("sameland: " + what + ": " + text + "; too few to judge (" + Math.round(f * was) + " expected)");
+                    else check("sameland", what, now >= 0.6 * f * was && now <= 1.6 * f * was, text + ": within 0.6 to 1.6 of it");
+                }
+            }
+        }
+    }
+
+    static final List<Land> LANDS = new ArrayList<>();
+
+    /**
+     * For a kind of a mod's own generator: every other phase's land (of the same kind of survey) where the kind runs as
+     * its mod makes it in this dimension (a factor of 1 everywhere: the no-rates phase, or a phase whose rules leave it at
+     * 1), its counts summed part by part: one yardstick with more land, so more of the biomes the kind grows in.
+     */
+    static Map<String, Object> pooledYardstick(String phase, String which, String dim, Predicate<M> names, List<String> used) {
+        Map<String, Object> pool = new LinkedHashMap<>();
+        for (Land l : LANDS) {
+            if (l.phase.equals(phase) || !l.which.equals(which)) continue;
+            if (l.open != null && (effective("features", l.open, dim, names, null) != 1 || biomeRuleFor(l.open, dim, names))) continue;
+            used.add(l.phase);
+            for (String key : List.of("blocks", "blocksByBiome", "blocksByHeight", "blocksByBiomeAndHeight")) {
+                Map<String, Object> into = map(pool.computeIfAbsent(key, k -> new LinkedHashMap<String, Object>()));
+                pool.put(key, into);
+                Map<String, Object> from = map(l.survey.get(key));
+                if (key.equals("blocks")) { addCounts(into, from); continue; }
+                for (Map.Entry<String, Object> part : from.entrySet()) {
+                    Map<String, Object> p = map(into.computeIfAbsent(part.getKey(), k -> new LinkedHashMap<String, Object>()));
+                    into.put(part.getKey(), p);
+                    addCounts(p, map(part.getValue()));
+                }
+            }
+        }
+        return pool;
+    }
+
+    static void addCounts(Map<String, Object> into, Map<String, Object> from) {
+        for (Map.Entry<String, Object> e : from.entrySet()) into.put(e.getKey(), num(into.get(e.getKey())) + num(e.getValue()));
+    }
+
+    static void checkBlocks(String phase, Set<String> open, Map<String, Object> survey, Map<String, Object> ref, String dim, Map<String, Map<String, Object>> test, String which) {
         if (survey == null || ref == null) return;
         Map<String, Object> blocks = test.getOrDefault("blocks", Map.of());
+        Map<String, Object> grounds = test.getOrDefault("ground", Map.of());
+        Map<String, Object> cuts = test.getOrDefault("cut", Map.of());
         for (String key : blocks.keySet()) {
             List<String> ids = strs(blocks.get(key));
             M km = M.parse(key);
             if (!MODS.contains(namespaceOf(key))) { NOTES.add(key + ": its mod isn't installed here"); continue; }
-            // the factor of the features this key names, here (every rule of the design names them by this key)
+            // the factor of the features (or the kind of a mod's own generator) this key names, here (every rule of the
+            // design names them by this key)
             String some = null;
             for (String pf : PLACED.keySet()) if (feature(pf).test(km)) { some = pf; break; }
-            if (some == null) { NOTES.add(key + ": names no placed feature here"); continue; }
-            final String feat = some;
-            double flat = effective("features", open, dim, feature(feat), null);
+            boolean isKind = false;
+            if (some == null) for (String k : KINDS) if (kind(k).test(km)) { some = k; isKind = true; break; }
+            if (some == null) { NOTES.add(key + ": names no placed feature or kind here"); continue; }
+            final Predicate<M> names = isKind ? kind(some) : feature(some);
+            // what the blocks are measured against: rock (ores), or the ground the test section names (grass for what grows)
+            List<String> ground = strs(grounds.get(key));
+            // a kind's yardstick: every land where it ran as its mod makes it (the no-rates land may lack its biomes)
+            Map<String, Object> yard = ref;
+            String from = "";
+            if (isKind) {
+                List<String> used = new ArrayList<>();
+                yard = pooledYardstick(phase, which, dim, names, used);
+                from = " (yardstick: the land of " + String.join(", ", used) + ", where it ran as its mod makes it)";
+            }
+            double flat = effective("features", open, dim, names, null);
             Map<String, Double> factor = new TreeMap<>();
-            for (String b : union(map(survey.get("blocksByBiome")).keySet(), map(ref.get("blocksByBiome")).keySet()))
-                factor.put(b, effective("features", open, dim, feature(feat), biome(b)));
+            for (String b : union(map(survey.get("blocksByBiome")).keySet(), map(yard.get("blocksByBiome")).keySet()))
+                factor.put(b, effective("features", open, dim, names, biome(b)));
             boolean followsBiomes = factor.values().stream().anyMatch(f -> f != flat);
-            if (!followsBiomes) blockCheck(phase, key + " in " + dim, flat, expect(survey, ref, ids, dim, null));
+            // the test section can say a key's blocks follow the height and not the biome (its mod's code places them by
+            // rock and height alone): then they are judged by height (T-16 asks for biomes only where blocks follow them)
+            boolean byHeight = "height".equals(str(cuts.get(key))) && !followsBiomes;
+            if (!followsBiomes) blockCheck(phase, key + " in " + dim + from, flat, expect(survey, yard, ids, dim, null, ground, byHeight), byHeight, isKind && !ground.isEmpty());
             else {
                 // grouped by the factor each biome gets
                 Map<Double, Set<String>> byFactor = new TreeMap<>();
                 factor.forEach((b, f) -> byFactor.computeIfAbsent(f, k -> new TreeSet<>()).add(b));
                 for (Map.Entry<Double, Set<String>> e : byFactor.entrySet())
-                    blockCheck(phase, key + " in " + dim + ", biomes at " + trim(e.getKey()) + " (" + String.join(", ", e.getValue()) + ")", e.getKey(), expect(survey, ref, ids, dim, e.getValue()));
+                    blockCheck(phase, key + " in " + dim + ", biomes at " + trim(e.getKey()) + " (" + String.join(", ", e.getValue()) + ")" + from, e.getKey(),
+                            expect(survey, yard, ids, dim, e.getValue(), ground, false), false, isKind && !ground.isEmpty());
             }
         }
+    }
+
+    /** Whether a block id is one of a test list's: an id, a pattern with *, or a pattern or id after ! to leave out. */
+    static boolean listed(String id, List<String> list) {
+        boolean in = false;
+        for (String s : list) {
+            boolean not = s.startsWith("!");
+            String p = not ? s.substring(1) : s;
+            boolean hit = p.contains("*") ? id.matches(Pattern.quote(p).replace("*", "\\E.*\\Q")) : p.equals(id);
+            if (hit && not) return false;
+            if (hit) in = true;
+        }
+        return in;
     }
 
     /** how the two lands are cut into parts, finest first: [the survey's key, what the report calls it] */
@@ -570,9 +864,13 @@ public class RatesTest {
      * then the whole land. {@code biomes}: only parts in these biomes (a rule that names biomes); height alone then
      * doesn't apply.
      */
-    static Object[] expect(Map<String, Object> survey, Map<String, Object> ref, List<String> ids, String dim, Set<String> biomes) {
+    static Object[] expect(Map<String, Object> survey, Map<String, Object> ref, List<String> ids, String dim, Set<String> biomes, List<String> ground, boolean byHeight) {
         for (String[] p : PARTITIONS) {
             if (biomes != null && p[0].equals("blocksByHeight")) continue;
+            // what grows on the ground follows the biome, not the height: measured against its ground, biome by biome
+            if (!ground.isEmpty() && (p[0].equals("blocksByHeight") || p[0].equals("blocksByBiomeAndHeight"))) continue;
+            // blocks that follow the height and not the biome: by height
+            if (byHeight && (p[0].equals("blocksByBiome") || p[0].equals("blocksByBiomeAndHeight"))) continue;
             Map<String, Object> now, was;
             if (p[0].equals("blocks")) {
                 if (biomes != null) continue;
@@ -585,7 +883,7 @@ public class RatesTest {
             double observed = 0, predicted = 0, refBlocks = 0, shared = 0, all = 0;
             for (String part : union(now.keySet(), was.keySet())) {
                 if (biomes != null && !biomes.contains(part.contains("|") ? part.substring(0, part.indexOf('|')) : part)) continue;
-                double[] n = density(map(now.get(part)), ids, dim), r = density(map(was.get(part)), ids, dim);
+                double[] n = density(map(now.get(part)), ids, dim, ground), r = density(map(was.get(part)), ids, dim, ground);
                 all += n[1];
                 if (n[1] < 1000 || r[1] < 1000) continue;
                 shared += n[1];
@@ -598,21 +896,28 @@ public class RatesTest {
         return new Object[]{0.0, 0.0, 0.0, "nothing shared"};
     }
 
-    /** [the blocks counted, the rock they sit in] */
-    static double[] density(Map<String, Object> counts, List<String> ids, String dim) {
+    /** [the blocks counted, the rock they sit in (or the ground the test section names for them)] */
+    static double[] density(Map<String, Object> counts, List<String> ids, String dim, List<String> ground) {
         double b = 0, rock = 0;
-        for (String id : ids) b += num(counts.get(id));
-        Set<String> host = ROCK.get(dim);
-        for (Map.Entry<String, Object> e : counts.entrySet()) if (host == null || host.contains(e.getKey())) rock += num(e.getValue());
+        Set<String> host = ground.isEmpty() ? ROCK.get(dim) : new TreeSet<>(ground);
+        for (Map.Entry<String, Object> e : counts.entrySet()) {
+            if (listed(e.getKey(), ids)) b += num(e.getValue());
+            if (host == null || host.contains(e.getKey())) rock += num(e.getValue());
+        }
         return new double[]{b, rock};
     }
 
-    static void blockCheck(String phase, String what, double f, Object[] e) {
+    static void blockCheck(String phase, String what, double f, Object[] e, boolean byHeight, boolean surface) {
         double observed = (Double) e[0], predicted = (Double) e[1], refBlocks = (Double) e[2];
         if (refBlocks < 50 || predicted < 30) { NOTES.add(phase + ": " + what + ": too few of these blocks to judge (" + (long) refBlocks + " in the yardstick's shared parts, " + Math.round(predicted) + " expected here; cut by " + e[3] + ")"); return; }
         double ratio = observed / predicted;
-        String text = String.format(Locale.ROOT, "%d blocks, against %.0f this land would hold with no rates (the yardstick's density per block of rock, part by part by %s, in this land's rock): %.2f times, rate %s", (long) observed, predicted, e[3], ratio, trim(f));
+        String text = String.format(Locale.ROOT, "%d blocks, against %.0f this land would hold with no rates (the yardstick's density per block of its ground, part by part by %s, in this land's): %.2f times, rate %s", (long) observed, predicted, e[3], ratio, trim(f));
         if (f == 0) check(phase, "blocks of " + what, ratio <= 0.15, text + ": none (a vein placed across a biome's edge aside)");
+        // what a mod's own generator grows on the surface follows more than the survey sees (Chaos Persists: the biome
+        // under a chunk's corner, the first block from y 100 down): another land doesn't tell how much this one would
+        // hold. Judged at 0 above, and on the same land (sameland); here noted (T-16, T-18)
+        else if (surface) NOTES.add(phase + ": blocks of " + what + ": " + text + "; not judged across two lands (a mod's own generator grows them by more than the survey sees); judged on the same land, and by its counters");
+        else if (byHeight && "height".equals(e[3])) check(phase, "blocks of " + what, ratio >= 0.6 * f && ratio <= 1.6 * f, text + ": within 0.6 to 1.6 of it (its mod places them by rock and height, not biome)");
         else if (!String.valueOf(e[3]).contains("biome"))
             // the two lands share too few biomes: by height alone, an ore that follows the biome can't be judged (in the
             // old instance Caverns & Chasms puts silver in place of gold in cold biomes); a rate of 0 is judged anyway
@@ -700,6 +1005,7 @@ public class RatesTest {
         for (Map.Entry<String, Object> e : map(f.get("structureBiomes")).entrySet()) STRUCTURE_BIOMES.put(e.getKey(), strs(e.getValue()));
         for (Map.Entry<String, Object> e : map(f.get("placedFeatures")).entrySet()) PLACED.put(e.getKey(), String.valueOf(e.getValue()));
         MODS.addAll(strs(f.get("mods")));
+        KINDS.addAll(strs(f.get("kinds")));
     }
 
     @SuppressWarnings("unchecked")

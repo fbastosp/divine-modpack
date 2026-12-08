@@ -61,6 +61,9 @@ import java.util.function.Supplier;
  *   <li>Features: how many times each feature of a biome's decorations is placed in a chunk (ores, plants, and the
  *       buildings mods place as features): its own placement is run as many times as the factor's whole part above
  *       it, and each place it picks is kept with the rest of the chance. Nested features follow their parent.</li>
+ *   <li>Kinds: parts of a mod's own generator, outside the biomes' lists, that a folder for that mod names (D-049:
+ *       "chaospersists:generator/crops"), written under features like any feature: how many times the part runs in a
+ *       chunk (runs()), the whole part of the factor and one more in a share of the chunks chosen evenly.</li>
  * </ul>
  * Worked out when the rules load and when the stages or tags change (recompute); while land generates and mobs spawn,
  * only those tables are read (E-03). Called from world-generation threads: tables are replaced, never changed.
@@ -207,7 +210,7 @@ public final class Rates {
         if (why.startsWith("datapack")) candidates = null; // the tags may name other things now
         tables = new ConcurrentHashMap<>();
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        int dims = 0, structuresChanged = 0, featuresChanged = 0;
+        int dims = 0, structuresChanged = 0, featuresChanged = 0, kindsChanged = 0;
         State s = state;
         if (server != null && (s.structureRules() > 0 || s.featureRules() > 0)) {
             for (ServerLevel level : server.getAllLevels()) {
@@ -216,13 +219,15 @@ public final class Rates {
                 dims++;
                 structuresChanged += t.structures.size();
                 featuresChanged += t.featuresChanged;
+                kindsChanged += t.kinds.size();
             }
         }
         long ms = (System.nanoTime() - t0) / 1_000_000;
-        lastChange = why + ": " + structuresChanged + " structure and " + featuresChanged + " feature rate(s) not 1 over " + dims + " dimension(s), worked out in " + ms + " ms";
+        String kinds = kindsChanged == 0 ? "" : ", " + kindsChanged + " of mods' own generators' kinds";
+        lastChange = why + ": " + structuresChanged + " structure and " + featuresChanged + " feature rate(s)" + kinds + " not 1 over " + dims + " dimension(s), worked out in " + ms + " ms";
         if (s.spawnRules() + s.structureRules() + s.featureRules() > 0)
-            DivineWorldgen.LOG.info("divine_worldgen: rates followed the change in {} ms ({}): {} structure and {} feature rate(s) not 1 over {} dimension(s); spawn lists are worked out again as they are next used",
-                    ms, why, structuresChanged, featuresChanged, dims);
+            DivineWorldgen.LOG.info("divine_worldgen: rates followed the change in {} ms ({}): {} structure and {} feature rate(s){} not 1 over {} dimension(s); spawn lists are worked out again as they are next used",
+                    ms, why, structuresChanged, featuresChanged, kinds, dims);
     }
 
     // ================================================================== the factor of one thing
@@ -453,6 +458,113 @@ public final class Rates {
 
     private static final FeatureRate NO_FEATURE_RATE = new FeatureRate(new ResourceLocation("divine_worldgen", "none"), 1, null, 1, new LongAdder[4]);
 
+    // ================================================================== kinds: parts of a mod's own generator
+    /**
+     * The kinds the folders for other mods declared: a mod whose own generator places things outside the biomes' lists,
+     * split into parts a design can name (D-049). Names no mod: each folder declares its own, when its mod is installed.
+     */
+    private static final Set<ResourceLocation> KINDS = ConcurrentHashMap.newKeySet();
+
+    /** A folder declares a kind of its mod's generator (MOD:generator/KIND): it can then be named under features. */
+    public static void addKind(ResourceLocation name) {
+        if (KINDS.add(name)) candidates = null;
+    }
+
+    /** The kinds declared, for the dump. */
+    static Set<String> kindNames() {
+        Set<String> out = new TreeSet<>();
+        for (ResourceLocation k : KINDS) out.add(k.toString());
+        return out;
+    }
+
+    /** A kind's rate in one dimension: its factor (by biome where a rule names biomes), and what it did since the last reset. */
+    public static final class KindRate {
+        final ResourceLocation id;
+        final double flat;
+        /** per biome, when a rule with biomes names it here; null otherwise */
+        final Map<Biome, Double> byBiome;
+        final long salt;
+        /** chunks asked, runs in all, chunks where it didn't run, chunks where it ran more than once */
+        final LongAdder[] counts;
+
+        KindRate(ResourceLocation id, double flat, Map<Biome, Double> byBiome, LongAdder[] counts) {
+            this.id = id;
+            this.flat = flat;
+            this.byBiome = byBiome;
+            this.salt = fnv(id.toString());
+            this.counts = counts;
+        }
+
+        /** Whether a rule limited to biomes names it here: then runs() needs the chunk's biome. */
+        public boolean byBiome() { return byBiome != null; }
+    }
+
+    /** The kind's rate in this dimension now, or null when its part runs as the mod makes it (once a chunk). */
+    public static KindRate kind(ResourceKey<Level> dim, ResourceLocation name) {
+        if (dim == null || state.featureRules() == 0) return null;
+        Tables t = tablesFor(dim);
+        return t == null ? null : t.kinds.get(name);
+    }
+
+    /**
+     * How many times a kind's part runs in this chunk ("how many runs", D-049): the factor's whole part, and one more in
+     * a share of the chunks (the rest of the factor), chosen by the same even pattern as structures' spots, here over
+     * chunks (an ordered dither of 64 by 64, shifted for each kind and world): at 0.5 every other chunk like a
+     * checkerboard, at 0.25 one in four, at 0.01 about one in a hundred, evenly, and never fewer than one chunk in 4096
+     * above 0; 2 runs it twice in every chunk, 2.5 twice and a third time in every other chunk. {@code biome}: the
+     * chunk's, for a rule limited to biomes (unused otherwise). Asked once per part and chunk: a lookup.
+     */
+    public static int runs(KindRate r, long seed, ChunkPos chunk, Holder<Biome> biome) {
+        long t0 = System.nanoTime();
+        double f = r.byBiome == null || biome == null ? r.flat : r.byBiome.getOrDefault(biome.value(), r.flat);
+        int n = (int) Math.floor(f + 1e-9);
+        double rest = f - n;
+        if (rest > 1e-9) {
+            int cells = (int) Math.max(1, Math.min(4096, Math.round(rest * 4096)));
+            long shift = mix(seed ^ r.salt);
+            int x = chunk.x + (int) (shift & 63), z = chunk.z + (int) ((shift >>> 6) & 63);
+            if (DITHER[x & 63][z & 63] < cells) n++;
+        }
+        r.counts[0].increment();
+        r.counts[1].add(n);
+        if (n == 0) r.counts[2].increment();
+        else if (n > 1) r.counts[3].increment();
+        NANOS.add(System.nanoTime() - t0);
+        return n;
+    }
+
+    /** For /divineworldgen rates: in this dimension, how many of the chunks each rated kind was asked about it ran in. */
+    static String kindsRun(ResourceKey<Level> dim) {
+        String d = dimName(dim);
+        StringBuilder out = new StringBuilder();
+        new TreeMap<>(COUNTERS).forEach((key, c) -> {
+            String[] p = key.split("\\|", 3);
+            if (!"kind".equals(p[0]) || !p[1].equals(d) || c[0].sum() == 0) return;
+            long chunks = c[0].sum(), skipped = c[2].sum(), runs = c[1].sum();
+            out.append(out.length() == 0 ? "" : ", ").append(p[2]).append(" ran in ").append(chunks - skipped).append(" of ").append(chunks).append(" chunks")
+                    .append(runs > chunks - skipped ? " (" + runs + " runs)" : "");
+        });
+        return out.toString();
+    }
+
+    /** null when the kind runs as its mod makes it here */
+    private static KindRate kindRate(State s, ResourceKey<Level> dim, ResourceLocation id, Registry<Biome> biomes) {
+        String d = dimName(dim);
+        Predicate<Rules.Matcher> names = m -> m.matches(id, List::of); // a kind has no tags
+        double flat = effective(s, Kind.FEATURES, d, names, null);
+        Map<Biome, Double> byBiome = null;
+        if (namedWithBiomes(s, Kind.FEATURES, d, names) && biomes != null) {
+            byBiome = new IdentityHashMap<>();
+            for (Holder.Reference<Biome> b : biomes.holders().toList()) {
+                double f = effective(s, Kind.FEATURES, d, names, biomeTest(b));
+                if (f != flat) byBiome.put(b.value(), f);
+            }
+            if (byBiome.isEmpty()) byBiome = null;
+        }
+        if (byBiome == null && flat == 1) return null;
+        return new KindRate(id, flat, byBiome == null ? null : Collections.unmodifiableMap(byBiome), counters(d, "kind", id));
+    }
+
     // ================================================================== the tables
     private static final class Tables {
         final Map<Structure, StructureRate> structures;
@@ -464,13 +576,17 @@ public final class Rates {
         final Map<String, Double> capped;
         /** every placed feature of the game's registry (shared by every dimension's tables) */
         final Set<PlacedFeature> known;
+        /** only the kinds of mods' own generators whose rate isn't 1 here */
+        final Map<ResourceLocation, KindRate> kinds;
 
-        Tables(Map<Structure, StructureRate> structures, Map<PlacedFeature, FeatureRate> features, int featuresChanged, Map<String, Double> capped, Set<PlacedFeature> known) {
+        Tables(Map<Structure, StructureRate> structures, Map<PlacedFeature, FeatureRate> features, int featuresChanged, Map<String, Double> capped, Set<PlacedFeature> known,
+               Map<ResourceLocation, KindRate> kinds) {
             this.structures = structures;
             this.features = features;
             this.featuresChanged = featuresChanged;
             this.capped = capped;
             this.known = known;
+            this.kinds = kinds;
         }
     }
 
@@ -507,7 +623,12 @@ public final class Rates {
             FeatureRate r = featureRate(s, dim, h.value(), h.id(), h.holder(), biomes);
             if (r != null) features.put(h.value(), r);
         }
-        return new Tables(structures, features, features.size(), capped, c.knownFeatures);
+        Map<ResourceLocation, KindRate> kinds = new java.util.HashMap<>();
+        for (ResourceLocation k : c.kinds) {
+            KindRate r = kindRate(s, dim, k, biomes);
+            if (r != null) kinds.put(k, r);
+        }
+        return new Tables(structures, features, features.size(), capped, c.knownFeatures, Map.copyOf(kinds));
     }
 
     /**
@@ -527,6 +648,8 @@ public final class Rates {
         final List<Candidate<PlacedFeature>> features = new ArrayList<>();
         /** every placed feature of the game's registry: a feature not here is a copy's own version (Shadows) */
         final Set<PlacedFeature> knownFeatures = Collections.newSetFromMap(new IdentityHashMap<>());
+        /** the kinds of mods' own generators some feature rule names */
+        final List<ResourceLocation> kinds = new ArrayList<>();
     }
 
     /** the candidates and the rules they were worked out for, read and replaced together */
@@ -573,6 +696,8 @@ public final class Rates {
                 ResourceLocation id = h.key().location();
                 if (featureRules.stream().anyMatch(featureNames(h.value(), id, h))) c.features.add(new Candidate<>(h.value(), id, h, featureNames(h.value(), id, h), 0, 0));
             }
+            for (ResourceLocation k : new TreeSet<>(KINDS))
+                if (featureRules.stream().anyMatch(m -> m.matches(k, List::of))) c.kinds.add(k);
             candidates = new CandidateSet(s.sections(), c);
             return c;
         }
@@ -645,10 +770,10 @@ public final class Rates {
             by.computeIfAbsent(p[0], k -> new TreeMap<>()).computeIfAbsent(p[1], k -> new TreeMap<>()).put(p[2], v);
         }
         JsonObject out = new JsonObject();
-        String[][] names = {{"tried", "givenUp", "givenUpWhereValid", "placed"}, {"calls", "picked", "kept", "placedSomething"}};
+        String[][] names = {{"tried", "givenUp", "givenUpWhereValid", "placed"}, {"calls", "picked", "kept", "placedSomething"}, {"chunks", "runs", "skipped", "extra"}};
         by.forEach((kind, dims) -> {
             JsonObject k = new JsonObject();
-            String[] n = "structure".equals(kind) ? names[0] : names[1];
+            String[] n = "structure".equals(kind) ? names[0] : "kind".equals(kind) ? names[2] : names[1];
             dims.forEach((dim, ids) -> {
                 JsonObject dd = new JsonObject();
                 ids.forEach((id, v) -> {
@@ -693,8 +818,28 @@ public final class Rates {
             fs.forEach(f::add);
             t.capped.forEach(c::addProperty);
         }
+        JsonObject k = new JsonObject();
+        if (t != null) {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            Registry<Biome> biomes = server == null ? null : server.registryAccess().registryOrThrow(Registries.BIOME);
+            Map<String, JsonObject> ks = new TreeMap<>();
+            t.kinds.values().forEach(r -> {
+                JsonObject x = new JsonObject();
+                x.addProperty("factor", r.flat);
+                if (r.byBiome != null && biomes != null) {
+                    JsonObject b = new JsonObject();
+                    Map<String, Double> sb = new TreeMap<>();
+                    r.byBiome.forEach((biome, v) -> { ResourceLocation key = biomes.getKey(biome); if (key != null) sb.put(key.toString(), v); });
+                    sb.forEach(b::addProperty);
+                    x.add("byBiome", b);
+                }
+                ks.put(r.id.toString(), x);
+            });
+            ks.forEach(k::add);
+        }
         o.add("structures", s);
         o.add("features", f);
+        o.add("kinds", k);
         o.add("capped", c);
         return o;
     }
@@ -746,7 +891,8 @@ public final class Rates {
                         case STRUCTURES -> anyNamed(access.registryOrThrow(Registries.STRUCTURE), r.target())
                                 || (r.target().tag() == null && anyNamed(access.registryOrThrow(Registries.STRUCTURE_SET), r.target()));
                         case FEATURES -> anyNamed(access.registryOrThrow(Registries.PLACED_FEATURE), r.target())
-                                || (r.target().tag() == null && anyNamed(access.registryOrThrow(Registries.CONFIGURED_FEATURE), r.target()));
+                                || (r.target().tag() == null && anyNamed(access.registryOrThrow(Registries.CONFIGURED_FEATURE), r.target()))
+                                || (r.target().tag() == null && anyNamed(List.copyOf(KINDS), r.target(), id -> List.of())); // a kind of a mod's own generator
                     };
                     if (!found) out.add(where + "." + k.name().toLowerCase() + ": " + r.text() + " names nothing the game has");
                     for (Rules.Matcher b : r.biomes())

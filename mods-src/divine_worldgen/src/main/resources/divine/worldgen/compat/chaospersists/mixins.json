@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "divine.worldgen.compat.chaospersists.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "divine_worldgen.refmap.json",
+  "mixins": [
+    "ChaosPackConfigMixin",
+    "ChaosPersistsRelightMixin",
+    "ChaosWorldMixin",
+    "ChunkOreGeneratorMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
