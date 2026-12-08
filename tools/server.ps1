@@ -12,6 +12,8 @@
   tools\server.ps1 -Pack .cache\eval\batch1\pack       # boot test of another pack (mod intake)
   tools\server.ps1 -ModsFrom <dir>                     # raw jars instead of a pack (no configs)
   tools\server.ps1 -ModsFrom <dir> -ExcludeJars a.jar,b.jar # ...minus some of them (e.g. client-only)
+                                                       #    (Structurify and Sparse Structures are left out of raw jars
+                                                       #    by default, T-20; -KeepStructureTuning keeps them)
   tools\server.ps1 -ModsFrom <dir> -ConfigFrom <instance>   # ...plus that instance's config, defaultconfigs, kubejs
                                                        #    and its newest world's serverconfig (as defaultconfigs)
   tools\server.ps1 -ExtraMods .cache\mods-build\divine_tools-1.0.0.jar   # dev-only jars on top of the set
@@ -26,6 +28,7 @@ param(
   [string]$Pack,
   [string]$ModsFrom,
   [string[]]$ExcludeJars = @(),
+  [switch]$KeepStructureTuning,   # keep an instance's Structurify and Sparse Structures (left out by default: T-20)
   [string]$ConfigFrom,
   [string[]]$ExtraMods = @(),
   [string[]]$ExtraConfig = @(),
@@ -137,8 +140,12 @@ if ($ModsFrom) {
   $modsDir = Join-Path $dir 'mods'
   New-Item -ItemType Directory -Force -Path $modsDir | Out-Null
   $want = @{}
+  $tuning = @()
   foreach ($j in Get-ChildItem -LiteralPath (Resolve-Path -LiteralPath $ModsFrom).Path -Filter *.jar -File) {
-    if ($ExcludeJars -notcontains $j.Name) { $want[$j.Name] = $j }   # e.g. client-only jars (tools\balance.ps1)
+    if ($ExcludeJars -contains $j.Name) { continue }   # e.g. client-only jars (tools\balance.ps1)
+    # mods that spread structures out leave too few in the land a test surveys to judge them (T-20, the owner 2026-12-08)
+    if (-not $KeepStructureTuning -and $j.Name -match '^(structurify|sparse[-_ ]?structures)') { $tuning += $j.Name; continue }
+    $want[$j.Name] = $j
   }
   foreach ($have in Get-ChildItem -LiteralPath $modsDir -Filter *.jar -File) {
     $src = $want[$have.Name]
@@ -149,6 +156,7 @@ if ($ModsFrom) {
     if (-not (Test-Path -LiteralPath $dst)) { Copy-Item -LiteralPath $j.FullName -Destination $dst }
   }
   $source = "jars from $ModsFrom"
+  if ($tuning.Count) { $source += " (structure spacing left out, T-20: $($tuning -join ', '))" }
   Set-Content -LiteralPath (Join-Path $dir 'source.txt') -Value "jars:$ModsFrom"
 } else {
   # sync from a packwiz pack: server-side files only, incremental while the source stays the same

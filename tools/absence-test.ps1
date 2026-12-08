@@ -2,7 +2,8 @@
 .SYNOPSIS
   Test that locked content is absent from loot, mob drops, trades and enchanting (step 4 of the stages, in divine_unlocks: D-036, D-040).
 .DESCRIPTION
-  Boots the headless test server with an instance's mods (client-only jars left out, its configs), our mods and the
+  Boots the headless test server with an instance's mods (client-only jars and structure-spacing mods left out, T-20;
+  its configs), our mods and the
   test player, and has the test player do what a player does to get things (the test kit of divine_tools: Absence):
     loot        roll every loot table (chests, fishing, bartering, archaeology, gifts, block drops) -Rolls times
     kills       kill -Kills of every mob that exists, through the game's own death path

@@ -31,8 +31,9 @@
   Report: analysis\core\loot-<Name>.md; the raw rolls, the phases and the server log stay in .cache\loot-test\<Name>\.
   Exit 0 = every check held. A small test on vanilla (3 GB); still one test at a time on this PC (T-09).
   -Instance: the mods of a game instance instead of vanilla (its jars but the client-only ones, found by
-  tools\Sides.java, and its settings), so the tables are that pack's own: what its mods add to them, in their data or
-  their code, is there with no rules and stays as the rules don't touch it. 5 GB; a few minutes on the old instance.
+  tools\Sides.java, and the structure-spacing mods, T-20; and its settings), so the tables are that pack's own: what
+  its mods add to them, in their data or their code, is there with no rules and stays as the rules don't touch it.
+  5 GB; a few minutes on the old instance.
   -CheckOnly: no server; the last run's rolls checked again against -Design (after changing the checks, or with a
   design that claims what didn't happen, to see the checks fail); the report goes to .cache\loot-test\<Name>\check.md.
 .EXAMPLE
@@ -147,7 +148,7 @@ if ($Instance) {
   $bootArgs.ModsFrom = Join-Path $inst 'mods'
   $bootArgs.ConfigFrom = $inst
   $bootArgs.ExcludeJars = @($sides | Where-Object { $_.side -eq 'client' } | ForEach-Object { $_.file })
-  $serverDesc = "the mods of ``$(Split-Path -Leaf $inst)`` but its client-only ones, with its settings, and ``divine_stage``, ``divine_unlocks`` and ``divine_tools``"
+  $serverDesc = "the mods of ``$(Split-Path -Leaf $inst)`` but its client-only ones and its structure-spacing mods (T-20), with its settings, and ``divine_stage``, ``divine_unlocks`` and ``divine_tools``"
 } else {
   Write-Output '== the server (vanilla and our mods), the loot rules left out at first'
   $noMods = Join-Path $runDir 'no-mods'

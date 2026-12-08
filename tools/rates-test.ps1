@@ -20,7 +20,8 @@
   the rates the mod reports, what the rates did while land generated, what came out in the land, and the log.
   Report: analysis\worldgen\rates-<Name>.md; the dumps, surveys, phases and server log stay in .cache\rates-test\<Name>\.
   Exit 0 = every check held. Vanilla: 3 GB, a few minutes. -Instance: its jars but the client-only ones (found by
-  tools\Sides.java) and its settings, 6 GB, smaller squares by default; one test at a time on this PC (T-09).
+  tools\Sides.java) and the structure-spacing mods (Structurify, Sparse Structures: T-20, left out by tools\server.ps1)
+  and its settings, 6 GB, smaller squares by default; one test at a time on this PC (T-09).
   -CheckOnly: no server; the last run checked again against -Design (with a design that claims what didn't happen, to
   see the checks fail: T-15); the report goes to .cache\rates-test\<Name>\check.md.
 .EXAMPLE
@@ -102,7 +103,7 @@ if ($Instance) {
   $bootArgs.ModsFrom = Join-Path $inst 'mods'
   $bootArgs.ConfigFrom = $inst
   $bootArgs.ExcludeJars = @($sides | Where-Object { $_.side -eq 'client' } | ForEach-Object { $_.file })
-  $serverDesc = "the mods of ``$(Split-Path -Leaf $inst)`` but its client-only ones, with its settings, and ``divine_stage``, ``divine_worldgen`` and ``divine_tools``"
+  $serverDesc = "the mods of ``$(Split-Path -Leaf $inst)`` but its client-only ones and its structure-spacing mods (T-20), with its settings, and ``divine_stage``, ``divine_worldgen`` and ``divine_tools``"
 } else {
   Write-Output '== the server (vanilla and our mods), no rates at first'
   $noMods = Join-Path $runDir 'no-mods'
