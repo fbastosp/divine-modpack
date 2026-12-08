@@ -1,20 +1,24 @@
-package divine.worldgen;
+package divine.worldgen.compat.blueprint;
 
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import divine.worldgen.Copies;
+import divine.worldgen.DataStacks;
+import divine.worldgen.DivineWorldgen;
+import divine.worldgen.HookCounts;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLConstructModEvent;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -23,20 +27,37 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * Blueprint's biome slices (how Atmospheric, Environmental and the other Abnormals biome mods add their biomes) are
- * data files that list the dimensions they apply to. A copy that allows such a mod gets its slices, and Blueprint's
- * "original" slice beside them (the copy's own layout wherever the mod's slices don't fall); the main overworld's
- * blacklist takes a mod's slices away from it. The changed slice files go into our pack, above the mods' own.
+ * Blueprint (the library behind Atmospheric, Environmental and the other Abnormals biome mods): everything
+ * divine_worldgen has for it is in this folder (D-050), so the overworld copies get only their allowed mods' biomes
+ * (D-025, D-030):
+ * <ul>
+ * <li>the copies' data: Blueprint's biome slices are data files that list the dimensions they apply to. A copy that
+ * allows such a mod gets its slices, and Blueprint's "original" slice beside them (the copy's own layout wherever the
+ * mod's slices don't fall); the main overworld's blacklist takes a mod's slices away from it. The changed slice files go
+ * into the copies' datapack, above the mods' own (through Copies' list of helpers);</li>
+ * <li>its layout: a copy's slices laid out from the copy's seed and the overworld's name (mixin/BlueprintCopySlicesMixin).</li>
+ * </ul>
+ * (Its slices in an order that changes between restarts is a bug of Blueprint's own, fixed in divine_patches.) Declared
+ * when Blueprint is installed. Checked against Blueprint 7.1.3.
  */
-final class BlueprintCompat {
+@Mod.EventBusSubscriber(modid = DivineWorldgen.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class BlueprintCompat {
+    static final String MOD = "blueprint";
     private static final String DIR = "blueprint/modded_biome_slices";
     private static final String OVERWORLD = "minecraft:overworld";
 
+    /** Its biome source in a copy: laid out from the copy's seed and the overworld's name. */
+    public static final HookCounts.Hook COPY_SLICES = HookCounts.hook(MOD + "|copySlices", "laidOut");
+
     private BlueprintCompat() { }
+
+    @SubscribeEvent
+    public static void declare(FMLConstructModEvent e) {
+        if (ModList.get().isLoaded(MOD)) Copies.addDataHelper(BlueprintCompat::writeSlices);
+    }
 
     /** `copyMods`: each copy's id with the mods its data comes from (its allowed mods and what they depend on). */
     static void writeSlices(Path root, List<Copies.Copy> copies, Map<String, Set<String>> copyMods, Set<String> mainOut) throws IOException {
-        if (!ModList.get().isLoaded("blueprint")) return;
         ResourceManager all = DataStacks.forAllExcept(Set.of());
         Map<ResourceLocation, JsonObject> originals = new TreeMap<>();
         Map<String, Set<String>> byCopy = new TreeMap<>();
@@ -78,8 +99,6 @@ final class BlueprintCompat {
     }
 
     private static void write(Path root, ResourceLocation id, JsonElement json) throws IOException {
-        Path file = root.resolve("data").resolve(id.getNamespace()).resolve(id.getPath());
-        Files.createDirectories(file.getParent());
-        Files.writeString(file, new GsonBuilder().setPrettyPrinting().create().toJson(json), StandardCharsets.UTF_8);
+        Copies.writeJson(root.resolve("data").resolve(id.getNamespace()).resolve(id.getPath()), json);
     }
 }

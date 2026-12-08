@@ -1,6 +1,6 @@
-package divine.worldgen.mixin;
+package divine.worldgen.compat.terrablender.mixin;
 
-import divine.worldgen.TerraBlenderCompat;
+import divine.worldgen.compat.terrablender.TerraBlenderCompat;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
-/** While a copy is being set up, TerraBlender's region list holds only the copy's allowed mods' regions. */
+/** While a copy is being set up, TerraBlender's region list holds only the copy's allowed mods' regions (TerraBlenderCompat). */
 @Pseudo
 @Mixin(targets = "terrablender.api.Regions", remap = false)
 public abstract class TerraBlenderRegionsMixin {

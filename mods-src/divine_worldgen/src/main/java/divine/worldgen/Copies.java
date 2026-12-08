@@ -77,6 +77,21 @@ public final class Copies {
 
     static final int DEFAULT_PORTAL_COLOR = 0xC4A484; // light brown
 
+    /**
+     * What a folder for another mod adds to the copies' datapack (a biome library's own data: which dimensions its
+     * biome regions or slices go to). Each folder adds itself when its mod is installed (D-050), and the copies' setup
+     * goes through the list; this class names no mod.
+     */
+    @FunctionalInterface
+    public interface DataHelper {
+        /** `copyMods`: each copy's id with the mods its data comes from; `mainOut`: the mods the main overworld leaves out. */
+        void write(Path root, List<Copy> copies, Map<String, Set<String>> copyMods, Set<String> mainOut) throws IOException;
+    }
+
+    private static final List<DataHelper> HELPERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void addDataHelper(DataHelper helper) { HELPERS.add(helper); }
+
     /** The configured copies (as read at startup). */
     public static List<Copy> all() { return List.copyOf(byKey.values()); }
 
@@ -294,8 +309,6 @@ public final class Copies {
             if (list.isEmpty() && mainOut.isEmpty()) return null;
             if (!mainOut.isEmpty()) undoInMainOverworld(root, mainOut);
             Path data = root.resolve("data").resolve(NS);
-            Set<String> terraBlender = terraBlenderBiomeMods();
-            List<String> withTerraBlender = new ArrayList<>();
             Map<String, Set<String>> copyMods = new LinkedHashMap<>();
             for (Copy c : list) {
                 copyMods.put(c.id(), DataStacks.withDependencies(modsOf(c)));
@@ -310,23 +323,12 @@ public final class Copies {
                     write(data.resolve("worldgen/density_function/" + t.path(e.getKey()) + ".json"), e.getValue());
                 for (Map.Entry<ResourceLocation, JsonElement> e : t.noises.entrySet())
                     write(data.resolve("worldgen/noise/" + t.path(e.getKey()) + ".json"), e.getValue());
-                // a copy gets its own type: TerraBlender edits the types in its tag, so only copies that allow one of its mods join it
-                if (c.allow().stream().map(Copies::namespaceOf).anyMatch(terraBlender::contains)) withTerraBlender.add(NS + ":" + c.id());
                 DivineWorldgen.LOG.info("divine_worldgen: copy '{}' from {}: {} density functions, {} noises; terrain files from {}",
                         c.id(), DataStacks.describe(mods), t.densityFunctions.size(), t.noises.size(), t.sources.isEmpty() ? "vanilla only" : t.sources);
             }
             DivineWorldgen.LOG.info("divine_worldgen: {} overworld cop{} ({})", list.size(), list.size() == 1 ? "y" : "ies", list.stream().map(Copy::id).toList());
-            BlueprintCompat.writeSlices(root, list, copyMods, mainOut);
-            if (!withTerraBlender.isEmpty()) {
-                // TerraBlender adds its mods' biomes to the dimension types in this tag (minecraft:overworld by default)
-                JsonObject tag = new JsonObject();
-                tag.addProperty("replace", false);
-                JsonArray values = new JsonArray();
-                withTerraBlender.forEach(values::add);
-                tag.add("values", values);
-                write(root.resolve("data/terrablender/tags/dimension_type/overworld_regions.json"), tag);
-                DivineWorldgen.LOG.info("divine_worldgen: TerraBlender biome mods {}; their biomes go to the copies {}", terraBlender, withTerraBlender);
-            }
+            // the biome libraries' own data (which dimensions their regions or slices go to): written by their folders
+            for (DataHelper h : HELPERS) h.write(root, list, copyMods, mainOut);
             JsonObject meta = new JsonObject(), pack = new JsonObject();
             pack.addProperty("pack_format", 15);
             pack.addProperty("description", "Divine Worldgen: overworld copies (generated from config/divine_worldgen.json)");
@@ -343,7 +345,7 @@ public final class Copies {
      * The loaded mods the main overworld's blacklist names as a whole ("dimensions": {"minecraft:overworld": {"mode":
      * "blacklist", "match": [...]}}): their worldgen data is undone there (undoInMainOverworld).
      */
-    static Set<String> mainOverworldBlacklist() {
+    public static Set<String> mainOverworldBlacklist() {
         Set<String> out = new java.util.TreeSet<>();
         Path file = DivineWorldgen.configFile();
         if (!Files.exists(file)) return out;
@@ -522,7 +524,6 @@ public final class Copies {
         write(data.resolve("dimension/" + c.id() + ".json"), dim);
     }
 
-    /** "biomeswevegone" from "biomeswevegone", "biomeswevegone:*" or "biomeswevegone:some_id"; "" for a tag. */
     /** The namespace a tag entry points to ("ns:id", "#ns:tag" or {"id": ..., "required": ...}), or "". */
     private static String tagEntryNamespace(JsonElement entry) {
         String s = entry.isJsonPrimitive() ? entry.getAsString()
@@ -532,35 +533,15 @@ public final class Copies {
         return i < 0 ? "minecraft" : s.substring(0, i);
     }
 
-    private static String namespaceOf(String match) {
+    /** The namespace an allow-list entry names: "a_mod" from "a_mod", "a_mod:*" or "a_mod:some_id"; "" for a tag. */
+    public static String namespaceOf(String match) {
         if (match.startsWith("#")) return "";
         int i = match.indexOf(':');
         return i < 0 ? match : match.substring(0, i);
     }
 
-    /**
-     * The mods that add overworld biomes through TerraBlender (BWG, for one), read from TerraBlender itself when it's
-     * installed. Reflection keeps TerraBlender optional for this mod.
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Set<String> terraBlenderBiomeMods() {
-        try {
-            Class<?> regions = Class.forName("terrablender.api.Regions");
-            Class<? extends Enum> regionType = (Class<? extends Enum>) Class.forName("terrablender.api.RegionType");
-            Object overworld = Enum.valueOf(regionType, "OVERWORLD");
-            Set<String> out = new java.util.TreeSet<>();
-            for (Object region : (Iterable<?>) regions.getMethod("get", regionType).invoke(null, overworld)) {
-                ResourceLocation name = (ResourceLocation) region.getClass().getMethod("getName").invoke(region);
-                if (!"minecraft".equals(name.getNamespace())) out.add(name.getNamespace()); // not TerraBlender's vanilla region
-            }
-            return Set.copyOf(out);
-        } catch (ClassNotFoundException absent) {
-            return Set.of();
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            DivineWorldgen.LOG.warn("divine_worldgen: could not ask TerraBlender for its biome mods; copies get none of their biomes", ex);
-            return Set.of();
-        }
-    }
+    /** Writes a JSON file of the copies' datapack (for the folders that add to it), pretty-printed as the rest. */
+    public static void writeJson(Path file, JsonElement json) throws IOException { write(file, json); }
 
     /**
      * Copies a copy's terrain into our namespace: every string naming a density function or noise of the stack (in

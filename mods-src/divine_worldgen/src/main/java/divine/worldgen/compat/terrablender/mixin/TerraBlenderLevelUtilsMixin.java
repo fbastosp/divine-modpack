@@ -1,6 +1,6 @@
-package divine.worldgen.mixin;
+package divine.worldgen.compat.terrablender.mixin;
 
-import divine.worldgen.TerraBlenderCompat;
+import divine.worldgen.compat.terrablender.TerraBlenderCompat;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceKey;

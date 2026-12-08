@@ -1,6 +1,7 @@
-package divine.worldgen.mixin;
+package divine.worldgen.compat.blueprint.mixin;
 
 import divine.worldgen.Copies;
+import divine.worldgen.compat.blueprint.BlueprintCompat;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
@@ -15,11 +16,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Blueprint (the library behind Atmospheric, Environmental and the other Abnormals biome mods) lays its biome slices
- * out from the world seed and the dimension's name. A copy has another name and may have its own seed, so a mod's
- * biomes fell in other places than in the mod's own overworld (D-030). A copy's slices are laid out from the copy's
- * seed and the overworld's name: the same seed gives the same biome layout. (Blueprint's slices in an order that
- * changes between restarts is a bug of Blueprint's own, fixed in divine_patches: D-050.)
+ * Blueprint lays its biome slices out from the world seed and the dimension's name. A copy has another name and may
+ * have its own seed, so a mod's biomes fell in other places than in the mod's own overworld (D-030). A copy's slices
+ * are laid out from the copy's seed and the overworld's name: the same seed gives the same biome layout.
  */
 @Pseudo
 @Mixin(targets = "com.teamabnormals.blueprint.common.world.modification.ModdedBiomeSource", remap = false)
@@ -39,6 +38,7 @@ public abstract class BlueprintCopySlicesMixin {
         long overworld = Level.OVERWORLD.location().hashCode();
         this.slicesSeed = seed + 1791510900L + overworld;
         this.slicesZoomSeed = seed - 771160217L + overworld;
+        BlueprintCompat.COPY_SLICES.count(copy, 0);
         com.mojang.logging.LogUtils.getLogger().info("divine_worldgen: Blueprint's biome slices in {} laid out as in an overworld with the copy's seed", copy.location());
     }
 }

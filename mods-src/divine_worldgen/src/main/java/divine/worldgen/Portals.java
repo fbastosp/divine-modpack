@@ -7,25 +7,39 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 
-import java.lang.reflect.Method;
 import java.util.List;
 
 /**
  * Portals to the overworld copies (D-023): one nether-style portal per copy, a frame of the copy's own block lit with
- * its item, in any dimension, tinted the copy's colour (light brown unless set). Built on Custom Portal API
- * Reforged (MIT, mod id cpapireforged), called by reflection so it stays optional: without it, copies are reached
- * with /divineworldgen tp. Registered at mod setup, on the server and on each client (both read the same config,
- * which ships with the pack). Portals are added or removed at restart.
+ * its item, in any dimension, tinted the copy's colour (light brown unless set). The settings are the copies' (Copies);
+ * the portals themselves are built on a portal library, whose folder (compat/) sets itself here when that library is
+ * installed (D-050): without one, copies are reached with /divineworldgen tp. Registered at mod setup, on the server and
+ * on each client (both read the same config, which ships with the pack). Portals are added or removed at restart. This
+ * class names no mod.
  */
-final class Portals {
-    private static final String CPAPI = "cpapireforged";
+public final class Portals {
+    /** The library the portals are built on. */
+    public interface Library {
+        /** Its name, for the log. */
+        String name();
+
+        /** Registers a portal: a frame of this block, lit with this item, leading to this dimension, tinted this colour. */
+        void register(ResourceLocation frame, Item igniter, ResourceLocation destination, int color) throws Exception;
+
+        /** Lights a portal in the space next to a clicked block, as its igniter would: true if one was lit. */
+        boolean light(Level level, BlockPos inside, Item igniter);
+    }
+
+    private static volatile Library library;
 
     private Portals() { }
 
-    static boolean available() { return ModList.get().isLoaded(CPAPI); }
+    /** A portal library's folder, when that library is installed. */
+    public static void setLibrary(Library l) { library = l; }
+
+    static boolean available() { return library != null; }
 
     /** the items that light some copy's portal */
     private static final java.util.Set<Item> IGNITERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -33,54 +47,37 @@ final class Portals {
     static boolean isIgniter(Item item) { return IGNITERS.contains(item); }
 
     /**
-     * The igniter item is used on a block: tries to light a portal in the space next to the clicked face. The library
-     * itself only sees an igniter when the click isn't used up by the block (it listens for clicks in the air), and
-     * most clicks on a frame are; this makes the item itself the trigger, whatever it is. True if a portal was lit.
+     * The igniter item is used on a block: tries to light a portal in the space next to the clicked face. True if a
+     * portal was lit (the click ends there).
      */
     static boolean light(Level level, BlockPos inside, Item igniter) {
-        if (!available()) return false;
-        try {
-            Class<?> source = Class.forName("net.kyrptonaught.customportalapi.portal.PortalIgnitionSource");
-            Object item = source.getMethod("ItemUseSource", Item.class).invoke(null, igniter);
-            Class<?> placer = Class.forName("net.kyrptonaught.customportalapi.portal.PortalPlacer");
-            return (boolean) placer.getMethod("attemptPortalLight", Level.class, BlockPos.class, source).invoke(null, level, inside, item);
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            DivineWorldgen.LOG.error("divine_worldgen: could not light a portal with {}", igniter, ex);
-            return false;
-        }
+        Library l = library;
+        return l != null && l.light(level, inside, igniter);
     }
 
     /** At mod setup: one portal per copy that has one in the config. */
     static void register() {
         List<Copies.Copy> withPortal = Copies.fromConfigFile().stream().filter(c -> c.portal() != null).toList();
         if (withPortal.isEmpty()) return;
-        if (!available()) {
-            DivineWorldgen.LOG.warn("divine_worldgen: {} cop{} have a portal set, but Custom Portal API Reforged isn't installed; use /divineworldgen tp",
+        Library l = library;
+        if (l == null) {
+            DivineWorldgen.LOG.warn("divine_worldgen: {} cop{} have a portal set, but no portal library is installed; use /divineworldgen tp",
                     withPortal.size(), withPortal.size() == 1 ? "y" : "ies");
             return;
         }
-        try {
-            Class<?> b = Class.forName("net.kyrptonaught.customportalapi.api.CustomPortalBuilder");
-            Method begin = b.getMethod("beginPortal"), frame = b.getMethod("frameBlock", ResourceLocation.class),
-                    light = b.getMethod("lightWithItem", Item.class), dest = b.getMethod("destDimID", ResourceLocation.class),
-                    tint = b.getMethod("tintColor", int.class),
-                    done = b.getMethod("registerPortal");
-            for (Copies.Copy c : withPortal) {
-                Copies.Portal p = c.portal();
-                Item igniter = ForgeRegistries.ITEMS.getValue(p.igniter());
-                if (igniter == null || igniter == Items.AIR) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}': no item {} to light its portal; no portal", c.id(), p.igniter()); continue; }
-                if (!ForgeRegistries.BLOCKS.containsKey(p.frame())) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}': no block {} for its portal frame; no portal", c.id(), p.frame()); continue; }
-                Object portal = begin.invoke(null);
-                frame.invoke(portal, p.frame());
-                light.invoke(portal, igniter);
-                IGNITERS.add(igniter);
-                dest.invoke(portal, c.key().location());
-                tint.invoke(portal, p.color());
-                done.invoke(portal);
-                DivineWorldgen.LOG.info("divine_worldgen: portal to {}: frame {}, lit with {}, colour #{}", c.key().location(), p.frame(), p.igniter(), String.format("%06X", p.color()));
+        for (Copies.Copy c : withPortal) {
+            Copies.Portal p = c.portal();
+            Item igniter = ForgeRegistries.ITEMS.getValue(p.igniter());
+            if (igniter == null || igniter == Items.AIR) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}': no item {} to light its portal; no portal", c.id(), p.igniter()); continue; }
+            if (!ForgeRegistries.BLOCKS.containsKey(p.frame())) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}': no block {} for its portal frame; no portal", c.id(), p.frame()); continue; }
+            try {
+                l.register(p.frame(), igniter, c.key().location(), p.color());
+            } catch (Exception ex) {
+                DivineWorldgen.LOG.error("divine_worldgen: could not register the portal to {} with {}", c.key().location(), l.name(), ex);
+                continue;
             }
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            DivineWorldgen.LOG.error("divine_worldgen: could not register the copies' portals with Custom Portal API Reforged", ex);
+            IGNITERS.add(igniter);
+            DivineWorldgen.LOG.info("divine_worldgen: portal to {}: frame {}, lit with {}, colour #{} ({})", c.key().location(), p.frame(), p.igniter(), String.format("%06X", p.color()), l.name());
         }
     }
 
@@ -90,7 +87,7 @@ final class Portals {
      */
     static String test(ServerLevel level, Copies.Copy copy, BlockPos pos) {
         if (copy.portal() == null) return "copy " + copy.id() + " has no portal set";
-        if (!available()) return "Custom Portal API Reforged isn't installed";
+        if (!available()) return "no portal library is installed";
         level.getChunk(pos.getX() >> 4, pos.getZ() >> 4); // load (or generate) it: a copy has nothing loaded until someone goes there
         BlockState frame = ForgeRegistries.BLOCKS.getValue(copy.portal().frame()).defaultBlockState();
         for (int dx = 0; dx < 4; dx++) for (int dy = 0; dy < 5; dy++) {

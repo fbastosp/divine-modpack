@@ -144,7 +144,7 @@ final class BiomeRebuild {
             try {
                 // mods add biomes to vanilla's layout in code (Galosphere's caves); Minecraft's own definitions don't have
                 // those biomes, so building them with that layout fails ("Unreferenced key")
-                HolderLookup.Provider all = TerraBlenderCompat.vanillaOnly(VanillaRegistries::createLookup);
+                HolderLookup.Provider all = VanillaLayout.vanillaOnly(VanillaRegistries::createLookup);
                 v = all.lookupOrThrow(Registries.BIOME);
                 vanillaAll = all;
             } catch (RuntimeException ex) {
