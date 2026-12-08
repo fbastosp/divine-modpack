@@ -87,6 +87,7 @@ public final class DivineWorldgen {
         Copies.newRun();
         CopyTags.newRun();
         Shadows.newRun();
+        StructureSpots.newRun();
         LOG.info("divine_worldgen: {}", Rules.load(configFile()));
         LOG.info("divine_worldgen: {} indexed", BiomeRebuild.index(e.getServer()));
     }
@@ -274,7 +275,7 @@ public final class DivineWorldgen {
         ServerLevel level = c.getSource().getLevel();
         com.google.gson.JsonObject here = Rates.describe(level.dimension());
         int s = here.getAsJsonObject("structures").size(), f = here.getAsJsonObject("features").size();
-        String own = Rates.ownGeneratorSummary();
+        String own = StructureSpots.summary();
         return say(c, "Rates: " + Rates.summary() + ". Here: " + s + " structure(s) and " + f + " feature(s) not at 1" + (own == null ? "" : ". All dimensions, since the world loaded (or the last survey): " + own),
                 "rates: " + Rates.summary() + "; in " + level.dimension().location() + ": " + here + (own == null ? "" : "; " + own));
     }

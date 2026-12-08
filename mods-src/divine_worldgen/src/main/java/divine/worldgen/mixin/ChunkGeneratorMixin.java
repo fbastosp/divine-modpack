@@ -135,6 +135,24 @@ public abstract class ChunkGeneratorMixin {
     private void divine$stateDone(HolderLookup<StructureSet> sets, RandomState randomState, long seed, CallbackInfoReturnable<ChunkGeneratorStructureState> cir) {
         CopyTags.rememberState(cir.getReturnValue(), Copies.copyOf((ChunkGenerator) (Object) this));
         CopyTags.exitState();
+        divine.worldgen.StructureSpots.stateMade(cir.getReturnValue(), (ChunkGenerator) (Object) this); // which dimension a spot question is about
+    }
+
+    /**
+     * The game's own structure step for a chunk. It applies our structure rules itself, one structure at a time
+     * (tryGenerateStructure, above), so the game's spot question steps aside for it; other code asking that question
+     * gets our rules' answer (StructureSpots, D-047).
+     */
+    @Inject(method = "createStructures", at = @At("HEAD"))
+    private void divine$gameStepStarts(RegistryAccess registryAccess, ChunkGeneratorStructureState structureState, StructureManager structureManager,
+                                       ChunkAccess chunk, StructureTemplateManager templateManager, CallbackInfo ci) {
+        divine.worldgen.StructureSpots.gameStepStarts();
+    }
+
+    @Inject(method = "createStructures", at = @At("RETURN"))
+    private void divine$gameStepEnds(RegistryAccess registryAccess, ChunkGeneratorStructureState structureState, StructureManager structureManager,
+                                     ChunkAccess chunk, StructureTemplateManager templateManager, CallbackInfo ci) {
+        divine.worldgen.StructureSpots.gameStepEnds();
     }
 
     /**

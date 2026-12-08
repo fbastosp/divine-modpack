@@ -622,31 +622,6 @@ public final class Rates {
         return out;
     }
 
-    // ================================================================== structures a mod builds from its own generator
-    /** What our rules said at a spot a mod's own generator asked about: kept, locked by a stage, or given up to the rate. */
-    public enum OwnSpot { KEPT, LOCKED, RATED_OUT }
-
-    /**
-     * A structure a mod builds from its own generator at its set's spots, not as the game's structure (Chaos Persists:
-     * ChaosPersistsStructureMixin): each spot the generator found, and what our rules said there.
-     */
-    public static void ownGeneratorSpot(ResourceKey<Level> dim, ResourceLocation id, OwnSpot outcome) {
-        LongAdder[] c = counters(dimName(dim), "own_generator", id);
-        c[0].increment();
-        c[1 + outcome.ordinal()].increment();
-    }
-
-    /** The spots mods' own generators asked about since the last reset, and how many were kept, for the rates command. */
-    static String ownGeneratorSummary() {
-        long asked = 0, kept = 0;
-        for (Map.Entry<String, LongAdder[]> e : COUNTERS.entrySet()) {
-            if (!e.getKey().startsWith("own_generator|")) continue;
-            asked += e.getValue()[0].sum();
-            kept += e.getValue()[1].sum();
-        }
-        return asked == 0 ? null : "structures a mod builds from its own generator (Chaos Persists): " + kept + " of " + asked + " spots kept";
-    }
-
     // ================================================================== counters, and what the commands and tests read
     private static LongAdder[] counters(String dim, String kind, ResourceLocation id) {
         return COUNTERS.computeIfAbsent(kind + "|" + dim + "|" + id, k -> new LongAdder[]{new LongAdder(), new LongAdder(), new LongAdder(), new LongAdder()});
@@ -655,6 +630,7 @@ public final class Rates {
     static void resetCounters() {
         for (LongAdder[] a : COUNTERS.values()) for (LongAdder x : a) x.reset();
         NANOS.reset();
+        StructureSpots.resetCounters(); // the spot question others ask (D-047)
     }
 
     /** What the rates did since the last reset, for the survey: by kind, then dimension, then id. */
@@ -669,11 +645,10 @@ public final class Rates {
             by.computeIfAbsent(p[0], k -> new TreeMap<>()).computeIfAbsent(p[1], k -> new TreeMap<>()).put(p[2], v);
         }
         JsonObject out = new JsonObject();
-        String[][] names = {{"tried", "givenUp", "givenUpWhereValid", "placed"}, {"calls", "picked", "kept", "placedSomething"},
-                {"asked", "kept", "locked", "ratedOut"}};
+        String[][] names = {{"tried", "givenUp", "givenUpWhereValid", "placed"}, {"calls", "picked", "kept", "placedSomething"}};
         by.forEach((kind, dims) -> {
             JsonObject k = new JsonObject();
-            String[] n = "structure".equals(kind) ? names[0] : "own_generator".equals(kind) ? names[2] : names[1];
+            String[] n = "structure".equals(kind) ? names[0] : names[1];
             dims.forEach((dim, ids) -> {
                 JsonObject dd = new JsonObject();
                 ids.forEach((id, v) -> {

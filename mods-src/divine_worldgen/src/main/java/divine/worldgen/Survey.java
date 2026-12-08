@@ -281,6 +281,8 @@ final class Survey {
         // the values by stage (step 6): what they did while this land generated, and the rates in force here
         o.add("rates", Rates.countersJson());
         o.add("ratesNow", Rates.describe(level.dimension()));
+        // the game's spot question (D-047): how often it was asked, by whom, and what our answer costs, measured warmed up
+        o.add("spotQuestion", StructureSpots.json(level));
         if (!startsOnly) {
             o.add("blocks", blockMap(blockIds));
             JsonObject byBiome2 = new JsonObject();
