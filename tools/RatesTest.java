@@ -221,7 +221,7 @@ public class RatesTest {
             checkAnimals(name, open, land, refLand, "minecraft:overworld");
             costs.append("| ").append(name).append(" | ").append(str(path(dump, "cost", "lastChange"))).append(" | ")
                     .append(fmt(num(path(dump, "cost", "spawnListsMsByThisDump")))).append(" ms (").append((long) num(path(dump, "cost", "spawnListsWorkedOutByThisDump"))).append(" lists) | ")
-                    .append(surveyCost(land)).append(" | ").append(surveyCost(starts)).append(" |\n");
+                    .append(surveyCost(land)).append(" | ").append(surveyCost(starts)).append(" | ").append(spotCost(starts)).append(" |\n");
         }
         // the control for the even spread: how often the judged sets' structures sit side by side with no rate thinning them
         if (refStarts != null) checkSpread("norules", null, "minecraft:overworld", refStarts);
@@ -250,12 +250,27 @@ public class RatesTest {
             md.append("\n## Not checked\n\n");
             for (String n : new TreeSet<>(NOTES)) md.append("- ").append(n).append('\n');
         }
-        md.append("\n## Cost\n\n| phase | the rates at the change | spawn lists worked out by the dump | land: per chunk, the rates' own time | structure starts: per chunk, the rates' own time |\n|---|---|---|---|---|\n").append(costs);
+        md.append("\n## Cost\n\n| phase | the rates at the change | spawn lists worked out by the dump | land: per chunk, the rates' own time | structure starts: per chunk, the rates' own time | the game's spot question (structure starts survey; D-047) |\n|---|---|---|---|---|---|\n").append(costs);
+        md.append("\nThe spot question: how often the game asked \"is this chunk a spot for this set?\" per chunk, and how long one answer takes, measured warmed up on the dimension's own sets: asked by the game's own structure step (our check steps aside), by other code (our check answers at the spots), and the set's grid alone (the game's part); the first minus the last is our check's cost at most.\n");
         Files.createDirectories(out.toAbsolutePath().getParent());
         Files.writeString(out, md.toString(), StandardCharsets.UTF_8);
         for (Check c : CHECKS) if (!c.ok) System.out.println("   FAIL [" + c.phase + "] " + c.what + ": " + c.text);
         System.out.println("== " + result + " -> " + out);
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    /** The game's spot question (D-047): asks per chunk, ns per answer by who asks, and our part per chunk at most. */
+    static String spotCost(Map<String, Object> s) {
+        if (s == null) return "-";
+        Map<String, Object> q = map(s.get("spotQuestion"));
+        if (q.isEmpty()) return "-";
+        Map<String, Object> b = map(q.get("bench"));
+        double chunks = num(s.get("chunks")), asks = num(q.get("asks")), game = num(b.get("nsPerAskByGame")),
+                other = num(b.get("nsPerAskByOther")), grid = num(b.get("nsGridAlone"));
+        double perChunk = chunks > 0 ? asks / chunks : 0, ours = Math.max(0, game - grid);
+        return fmt(perChunk) + " asks a chunk; one answer " + fmt(game) + " ns (the grid alone " + fmt(grid) + ", asked by other code "
+                + fmt(other) + "): our part at most " + String.format(Locale.ROOT, "%.2f", perChunk * ours / 1000.0) + " microseconds a chunk; other code asked "
+                + (long) num(q.get("otherAsked")) + " times (" + (long) num(q.get("otherRefused")) + " refused)";
     }
 
     static String surveyCost(Map<String, Object> s) {

@@ -32,14 +32,14 @@
 - PASS rate of structure minecraft:mineshaft in minecraft:overworld: the mod has 0.25; worked out here: 0.25
 - PASS rate of feature minecraft:ore_coal_upper in minecraft:overworld: worked out here: 0.5; the mod has the same
 - PASS rate of feature minecraft:ore_coal_lower in minecraft:overworld: worked out here: 0.5; the mod has the same
-- PASS rate of structure minecraft:mineshaft_mesa in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:mineshaft in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
-- PASS rate of feature minecraft:ore_coal_upper in minecraft:the_nether: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_coal_lower in minecraft:the_nether: worked out here: 0.5; the mod has the same
 - PASS rate of structure minecraft:mineshaft_mesa in minecraft:the_end: the mod has 0.25; worked out here: 0.25
 - PASS rate of structure minecraft:mineshaft in minecraft:the_end: the mod has 0.25; worked out here: 0.25
 - PASS rate of feature minecraft:ore_coal_upper in minecraft:the_end: worked out here: 0.5; the mod has the same
 - PASS rate of feature minecraft:ore_coal_lower in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of structure minecraft:mineshaft_mesa in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:mineshaft in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
+- PASS rate of feature minecraft:ore_coal_upper in minecraft:the_nether: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_coal_lower in minecraft:the_nether: worked out here: 0.5; the mod has the same
 - PASS rates in force: 780 other structures and features over 3 dimensions at 1, here and in the mod
 - PASS structure minecraft:mineshaft: took 54 of the 250 spots it could have been at (21.6%), rate 0.25
 - PASS structure minecraft:mineshaft: minecraft:mineshaft: 54 in this land (66049 chunks of its biomes), 264 in as much land of its biomes with no rates; rate 0.25: clearly fewer
@@ -48,8 +48,8 @@
 - PASS structure minecraft:shipwreck: minecraft:shipwreck: 23 in this land (13180 chunks of its biomes), 24 in as much land of its biomes with no rates; no rate in force: within half to double
 - PASS feature minecraft:ore_coal_lower in minecraft:overworld: rate 0.5: 361 calls, its placement run 1 time(s) each, 7220 places picked, 3591 kept (49.7%; expected 50.0%), placed something in 342 run(s)
 - PASS feature minecraft:ore_coal_upper in minecraft:overworld: rate 0.5: 361 calls, its placement run 1 time(s) each, 10830 places picked, 5496 kept (50.7%; expected 50.0%), placed something in 0 run(s)
-- PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 1326 blocks, against 1336 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.99 times, rate 1: within 0.6 to 1.6 of it
-- PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether: 3701 blocks, against 3264 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 1.13 times, rate 1: within 0.6 to 1.6 of it
+- PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 1297 blocks, against 1276 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 1.02 times, rate 1: within 0.6 to 1.6 of it
+- PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether: 3717 blocks, against 3160 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 1.18 times, rate 1: within 0.6 to 1.6 of it
 
 ### rates_one
 
@@ -120,6 +120,23 @@
 - PASS rate of feature minecraft:ore_diamond_buried in minecraft:overworld: worked out here: 0.5; the mod has the same
 - PASS rate of feature minecraft:ore_quartz_nether in minecraft:overworld: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
 - PASS rate of feature minecraft:ore_lapis in minecraft:overworld: worked out here: 0; the mod has the same
+- PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:shipwreck in minecraft:the_end: the mod has 0; worked out here: 0
+- PASS rate of structure minecraft:ruined_portal in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:ruined_portal_swamp in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:shipwreck_beached in minecraft:the_end: the mod has 0; worked out here: 0
+- PASS rate of structure minecraft:ruined_portal_nether in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:ruined_portal_desert in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:ruined_portal_ocean in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of feature minecraft:ore_diamond_large in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_coal_upper in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_diamond in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_coal_lower in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_lapis_buried in minecraft:the_end: worked out here: 0; the mod has the same
+- PASS rate of feature minecraft:ore_diamond_buried in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_end: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
+- PASS rate of feature minecraft:ore_lapis in minecraft:the_end: worked out here: 0; the mod has the same
 - PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
 - PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
 - PASS rate of structure minecraft:shipwreck in minecraft:the_nether: the mod has 0; worked out here: 0
@@ -142,23 +159,6 @@
 - PASS rate of feature minecraft:ore_gold_lower in minecraft:the_nether: worked out here: 0; the mod has the same
 - PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_nether: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
 - PASS rate of feature minecraft:ore_lapis in minecraft:the_nether: worked out here: 0; the mod has the same
-- PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:shipwreck in minecraft:the_end: the mod has 0; worked out here: 0
-- PASS rate of structure minecraft:ruined_portal in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:ruined_portal_swamp in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:shipwreck_beached in minecraft:the_end: the mod has 0; worked out here: 0
-- PASS rate of structure minecraft:ruined_portal_nether in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:ruined_portal_desert in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:ruined_portal_ocean in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of feature minecraft:ore_diamond_large in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_coal_upper in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_diamond in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_coal_lower in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_lapis_buried in minecraft:the_end: worked out here: 0; the mod has the same
-- PASS rate of feature minecraft:ore_diamond_buried in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_end: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
-- PASS rate of feature minecraft:ore_lapis in minecraft:the_end: worked out here: 0; the mod has the same
 - PASS rates in force: 736 other structures and features over 3 dimensions at 1, here and in the mod
 - PASS structure minecraft:mineshaft: minecraft:mineshaft: 255 in this land (63317 chunks of its biomes), 253 in as much land of its biomes with no rates; no rate in force: within half to double
 - PASS structure minecraft:ruined_portal: took 5 of the 17 spots it could have been at (29.4%), rate 0.25
@@ -177,7 +177,7 @@
 - PASS feature minecraft:ore_lapis_buried in minecraft:overworld: rate 0.0: 361 calls, its placement run 1 time(s) each, 1444 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
 - PASS feature minecraft:ore_gold_nether in minecraft:the_nether: rate 0.0: 169 calls, its placement run 1 time(s) each, 1690 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
 - PASS blocks of minecraft:ore_lapis* in minecraft:overworld: 0 blocks, against 6896 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
-- PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 0 blocks, against 5872 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
+- PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 0 blocks, against 5875 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
 - PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether, biomes at 0 (minecraft:nether_wastes): 31 blocks, against 16935 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
 
 ### rates_two
@@ -208,6 +208,26 @@
 - PASS rate of feature minecraft:ore_diamond_buried in minecraft:overworld: worked out here: 2; the mod has the same
 - PASS rate of feature minecraft:ore_quartz_nether in minecraft:overworld: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
 - PASS rate of feature minecraft:ore_lapis in minecraft:overworld: worked out here: 0; the mod has the same
+- PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:shipwreck in minecraft:the_end: the mod has 0; worked out here: 0
+- PASS rate of structure minecraft:ruined_portal in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:ruined_portal_swamp in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:shipwreck_beached in minecraft:the_end: the mod has 0; worked out here: 0
+- PASS rate of structure minecraft:village_plains in minecraft:the_end: the mod has 1 (asked 8.0, kept at 1); worked out here: 1 (asked 8, kept at 1)
+- PASS rate of structure minecraft:ruined_portal_nether in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:ruined_portal_desert in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:mineshaft_mesa in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:mineshaft in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:ruined_portal_ocean in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of feature minecraft:ore_diamond_large in minecraft:the_end: worked out here: 2; the mod has the same
+- PASS rate of feature minecraft:ore_coal_upper in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_diamond in minecraft:the_end: worked out here: 2; the mod has the same
+- PASS rate of feature minecraft:ore_coal_lower in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_lapis_buried in minecraft:the_end: worked out here: 0; the mod has the same
+- PASS rate of feature minecraft:ore_diamond_buried in minecraft:the_end: worked out here: 2; the mod has the same
+- PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_end: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
+- PASS rate of feature minecraft:ore_lapis in minecraft:the_end: worked out here: 0; the mod has the same
 - PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_nether: the mod has 0.5; worked out here: 0.5
 - PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_nether: the mod has 0.5; worked out here: 0.5
 - PASS rate of structure minecraft:shipwreck in minecraft:the_nether: the mod has 0; worked out here: 0
@@ -233,26 +253,6 @@
 - PASS rate of feature minecraft:ore_gold_lower in minecraft:the_nether: worked out here: 0; the mod has the same
 - PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_nether: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
 - PASS rate of feature minecraft:ore_lapis in minecraft:the_nether: worked out here: 0; the mod has the same
-- PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:shipwreck in minecraft:the_end: the mod has 0; worked out here: 0
-- PASS rate of structure minecraft:ruined_portal in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:ruined_portal_swamp in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:shipwreck_beached in minecraft:the_end: the mod has 0; worked out here: 0
-- PASS rate of structure minecraft:village_plains in minecraft:the_end: the mod has 1 (asked 8.0, kept at 1); worked out here: 1 (asked 8, kept at 1)
-- PASS rate of structure minecraft:ruined_portal_nether in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:ruined_portal_desert in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:mineshaft_mesa in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:mineshaft in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:ruined_portal_ocean in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of feature minecraft:ore_diamond_large in minecraft:the_end: worked out here: 2; the mod has the same
-- PASS rate of feature minecraft:ore_coal_upper in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_diamond in minecraft:the_end: worked out here: 2; the mod has the same
-- PASS rate of feature minecraft:ore_coal_lower in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_lapis_buried in minecraft:the_end: worked out here: 0; the mod has the same
-- PASS rate of feature minecraft:ore_diamond_buried in minecraft:the_end: worked out here: 2; the mod has the same
-- PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_end: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
-- PASS rate of feature minecraft:ore_lapis in minecraft:the_end: worked out here: 0; the mod has the same
 - PASS rates in force: 727 other structures and features over 3 dimensions at 1, here and in the mod
 - PASS structure minecraft:mineshaft: took 135 of the 259 spots it could have been at (52.1%), rate 0.5
 - PASS structure minecraft:mineshaft: minecraft:mineshaft: 135 in this land (65696 chunks of its biomes), 263 in as much land of its biomes with no rates; rate 0.5: clearly fewer
@@ -274,8 +274,8 @@
 - PASS feature minecraft:ore_lapis_buried in minecraft:overworld: rate 0.0: 361 calls, its placement run 1 time(s) each, 1444 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
 - PASS feature minecraft:ore_gold_nether in minecraft:the_nether: rate 0.0: 169 calls, its placement run 1 time(s) each, 1690 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
 - PASS blocks of minecraft:ore_lapis* in minecraft:overworld: 0 blocks, against 7038 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
-- PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 0 blocks, against 5192 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
-- PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether, biomes at 0 (minecraft:nether_wastes): 35 blocks, against 15008 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
+- PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 0 blocks, against 5195 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
+- PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether, biomes at 0 (minecraft:nether_wastes): 35 blocks, against 15009 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
 
 ### rates_three
 
@@ -303,6 +303,24 @@
 - PASS rate of feature minecraft:ore_diamond_buried in minecraft:overworld: worked out here: 2; the mod has the same
 - PASS rate of feature minecraft:ore_quartz_nether in minecraft:overworld: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
 - PASS rate of feature minecraft:ore_lapis in minecraft:overworld: worked out here: 0; the mod has the same
+- PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:shipwreck in minecraft:the_end: the mod has 0; worked out here: 0
+- PASS rate of structure minecraft:ruined_portal in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:ruined_portal_swamp in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:shipwreck_beached in minecraft:the_end: the mod has 0; worked out here: 0
+- PASS rate of structure minecraft:village_plains in minecraft:the_end: the mod has 1 (asked 8.0, kept at 1); worked out here: 1 (asked 8, kept at 1)
+- PASS rate of structure minecraft:ruined_portal_nether in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:ruined_portal_desert in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:mineshaft_mesa in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:mineshaft in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of structure minecraft:ruined_portal_ocean in minecraft:the_end: the mod has 0.5; worked out here: 0.5
+- PASS rate of feature minecraft:ore_diamond_large in minecraft:the_end: worked out here: 2; the mod has the same
+- PASS rate of feature minecraft:ore_diamond in minecraft:the_end: worked out here: 2; the mod has the same
+- PASS rate of feature minecraft:ore_lapis_buried in minecraft:the_end: worked out here: 0; the mod has the same
+- PASS rate of feature minecraft:ore_diamond_buried in minecraft:the_end: worked out here: 2; the mod has the same
+- PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_end: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
+- PASS rate of feature minecraft:ore_lapis in minecraft:the_end: worked out here: 0; the mod has the same
 - PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_nether: the mod has 0.5; worked out here: 0.5
 - PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_nether: the mod has 0.5; worked out here: 0.5
 - PASS rate of structure minecraft:shipwreck in minecraft:the_nether: the mod has 0; worked out here: 0
@@ -326,24 +344,6 @@
 - PASS rate of feature minecraft:ore_gold_lower in minecraft:the_nether: worked out here: 0; the mod has the same
 - PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_nether: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
 - PASS rate of feature minecraft:ore_lapis in minecraft:the_nether: worked out here: 0; the mod has the same
-- PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:shipwreck in minecraft:the_end: the mod has 0; worked out here: 0
-- PASS rate of structure minecraft:ruined_portal in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:ruined_portal_swamp in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:shipwreck_beached in minecraft:the_end: the mod has 0; worked out here: 0
-- PASS rate of structure minecraft:village_plains in minecraft:the_end: the mod has 1 (asked 8.0, kept at 1); worked out here: 1 (asked 8, kept at 1)
-- PASS rate of structure minecraft:ruined_portal_nether in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:ruined_portal_desert in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:mineshaft_mesa in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:mineshaft in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of structure minecraft:ruined_portal_ocean in minecraft:the_end: the mod has 0.5; worked out here: 0.5
-- PASS rate of feature minecraft:ore_diamond_large in minecraft:the_end: worked out here: 2; the mod has the same
-- PASS rate of feature minecraft:ore_diamond in minecraft:the_end: worked out here: 2; the mod has the same
-- PASS rate of feature minecraft:ore_lapis_buried in minecraft:the_end: worked out here: 0; the mod has the same
-- PASS rate of feature minecraft:ore_diamond_buried in minecraft:the_end: worked out here: 2; the mod has the same
-- PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_end: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
-- PASS rate of feature minecraft:ore_lapis in minecraft:the_end: worked out here: 0; the mod has the same
 - PASS rates in force: 733 other structures and features over 3 dimensions at 1, here and in the mod
 - PASS structure minecraft:mineshaft: took 130 of the 246 spots it could have been at (52.8%), rate 0.5
 - PASS structure minecraft:mineshaft: minecraft:mineshaft: 130 in this land (66049 chunks of its biomes), 264 in as much land of its biomes with no rates; rate 0.5: clearly fewer
@@ -363,13 +363,13 @@
 - PASS feature minecraft:ore_lapis_buried in minecraft:overworld: rate 0.0: 361 calls, its placement run 1 time(s) each, 1444 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
 - PASS feature minecraft:ore_gold_deltas in minecraft:the_nether: rate 0.0: 28 calls, its placement run 1 time(s) each, 217 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
 - PASS feature minecraft:ore_gold_nether in minecraft:the_nether: rate 0.0: 168 calls, its placement run 1 time(s) each, 1579 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
-- PASS blocks of minecraft:ore_coal* in minecraft:overworld: 15027 blocks, against 14932 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 1.01 times, rate 1: within 0.6 to 1.6 of it
+- PASS blocks of minecraft:ore_coal* in minecraft:overworld: 14995 blocks, against 14956 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 1.00 times, rate 1: within 0.6 to 1.6 of it
 - PASS blocks of minecraft:ore_diamond* in minecraft:overworld: 9119 blocks, against 4624 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 1.97 times, rate 2: within 0.6 to 1.6 of it
 - PASS blocks of minecraft:ore_lapis* in minecraft:overworld: 0 blocks, against 6663 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
 - PASS blocks of minecraft:ore_gold* in minecraft:overworld: 7635 blocks, against 7555 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 1.01 times, rate 1: within 0.6 to 1.6 of it
-- PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 0 blocks, against 4835 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
+- PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 0 blocks, against 4828 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
 - PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether, biomes at 0 (minecraft:nether_wastes): 141 blocks, against 11029 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.01 times, rate 0: none (a vein placed across a biome's edge aside)
-- PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether, biomes at 1 (minecraft:basalt_deltas, minecraft:soul_sand_valley): 2565 blocks, against 2633 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.97 times, rate 1: within 0.6 to 1.6 of it
+- PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether, biomes at 1 (minecraft:basalt_deltas, minecraft:soul_sand_valley): 2565 blocks, against 2630 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.98 times, rate 1: within 0.6 to 1.6 of it
 
 ### locked
 
@@ -381,14 +381,14 @@
 - PASS rate of structure minecraft:mineshaft in minecraft:overworld: the mod has 0.25; worked out here: 0.25
 - PASS rate of feature minecraft:ore_coal_upper in minecraft:overworld: worked out here: 0.5; the mod has the same
 - PASS rate of feature minecraft:ore_coal_lower in minecraft:overworld: worked out here: 0.5; the mod has the same
-- PASS rate of structure minecraft:mineshaft_mesa in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:mineshaft in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
-- PASS rate of feature minecraft:ore_coal_upper in minecraft:the_nether: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_coal_lower in minecraft:the_nether: worked out here: 0.5; the mod has the same
 - PASS rate of structure minecraft:mineshaft_mesa in minecraft:the_end: the mod has 0.25; worked out here: 0.25
 - PASS rate of structure minecraft:mineshaft in minecraft:the_end: the mod has 0.25; worked out here: 0.25
 - PASS rate of feature minecraft:ore_coal_upper in minecraft:the_end: worked out here: 0.5; the mod has the same
 - PASS rate of feature minecraft:ore_coal_lower in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of structure minecraft:mineshaft_mesa in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:mineshaft in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
+- PASS rate of feature minecraft:ore_coal_upper in minecraft:the_nether: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_coal_lower in minecraft:the_nether: worked out here: 0.5; the mod has the same
 - PASS rates in force: 780 other structures and features over 3 dimensions at 1, here and in the mod
 - PASS structure minecraft:mineshaft: took 70 of the 293 spots it could have been at (23.9%), rate 0.25
 - PASS structure minecraft:mineshaft: minecraft:mineshaft: 70 in this land (66049 chunks of its biomes), 264 in as much land of its biomes with no rates; rate 0.25: clearly fewer
@@ -398,7 +398,7 @@
 - PASS feature minecraft:ore_coal_lower in minecraft:overworld: rate 0.5: 361 calls, its placement run 1 time(s) each, 7220 places picked, 3492 kept (48.4%; expected 50.0%), placed something in 313 run(s)
 - PASS feature minecraft:ore_coal_upper in minecraft:overworld: rate 0.5: 361 calls, its placement run 1 time(s) each, 10830 places picked, 5439 kept (50.2%; expected 50.0%), placed something in 0 run(s)
 - PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 4785 blocks, against 4720 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 1.01 times, rate 1: within 0.6 to 1.6 of it
-- PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether: 14061 blocks, against 13694 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 1.03 times, rate 1: within 0.6 to 1.6 of it
+- PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether: 14060 blocks, against 13692 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 1.03 times, rate 1: within 0.6 to 1.6 of it
 
 ### reordered
 
@@ -468,6 +468,22 @@
 - PASS rate of feature minecraft:ore_diamond_buried in minecraft:overworld: worked out here: 0.5; the mod has the same
 - PASS rate of feature minecraft:ore_quartz_nether in minecraft:overworld: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
 - PASS rate of feature minecraft:ore_lapis in minecraft:overworld: worked out here: 0; the mod has the same
+- PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:shipwreck in minecraft:the_end: the mod has 0; worked out here: 0
+- PASS rate of structure minecraft:ruined_portal in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:ruined_portal_swamp in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:shipwreck_beached in minecraft:the_end: the mod has 0; worked out here: 0
+- PASS rate of structure minecraft:village_plains in minecraft:the_end: the mod has 1 (asked 8.0, kept at 1); worked out here: 1 (asked 8, kept at 1)
+- PASS rate of structure minecraft:ruined_portal_nether in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:ruined_portal_desert in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:ruined_portal_ocean in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of feature minecraft:ore_diamond_large in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_diamond in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_lapis_buried in minecraft:the_end: worked out here: 0; the mod has the same
+- PASS rate of feature minecraft:ore_diamond_buried in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_end: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
+- PASS rate of feature minecraft:ore_lapis in minecraft:the_end: worked out here: 0; the mod has the same
 - PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
 - PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
 - PASS rate of structure minecraft:shipwreck in minecraft:the_nether: the mod has 0; worked out here: 0
@@ -489,22 +505,6 @@
 - PASS rate of feature minecraft:ore_gold_lower in minecraft:the_nether: worked out here: 0; the mod has the same
 - PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_nether: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
 - PASS rate of feature minecraft:ore_lapis in minecraft:the_nether: worked out here: 0; the mod has the same
-- PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:shipwreck in minecraft:the_end: the mod has 0; worked out here: 0
-- PASS rate of structure minecraft:ruined_portal in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:ruined_portal_swamp in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:shipwreck_beached in minecraft:the_end: the mod has 0; worked out here: 0
-- PASS rate of structure minecraft:village_plains in minecraft:the_end: the mod has 1 (asked 8.0, kept at 1); worked out here: 1 (asked 8, kept at 1)
-- PASS rate of structure minecraft:ruined_portal_nether in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:ruined_portal_desert in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:ruined_portal_ocean in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of feature minecraft:ore_diamond_large in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_diamond in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_lapis_buried in minecraft:the_end: worked out here: 0; the mod has the same
-- PASS rate of feature minecraft:ore_diamond_buried in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_end: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
-- PASS rate of feature minecraft:ore_lapis in minecraft:the_end: worked out here: 0; the mod has the same
 - PASS rates in force: 739 other structures and features over 3 dimensions at 1, here and in the mod
 - PASS structure minecraft:mineshaft: minecraft:mineshaft: 267 in this land (66049 chunks of its biomes), 264 in as much land of its biomes with no rates; no rate in force: within half to double
 - PASS structure minecraft:ocean_ruin_cold: minecraft:ocean_ruin_cold: 63 in this land (24417 chunks of its biomes), 68 in as much land of its biomes with no rates; no rate in force: within half to double
@@ -522,9 +522,9 @@
 - PASS feature minecraft:ore_lapis in minecraft:overworld: rate 0.0: 361 calls, its placement run 1 time(s) each, 722 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
 - PASS feature minecraft:ore_lapis_buried in minecraft:overworld: rate 0.0: 361 calls, its placement run 1 time(s) each, 1444 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
 - PASS feature minecraft:ore_gold_nether in minecraft:the_nether: rate 0.0: 169 calls, its placement run 1 time(s) each, 1690 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
-- PASS blocks of minecraft:ore_lapis* in minecraft:overworld: 0 blocks, against 7107 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
-- PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 0 blocks, against 4494 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
-- PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether, biomes at 1 (minecraft:basalt_deltas, minecraft:soul_sand_valley): 11691 blocks, against 11638 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 1.00 times, rate 1: within 0.6 to 1.6 of it
+- PASS blocks of minecraft:ore_lapis* in minecraft:overworld: 0 blocks, against 7108 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
+- PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 0 blocks, against 4496 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
+- PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether, biomes at 1 (minecraft:basalt_deltas, minecraft:soul_sand_valley): 11692 blocks, against 11634 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 1.00 times, rate 1: within 0.6 to 1.6 of it
 
 ### reloaded
 
@@ -594,6 +594,22 @@
 - PASS rate of feature minecraft:ore_diamond_buried in minecraft:overworld: worked out here: 0.5; the mod has the same
 - PASS rate of feature minecraft:ore_quartz_nether in minecraft:overworld: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
 - PASS rate of feature minecraft:ore_lapis in minecraft:overworld: worked out here: 0; the mod has the same
+- PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:shipwreck in minecraft:the_end: the mod has 0; worked out here: 0
+- PASS rate of structure minecraft:ruined_portal in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:ruined_portal_swamp in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:shipwreck_beached in minecraft:the_end: the mod has 0; worked out here: 0
+- PASS rate of structure minecraft:village_plains in minecraft:the_end: the mod has 1 (asked 8.0, kept at 1); worked out here: 1 (asked 8, kept at 1)
+- PASS rate of structure minecraft:ruined_portal_nether in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:ruined_portal_desert in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of structure minecraft:ruined_portal_ocean in minecraft:the_end: the mod has 0.25; worked out here: 0.25
+- PASS rate of feature minecraft:ore_diamond_large in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_diamond in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_lapis_buried in minecraft:the_end: worked out here: 0; the mod has the same
+- PASS rate of feature minecraft:ore_diamond_buried in minecraft:the_end: worked out here: 0.5; the mod has the same
+- PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_end: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
+- PASS rate of feature minecraft:ore_lapis in minecraft:the_end: worked out here: 0; the mod has the same
 - PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
 - PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_nether: the mod has 0.25; worked out here: 0.25
 - PASS rate of structure minecraft:shipwreck in minecraft:the_nether: the mod has 0; worked out here: 0
@@ -615,22 +631,6 @@
 - PASS rate of feature minecraft:ore_gold_lower in minecraft:the_nether: worked out here: 0; the mod has the same
 - PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_nether: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
 - PASS rate of feature minecraft:ore_lapis in minecraft:the_nether: worked out here: 0; the mod has the same
-- PASS rate of structure minecraft:ruined_portal_mountain in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:ruined_portal_jungle in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:shipwreck in minecraft:the_end: the mod has 0; worked out here: 0
-- PASS rate of structure minecraft:ruined_portal in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:ruined_portal_swamp in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:shipwreck_beached in minecraft:the_end: the mod has 0; worked out here: 0
-- PASS rate of structure minecraft:village_plains in minecraft:the_end: the mod has 1 (asked 8.0, kept at 1); worked out here: 1 (asked 8, kept at 1)
-- PASS rate of structure minecraft:ruined_portal_nether in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:ruined_portal_desert in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of structure minecraft:ruined_portal_ocean in minecraft:the_end: the mod has 0.25; worked out here: 0.25
-- PASS rate of feature minecraft:ore_diamond_large in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_diamond in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_lapis_buried in minecraft:the_end: worked out here: 0; the mod has the same
-- PASS rate of feature minecraft:ore_diamond_buried in minecraft:the_end: worked out here: 0.5; the mod has the same
-- PASS rate of feature minecraft:ore_quartz_nether in minecraft:the_end: worked out here: 1, by biome {minecraft:nether_wastes=0.0}; the mod has the same
-- PASS rate of feature minecraft:ore_lapis in minecraft:the_end: worked out here: 0; the mod has the same
 - PASS rates in force: 739 other structures and features over 3 dimensions at 1, here and in the mod
 - PASS structure minecraft:buried_treasure: minecraft:buried_treasure: 27 in this land (2531 chunks of its biomes), 20 in as much land of its biomes with no rates; no rate in force: within half to double
 - PASS structure minecraft:mineshaft: minecraft:mineshaft: 237 in this land (65720 chunks of its biomes), 263 in as much land of its biomes with no rates; no rate in force: within half to double
@@ -648,20 +648,20 @@
 - PASS feature minecraft:ore_lapis_buried in minecraft:overworld: rate 0.0: 361 calls, its placement run 1 time(s) each, 1444 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
 - PASS feature minecraft:ore_gold_deltas in minecraft:the_nether: rate 0.0: 77 calls, its placement run 1 time(s) each, 1055 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
 - PASS feature minecraft:ore_gold_nether in minecraft:the_nether: rate 0.0: 141 calls, its placement run 1 time(s) each, 1156 places picked, 0 kept (0.0%; expected 0.0%), placed something in 0 run(s)
-- PASS blocks of minecraft:ore_lapis* in minecraft:overworld: 0 blocks, against 6938 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
-- PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 0 blocks, against 4469 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
+- PASS blocks of minecraft:ore_lapis* in minecraft:overworld: 0 blocks, against 6939 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
+- PASS blocks of minecraft:ore_gold* in minecraft:the_nether: 0 blocks, against 4433 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.00 times, rate 0: none (a vein placed across a biome's edge aside)
 - PASS blocks of minecraft:ore_quartz_nether in minecraft:the_nether, biomes at 0 (minecraft:nether_wastes): 129 blocks, against 11962 this land would hold with no rates (the yardstick's density per block of rock, part by part by biome and height, in this land's rock): 0.01 times, rate 0: none (a vein placed across a biome's edge aside)
 
 ### log
 
 - PASS server log: no ERROR lines from our mods
-- PASS server log: every rule naming nothing names a mod not installed here
+- PASS server log: every rule naming nothing names a mod not installed here (alexsmobs, bettermineshafts, stalwart_dungeons)
 
 ## Not checked
 
 - base: 14 structure(s) with no rate in force too rare to compare with the land with no rates (under 20 there)
-- base: blocks of minecraft:ore_coal* in minecraft:overworld: 17526 blocks, against 35177 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.50 times, rate 0.5; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
-- base: blocks of minecraft:ore_diamond* in minecraft:overworld: 4566 blocks, against 4585 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 1.00 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
+- base: blocks of minecraft:ore_coal* in minecraft:overworld: 17512 blocks, against 35155 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.50 times, rate 0.5; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
+- base: blocks of minecraft:ore_diamond* in minecraft:overworld: 4567 blocks, against 4585 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 1.00 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - base: blocks of minecraft:ore_gold* in minecraft:overworld: 7848 blocks, against 8517 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.92 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - base: blocks of minecraft:ore_lapis* in minecraft:overworld: 7514 blocks, against 7408 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 1.01 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - base: minecraft:mineshaft_mesa (rate 0.25) was never at a spot it could take in the land surveyed (tried 199)
@@ -670,9 +670,9 @@
 - base: minecraft:ore_lapis* in minecraft:the_nether: too few of these blocks to judge (0 in the yardstick's shared parts, 0 expected here; cut by biome and height)
 - base: minecraft:ore_quartz_nether in minecraft:overworld: too few of these blocks to judge (0 in the yardstick's shared parts, 0 expected here; cut by height)
 - locked: 15 structure(s) with no rate in force too rare to compare with the land with no rates (under 20 there)
-- locked: blocks of minecraft:ore_coal* in minecraft:overworld: 10427 blocks, against 21777 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.48 times, rate 0.5; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
+- locked: blocks of minecraft:ore_coal* in minecraft:overworld: 10441 blocks, against 21765 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.48 times, rate 0.5; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - locked: blocks of minecraft:ore_diamond* in minecraft:overworld: 4332 blocks, against 4299 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 1.01 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
-- locked: blocks of minecraft:ore_gold* in minecraft:overworld: 7373 blocks, against 7654 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.96 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
+- locked: blocks of minecraft:ore_gold* in minecraft:overworld: 7375 blocks, against 7653 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.96 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - locked: blocks of minecraft:ore_lapis* in minecraft:overworld: 7000 blocks, against 6699 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 1.04 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - locked: minecraft:mineshaft_mesa (rate 0.25) was never at a spot it could take in the land surveyed (tried 228)
 - locked: minecraft:ore_coal* in minecraft:the_nether: too few of these blocks to judge (0 in the yardstick's shared parts, 0 expected here; cut by biome and height)
@@ -681,8 +681,8 @@
 - locked: minecraft:ore_quartz_nether in minecraft:overworld: too few of these blocks to judge (0 in the yardstick's shared parts, 0 expected here; cut by height)
 - norules: spread of set minecraft:ruined_portals with no rate thinning it (the control): 41 of its structures in 40-chunk cells: 68 pairs side by side, 60 at a corner
 - rates_one: 17 structure(s) with no rate in force too rare to compare with the land with no rates (under 20 there)
-- rates_one: blocks of minecraft:ore_coal* in minecraft:overworld: 12097 blocks, against 25090 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.48 times, rate 0.5; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
-- rates_one: blocks of minecraft:ore_diamond* in minecraft:overworld: 2262 blocks, against 4353 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.52 times, rate 0.5; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
+- rates_one: blocks of minecraft:ore_coal* in minecraft:overworld: 12070 blocks, against 25074 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.48 times, rate 0.5; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
+- rates_one: blocks of minecraft:ore_diamond* in minecraft:overworld: 2263 blocks, against 4353 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.52 times, rate 0.5; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - rates_one: blocks of minecraft:ore_gold* in minecraft:overworld: 7483 blocks, against 7828 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.96 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - rates_one: minecraft:ore_coal* in minecraft:the_nether: too few of these blocks to judge (0 in the yardstick's shared parts, 0 expected here; cut by biome and height)
 - rates_one: minecraft:ore_diamond* in minecraft:the_nether: too few of these blocks to judge (0 in the yardstick's shared parts, 0 expected here; cut by biome and height)
@@ -710,9 +710,9 @@
 - rates_three: minecraft:ruined_portal_ocean: 6 in this land (16957 chunks of its biomes), 6 in as much land of its biomes with no rates; rate 0.5: too few in the land with no rates to judge "clearly fewer" (under 20 there); judged by the spots it took
 - rates_three: minecraft:ruined_portal_swamp (rate 0.5) was never at a spot it could take in the land surveyed (tried 28)
 - rates_two: 13 structure(s) with no rate in force too rare to compare with the land with no rates (under 20 there)
-- rates_two: blocks of minecraft:ore_coal* in minecraft:overworld: 14307 blocks, against 28698 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.50 times, rate 0.5; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
+- rates_two: blocks of minecraft:ore_coal* in minecraft:overworld: 14292 blocks, against 28680 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.50 times, rate 0.5; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - rates_two: blocks of minecraft:ore_diamond* in minecraft:overworld: 8849 blocks, against 4398 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 2.01 times, rate 2; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
-- rates_two: blocks of minecraft:ore_gold* in minecraft:overworld: 7232 blocks, against 8003 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.90 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
+- rates_two: blocks of minecraft:ore_gold* in minecraft:overworld: 7228 blocks, against 8003 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.90 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - rates_two: minecraft:mineshaft_mesa (rate 0.5) took 1 of the 1 spots it could have been at: too few to judge a share
 - rates_two: minecraft:ore_coal* in minecraft:the_nether: too few of these blocks to judge (0 in the yardstick's shared parts, 0 expected here; cut by biome and height)
 - rates_two: minecraft:ore_diamond* in minecraft:the_nether: too few of these blocks to judge (0 in the yardstick's shared parts, 0 expected here; cut by biome and height)
@@ -727,9 +727,9 @@
 - rates_two: minecraft:ruined_portal_ocean: 6 in this land (22607 chunks of its biomes), 8 in as much land of its biomes with no rates; rate 0.5: too few in the land with no rates to judge "clearly fewer" (under 20 there); judged by the spots it took
 - rates_two: minecraft:ruined_portal_swamp (rate 0.5) took 0 of the 1 spots it could have been at: too few to judge a share
 - reloaded: 16 structure(s) with no rate in force too rare to compare with the land with no rates (under 20 there)
-- reloaded: blocks of minecraft:ore_coal* in minecraft:overworld: 30661 blocks, against 29679 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 1.03 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
+- reloaded: blocks of minecraft:ore_coal* in minecraft:overworld: 30669 blocks, against 29663 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 1.03 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - reloaded: blocks of minecraft:ore_diamond* in minecraft:overworld: 2123 blocks, against 4356 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.49 times, rate 0.5; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
-- reloaded: blocks of minecraft:ore_gold* in minecraft:overworld: 7225 blocks, against 7906 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.91 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
+- reloaded: blocks of minecraft:ore_gold* in minecraft:overworld: 7224 blocks, against 7906 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.91 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - reloaded: minecraft:ore_coal* in minecraft:the_nether: too few of these blocks to judge (0 in the yardstick's shared parts, 0 expected here; cut by biome and height)
 - reloaded: minecraft:ore_diamond* in minecraft:the_nether: too few of these blocks to judge (0 in the yardstick's shared parts, 0 expected here; cut by biome and height)
 - reloaded: minecraft:ore_lapis* in minecraft:the_nether: too few of these blocks to judge (0 in the yardstick's shared parts, 0 expected here; cut by biome and height)
@@ -744,7 +744,7 @@
 - reloaded: minecraft:ruined_portal_ocean: 4 in this land (29058 chunks of its biomes), 11 in as much land of its biomes with no rates; rate 0.25: too few in the land with no rates to judge "clearly fewer" (under 20 there); judged by the spots it took
 - reloaded: minecraft:ruined_portal_swamp (rate 0.25) took 1 of the 1 spots it could have been at: too few to judge a share
 - reordered: 11 structure(s) with no rate in force too rare to compare with the land with no rates (under 20 there)
-- reordered: blocks of minecraft:ore_coal* in minecraft:overworld: 33707 blocks, against 34485 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.98 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
+- reordered: blocks of minecraft:ore_coal* in minecraft:overworld: 33824 blocks, against 34466 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.98 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - reordered: blocks of minecraft:ore_diamond* in minecraft:overworld: 2277 blocks, against 4436 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.51 times, rate 0.5; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - reordered: blocks of minecraft:ore_gold* in minecraft:overworld: 7561 blocks, against 8207 this land would hold with no rates (the yardstick's density per block of rock, part by part by height, in this land's rock): 0.92 times, rate 1; not judged: the two lands share too few biomes for a rate other than 0 (T-16)
 - reordered: minecraft:ore_coal* in minecraft:the_nether: too few of these blocks to judge (0 in the yardstick's shared parts, 0 expected here; cut by biome and height)
@@ -760,15 +760,18 @@
 - reordered: minecraft:ruined_portal_nether (rate 0.25) was never at a spot it could take in the land surveyed (tried 34)
 - reordered: minecraft:ruined_portal_ocean: 4 in this land (24417 chunks of its biomes), 9 in as much land of its biomes with no rates; rate 0.25: too few in the land with no rates to judge "clearly fewer" (under 20 there); judged by the spots it took
 - reordered: minecraft:ruined_portal_swamp (rate 0.25) took 2 of the 2 spots it could have been at: too few to judge a share
+- rules for mods not installed here, left unchecked: alexsmobs, bettermineshafts, stalwart_dungeons
 
 ## Cost
 
-| phase | the rates at the change | spawn lists worked out by the dump | land: per chunk, the rates' own time | structure starts: per chunk, the rates' own time |
-|---|---|---|---|---|
-| base | stages (none open): 6 structure and 6 feature rate(s) not 1 over 3 dimension(s), worked out in 0 ms | 2.3 ms (549 lists) | 65.9 ms over 289 chunks; 0.9 ms in all | 0.6 ms over 66049 chunks; 1.3 ms in all |
-| rates_one | stages rates_one: 27 structure and 29 feature rate(s) not 1 over 3 dimension(s), worked out in 0 ms | 3.9 ms (549 lists) | 66.8 ms over 289 chunks; 0.8 ms in all | 0.6 ms over 66049 chunks; 0.1 ms in all |
-| rates_two | stages rates_one, rates_two: 33 structure and 29 feature rate(s) not 1 over 3 dimension(s), worked out in 2 ms | 2.4 ms (549 lists) | 72.0 ms over 289 chunks; 0.8 ms in all | 0.7 ms over 66049 chunks; 0.3 ms in all |
-| rates_three | stages rates_one, rates_two, rates_three: 33 structure and 23 feature rate(s) not 1 over 3 dimension(s), worked out in 9 ms | 2.2 ms (549 lists) | 66.3 ms over 289 chunks; 0.3 ms in all | 0.7 ms over 66049 chunks; 0.3 ms in all |
-| locked | stages (none open): 6 structure and 6 feature rate(s) not 1 over 3 dimension(s), worked out in 0 ms | 0.4 ms (549 lists) | 64.8 ms over 289 chunks; 0.5 ms in all | 0.7 ms over 66049 chunks; 0.2 ms in all |
-| reordered | stages rates_three, rates_two, rates_one: 27 structure and 23 feature rate(s) not 1 over 3 dimension(s), worked out in 1 ms | 2.0 ms (549 lists) | 72.7 ms over 289 chunks; 0.2 ms in all | 0.7 ms over 66049 chunks; 0.1 ms in all |
-| reloaded | datapack reload: 27 structure and 23 feature rate(s) not 1 over 3 dimension(s), worked out in 2 ms | 1.6 ms (549 lists) | 66.4 ms over 289 chunks; 0.2 ms in all | 0.7 ms over 66049 chunks; 0.1 ms in all |
+| phase | the rates at the change | spawn lists worked out by the dump | land: per chunk, the rates' own time | structure starts: per chunk, the rates' own time | the game's spot question (structure starts survey; D-047) |
+|---|---|---|---|---|---|
+| base | stages (none open): 6 structure and 6 feature rate(s) not 1 over 3 dimension(s), worked out in 0 ms | 2.6 ms (549 lists) | 65.7 ms over 289 chunks; 0.9 ms in all | 0.6 ms over 66049 chunks; 1.3 ms in all | 16.1 asks a chunk; one answer 71.7 ns (the grid alone 55.6, asked by other code 72.5): our part at most 0.26 microseconds a chunk; other code asked 0 times (0 refused) |
+| rates_one | stages rates_one: 27 structure and 29 feature rate(s) not 1 over 3 dimension(s), worked out in 1 ms | 3.7 ms (549 lists) | 67.0 ms over 289 chunks; 0.8 ms in all | 0.6 ms over 66049 chunks; 0.1 ms in all | 16.1 asks a chunk; one answer 70.0 ns (the grid alone 52.9, asked by other code 70.7): our part at most 0.27 microseconds a chunk; other code asked 0 times (0 refused) |
+| rates_two | stages rates_one, rates_two: 33 structure and 29 feature rate(s) not 1 over 3 dimension(s), worked out in 1 ms | 2.4 ms (549 lists) | 72.5 ms over 289 chunks; 0.8 ms in all | 0.7 ms over 66049 chunks; 0.2 ms in all | 16.1 asks a chunk; one answer 71.7 ns (the grid alone 54.4, asked by other code 72.6): our part at most 0.28 microseconds a chunk; other code asked 0 times (0 refused) |
+| rates_three | stages rates_one, rates_two, rates_three: 33 structure and 23 feature rate(s) not 1 over 3 dimension(s), worked out in 2 ms | 3.8 ms (549 lists) | 65.9 ms over 289 chunks; 0.3 ms in all | 0.7 ms over 66049 chunks; 0.3 ms in all | 16.1 asks a chunk; one answer 71.7 ns (the grid alone 54.6, asked by other code 72.7): our part at most 0.27 microseconds a chunk; other code asked 0 times (0 refused) |
+| locked | stages (none open): 6 structure and 6 feature rate(s) not 1 over 3 dimension(s), worked out in 0 ms | 0.4 ms (549 lists) | 64.2 ms over 289 chunks; 0.5 ms in all | 0.6 ms over 66049 chunks; 0.2 ms in all | 16.1 asks a chunk; one answer 72.0 ns (the grid alone 55.2, asked by other code 72.7): our part at most 0.27 microseconds a chunk; other code asked 0 times (0 refused) |
+| reordered | stages rates_three, rates_two, rates_one: 27 structure and 23 feature rate(s) not 1 over 3 dimension(s), worked out in 1 ms | 1.6 ms (549 lists) | 72.0 ms over 289 chunks; 0.2 ms in all | 0.7 ms over 66049 chunks; 0.2 ms in all | 16.1 asks a chunk; one answer 72.1 ns (the grid alone 54.9, asked by other code 72.7): our part at most 0.28 microseconds a chunk; other code asked 0 times (0 refused) |
+| reloaded | datapack reload: 27 structure and 23 feature rate(s) not 1 over 3 dimension(s), worked out in 2 ms | 1.3 ms (549 lists) | 65.4 ms over 289 chunks; 0.2 ms in all | 0.6 ms over 66049 chunks; 0.2 ms in all | 16.0 asks a chunk; one answer 71.9 ns (the grid alone 54.3, asked by other code 72.4): our part at most 0.28 microseconds a chunk; other code asked 0 times (0 refused) |
+
+The spot question: how often the game asked "is this chunk a spot for this set?" per chunk, and how long one answer takes, measured warmed up on the dimension's own sets: asked by the game's own structure step (our check steps aside), by other code (our check answers at the spots), and the set's grid alone (the game's part); the first minus the last is our check's cost at most.
