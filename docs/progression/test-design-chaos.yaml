@@ -9,8 +9,8 @@
 # What these rates can't reach (docs/systems/worldgen.md, section 15, limits): Chaos Persists' ores, crops, rocks and
 # ant hills in the overworld come from its own generator after a chunk is made, not from the biomes' feature lists (its
 # only listed feature is in its own village dimension), and the plants and hills it places release butterflies, moths,
-# fireflies, mosquitos and ants by themselves, outside the spawn lists. A hook aimed at it is planned, not built
-# (docs/systems/worldgen-chaos-generator-plan.md, D-049).
+# fireflies, mosquitos and ants by themselves, outside the spawn lists. An adapter in divine_patches is planned, not
+# built: its generator split into kinds a design names (docs/systems/patches-adapters-plan.md, D-049, D-050).
 
 # from the world's start
 spawns:

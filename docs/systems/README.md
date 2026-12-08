@@ -17,7 +17,7 @@
 
 Outside the mods: the design file and its generator (`tools\progression.ps1`, `docs/progression/`), the checker (step 7: its design checks in the generator, its leak check a dev-only command of `divine_tools`), mod intake and the dev client sync (scripts in `tools\`). Quests come from an existing mod (FTB Quests can open a stage with one command); guidance is postponed by the owner.
 
-**Code aimed at one mod.** Rules stay general (E-05). Code aimed at one mod stays with the mod it serves: the quiet JEI viewer in `divine_unlocks`, TerraBlender, Tectonic and Blueprint support and Chaos Persists' generator following our rules (D-028) in `divine_worldgen`. Everything else aimed at one mod goes to `divine_patches`, a bug of that mod's own included, whichever test finds it (D-046).
+**Code aimed at one mod.** Rules stay general (E-05). Code aimed at one mod stays with the mod it serves: the quiet JEI viewer in `divine_unlocks`, TerraBlender, Tectonic and Blueprint support and Chaos Persists' generator following our rules (D-028) in `divine_worldgen`. Everything else aimed at one mod goes to `divine_patches`, a bug of that mod's own included, whichever test finds it (D-046). **Proposed, D-050** (wording approved by the owner, 2026-12-08; where these pieces go still open): everything written for one particular mod lives in `divine_patches`, adapters included, and our other mods never name a mod (`docs/systems/patches-adapters-plan.md`).
 
 **A new feature** goes in a mod only after asking the owner which one, unless it's obvious (E-11).
 
