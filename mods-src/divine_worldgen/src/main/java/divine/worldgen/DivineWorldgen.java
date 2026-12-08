@@ -215,7 +215,6 @@ public final class DivineWorldgen {
                                     net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(c, "pos")));
                         }))))
                 .then(Commands.literal("terrain").executes(DivineWorldgen::terrainInfo))
-                .then(Commands.literal("snowline").executes(DivineWorldgen::snowLine))
                 .then(Commands.literal("cost").executes(c -> say(c, ModScope.cost() + "; " + ModScope.benchmark(c.getSource().getLevel().getChunkAt(BlockPos.containing(c.getSource().getPosition())), BlockPos.containing(c.getSource().getPosition()))
                         + "; " + HookCounts.summary())))
                 .then(Commands.literal("spawncheck").then(Commands.argument("mod", StringArgumentType.word()).executes(DivineWorldgen::spawnCheck)))
@@ -334,27 +333,6 @@ public final class DivineWorldgen {
                 if (fid != null && !"minecraft".equals(ns)) modded.add(fid.toString());
             }
         return say(c, id.getPath() + " here: " + total + " decorations (" + counts(byMod) + ")", level.dimension().location() + ": " + id + " has " + total + " features, by mod " + byMod + "; own versions: " + own + "; not vanilla's: " + modded);
-    }
-
-    /**
-     * Where snow starts in this dimension, in a biome that is the same everywhere (windswept hills: vanilla's line is
-     * near y 120), at the command's column; and how often Tectonic's higher snow line was put back so far, by what
-     * the thread was doing.
-     */
-    private static int snowLine(CommandContext<CommandSourceStack> c) {
-        ServerLevel level = c.getSource().getLevel();
-        var biome = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME).get(net.minecraft.world.level.biome.Biomes.WINDSWEPT_HILLS);
-        if (biome == null) return say(c, "no windswept hills biome");
-        BlockPos from = BlockPos.containing(c.getSource().getPosition());
-        int line = -1;
-        TectonicCompat.enterClimate(level.dimension(), TectonicCompat.COMMAND);
-        try {
-            for (int y = 64; y <= 448 && line < 0; y++) if (biome.coldEnoughToSnow(new BlockPos(from.getX(), y, from.getZ()))) line = y;
-        } finally {
-            TectonicCompat.exitClimate();
-        }
-        return say(c, line < 0 ? "No snow at any height here (in windswept hills)" : "Snow starts at y " + line + " here (in windswept hills)", level.dimension().location() + ": snow from y " + (line < 0 ? "none up to 448" : String.valueOf(line))
-                + " in windswept hills at " + from.getX() + " " + from.getZ() + "; Tectonic's snow line put back: " + TectonicCompat.undone());
     }
 
     /** The structures that start in the chunk at this block position, with where their boxes lie (generates the chunk's structure starts). */

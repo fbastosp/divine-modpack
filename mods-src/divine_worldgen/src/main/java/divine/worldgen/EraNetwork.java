@@ -16,11 +16,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
- * Tells a player's client the era of the chunk they're in, when it changes, for the F3 line (EraClient). The channel
- * is optional on both sides: a client without the mod joins as usual, it just has no F3 line.
+ * Tells a player's client the era of the chunk they're in, when it changes, for the F3 line (EraClient), and the mods the
+ * dimension they're in leaves out, among those a folder watches (LeftOut). The channel is optional on both sides: a
+ * client without the mod joins as usual, it just has no F3 line (and draws rain and snow as the mods themselves do).
  */
 public final class EraNetwork {
-    private static final String VERSION = "1";
+    private static final String VERSION = "2"; // 2: the mods the player's dimension leaves out (LeftOut) in place of one mod's yes or no
     private static SimpleChannel channel;
     private static final Map<UUID, Long> LAST_CHUNK = new ConcurrentHashMap<>();
     private static final Map<UUID, String> LAST_TEXT = new ConcurrentHashMap<>();
@@ -41,25 +42,28 @@ public final class EraNetwork {
         }
     }
 
-    /** Whether the dimension the player is in leaves Tectonic out: the client draws rain or snow by it (TectonicCompat). */
-    record ClimateMessage(boolean tectonicOff) {
-        void encode(FriendlyByteBuf buf) { buf.writeBoolean(tectonicOff); }
+    /**
+     * The mods the dimension the player is in leaves out, among those some folder watches (LeftOut): code drawing on the
+     * client follows the same rules (rain or snow, for one).
+     */
+    record LeftOutMessage(java.util.List<String> mods) {
+        void encode(FriendlyByteBuf buf) { buf.writeCollection(mods, FriendlyByteBuf::writeUtf); }
 
-        static ClimateMessage decode(FriendlyByteBuf buf) { return new ClimateMessage(buf.readBoolean()); }
+        static LeftOutMessage decode(FriendlyByteBuf buf) { return new LeftOutMessage(buf.readList(FriendlyByteBuf::readUtf)); }
 
         void handle(Supplier<NetworkEvent.Context> ctx) {
-            ctx.get().enqueueWork(() -> TectonicCompat.clientOff = tectonicOff);
+            ctx.get().enqueueWork(() -> LeftOut.told(mods));
             ctx.get().setPacketHandled(true);
         }
     }
 
-    private static final Map<UUID, Boolean> LAST_CLIMATE = new ConcurrentHashMap<>();
+    private static final Map<UUID, java.util.List<String>> LAST_LEFT_OUT = new ConcurrentHashMap<>();
 
     static void register() {
         channel = NetworkRegistry.newSimpleChannel(new ResourceLocation(DivineWorldgen.MOD_ID, "main"), () -> VERSION,
                 NetworkRegistry.acceptMissingOr(VERSION), NetworkRegistry.acceptMissingOr(VERSION));
         channel.registerMessage(0, EraMessage.class, EraMessage::encode, EraMessage::decode, EraMessage::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        channel.registerMessage(1, ClimateMessage.class, ClimateMessage::encode, ClimateMessage::decode, ClimateMessage::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        channel.registerMessage(1, LeftOutMessage.class, LeftOutMessage::encode, LeftOutMessage::decode, LeftOutMessage::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     /** Every server tick per player: cheap unless the player entered another chunk. */
@@ -67,10 +71,10 @@ public final class EraNetwork {
         long where = p.chunkPosition().toLong() * 31 + p.level().dimension().location().hashCode();
         Long before = LAST_CHUNK.put(p.getUUID(), where);
         if (before != null && before == where) return;
-        boolean off = TectonicCompat.leavesOut(p.level().dimension());
-        Boolean told = LAST_CLIMATE.put(p.getUUID(), off);
-        if ((told == null ? off : told != off) && channel != null && channel.isRemotePresent(p.connection.connection))
-            channel.send(PacketDistributor.PLAYER.with(() -> p), new ClimateMessage(off));
+        java.util.List<String> out = LeftOut.sorted(p.level().dimension());
+        java.util.List<String> told = LAST_LEFT_OUT.put(p.getUUID(), out);
+        if ((told == null ? !out.isEmpty() : !told.equals(out)) && channel != null && channel.isRemotePresent(p.connection.connection))
+            channel.send(PacketDistributor.PLAYER.with(() -> p), new LeftOutMessage(out));
         String text = Eras.describe(Eras.at(p.level().dimension(), p.chunkPosition()));
         if (text.equals(LAST_TEXT.get(p.getUUID()))) return;
         LAST_TEXT.put(p.getUUID(), text);
@@ -80,6 +84,6 @@ public final class EraNetwork {
     static void forget(UUID player) {
         LAST_CHUNK.remove(player);
         LAST_TEXT.remove(player);
-        LAST_CLIMATE.remove(player);
+        LAST_LEFT_OUT.remove(player);
     }
 }

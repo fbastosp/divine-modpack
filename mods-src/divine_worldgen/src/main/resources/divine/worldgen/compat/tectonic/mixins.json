@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "divine.worldgen.compat.tectonic.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "divine_worldgen.refmap.json",
+  "mixins": [
+    "BiomeMixin",
+    "FrozenTemperatureMixin",
+    "StructurePieceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

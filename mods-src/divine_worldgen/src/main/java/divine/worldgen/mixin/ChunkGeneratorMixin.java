@@ -9,7 +9,7 @@ import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.WorldGenLevel;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import divine.worldgen.SpawnFilter;
-import divine.worldgen.TectonicCompat;
+import divine.worldgen.WorkingFor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -86,7 +86,7 @@ public abstract class ChunkGeneratorMixin {
                 return;
             }
         }
-        TectonicCompat.enter(dim);
+        WorkingFor.enter(dim, WorkingFor.Doing.PLACING); // which dimension this thread places a structure for (read where the game doesn't say it)
         divine.worldgen.ModScope.enterLayout(dim); // pools are read without the pieces of mods kept out of this dimension
         // while a mod's structure is laid out in a copy that allows the mod, the copy answers as the overworld to that mod's code
         divine.worldgen.ModScope.enterScope(dim, key.map(k -> k.location().getNamespace()).orElse(null));
@@ -96,7 +96,7 @@ public abstract class ChunkGeneratorMixin {
     private void divine$structurePlaced(StructureSet.StructureSelectionEntry entry, StructureManager structureManager, RegistryAccess registryAccess,
                                         RandomState randomState, StructureTemplateManager templateManager, long seed, ChunkAccess chunk,
                                         ChunkPos chunkPos, SectionPos sectionPos, CallbackInfoReturnable<Boolean> cir) {
-        TectonicCompat.exit();
+        WorkingFor.exit();
         divine.worldgen.ModScope.exitLayout();
         divine.worldgen.ModScope.exitScope();
         if (cir.getReturnValueZ() && divine.worldgen.Rates.hasStructureRules()) { // counted for /divineworldgen rates and the test
@@ -109,13 +109,13 @@ public abstract class ChunkGeneratorMixin {
     @Inject(method = "applyBiomeDecoration", at = @At("HEAD"))
     private void divine$recordEra(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, CallbackInfo ci) {
         if (level instanceof WorldGenRegion region) Eras.record(region.getLevel().dimension(), chunk.getPos(), Rules.unlocked());
-        // snow and ice are laid now: this thread works for the chunk's dimension (TectonicCompat's snow line)
-        TectonicCompat.enterClimate(level instanceof WorldGenRegion region ? region.getLevel().dimension() : null, TectonicCompat.DECORATION);
+        // snow and ice are laid now: this thread works for the chunk's dimension (WorkingFor)
+        WorkingFor.enter(level instanceof WorldGenRegion region ? region.getLevel().dimension() : null, WorkingFor.Doing.DECORATION);
     }
 
     @Inject(method = "applyBiomeDecoration", at = @At("RETURN"))
     private void divine$decorated(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, CallbackInfo ci) {
-        TectonicCompat.exitClimate();
+        WorkingFor.exit();
     }
 
     /** In a copy, a structure placed by a vanilla biome tag uses vanilla's own list for it (CopyTags). */

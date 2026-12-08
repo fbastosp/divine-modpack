@@ -3,7 +3,7 @@ package divine.worldgen.mixin;
 import divine.worldgen.CopyTags;
 import divine.worldgen.Dimensions;
 import divine.worldgen.Rules;
-import divine.worldgen.TectonicCompat;
+import divine.worldgen.WorkingFor;
 import divine.worldgen.VanillaStructures;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.BlockPos;
@@ -97,14 +97,14 @@ public abstract class ChunkGeneratorVanillaStructuresMixin {
         }
         int references = fetchReferences(structureManager, chunk, sectionPos, structure);
         HolderSet<Biome> biomes = CopyTags.structureBiomes(dim, structure);
-        TectonicCompat.enter(dim);
+        WorkingFor.enter(dim, WorkingFor.Doing.PLACING);
         try {
             StructureStart start = structure.generate(registryAccess, self, self.getBiomeSource(), randomState, templateManager, seed, chunkPos,
                     references, chunk, biomes::contains);
             if (start.isValid()) structureManager.setStartForStructure(sectionPos, structure, start, chunk);
             cir.setReturnValue(start.isValid());
         } finally {
-            TectonicCompat.exit();
+            WorkingFor.exit();
         }
     }
 }

@@ -1,6 +1,6 @@
-package divine.worldgen.mixin;
+package divine.worldgen.compat.tectonic.mixin;
 
-import divine.worldgen.TectonicCompat;
+import divine.worldgen.compat.tectonic.TectonicCompat;
 import net.minecraft.core.BlockPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

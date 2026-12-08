@@ -21,6 +21,6 @@ public final class EraClient {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut e) {
         EraNetwork.clientText = null;
-        TectonicCompat.clientOff = false;
+        LeftOut.forgetClient();
     }
 }
