@@ -16,7 +16,7 @@
 - Fixed, pack-wide structure tuning (none in `pack/` yet): Sparse Structures or neither (Structurify won't be used, D-048). Read for step 6 (`docs/mods/sparsestructures.md`, `featurify.md`; Structurify's study in `docs/archive/mods/structurify.md`): why Structurify missed the MCreator mods (they place their buildings as features: our feature amounts reach those), and none clashes with our rates. An intake (`tools\intake.ps1`) when the owner wants one in the pack.
 - Brainstorm: the guidance system (minimalist; postponed by the owner 2026-12-02). It would probably come from a quest-log mod reading our stages (the owner, 2026-12-06); not designed yet.
 - Progression revision sessions: draft `docs/progression/progression.yaml` and its map from the previous board, then iterate together. Claude brings alternative ideas (D-013, D-019).
-- Mod-list decisions that the stage work depends on: EMI or JEI; which JEI version (the quiet viewer's patch is tied to JEI 15.20; Just Enough Breeding 3.1.2 needs a newer JEI).
+- Mod-list decisions that the stage work depends on: EMI or JEI (the owner leans to JEI, 2026-12-08); which JEI version (the quiet viewer's patch is tied to JEI 15.20; Just Enough Breeding 3.1.2 needs a newer JEI).
 - Check in the dev client, when convenient: the chunk-era line on F3 (D-024); a portal to an overworld copy (D-023); rain and snow on high hills once Tectonic is in a client you can run (D-025).
 - Sign in to GitHub once: `gh auth login` (the steps are in the session handoff).
 
@@ -61,7 +61,7 @@ Built 2026-12-07 with its first fix, Chaos Persists freezing a stopping world (`
 - [ ] Blueprint's restart fix, moved here from `divine_worldgen` with a switch, and this mod's own fix into a folder per mod (D-050; `docs/systems/code-for-other-mods-plan.md`, change 1). Small, any time; nothing changes in play.
 
 ## Code for other mods (D-050)
-- [ ] The rest of the code we have for other mods into a folder per mod, in the mod whose feature it serves, one change at a time when its area is next touched: Chaos Persists with its knobs (D-049, on the owner's go), Zeta, the copies' libraries (TerraBlender, Blueprint's copies part, Custom Portal API), JEI with the EMI-or-JEI decision, Tectonic last, its calls taken out of the general generation code (`docs/systems/code-for-other-mods-plan.md`, changes 2 to 6). Each change keeps the index (`docs/systems/README.md`, section 6) up to date.
+- [ ] The rest of the code we have for other mods into a folder per mod, in the mod whose feature it serves, one change at a time when its area is next touched: Chaos Persists with its knobs (D-049, on the owner's go), Zeta, the copies' libraries (TerraBlender, Blueprint's copies part, Custom Portal API), JEI, Tectonic last, its calls taken out of the general generation code (`docs/systems/code-for-other-mods-plan.md`, changes 2 to 6). Each change keeps the index (`docs/systems/README.md`, section 6) up to date.
 
 ## The generator (D-041: everything the owner tunes is in the design file)
 - [ ] Write `divine_worldgen.json`'s overworld copies, their portals and the dimensions from the design file; then mob stats and the player's power into `divine_scaling.json`, each under its stage's name. Loot into `divine_unlocks.json` and rates into `divine_worldgen.json`: done (2026-12-06). Until copies and dimensions come from the design, the generator's `divine_worldgen.json` holds only the rates: a hand-made file with copies is replaced by it.

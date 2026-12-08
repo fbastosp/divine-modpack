@@ -95,7 +95,7 @@ One at a time, each passing the tests in its index rows before the next starts; 
 2. **Chaos Persists:** its folder in `divine_worldgen` with the D-028 hooks moved in, and the knobs (section 4). When the owner says go.
 3. **Zeta's folder.** When Quark is decided for the pack, or its generators need rates.
 4. **The copies' libraries:** TerraBlender, Blueprint's copies part and Custom Portal API into their folders, with the list the copies' setup goes through. When copies are next worked on.
-5. **JEI's folder** in `divine_unlocks`, with its hook and `Subjects` told the viewer's classes. Together with the EMI-or-JEI decision.
+5. **JEI's folder** in `divine_unlocks`, with its hook and `Subjects` told the viewer's classes. Any time: it doesn't wait on the EMI-or-JEI decision (the owner leans to JEI, 2026-12-08); were EMI ever chosen, its folder would sit beside JEI's and `divine_unlocks` wouldn't change.
 6. **Tectonic:** its folder, and its calls taken out of our general generation code. Last, the most tangled.
 
 ## 6. For the owner
