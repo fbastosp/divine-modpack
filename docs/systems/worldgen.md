@@ -116,7 +116,7 @@ The owner's goal: a copy shaped by Tectonic, another by Terralith, the main over
 | Adds biomes through Blueprint's slices | Atmospheric, Environmental | its slices are left out; a copy lays slices out from its own seed and the overworld's name (D-030) |
 | Adds biomes to vanilla's layout in code | Galosphere | the layout is written out without them |
 | Switches vanilla structures off in code | YUNG's Better Strongholds, Mineshafts, Ocean Monuments, Temples, Witch Huts, Fortresses | the vanilla structure is placed and searched for as vanilla does |
-| Generators run through a library | Quark through Zeta | each Zeta generator follows the rules of the mod whose jar holds it (D-029) |
+| Generators run through a library | Quark through Zeta | each Zeta generator follows the rules of the mod whose jar holds it (D-029; its folder `compat/zeta`) |
 | Removes vanilla features | Caverns & Chasms | every dimension's decorations are rebuilt as Forge would have built them without the mods kept out there, redone at each unlock (D-030) |
 
 **Mods that generate in code** (D-027): two general mechanisms.
@@ -283,4 +283,4 @@ A part that is a method of its own is skipped at its start, or run again at once
 | `HookCounts` | what every hook into another mod's code did, by dimension (E-08) |
 | `Survey` | what the test tools read |
 | `mixin/` | the hooks on the game's code |
-| `compat/<mod>/` | everything for one other mod (D-050; the index: `docs/systems/README.md`, section 6), with its hooks in `mixin/` and their settings in `resources/divine/worldgen/compat/<mod>/mixins.json`: `chaospersists` (its generator kept out by locks, run in a copy, its kinds by rates: `ChaosPersistsCompat`, `Generator`) |
+| `compat/<mod>/` | everything for one other mod (D-050; the index: `docs/systems/README.md`, section 6), with its hooks in `mixin/` and their settings in `resources/divine/worldgen/compat/<mod>/mixins.json`: `chaospersists` (its generator kept out by locks, run in a copy, its kinds by rates: `ChaosPersistsCompat`, `Generator`), `zeta` (its generators by the rules of the mod whose jar holds them: `ZetaCompat`). Each hook logs the first time it applies in a dimension (`divine_worldgen: hook NAME applies in DIM`) |

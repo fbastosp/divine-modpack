@@ -61,7 +61,7 @@ Built 2026-12-07 with its first fix, Chaos Persists freezing a stopping world; B
 - [ ] A specific mod's behaviour that must not run in one dimension (D-026), when one is needed.
 
 ## Code for other mods (D-050)
-- [ ] The rest of the code we have for other mods into a folder per mod, in the mod whose feature it serves, one change at a time, the go given for all (2026-12-08): Zeta, the copies' libraries (TerraBlender, Blueprint's copies part, Custom Portal API), JEI, Tectonic last, its calls taken out of the general generation code (`docs/systems/code-for-other-mods-plan.md`, changes 3 to 6; changes 1 and 2 done 2026-12-08). Each change keeps the index (`docs/systems/README.md`, section 6) up to date.
+- [ ] The rest of the code we have for other mods into a folder per mod, in the mod whose feature it serves, one change at a time, the go given for all (2026-12-08): the copies' libraries (TerraBlender, Blueprint's copies part, Custom Portal API), JEI, Tectonic last, its calls taken out of the general generation code (`docs/systems/code-for-other-mods-plan.md`, changes 4 to 6; changes 1 to 3 done 2026-12-08). Each change keeps the index (`docs/systems/README.md`, section 6) up to date.
 
 ## The generator (D-041: everything the owner tunes is in the design file)
 - [ ] Write `divine_worldgen.json`'s overworld copies, their portals and the dimensions from the design file; then mob stats and the player's power into `divine_scaling.json`, each under its stage's name. Loot into `divine_unlocks.json` and rates into `divine_worldgen.json`: done (2026-12-06). Until copies and dimensions come from the design, the generator's `divine_worldgen.json` holds only the rates: a hand-made file with copies is replaced by it.
