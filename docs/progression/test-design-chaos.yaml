@@ -6,11 +6,12 @@
 # their amount. The one stage makes its mobs ten times as common as the mod has them; its structures and features stay
 # as rare (the stage doesn't name them, so the start's values stay in force: D-044). Open it by command, then wait for
 # the night, or fly to land not generated yet for its animals.
-# What these rates can't reach (docs/systems/worldgen.md, section 15, limits): Chaos Persists' ores, crops, rocks and
-# ant hills in the overworld come from its own generator after a chunk is made, not from the biomes' feature lists (its
-# only listed feature is in its own village dimension), and the plants and hills it places release butterflies, moths,
-# fireflies, mosquitos and ants by themselves, outside the spawn lists. Code of its own in divine_worldgen is planned,
-# not built: its generator split into kinds a design names (docs/systems/code-for-other-mods-plan.md, D-049, D-050).
+# Its features: Chaos Persists places its ores, egg ores, crops, plants, ant hills and rocks from a generator of its
+# own after a chunk is made, not from the biomes' feature lists; since 2026-12-08 that generator follows the rates by
+# its kinds (chaospersists:generator/ores, egg_ores, crops, plants, hills, rocks: D-049, docs/systems/worldgen.md,
+# section 15), so the mod-wide rule below makes each of them run in about one chunk in a hundred, evenly. What its
+# plants and hills release afterwards (butterflies, moths, fireflies, mosquitos, ants) comes with them: fewer plants
+# and hills, fewer of those creatures. Its own dimensions' decoration stays as the mod makes it.
 
 # from the world's start
 spawns:
@@ -18,7 +19,7 @@ spawns:
 structures:
   chaospersists: 0.01                      # one spot in a hundred of each of its structures, evenly
 features:
-  chaospersists: 0.01                      # a hundredth of its features in biomes' lists
+  chaospersists: 0.01                      # every kind of its own generator in about one chunk in a hundred, evenly (and its features in biomes' lists at a hundredth)
 
 stages:
   - id: chaos_swarm
