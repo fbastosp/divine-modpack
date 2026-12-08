@@ -30,8 +30,9 @@ import java.util.Map;
  * <p>
  * The game's recipe list on this client holds only the recipes that exist, so every mod that looks sees only those.
  * The recipes that don't exist yet arrive separately and are kept here, out of the game's list. Only while the recipe
- * viewer builds itself is everything put in place (JeiStarterMixin), then taken out again; the viewer keeps the
- * locked things hidden (compat/JeiCompat). When a stage opens, the game's list is brought up to date here and the
+ * viewer builds itself is everything put in place (the viewer's folder in compat/ calls the three methods below from
+ * its start and stop), then taken out again; the viewer keeps the
+ * locked things hidden (its plugin, in the same folder). When a stage opens, the game's list is brought up to date here and the
  * viewer shows what it was hiding: nothing is rebuilt.
  * <p>
  * The server's word and the game's own recipe list reach a client in no fixed order, so nothing here depends on it:
@@ -109,7 +110,7 @@ public final class ViewerRecipes {
 
     private static boolean ready() { return known && (!quiet || (extras != null && chunks == null)); }
 
-    // ------------------------------------------------------------------ the viewer's start and stop (JeiStarterMixin)
+    // ------------------------------------------------------------------ the viewer's start and stop (its folder's hook)
 
     /** The viewer wants to build itself. Returns false to hold it back (it is started again later through `start`). */
     public static boolean beforeViewerStart(Runnable start) {

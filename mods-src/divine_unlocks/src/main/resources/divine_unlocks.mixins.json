@@ -21,9 +21,6 @@
     "TagEntryMixin",
     "VillagerMixin"
   ],
-  "client": [
-    "JeiStarterMixin"
-  ],
   "injectors": {
     "defaultRequire": 0
   }

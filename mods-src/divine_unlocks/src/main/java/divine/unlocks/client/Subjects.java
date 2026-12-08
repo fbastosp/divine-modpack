@@ -1,4 +1,4 @@
-package divine.unlocks.compat;
+package divine.unlocks.client;
 
 import divine.stage.Content;
 import net.minecraft.resources.ResourceLocation;
@@ -17,13 +17,21 @@ import java.lang.reflect.Modifier;
  * What a recipe viewer's page is about, when that isn't something in one of its slots: the mob on a mob-drops or
  * breeding page, the profession on a villager page. Add-ons keep it in the page's own object, each in its own way,
  * so it is found by looking: the page object and the objects it holds are searched for a mob, a mob type, an effect,
- * an enchantment or a villager profession, in their fields and in their plain "get" methods. No add-on is named.
+ * an enchantment or a villager profession, in their fields and in their plain "get" methods. No add-on is named, and
+ * no viewer: the viewer's folder (compat/) tells this class which classes are the viewer's own, not to be searched
+ * (D-050).
  */
-final class Subjects {
+public final class Subjects {
+    /** the start of the viewer's own class names, given by its folder */
+    private static final java.util.List<String> VIEWER = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     private Subjects() { }
 
+    /** A viewer's folder: classes whose names start with this are the viewer's own, and never searched. */
+    public static void viewerClasses(String prefix) { if (!VIEWER.contains(prefix)) VIEWER.add(prefix); }
+
     /** Whether the page is about something that doesn't exist yet. */
-    static boolean locked(Object page) {
+    public static boolean locked(Object page) {
         try { return locked(page, 0); }
         catch (ReflectiveOperationException | RuntimeException | LinkageError ex) { return false; }
     }
@@ -51,8 +59,10 @@ final class Subjects {
     /** An add-on's own class: the game's, Java's and the viewer's are not searched. */
     private static boolean ours(Class<?> c) {
         String n = c.getName();
-        return !(c.isArray() || n.startsWith("java.") || n.startsWith("javax.") || n.startsWith("net.minecraft.") || n.startsWith("net.minecraftforge.")
-                || n.startsWith("com.mojang.") || n.startsWith("mezz.jei.") || n.startsWith("it.unimi.") || n.startsWith("com.google."));
+        if (c.isArray() || n.startsWith("java.") || n.startsWith("javax.") || n.startsWith("net.minecraft.") || n.startsWith("net.minecraftforge.")
+                || n.startsWith("com.mojang.") || n.startsWith("it.unimi.") || n.startsWith("com.google.")) return false;
+        for (String p : VIEWER) if (n.startsWith(p)) return false;
+        return true;
     }
 
     private static boolean subject(Class<?> t) {

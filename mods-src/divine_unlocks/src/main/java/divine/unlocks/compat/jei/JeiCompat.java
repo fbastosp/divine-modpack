@@ -1,8 +1,9 @@
-package divine.unlocks.compat;
+package divine.unlocks.compat.jei;
 
 import divine.unlocks.ClientHooks;
 import divine.stage.Content;
 import divine.unlocks.DivineUnlocks;
+import divine.unlocks.client.Subjects;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
@@ -50,9 +51,25 @@ import java.util.TreeMap;
  * </ul>
  * Not reached: text a page writes among things that exist (one locked enchantment in a list of an item's possible
  * enchantments). JEI finds this class by its annotation and loads it only when JEI is installed.
+ * <p>
+ * Everything divine_unlocks has for JEI is in this folder (D-050): this plugin, and the one hook into JEI's inner code
+ * (mixin/JeiStarterMixin, config divine/unlocks/compat/jei/mixins.json) through which the quiet viewer (ViewerRecipes)
+ * holds JEI's start back, has the full recipe list in place while it builds, and keeps it standing during a quiet
+ * update. JEI's own classes are named to the general page search (Subjects) from here.
  */
 @JeiPlugin
 public final class JeiCompat implements IModPlugin {
+    static {
+        Subjects.viewerClasses("mezz.jei."); // JEI's own classes: what a page is about is never in them
+    }
+
+    private static final java.util.Set<String> APPLIED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** The hook into JEI's inner code (mixin/): logs the first time each of its parts applies (E-08). */
+    public static void applied(String part) {
+        if (APPLIED.add(part)) DivineUnlocks.LOG.info("divine_unlocks: hook jei|{} applies", part);
+    }
+
     private static final ResourceLocation UID = new ResourceLocation(DivineUnlocks.MOD_ID, "jei");
     /** how long one slice of the page pass may take, per game tick */
     private static final long SLICE_NANOS = 5_000_000;

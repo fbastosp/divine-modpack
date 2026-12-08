@@ -30,7 +30,7 @@ import java.util.List;
 /**
  * Divine Unlocks (D-040): what a player can make, find, trade and look up follows the stages, docs/systems/unlocks.md.
  * What belongs to each stage is divine_stage's; this mod asks it (Content) and follows its changes in order.
- * Step 3: recipes that don't exist yet (Recipes, Brewing, the quiet viewer: client/ViewerRecipes, compat/JeiCompat).
+ * Step 3: recipes that don't exist yet (Recipes, Brewing, the quiet viewer: client/ViewerRecipes; the viewer's folder in compat/).
  * Step 4: loot, trades and enchantments by absence (Loot, Trades, Enchants, Holds, the villager rule in Villagers,
  * the safety nets in Nets). Its settings: config/divine_unlocks.json (UnlocksConfig).
  * Admin commands (op level 2), under divine_stage's /divine: recipes, loot, trades [PROFESSION LEVEL], nets [reset],
