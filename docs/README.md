@@ -22,6 +22,7 @@ Each topic has exactly one current document.
 | for how strong things are | [`systems/scaling.md`](systems/scaling.md) | `divine_scaling` (planned): mob stats, the player's power and item stats; what is decided and what waits on the owner |
 | for fixes to other mods | [`systems/patches.md`](systems/patches.md) | `divine_patches`: fixes and tweaks to other mods, unrelated to stages, one switch per fix; what each fixes and how it was tested |
 | for world generation | [`systems/worldgen.md`](systems/worldgen.md) | `divine_worldgen`: progressive generation, rates by stage (spawns, structures, features) and overworld copies, as built, with measurements and limits |
+| plan, waiting on the owner | [`systems/worldgen-chaos-generator-plan.md`](systems/worldgen-chaos-generator-plan.md) | Chaos Persists' own generator following rates by stage (D-049, proposed): why no general version, two versions, the checklist |
 | for the game's progression | [`progression/README.md`](progression/README.md) | the design file format, the test designs, the previous Miro board (a starting point, D-019) |
 | for mods | [`modlist.md`](modlist.md), [`mods/`](mods/) | the mod list (why each mod earns its place) and one evaluation per mod under consideration |
 | for our tools | [`guides/test-tools.md`](guides/test-tools.md), [`guides/balance-toolkit.md`](guides/balance-toolkit.md), [`guides/mod-intake.md`](guides/mod-intake.md) | how the test player and client test, the balance toolkit and mod intake work |

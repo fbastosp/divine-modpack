@@ -7,9 +7,10 @@
 # as rare (the stage doesn't name them, so the start's values stay in force: D-044). Open it by command, then wait for
 # the night, or fly to land not generated yet for its animals.
 # What these rates can't reach (docs/systems/worldgen.md, section 15, limits): Chaos Persists' ores, crops, rocks and
-# ant nests in the overworld come from its own generator after a chunk loads, not from the biomes' feature lists (its
-# only listed feature is in its own village dimension); the butterflies, moths and mosquitos that generator puts in the
-# world don't come from the spawn lists.
+# ant hills in the overworld come from its own generator after a chunk is made, not from the biomes' feature lists (its
+# only listed feature is in its own village dimension), and the plants and hills it places release butterflies, moths,
+# fireflies, mosquitos and ants by themselves, outside the spawn lists. A hook aimed at it is planned, not built
+# (docs/systems/worldgen-chaos-generator-plan.md, D-049).
 
 # from the world's start
 spawns:
