@@ -22,7 +22,13 @@ Outside the mods: the design file and its generator (`tools\progression.ps1`, `d
 - **No:** it exists so one of our features works with that mod: copies with a biome library, locks and rates reaching a mod's own generator, the recipe viewer, the copies' portals on the library they are built on. It goes in the mod that owns that feature, in a folder named after the other mod (`compat/<mod>/`).
 - **Either way:** our general code never names a mod (a search shows it); code for another mod holds no stage logic (it reports what the mod does and asks our general code what to do); every hook shows that it applied (a log line or a counter) and a test covers it; and it has a row in the index (section 6), with the version it was checked against.
 
-Getting there from today (folders, one fix to move, one tangle to undo): `docs/systems/code-for-other-mods-plan.md`.
+How it is organized (built 2026-12-08: worklog `docs/archive/2026-12-08-code-for-other-mods.md`, the plan `docs/archive/code-for-other-mods-plan.md`):
+- **One folder per other mod, in the mod whose job it serves:** `divine_worldgen/compat/<mod>/` (Chaos Persists, Zeta, TerraBlender, Blueprint, Tectonic, Custom Portal API, and each of YUNG's seven "Better ..." mods), `divine_unlocks/compat/jei/`, and `divine_patches/fixes/<mod>/` for the fixes. A folder holds everything that knows that mod: its hooks into the mod's code (in `mixin/`, with their own mixin settings in the matching resource folder, which each mod's build lists by itself), the hooks on vanilla code that exist only because of it, the reading of its files and settings, and its commands. Section 6 lists every piece.
+- **The general code doesn't call a folder by name.** Where it needs a mod's help, each folder adds itself to a short list when its mod is installed (when the game loads its mods), and the general code goes through the list: the copies' datapack (`Copies.addDataHelper`), a biome library's placeholder (`VanillaLayout.alwaysKeep`), the portals' library (`Portals.setLibrary`), the mods whose absence the player's game is told (`LeftOut.watch`), the vanilla structures a mod switches off (`VanillaStructures.switchedOff`), a generator's kinds (`Rates.addKind`), the viewer's own classes (`Subjects.viewerClasses`), a fix's switch (`DivinePatches.add`). Where a folder needs the general code (the rules, the copies, the rates, which dimension a thread works for: `WorkingFor`), it calls it directly, inside one mod.
+- **A search proves it:** `tools\names-check.ps1` looks for every mod id in our four shipping mods' code outside these folders; code that names a mod is a mistake (comments and help texts using one as an example aside). Run it when a mod's code changes.
+- **When a mod updates,** its rows in section 6 are the checklist: their tests again, against the new version. **When a mod leaves the pack,** its folders go and its rows move to the archive.
+- **Switches:** each fix in `divine_patches` has one (D-046). Code for one of our features has none of its own: it is that feature, for that mod, and the design file says what the feature does (for the Chaos Persists knobs, a rate of 1 leaves its generator as the mod makes it).
+- **The test kit** (`divine_tools`) never ships and stays outside the rule: testing a mod means looking inside it.
 
 **A new feature** goes in a mod only after asking the owner which one, unless it's obvious (E-11).
 
@@ -98,7 +104,7 @@ The owner's list ("full control of the pack", 2026-12-02).
 | 21 | A very minimalist guidance system | postponed by the owner | |
 
 ## 6. Code for other mods (the index)
-Every piece of code in our mods written for one particular mod (D-050), found by searching the code of the four mods that ship on 2026-12-08. When a mod updates or leaves the pack, its rows are the checklist. The test kit (`divine_tools`) never ships and isn't listed: its client driver reads JEI's contents to check the viewer.
+Every piece of code in our mods written for one particular mod (D-050), found by searching the code of the four mods that ship on 2026-12-08 (YUNG's mods added the same day, when `tools\names-check.ps1` found them; once every piece was in its folder, the tool found no code outside the folders naming a mod: `analysis/names-check.md`). When a mod updates or leaves the pack, its rows are the checklist. The test kit (`divine_tools`) never ships and isn't listed: its client driver reads JEI's contents to check the viewer.
 
 | Mod | What we have for it | Kind | Where (today) | Checked against | Test |
 |---|---|---|---|---|---|

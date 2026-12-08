@@ -17,7 +17,7 @@
 - Brainstorm: the guidance system (minimalist; postponed by the owner 2026-12-02). It would probably come from a quest-log mod reading our stages (the owner, 2026-12-06); not designed yet.
 - Progression revision sessions: draft `docs/progression/progression.yaml` and its map from the previous board, then iterate together. Claude brings alternative ideas (D-013, D-019).
 - Mod-list decisions that the stage work depends on: EMI or JEI (the owner leans to JEI, 2026-12-08); which JEI version (the quiet viewer's patch is tied to JEI 15.20; Just Enough Breeding 3.1.2 needs a newer JEI).
-- Check in the dev client, when convenient: the chunk-era line on F3 (D-024); a portal to an overworld copy (D-023); rain and snow on high hills once Tectonic is in a client you can run (D-025).
+- Check in the dev client, when convenient: the chunk-era line on F3 (D-024); a portal to an overworld copy (D-023); rain and snow on high hills where Tectonic is left out (D-025; checked by the client test `tests/client/tectonic-snowline.json` since 2026-12-08: snow at y 184 in windswept hills; a look in a real game when Tectonic is in the pack).
 - Sign in to GitHub once: `gh auth login` (the steps are in the session handoff).
 
 ## `divine_stage` (the stages, D-015, D-040)
@@ -63,8 +63,7 @@ Built 2026-12-07 with its first fix, Chaos Persists freezing a stopping world; B
 - [ ] A specific mod's behaviour that must not run in one dimension (D-026), when one is needed.
 
 ## Code for other mods (D-050)
-- [ ] The rest of the code we have for other mods into a folder per mod, in the mod whose feature it serves, one change at a time, the go given for all (2026-12-08): all seven changes done and pushed (`docs/systems/code-for-other-mods-plan.md`; worklog `docs/archive/2026-12-08-code-for-other-mods.md`). Left: fold the plan into the system docs and move it to the archive, commit `tools
-ames-check.ps1` with its row in `CLAUDE.md`, sync the dev client again for the knobs playtest, the final report. Each change keeps the index (`docs/systems/README.md`, section 6) up to date.
+How it is organized and every piece: `docs/systems/README.md`, sections 1 and 6 (built 2026-12-08: worklog `docs/archive/2026-12-08-code-for-other-mods.md`). The knobs' playtest: "Next session first", item 2. The search: under the checker, below.
 
 ## The generator (D-041: everything the owner tunes is in the design file)
 - [ ] Write `divine_worldgen.json`'s overworld copies, their portals and the dimensions from the design file; then mob stats and the player's power into `divine_scaling.json`, each under its stage's name. Loot into `divine_unlocks.json` and rates into `divine_worldgen.json`: done (2026-12-06). Until copies and dimensions come from the design, the generator's `divine_worldgen.json` holds only the rates: a hand-made file with copies is replaced by it.
@@ -75,6 +74,7 @@ ames-check.ps1` with its row in `CLAUDE.md`, sync the dev client again for the k
 - [ ] Refuse a design that puts a biome-adding mod's world generation behind a stage, while D-035 stands.
 - [ ] Flag a locked mod's villager profession whose job block is a vanilla block (villagers could still take it; none in the old instance: Blue Skies, Ice and Fire and Prehistoric Fauna use their own blocks).
 - [ ] Flag mods that add their mobs to vanilla dungeon spawners (see `divine_worldgen`).
+- [ ] Take over the D-050 search (`tools\names-check.ps1`): code in our shipping mods that names another mod outside its folders.
 
 ## M1, foundation
 - [ ] Reconcile the foundation lists (Foundations mod list, Fantasia Foundations, Performance, Utility, the current instance) into `docs/modlist.md`: one row per mod, with conflicts flagged and a recommendation for each. Known conflicts: Embeddium + Chloride vs Xenon; EMI vs JEI; Connectivity vs Packet Fixer; Recipe Essentials vs Not Enough Recipe Book.

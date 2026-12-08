@@ -1,6 +1,6 @@
 # Archive: not current
 
-> **Status:** archive · **Updated:** 2026-12-06
+> **Status:** archive · **Updated:** 2026-12-08
 > Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
 > Read the archive for the reason behind a decision, or to check whether something was already tried.
 > Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
@@ -17,6 +17,7 @@
 | `2026-12-06-core.md` | the document of `divine_core` (the stages and what exists yet, in one mod) as it stood just before the split | `docs/systems/stage.md`, `docs/systems/unlocks.md`, `docs/systems/README.md` (D-040) |
 | `worldgen-proposal-2026-11-29.md` | the `divine_worldgen` proposal: comparison with History Stages, AStages and Dimension Separator, then dated notes of everything built | `docs/systems/worldgen.md` |
 | `worldgen-compat-test-plan.md` | the plan for testing the old instance's worldgen mods (carried out 2026-12-02) | results: `analysis/worldgen/compat-summary.md`, `compat-matrix.md` |
+| `code-for-other-mods-plan.md` | the plan for organizing the code we have for other mods by D-050 (a folder per mod, Blueprint's fix moving to `divine_patches`, Tectonic untangled) and the Chaos Persists knobs (D-049), as the owner approved it | built 2026-12-08: `docs/systems/README.md`, sections 1 and 6; `docs/systems/worldgen.md`, section 15 |
 | `progression-format-proposal-2026-11-28.md` | the proposal for the progression design format (D-014), written when History Stages was the expected core; also suggests Obsidian for reading the docs | `docs/progression/README.md` |
 
 ## Mods evaluated and not used (`mods/`)
@@ -36,6 +37,7 @@
 | `2026-12-06-mod-split.md` | the split of `divine_core` into `divine_stage` and `divine_unlocks`, the test kit and probe merged into `divine_tools`, and `divine_worldgen` asking `divine_stage` (D-040): what moved where, and every test run again |
 | `2026-12-06-loot-by-stage.md` | loot by stage built and tested (D-043): what was built, the choices made while building, the tests (with the negative control) and what was found on the way |
 | `2026-12-06-rates-by-stage.md` | rates by stage (step 6, D-043) built and tested: Structurify, Sparse Structures and Featurify read (and why Structurify misses MCreator mods), what was built, the choices (D-044, D-045 proposed), the tests on vanilla and the old instance with the negative control, the cost |
+| `2026-12-08-code-for-other-mods.md` | the code we have for other mods organized by D-050, in seven changes (the seventh found by the search the rule asks for), and the Chaos Persists knobs (D-049): what each change built, how each was tested, the checklist for each, the owner's playtest steps for the knobs, what was found on the way |
 
 ## Writing a worklog, when a round of work ends
 One file, `YYYY-MM-DD-<topic>.md` (the day it ended):

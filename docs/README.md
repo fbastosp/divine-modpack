@@ -1,6 +1,6 @@
 # The docs: start here
 
-> **Status:** current · **Updated:** 2026-12-06
+> **Status:** current · **Updated:** 2026-12-08
 > **Scope:** the index of every document, which ones are current, and where a new piece of information goes.
 > **For an agent or tool picking this project up:** read the "Current documents" table top to bottom as far as your
 > task needs. Everything current is listed there. `archive/` and `reference/` are **not current**: don't read them
@@ -22,7 +22,6 @@ Each topic has exactly one current document.
 | for how strong things are | [`systems/scaling.md`](systems/scaling.md) | `divine_scaling` (planned): mob stats, the player's power and item stats; what is decided and what waits on the owner |
 | for fixes to other mods | [`systems/patches.md`](systems/patches.md) | `divine_patches`: fixes and tweaks to other mods, unrelated to stages, one switch per fix; what each fixes and how it was tested |
 | for world generation | [`systems/worldgen.md`](systems/worldgen.md) | `divine_worldgen`: progressive generation, rates by stage (spawns, structures, features) and overworld copies, as built, with measurements and limits |
-| plan, being built (changes 1 to 6 done 2026-12-08) | [`systems/code-for-other-mods-plan.md`](systems/code-for-other-mods-plan.md) | organizing the code we have for other mods by D-050 (a folder per mod, one fix moving to `divine_patches`, Tectonic untangled), in gradual changes; the Chaos Persists knobs (D-049) |
 | for the game's progression | [`progression/README.md`](progression/README.md) | the design file format, the test designs, the previous Miro board (a starting point, D-019) |
 | for mods | [`modlist.md`](modlist.md), [`mods/`](mods/) | the mod list (why each mod earns its place) and one evaluation per mod under consideration |
 | for our tools | [`guides/test-tools.md`](guides/test-tools.md), [`guides/balance-toolkit.md`](guides/balance-toolkit.md), [`guides/mod-intake.md`](guides/mod-intake.md) | how the test player and client test, the balance toolkit and mod intake work |
