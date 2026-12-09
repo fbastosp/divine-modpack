@@ -9,7 +9,7 @@
 ## 1. In short
 In everyday words, what the principles below say:
 
-1. **Minecraft is two programs that talk:** a server, which runs the world's rules, and a client, which draws the world and reads the player's keys. In single player both run inside one program on your PC. Our code keeps them apart: drawing code stays in the client's own corner, and the client never rewrites what the server keeps (the audit found two places where it does, in single player only).
+1. **Minecraft is two programs that talk:** a server, which runs the world's rules, and a client, which draws the world and reads the player's keys. In single player both run inside one program on your PC. Our code keeps them apart: drawing code stays in the client's own corner, and the client never rewrites what the server keeps (the audit found two places where it may, in single player only, by reading the code).
 2. **Many workers at once.** The game builds new land on several worker threads while the world keeps running. Code of ours that runs there only reads information prepared beforehand that never changes under its feet.
 3. **Think once, look up many times.** The expensive work happens when the world loads or a stage opens; during play our code only looks things up (E-02, E-03). The places that run millions of times (every block, every chunk, every spawn, every loot roll) get the most care.
 4. **Measure, don't guess**, and measure on the large pack (T-02, R-01).
@@ -145,7 +145,7 @@ if (r == null) { Result built = rebuildWithOtherModsRules(list); Result first = 
 ### C-06 · Must · What a thread is "inside of" is always undone
 **Rule.** Per-thread state that says "this thread is now doing X" (a `ThreadLocal`, a stack of frames) is undone in a `finally`, or reset at a boundary we control, never only by a second hook at the method's end.
 
-**Why.** The JDK's documentation of `ThreadLocal`: each thread keeps its copy "as long as the thread is alive", and the game's worker threads live for the whole session, so a value left behind stays forever. A pair of hooks at a method's start and end breaks when the method throws, or when another mod cancels it between them: the end hook never runs. This happens in the pack: seven of YUNG's mods cancel `ChunkGenerator.tryGenerateStructure` at its start (`@Inject(at = HEAD, cancellable = true)`), the same method where `divine_worldgen` opens a scope at the start and closes it at the end. MixinExtras' `@WrapMethod` exists for this ("running code at the start and end of a method even if someone else cancels it").
+**Why.** The JDK's documentation of `ThreadLocal`: each thread keeps its copy "as long as the thread is alive", and the game's worker threads live for the whole session, so a value left behind stays forever. A pair of hooks at a method's start and end breaks when the method throws (the end hook never runs), and can break when another mod cancels the method between them (whether the end hook still runs then depends on the order Mixin applies the two mods' hooks, which nothing guarantees). The risk is real in the pack: seven of YUNG's mods cancel `ChunkGenerator.tryGenerateStructure` at its start (`@Inject(at = HEAD, cancellable = true)`), the same method where `divine_worldgen` opens a scope at the start and closes it at the end, and `WorkingFor` already carries a guard for an end that never ran. MixinExtras' `@WrapMethod` exists for this ("running code at the start and end of a method even if someone else cancels it").
 
 **Example.**
 ```java
