@@ -1,7 +1,8 @@
 # Mod intake: how a new mod gets evaluated
 
-> **Status:** current · **Scope:** how a new mod is evaluated with `tools\intake.ps1`, and the report template.
+> **Status:** current · **Updated:** 2026-12-09 · **Scope:** how a new mod is evaluated with `tools\intake.ps1`, the checklist for judging its code, and the report template.
 > **Read when:** the owner proposes a mod. Reports go in `docs/mods/`; a rejected mod's report moves to `docs/archive/mods/`.
+> **Related:** `guides/code-principles.md` (the principles the code checklist below applies, `C-##`), D-032 (what a mod changes in vanilla).
 
 You name a mod (a CurseForge or Modrinth link, or just its name). I run it through this pipeline and come back with a report and a proposal for where it fits. Nothing enters `pack/` until you approve it.
 
@@ -13,18 +14,54 @@ The first run, on 2026-11-28, was History Stages plus its dependency Lootr: fetc
 |---|---|---|---|
 | 1. Fetch | Resolve the 1.20.1 Forge file and its required dependencies from CurseForge or Modrinth into a scratch copy of the pack | packwiz (`tools\pw.ps1`) | ready |
 | 2. Inspect | Content atlas: bosses, mobs, dimensions, structures and their spacing, gear, advancements, license, dependencies | `tools\scan.ps1` | ready |
-| 3. Read the code | The source repo if public, otherwise decompiled with official names. Review the mixins and **list what the mod changes in vanilla** (mechanics, recipes, loot, mobs, files it rewrites), for the owner to judge (D-032), the configs, and risky patterns. For worldgen mods, note how they hook in (data, TerraBlender, Blueprint, code) and any code-side change that reaches every dimension, since `divine_worldgen` keeps each dimension to its own mods only for the ways it knows (D-025) | `tools\decompile.ps1` | ready |
+| 3. Read the code | The source repo if public, otherwise decompiled with official names. Go through the checklist "Judging a mod's code" below: its mixins, **what it changes in vanilla** (mechanics, recipes, loot, mobs, files it rewrites), for the owner to judge (D-032), the configs, and risky patterns. For worldgen mods, note how they hook in (data, TerraBlender, Blueprint, code) and any code-side change that reaches every dimension, since `divine_worldgen` keeps each dimension to its own mods only for the ways it knows (D-025) | `tools\decompile.ps1` | ready |
 | 4. Known bugs | The mod's issue tracker: open crashes, compatibility reports, maintenance activity | GitHub / Modrinth APIs | ready |
 | 5. Boot test | Foundation plus the mod on the headless server with a fresh world: crashes, missing dependencies, errors | `tools\server.ps1` | ready |
 | 6. Targeted checks | `/locate` its structures, summon its bosses, dump stats | `tools\server.ps1 -Commands` | ready |
 | 7. Client check | You launch the dev instance (later: an automated headless client) | sync tool | waiting on the CurseForge profile |
 | 8. Report | Written to `docs/mods/<mod>.md` using the template below | Claude | |
 
+## Judging a mod's code (checklist)
+Step 3 goes through these eight parts, on the mod's source or its decompiled code (`tools\decompile.ps1`). Each points to the principle in `guides/code-principles.md` that says why it matters. A red flag is not a verdict: the report says what it would cost us. The boot test (step 5) catches crashes; this catches what a boot test can't.
+
+**1. Upkeep and source** (C-34, C-40)
+- Look at: is the source public and under what licence; last release for 1.20.1 Forge; open crash and compatibility issues; whether its author answers them; whether it has tests; whether it is made with MCreator (its code then comes from a generator: look harder at parts 4 and 5).
+- Red flags: no source and an obfuscated jar; abandoned with open crashes; a licence that forbids patching (our fixes then can't touch it, D-046).
+
+**2. Client and server** (C-01, C-02)
+- Look at: calls to `Minecraft.getInstance()` or `net.minecraft.client` classes outside its client package; `@OnlyIn` used on its own classes (Forge says there is "NO reason" to); static fields both its server and client code write; packet handlers that touch the world without `enqueueWork`.
+- Red flags: any of these. The first crashes a dedicated server (the boot test shows it); the others break single player in ways a boot test doesn't show.
+
+**3. Hooks into other code (mixins)** (C-16 to C-22)
+- Look at: the mixin settings files its jar lists (the `MixinConfigs` line of its manifest, `META-INF/MANIFEST.MF`, where Forge 1.20.1 looks for them; a rare mod adds more from its own code); for each hook, its target and its kind. Count `@Overwrite` and `@Redirect` (they don't chain: a second mod hooking the same spot breaks), `@Inject(... cancellable = true)` at the start of game methods (they can skip other mods' hooks), and hooks into other mods' internals. Prefer what chains (`@WrapOperation`, `@ModifyExpressionValue`, `@ModifyReturnValue`).
+- **Against our own hooks:** look for its hooks on the vanilla methods our mods hook (the list and how to scan a jar: `docs/systems/code-audit-plan.md`, section 2). An `@Overwrite` or `@Redirect` of a spot we redirect makes one of the two fail (ours stops the boot test if it must apply); a cancel at the start of a method we hook at its start and end unbalances our hooks (C-06; seven of YUNG's mods do this to `tryGenerateStructure`).
+- Red flags: overwrites of busy vanilla methods (ticking, world generation, loot, spawning, rendering); `@Redirect`s on calls other mods commonly wrap; hooks on other mods' internals without a version check.
+
+**4. Performance** (C-23 to C-26)
+- Look at: handlers that run every tick (`TickEvent`, `LivingTickEvent`, block entity `tick` methods) and what they do each time; work done per block, per chunk or per spawn (searches, `level.getEntities` over large boxes, streams, new lists); structure searches it triggers (maps in loot, `/locate`-like code: the pack's open performance problem); caches without an end (C-26); logging inside loops. When in doubt, a spark profile on the large pack in the performance phase (T-02).
+- Red flags: a search or a scan every tick; world generation from its own queue after chunks load (the OreSpawn way: Chaos Persists); per-tick work for every entity of its kind with no distance limit.
+
+**5. Threads and world generation** (C-03 to C-06)
+- Look at: features and structure pieces that reach the live world (`ServerLevel`, `level.getChunk`) instead of the `WorldGenLevel` they are given (a classic cause of deadlocks and "far chunk" warnings); static maps filled from world generation without thread-safe collections; `ThreadLocal`s or "currently doing" flags set in one hook and cleared in another.
+- Red flags: any of these: they show up as rare freezes, corrupted chunks or a stopping world that never finishes saving (Chaos Persists' relight, `docs/systems/patches.md`).
+
+**6. Compatibility** (C-27 to C-30)
+- Look at: how it handles optional mods (its own folder per mod, or checks spread through its code); hard dependencies and their versions; Fabric mods through Sinytra Connector (more indirection, more risk); how it adds world generation (data, TerraBlender, Blueprint, code: D-025); reflection into other mods' fields; clashes reported with mods already in the pack.
+- Red flags: hard dependencies on libraries we don't otherwise need; reflection into other mods without a fallback; world generation that names `minecraft:overworld` in code (D-027).
+
+**7. What it changes in vanilla** (D-032)
+- Look at: its mixins and event handlers that change vanilla mechanics; data files it overrides under the `minecraft` namespace (recipes, loot tables, tags, worldgen files); vanilla loot tables it adds pools to in code; game rules or defaults it changes.
+- Report: every change, one line each, for the owner to judge.
+
+**8. Data and settings** (C-09, C-12)
+- Look at: what can be tuned without code: its config (spawn rates, structures, starting items, features), whether its content is data (tags, loot tables, worldgen as datapack files) that a datapack or our design file can adjust, and whether its config is read at the right moment and survives a bad value.
+- Red flags: content and rates hard-coded in Java; starting items or guide books given with no switch (then a fix in `divine_patches`, per the owner's rule of 2026-12-06).
+
 ## Report template: `docs/mods/<slug>.md`
 - **Verdict:** recommend / maybe / reject, in one line
 - **Facts:** version, license, last update, downloads, dependencies, side (client / server / both)
 - **What it adds:** bosses, mobs, dimensions, structures, gear, mechanics (from the atlas)
-- **Quality:** boot test result, errors, mixins and what they touch, open issues, maintenance
+- **Quality:** boot test result, errors, open issues, maintenance, and the checklist "Judging a mod's code": each of its eight parts answered in a line or two, with the red flags found and what each would cost us (nothing, a setting, a fix in `divine_patches`, a folder in one of our mods, or a reason to reject)
 - **Worldgen, per dimension** (worldgen mods only): how it adds or changes generation, and what `divine_worldgen` can keep out of dimensions that don't allow it (D-025)
 - **Overlaps and conflicts** with mods already in the pack
 - **Fit in the progression:** which act and stage, what gates it, what it unlocks, config changes needed for rarity and scarcity, integration hooks (recipes, loot, quests)
