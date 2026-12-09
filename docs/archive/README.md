@@ -1,6 +1,6 @@
 # Archive: not current
 
-> **Status:** archive · **Updated:** 2026-12-08
+> **Status:** archive · **Updated:** 2026-12-09
 > Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
 > Read the archive for the reason behind a decision, or to check whether something was already tried.
 > Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
@@ -38,6 +38,7 @@
 | `2026-12-06-loot-by-stage.md` | loot by stage built and tested (D-043): what was built, the choices made while building, the tests (with the negative control) and what was found on the way |
 | `2026-12-06-rates-by-stage.md` | rates by stage (step 6, D-043) built and tested: Structurify, Sparse Structures and Featurify read (and why Structurify misses MCreator mods), what was built, the choices (D-044, D-045 proposed), the tests on vanilla and the old instance with the negative control, the cost |
 | `2026-12-08-code-for-other-mods.md` | the code we have for other mods organized by D-050, in seven changes (the seventh found by the search the rule asks for), and the Chaos Persists knobs (D-049): what each change built, how each was tested, the checklist for each, the owner's playtest steps for the knobs, what was found on the way |
+| `2026-12-09-code-principles.md` | the code principles researched and written (the sources and their versions, the three mods read and those set aside, the overlap scan's first try and why it failed), the audit of our four mods, the owner's four decisions (D-051 to D-054), his question about consulting it all with another agent and the answer |
 
 ## Writing a worklog, when a round of work ends
 One file, `YYYY-MM-DD-<topic>.md` (the day it ended):
