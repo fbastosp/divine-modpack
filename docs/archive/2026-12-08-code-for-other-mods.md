@@ -59,6 +59,10 @@ The same ten points for each change; where a point reads the same for all, it is
 
 ## Left open (`docs/backlog.md`)
 - **(you)** The knobs' playtest in the dev client ("Next session first", item 2; the steps above).
-- **(you)** Tectonic's snow line in the surface step and in a ruined portal's check: put it back there too, which changes land, or leave it (`divine_worldgen`).
+- ~~**(you)** Tectonic's snow line in the surface step and in a ruined portal's check~~: the portals' fixed the same evening (the owner's yes; the surface step has no effect), below.
 - The knobs on the old instance's mods for the phases the run didn't reach (stopped for low memory); the 1:1 test's chance failure at the spawn place (`divine_worldgen`).
 - The checker (step 7) to take over the search.
+
+## After the round (the same evening, the owner's answers)
+- **Tectonic's snow line for structures being built** (the owner: "yes extend the fix"). A structure being built is now one of the moments whose dimension the snow line follows (`compat/tectonic`, one line), so a ruined portal in a dimension that leaves Tectonic out gets vanilla's answer to "is it cold here?". `/divineworldgen snowline` also measures the line as a structure being built sees it, and the terrain test checks that the two agree. Tested on a server with Tectonic and the overworld leaving it out: before the fix, a command saw snow from y 124 and a structure being built from y 252; after it, both y 124; with Tectonic allowed (the control), both y 252 and nothing put back. `-Terrain` on the old instance: pass, every line as in change 7's run, and a structure being built sees y 119 in the main overworld and the vanilla copy and y 247 in Tectonic's copy (the questions asked while structures were built, 261 in all, now counted). That run crossed midnight, when the game starts a new log file and archives the old one, so its report lacks the start-up lines; read from the archived log, they were the same 13 as before. The terrain and copies tests now read those lines right after the server starts.
+- **JEI starting twice: ProbeJS** (found on the way, above), noted for the future in `docs/mods/probejs.md` (the owner: "we probably won't be using probejs though its still open, just document this").
