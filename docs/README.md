@@ -26,6 +26,7 @@ Each topic has exactly one current document.
 | for mods | [`modlist.md`](modlist.md), [`mods/`](mods/) | the mod list (why each mod earns its place) and one evaluation per mod under consideration |
 | for our tools | [`guides/test-tools.md`](guides/test-tools.md), [`guides/balance-toolkit.md`](guides/balance-toolkit.md), [`guides/mod-intake.md`](guides/mod-intake.md) | how the test player and client test, the balance toolkit and mod intake work |
 | for code | [`guides/code-principles.md`](guides/code-principles.md) | the principles our mods' code follows (`C-01` to `C-40`: sides and threads, events, data, settings, networking, hooks into other code, performance, compatibility, errors, tests, build, layout), each with its source and how a review checks it; the same principles judge a mod's code at intake |
+| for refactoring our mods | [`systems/code-audit-plan.md`](systems/code-audit-plan.md) | proposed, waiting on the owner: our four mods read against the code principles (what follows, the gaps and how much each matters), the refactors in order with their cost, and the game methods our mods hook with the other mods that hook them too |
 
 ## Not current
 | Folder | What it holds | Read it when |
