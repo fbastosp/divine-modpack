@@ -1,6 +1,6 @@
 # How we work
 
-> **Status:** current · **Updated:** 2026-12-06
+> **Status:** current · **Updated:** 2026-12-09
 > **Scope:** roles, the loop every piece of work follows, milestones, sessions, what Claude can reach, and the
 > rules for building, testing and reporting, each with what taught it.
 > **Read when:** starting any work. The rules in part 2 are binding; Claude adds one whenever a mistake or a
@@ -77,6 +77,7 @@ Go through it before writing code for a feature or a fix (the owner, 2026-12-07)
 8. **Another mod's code:** reaching into its internals is a last resort, with a fallback, tied to its version (E-08). A hook that may not apply (an optional one) fails silently: a test must show that it applied.
 9. **Tests:** with our tools (`guides/test-tools.md`): checks that can fail (T-15), nothing left out unsaid (T-18), one test server at a time (T-19), an instance's structure-spacing mods left out (T-20); on vanilla, then on the old instance before calling it finished.
 10. **Docs, decisions, report:** the definition of done (below); a decision in `decisions.md`, a principle in `vision.md` part 2, a lesson as a rule here.
+11. **The code itself:** written by `guides/code-principles.md` (D-051): its **Must** principles hold (client and server kept apart, snapshots for what other threads read, hooks that chain and prove they are in place, hot paths kept to a lookup, failures isolated); a departure from a **Should** is explained in the code; the report names the principles the change touches (`C-##`).
 
 ## Definition of done (also in `CLAUDE.md`)
 - The change lives in `pack/` or `mods-src/`, never only in an instance.
