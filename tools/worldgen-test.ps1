@@ -212,6 +212,8 @@ if ($Copies) {
     $worldArgs = $srvArgs.Clone(); $worldArgs.ExtraConfig = @($rulesFile, (Write-StageFile $saveDir 'none' @()))
     $r = Invoke-Native { & $server @worldArgs }
     if ($r.Code -ne 0) { throw 'server did not boot' }
+    # the start-up lines, read now: a run crossing midnight has the game start a new log file, and the old one archived
+    $bootLog = @(Get-Content -LiteralPath (Join-Path $srvDir 'logs\latest.log') -ErrorAction SilentlyContinue)
     Remove-Item -LiteralPath (Join-Path $srvDir 'divine_worldgen') -Recurse -Force -ErrorAction SilentlyContinue
     try {
       Write-Output "   $(Send 'divineworldgen status')"
@@ -247,7 +249,7 @@ if ($Copies) {
       [IO.File]::WriteAllText($checksFile, (ConvertTo-Json -InputObject $checks -Depth 5), $utf8)
       [IO.File]::WriteAllText($biomeFile, (ConvertTo-Json -InputObject $biomeChecks -Depth 5), $utf8)
     } finally { & $server -Name $Name -Stop | Out-Null }
-    $log = Get-Content -LiteralPath (Join-Path $srvDir 'logs\latest.log') -ErrorAction SilentlyContinue
+    $log = $bootLog
     @($log | Select-String -Pattern 'divine_worldgen: (\d+ overworld cop|TerraBlender biome mods)' | ForEach-Object { ($_.Line -split 'DivineWorldgen/\]: ')[-1] }) | Set-Content -LiteralPath $madeFile
   }
   $made = @(if (Test-Path -LiteralPath $madeFile) { Get-Content -LiteralPath $madeFile })
@@ -362,6 +364,8 @@ if ($Terrain) {
   }
   $r = Invoke-Native { & $server @worldArgs }
   if ($r.Code -ne 0) { throw 'server did not boot' }
+    # the start-up lines, read now: a run crossing midnight has the game start a new log file, and the old one archived
+    $bootLog = @(Get-Content -LiteralPath (Join-Path $srvDir 'logs\latest.log') -ErrorAction SilentlyContinue)
   Remove-Item -LiteralPath (Join-Path $srvDir 'divine_worldgen') -Recurse -Force -ErrorAction SilentlyContinue
   # "{a=1, b=2}" from the command's reply into a hashtable
   function Read-Map([string]$text, [string]$label) {
@@ -401,13 +405,15 @@ if ($Terrain) {
     }
     # Tectonic's code-side snow line (128 blocks higher): only in its own copy. Asked last, after land was generated
     # and levels ticked, so the counts show the line was also put back during chunk decoration and level ticks
-    $snow = [ordered]@{}; $snowUndone = ''
+    $snow = [ordered]@{}; $snowBuilt = [ordered]@{}; $snowUndone = ''
     if ($TerrainMods -contains 'tectonic') {
       foreach ($w in @('overworld', 'plain', 'tectonic')) {
         $f = Send "execute in $($dims[$w]) positioned $Distance 64 $Distance run divineworldgen snowline"
         $snow[$w] = $(if ($f -match 'snow from y (\d+)') { [int]$Matches[1] } else { $null })
+        # what a structure being built there sees (a ruined portal asks whether its spot is cold): the same line
+        $snowBuilt[$w] = $(if ($f -match 'being built here sees it: snow from y (\d+)') { [int]$Matches[1] } else { $null })
         if ($f -match 'put back: (.*)$') { $snowUndone = $Matches[1].Trim() }
-        Write-Output "   $w snow line: $(if ($null -ne $snow[$w]) { "y $($snow[$w])" } else { $f })"
+        Write-Output "   $w snow line: $(if ($null -ne $snow[$w]) { "y $($snow[$w]); a structure being built: y $($snowBuilt[$w])" } else { $f })"
       }
     }
     # what each dimension plants in vanilla's plains: Terralith re-decorates it (its own grass patches), so only the
@@ -427,7 +433,7 @@ if ($Terrain) {
     }
     Copy-Item -Path (Join-Path $srvDir 'divine_worldgen\survey-*.json') -Destination $saveDir -Force
   } finally { & $server -Name $Name -Stop | Out-Null }
-  $log = Get-Content -LiteralPath (Join-Path $srvDir 'logs\latest.log') -ErrorAction SilentlyContinue
+  $log = $bootLog
   $made = @($log | Select-String -Pattern 'divine_worldgen: (copy .* from|copy .*left out|main overworld|Blueprint|the vanilla overworld uses)' | ForEach-Object { ($_.Line -split '\]: ')[-1] })
 
   $L = New-Object Collections.Generic.List[string]
@@ -467,12 +473,13 @@ if ($Terrain) {
   if ($found.Count) { $L.Add(''); $L.Add('Found with `/locate biome` in their own copy, from the survey point:'); $L.Add(''); foreach ($k in $found.Keys) { $L.Add("- $k`: $(if ($found[$k]) { $found[$k] } else { 'not found' })") } }
   if ($snow.Count) {
     $L.Add(''); $L.Add("Snow line (Tectonic starts snow 128 blocks higher in code, in every dimension): the height snow starts at in windswept hills, at the survey point. Vanilla's is near y 120.")
-    $L.Add(''); foreach ($k in $snow.Keys) { $L.Add("- $k`: $(if ($null -ne $snow[$k]) { "y $($snow[$k])" } else { 'no snow' })") }
+    $L.Add(''); foreach ($k in $snow.Keys) { $L.Add("- $k`: $(if ($null -ne $snow[$k]) { "y $($snow[$k])" } else { 'no snow' }); as a structure being built there sees it (a ruined portal asks whether its spot is cold): $(if ($null -ne $snowBuilt[$k]) { "y $($snowBuilt[$k])" } else { 'no snow' })") }
     $L.Add("- times the line was put back so far: $snowUndone")
     foreach ($k in @('overworld', 'plain')) { if ($null -eq $snow[$k] -or $snow[$k] -gt 140) { $fails.Add("the $k snow line is at y $($snow[$k]), not near vanilla's 120") } }
     if ($null -ne $snow['tectonic'] -and $null -ne $snow['plain'] -and $snow['tectonic'] -lt $snow['plain'] + 100) { $fails.Add("Tectonic's copy doesn't keep its higher snow line (y $($snow['tectonic']))") }
+    foreach ($k in @('overworld', 'plain', 'tectonic')) { if ($snow.Contains($k) -and $snowBuilt[$k] -ne $snow[$k]) { $fails.Add("in $k a structure being built sees the snow line at y $($snowBuilt[$k]), not at the dimension's y $($snow[$k])") } }
     if ($snowUndone -notmatch 'chunk decoration [1-9]') { $fails.Add('the snow line was never put back during chunk decoration') }
-    $L.Add('- weather only ticks in chunks near players, so on this test server (no players) the "level ticks" count stays 0; that path and the client''s screen need a look in a real game')
+    $L.Add('- weather only ticks in chunks near players, so on this test server (no players) the "level ticks" count stays 0; that path needs a look in a real game; the player''s screen (rain or snow drawn) is checked by `tests/client/tectonic-snowline.json`')
   }
   if ($plains.Count) {
     $L.Add(''); $L.Add("What each dimension plants in vanilla's plains (Terralith re-decorates plains with its own grass patches): the features its generator uses, by mod, and how many are the dimension's own versions.")
@@ -722,6 +729,8 @@ Write-Output '== boot'
 $r = Invoke-Native { & $server @srvArgs }
 ($r.Out -split "`n") | Select-Object -First 3 | ForEach-Object { "   $_" }
 if ($r.Code -ne 0) { throw 'server did not boot' }
+    # the start-up lines, read now: a run crossing midnight has the game start a new log file, and the old one archived
+    $bootLog = @(Get-Content -LiteralPath (Join-Path $srvDir 'logs\latest.log') -ErrorAction SilentlyContinue)
 Remove-Item -LiteralPath (Join-Path $srvDir 'divine_worldgen') -Recurse -Force -ErrorAction SilentlyContinue
 try {
   [IO.File]::WriteAllText((Join-Path $srvDir 'config\divine_stage.json'), (Stage-Json $Lock), $utf8)

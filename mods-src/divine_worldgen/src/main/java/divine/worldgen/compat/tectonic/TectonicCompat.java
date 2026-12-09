@@ -33,20 +33,21 @@ import java.util.Set;
  * Everything divine_worldgen has for Tectonic is in this folder (D-050): this class, its three hooks on vanilla code
  * (mixin/, config divine/worldgen/compat/tectonic/mixins.json) and its command. The snow line is part of vanilla's "how
  * cold is it at this block" calculation, which doesn't know its dimension: the dimension is the one the thread works
- * for (WorkingFor: ticking a level, decorating a chunk, a command), and on a thread doing none of these (the client
- * drawing rain or snow), the player's, as the server last told the player's game (LeftOut). Declared when Tectonic is
+ * for (WorkingFor: ticking a level, decorating a chunk, building a structure, a command), and on a thread doing none
+ * of these (the client drawing rain or snow), the player's, as the server last told the player's game (LeftOut). Declared when Tectonic is
  * installed. Checked against Tectonic 3.0.17.
  */
 @Mod.EventBusSubscriber(modid = DivineWorldgen.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class TectonicCompat {
     static final String MOD = "tectonic";
-    private static final Set<WorkingFor.Doing> CLIMATE = EnumSet.of(WorkingFor.Doing.TICK, WorkingFor.Doing.DECORATION, WorkingFor.Doing.COMMAND);
+    /** The moments whose dimension the snow line follows: a level's tick, a chunk's decoration, a structure being built (a ruined portal asks whether its spot is cold), a command. */
+    private static final Set<WorkingFor.Doing> CLIMATE = EnumSet.of(WorkingFor.Doing.TICK, WorkingFor.Doing.DECORATION, WorkingFor.Doing.PLACING, WorkingFor.Doing.COMMAND);
     private static final Set<WorkingFor.Doing> PLACING = EnumSet.of(WorkingFor.Doing.PLACING);
-    private static final String[] SOURCES = { "client", "level ticks", "chunk decoration", "commands" };
-    private static final long[] UNDONE = new long[4];
+    private static final String[] SOURCES = { "client", "level ticks", "chunk decoration", "commands", "structure placement" };
+    private static final long[] UNDONE = new long[5];
 
     /** The snow line put back, by what the thread was doing (client, level ticks, chunk decoration, commands). */
-    static final HookCounts.Hook SNOW_LINE = HookCounts.hook(MOD + "|snowLine", "client", "levelTicks", "chunkDecoration", "commands");
+    static final HookCounts.Hook SNOW_LINE = HookCounts.hook(MOD + "|snowLine", "client", "levelTicks", "chunkDecoration", "commands", "structurePlacement");
     /** Ocean monuments raised back to vanilla's depth. */
     static final HookCounts.Hook MONUMENT = HookCounts.hook(MOD + "|monument", "raised");
 
@@ -83,7 +84,7 @@ public final class TectonicCompat {
         if (!off) return 0;
         int offset = snowOffset();
         if (offset != 0) {
-            int source = e == null ? 0 : switch (e.doing()) { case TICK -> 1; case DECORATION -> 2; default -> 3; };
+            int source = e == null ? 0 : switch (e.doing()) { case TICK -> 1; case DECORATION -> 2; case COMMAND -> 3; case PLACING -> 4; };
             UNDONE[source]++;
             SNOW_LINE.count(e == null ? null : e.dimension(), source);
         }
@@ -162,15 +163,24 @@ public final class TectonicCompat {
         Biome biome = level.registryAccess().registryOrThrow(Registries.BIOME).get(Biomes.WINDSWEPT_HILLS);
         if (biome == null) { c.getSource().sendSuccess(() -> Component.literal("divine_worldgen: no windswept hills biome"), true); return Command.SINGLE_SUCCESS; }
         BlockPos from = BlockPos.containing(c.getSource().getPosition());
-        int line = -1;
-        WorkingFor.enter(level.dimension(), WorkingFor.Doing.COMMAND);
+        int line = line(level, biome, from, WorkingFor.Doing.COMMAND);
+        int built = line(level, biome, from, WorkingFor.Doing.PLACING); // what a structure being built here asks (a ruined portal: is it cold?)
+        return say(c, (line < 0 ? "No snow at any height here (in windswept hills)" : "Snow starts at y " + line + " here (in windswept hills)")
+                        + "; a structure being built here sees " + (built < 0 ? "none" : "y " + built),
+                level.dimension().location() + ": snow from y " + (line < 0 ? "none up to 448" : String.valueOf(line)) + " in windswept hills at " + from.getX() + " " + from.getZ()
+                        + "; as a structure being built here sees it: snow from y " + (built < 0 ? "none up to 448" : String.valueOf(built))
+                        + "; Tectonic's snow line put back: " + undone());
+    }
+
+    /** Where snow starts in windswept hills at this column, asked while the thread works for this dimension doing this. */
+    private static int line(ServerLevel level, Biome biome, BlockPos from, WorkingFor.Doing doing) {
+        WorkingFor.enter(level.dimension(), doing);
         try {
-            for (int y = 64; y <= 448 && line < 0; y++) if (biome.coldEnoughToSnow(new BlockPos(from.getX(), y, from.getZ()))) line = y;
+            for (int y = 64; y <= 448; y++) if (biome.coldEnoughToSnow(new BlockPos(from.getX(), y, from.getZ()))) return y;
+            return -1;
         } finally {
             WorkingFor.exit();
         }
-        return say(c, line < 0 ? "No snow at any height here (in windswept hills)" : "Snow starts at y " + line + " here (in windswept hills)", level.dimension().location() + ": snow from y " + (line < 0 ? "none up to 448" : String.valueOf(line))
-                + " in windswept hills at " + from.getX() + " " + from.getZ() + "; Tectonic's snow line put back: " + undone());
     }
 
     /** A player gets the short answer; the console (tests, logs) gets the full one (as the rest of /divineworldgen). */
