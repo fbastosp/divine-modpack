@@ -3,7 +3,7 @@
 > **Status:** current · **Updated:** 2026-12-09
 > **Scope:** the principles the code of our mods follows (Minecraft 1.20.1, Forge 47.4.28, Java 17), each with the rule, why it matters (with its source), a short good and bad example, and how to check it in a review; the sources they come from; where they meet the rules we already have. Used three ways: writing our mods; deciding whether built code needs refactoring (the audit: `docs/systems/code-audit-plan.md`); judging a mod's code before it joins the pack (`mod-intake.md`, "Judging a mod's code").
 > **Read when:** before writing or reviewing code in `mods-src/`, and when reading a mod's code at intake.
-> **Decisions:** D-040, D-046, D-050 (who owns what, fixes, code for other mods). The proposals in section 16 wait on the owner; once approved they are recorded in `decisions.md`.
+> **Decisions:** D-051 (this guide binds our code), D-052 (MixinExtras in our mods), D-053 (every hook proves it is in place), D-054 (unit tests for pure logic); D-040, D-046, D-050 (who owns what, fixes, code for other mods).
 > **Related:** `workflow.md` part 2 (the checklist and the E-, T-, R- rules: binding; this guide adds how the code itself is written and doesn't replace any of them), `vision.md` ("Everything optimized", "General mechanisms"), `systems/README.md` (our mods, D-050).
 
 ## 1. In short
@@ -23,11 +23,12 @@ In everyday words, what the principles below say:
 12. **Judging other mods** uses the same principles, as a checklist at intake.
 
 ## 2. How to use this guide
-- **Must** is binding for our code: a new piece of code that breaks one is not finished, and built code that breaks one is listed in the audit with what fixing it costs. **Should** is the default: departing from it is fine when the code says why.
+- **Must** is binding for our code (D-051): a new piece of code that breaks one is not finished, and built code that breaks one is listed in the audit with what fixing it costs. **Should** is the default: departing from it is fine when the code says why.
 - Each principle has a stable number (`C-01`...) so the audit, reviews and intake reports can name it. Numbers are never reused.
 - Every principle has four parts: **Rule** (one line), **Why** (with its source), **Example** (good and bad, in our own words; nothing is copied from the mods read), **Check** (how a review finds it).
-- When a practice found outside conflicts with a rule we already have, the rule we have stands until the owner decides otherwise: section 15 lists where they meet, section 16 what waits on him.
+- When a practice found outside conflicts with a rule we already have, the rule we have stands until the owner decides otherwise: section 15 lists where they meet, section 16 what he decided.
 - At intake, the same principles become the checklist in `mod-intake.md`.
+- **To have another agent (or a later session) review code:** give it the files and this guide, and ask for findings as the audit gives them (`docs/systems/code-audit-plan.md`, section 4): principle number, severity, `file:line`, and whether the finding was seen running or only read. It works through section 17 and, when a finding needs proof, reads the source the principle cites (section 3, "Where to look things up").
 
 ## 3. Sources
 Read 2026-12-09. Repositories cloned read-only into `.cache\src\repos\` (never committed: D-010); nothing copied.
@@ -51,6 +52,22 @@ Read 2026-12-09. Repositories cloned read-only into `.cache\src\repos\` (never c
 | [ModernFix](https://github.com/embeddedt/ModernFix) 5.25.1 (tag `5.25.1+1.20.1`, LGPL-3.0) | performance | Forge 1.20.1, known for disciplined hooks; its switch per patch is the model for `divine_patches` (D-046); it has a faster structure search (our open performance problem) | every patch is a switch, and a patch switched off is never applied at all; a list of mods each patch steps aside for; hooks into other mods marked optional and applied only when the mod is present; a prefix on everything a hook adds to another class; world generation loops written without allocating; caches that don't pay removed |
 | [Twilight Forest](https://github.com/TeamTwilight/twilightforest) 4.3 (branch `1.20.1`, LGPL-2.1) | big adventure content mod | our genre; 1,261 files; its own world generator, biome source and structures, close to what `divine_worldgen` touches | packages by job, with a written rule for what goes where; content as data (datapack registries read with codecs); settings with comments, ranges and "needs a restart" marks; setup work that touches vanilla wrapped for the main thread; a versioned network channel; integrations in a folder per mod; caches tied to the life of what they describe. Also what not to copy: other mods' names checked all over its general code (our D-050 is stricter), and client calls inside a class both sides load |
 | [JEI](https://github.com/mezz/JustEnoughItems) 15 (branch `1.20.1`, MIT) | library | the most used library on Forge 1.20.1; `divine_unlocks` reaches into it (E-08) | an API kept apart from the internals; every plugin call isolated, timed and logged, except the core one, which crashes at once rather than hide the real problem; "not null" as the default; unit tests and game tests, one of them checking a performance property |
+
+**Where to look things up.** When a principle needs checking against its source, or a question goes beyond it, these are the places, all plain text that a search (Grep) reads in seconds. The local copies live in `.cache\src\repos\` (never in git, D-010) at the versions above; if `.cache` is gone, clone them again at those versions (the Mixin wiki has a page whose name Windows refuses: extract its pages with `git show` under safe names, as the worklog `docs/archive/2026-12-09-code-principles.md` describes).
+
+| Question | Read | Local copy |
+|---|---|---|
+| sides, lifecycle, events, registries | Forge docs, `concepts/` | `.cache\src\repos\forge-docs-1.20.1\docs\concepts\` |
+| settings, networking, saved data, codecs, game tests, profiler, `mods.toml` | Forge docs, `misc/`, `networking/`, `datastorage/`, `gettingstarted/` | `.cache\src\repos\forge-docs-1.20.1\docs\` |
+| build, mappings, jar-in-jar | ForgeGradle 6 docs | `.cache\src\repos\forge-docs-fg6\docs\` |
+| hook kinds, `require` and `expect`, injection points, Mixin settings, debugging | Mixin wiki; the annotations' own documentation | `.cache\src\repos\mixin-wiki\`, `.cache\src\repos\mixin-src\src\main\java\org\spongepowered\asm\mixin\` |
+| hooks that chain, `@WrapMethod`, `@Local` | MixinExtras wiki | `.cache\src\repos\mixinextras-wiki\` |
+| a switch per patch, stepping aside for other mods, hooks into other mods, allocation-free hot paths | ModernFix: `core/ModernFixMixinPlugin.java`, `core/config/ModernFixEarlyConfig.java`, `mixin/perf/worldgen_allocation/`, `forge/mixin/bugfix/` | `.cache\src\repos\modernfix\` |
+| a big mod's layout, settings, network, folders per mod, world generation | Twilight Forest: `TwilightForestMod.java`, `TFConfig.java`, `network/`, `compat/`, `world/` | `.cache\src\repos\twilightforest\src\main\java\twilightforest\` |
+| an API kept apart, plugins isolated and timed, tests | JEI: `Library/.../load/PluginCaller.java`, `CommonApi/`, `Common/src/test/` | `.cache\src\repos\jei\` |
+| what Minecraft and Forge themselves do (threads, events, network helpers) | the game's code, decompiled with official names | `.cache\src\decompiled\mc-forge-1.20.1-47.4.28\` (`tools\decompile.ps1` makes it) |
+| Java's own rules (concurrent maps, `ThreadLocal`, collections) | the JDK's documentation | the JDK's `lib\src.zip` |
+| which mods hook the same game methods as ours | the overlap scan | `docs/systems/code-audit-plan.md`, section 2 |
 
 ---
 
@@ -308,7 +325,7 @@ ctx.get().enqueueWork(() -> apply(msg)); ctx.get().setPacketHandled(true);      
 | change one argument | `@ModifyArg`, `@ModifyVariable(argsOnly = true)` | `@Redirect` |
 | read a private field, call a private method | `@Accessor`, `@Invoker` | reflection |
 
-**Why.** Mixin, *Overwriting Methods*: an overwrite erases every other mod's change to that method and goes "out of date" with it. A `@Redirect` owns its call: a second mod redirecting the same call fails to apply. The MixinExtras injectors "chain when used by multiple people": each mod's change applies on top of the others'. MixinExtras is not part of Forge 47.4.28: using it means bundling it in our jars (proposal P-2, section 16). Even ModernFix uses redirects and overwrites where it deliberately replaces vanilla code, but every one is behind a switch, and the mods it clashes with are listed.
+**Why.** Mixin, *Overwriting Methods*: an overwrite erases every other mod's change to that method and goes "out of date" with it. A `@Redirect` owns its call: a second mod redirecting the same call fails to apply. The MixinExtras injectors "chain when used by multiple people": each mod's change applies on top of the others'. MixinExtras is not part of Forge 47.4.28: we bundle it in our jars (D-052). Even ModernFix uses redirects and overwrites where it deliberately replaces vanilla code, but every one is behind a switch, and the mods it clashes with are listed.
 
 **Example.**
 ```java
@@ -339,7 +356,7 @@ private boolean divine$canRun(boolean original) { return original && !divine$loc
 **Check.** Search for `ordinal =`, `lambda$`, `$1`/`$2` targets, `LocalCapture`; each has a comment and a test.
 
 ### C-19 · Must · A hook that can't apply is noticed by us, never by a player
-**Rule.** A hook on Minecraft or Forge (whose code is fixed for the versions we pin, D-001) must apply: its mixin settings say `"defaultRequire": 1`, so a clash stops the boot test. A hook on another mod's code may not apply (the mod is absent, or another version) and must never crash a player's game (`require = 0`), so it is proved in tests instead: `expect = 1` on the injector, and our test servers and clients run with `-Dmixin.debug.countInjections=true`, where a failed `expect` is an error; or the hook logs or counts when it applies (D-050).
+**Rule** (D-053). A hook on Minecraft or Forge (whose code is fixed for the versions we pin, D-001) must apply: its mixin settings say `"defaultRequire": 1`, so a clash stops the boot test. A hook on another mod's code may not apply (the mod is absent, or another version) and must never crash a player's game (`require = 0`), so it is proved in tests instead: `expect = 1` on the injector, and our test servers and clients run with `-Dmixin.debug.countInjections=true`, where a failed `expect` is an error; or the hook logs or counts when it applies (D-050).
 
 **Why.** Mixin, *Callback Injectors*, section 7.2: `require` makes a failed injection an error; `expect` does the same only when `mixin.debug.countInjections` is on: "This allows you to check your injectors are working at dev time", without failing players. A hook that silently doesn't apply means a lock silently doesn't hold, which a player would meet (D-031). The checklist already asks for it (`workflow.md`, point 8: "a test must show that it applied").
 
@@ -531,7 +548,7 @@ for (Part p : parts) {
 **Check.** The report names the test and its negative control.
 
 ### C-35 · Should · Pure logic gets small fast tests
-**Rule.** Logic that needs no running game (rule matching, which stage wins, the even pattern of structure spots, parsing a design) gets unit tests (JUnit, run by Gradle in seconds) beside our game tests. Small checks inside a world can use Forge's game tests.
+**Rule** (D-054). Logic that needs no running game (rule matching, which stage wins, the even pattern of structure spots, parsing a design) gets unit tests (JUnit, run by Gradle in seconds) beside our game tests. Small checks inside a world can use Forge's game tests.
 
 **Why.** JEI keeps over a hundred unit test files next to its game tests, one of them checking a performance property (only what is visible gets prepared). Forge, *Game Tests*: in-world tests with a server that exits with the number of failures. Our tools test the whole pack and take minutes to hours; a unit test catches a logic slip in seconds.
 
@@ -609,12 +626,12 @@ for (Part p : parts) {
 4. **A central list of clashes.** ModernFix names the mods each patch steps aside for in one central list; D-050 forbids naming mods in general code, so C-29 puts that knowledge in each folder.
 5. **A switch that removes the hook.** In ModernFix a patch switched off is never applied; in `divine_patches` a switch turns the fix's effect off and its hook stays (`systems/patches.md`, section 4, D-046). Kept: with optional hooks a fix that can't apply doesn't crash; revisit if a fix ever fails in its hook itself.
 
-## 16. Proposals waiting on the owner
-Nothing here is in force until he says so; each approved one becomes a decision in `decisions.md`.
-- **P-1. This guide binds our code.** The **Must** principles are binding for new code and for refactors, a pointer to the guide is added to the checklist in `workflow.md` (part 2) and to `CLAUDE.md`'s key documents, and departures from a **Should** say why in the code.
-- **P-2. MixinExtras bundled in our mods** (inside our jars, jar-in-jar, newest version Forge finds wins). It gives the injectors that chain (C-17) and `@WrapMethod` for the start-and-end pairs (C-06). Cost: one library in our build and jars (MIT; 30 of the old instance's mods already carry it); our 21 `@Redirect`s and the paired hooks then change one at a time, each with its tests. Without it: keep `@Redirect`s, guard pairs with resets (C-06).
-- **P-3. Hooks prove they apply** (C-19): `divine_unlocks`' hooks on vanilla move to `"defaultRequire": 1` like `divine_worldgen`'s, so a clash with a new mod stops our boot test instead of letting a locked thing through; optional hooks get `expect = 1`, and our test tools run with `-Dmixin.debug.countInjections=true`.
-- **P-4. Small unit tests for pure logic** (C-35), run with the build.
+## 16. Decided with the owner (2026-12-09)
+The guide's four proposals, approved after each was explained in detail ("yes i say yes to all of them!"). The code follows as the audit's refactors are built (`docs/systems/code-audit-plan.md`, section 5); the full wording is in `decisions.md`.
+- **D-051. This guide binds our code.** Its **Must** principles bind new code and refactors; a departure from a **Should** is explained in the code; point 11 of the build checklist (`workflow.md`, part 2) and `CLAUDE.md` point here, and a report names the principles its change touches.
+- **D-052. MixinExtras is bundled in our mods** (inside our jars, jar-in-jar; Forge loads the newest copy any mod brings): the injectors that chain (C-17) where we only adjust or wrap, and `@WrapMethod` for the start-and-end pairs (C-06). The audit's steps 3 and 7, one mod at a time with its tests; listed in `modlist.md`'s libraries when first bundled.
+- **D-053. Every hook proves it is in place** (C-19): hooks on Minecraft and Forge must apply in every mod (`"defaultRequire": 1`, `divine_unlocks`' included); hooks on other mods stay optional with `expect = 1`, and our test tools run with `-Dmixin.debug.countInjections=true`. The audit's step 4.
+- **D-054. Pure logic gets unit tests** (C-35), run with every build. The audit's step 10.
 
 ## 17. Review checklist
 For a review of our code (a new piece, or the audit). Each line names its principle.
