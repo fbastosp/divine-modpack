@@ -1,6 +1,6 @@
 # The docs: start here
 
-> **Status:** current · **Updated:** 2026-12-08
+> **Status:** current · **Updated:** 2026-12-09
 > **Scope:** the index of every document, which ones are current, and where a new piece of information goes.
 > **For an agent or tool picking this project up:** read the "Current documents" table top to bottom as far as your
 > task needs. Everything current is listed there. `archive/` and `reference/` are **not current**: don't read them
@@ -25,6 +25,7 @@ Each topic has exactly one current document.
 | for the game's progression | [`progression/README.md`](progression/README.md) | the design file format, the test designs, the previous Miro board (a starting point, D-019) |
 | for mods | [`modlist.md`](modlist.md), [`mods/`](mods/) | the mod list (why each mod earns its place) and one evaluation per mod under consideration |
 | for our tools | [`guides/test-tools.md`](guides/test-tools.md), [`guides/balance-toolkit.md`](guides/balance-toolkit.md), [`guides/mod-intake.md`](guides/mod-intake.md) | how the test player and client test, the balance toolkit and mod intake work |
+| for code | [`guides/code-principles.md`](guides/code-principles.md) | the principles our mods' code follows (`C-01` to `C-40`: sides and threads, events, data, settings, networking, hooks into other code, performance, compatibility, errors, tests, build, layout), each with its source and how a review checks it; the same principles judge a mod's code at intake |
 
 ## Not current
 | Folder | What it holds | Read it when |
@@ -49,6 +50,7 @@ Outside `docs/`: `analysis/` holds generated reports (regenerable; `analysis/REA
 | The game's progression design | `progression/` |
 | A mod under consideration | `mods/<slug>.md` (`tools\intake.ps1` writes the skeleton); accepted: also a row in `modlist.md`; rejected: the file moves to `archive/mods/` |
 | How to use a tool of ours | `guides/`, and its row in the tools table of `CLAUDE.md` |
+| How our code is written and reviewed, and how a mod's code is judged | `guides/code-principles.md` (principles `C-##`); the intake checklist in `guides/mod-intake.md` |
 | Output of a tool (reports, matrices) | `analysis/` |
 | What was tried, measured and dropped in a round of work | a worklog in `archive/` (`YYYY-MM-DD-<topic>.md`) |
 | A document that is no longer how things are | `archive/`, with a banner saying what replaced it |
