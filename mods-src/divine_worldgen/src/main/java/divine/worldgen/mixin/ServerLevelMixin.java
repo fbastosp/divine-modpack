@@ -1,8 +1,12 @@
 package divine.worldgen.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import divine.worldgen.Copies;
+import divine.worldgen.Pairs;
 import divine.worldgen.Rules;
 import divine.worldgen.SpawnFilter;
+import divine.worldgen.WorkingFor;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -15,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 /**
@@ -31,17 +36,20 @@ public abstract class ServerLevelMixin {
         if (own != world) cir.setReturnValue(own);
     }
 
-    /** While a level ticks (weather, freezing, mobs), this thread works for its dimension (WorkingFor). */
-    @Inject(method = "tick", at = @At("HEAD"))
-    private void divine$tickStarts(java.util.function.BooleanSupplier hasTime, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
-        divine.worldgen.Pairs.LEVEL_TICK.start();
-        divine.worldgen.WorkingFor.enter(((ServerLevel) (Object) this).dimension(), divine.worldgen.WorkingFor.Doing.TICK);
-    }
-
-    @Inject(method = "tick", at = @At("RETURN"))
-    private void divine$tickEnds(java.util.function.BooleanSupplier hasTime, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
-        divine.worldgen.Pairs.LEVEL_TICK.end();
-        divine.worldgen.WorkingFor.exit();
+    /**
+     * While a level ticks (weather, freezing, mobs), this thread works for its dimension (WorkingFor): around the whole
+     * tick, so the note is closed whatever leaves the method (C-06). Server thread.
+     */
+    @WrapMethod(method = "tick")
+    private void divine$whileTicking(BooleanSupplier hasTime, Operation<Void> original) {
+        Pairs.LEVEL_TICK.start();
+        WorkingFor.enter(((ServerLevel) (Object) this).dimension(), WorkingFor.Doing.TICK);
+        try {
+            original.call(hasTime);
+        } finally {
+            WorkingFor.exit();
+            Pairs.LEVEL_TICK.end();
+        }
     }
 
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/WorldOptions;seed()J"))

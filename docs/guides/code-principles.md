@@ -162,7 +162,7 @@ if (r == null) { Result built = rebuildWithOtherModsRules(list); Result first = 
 ### C-06 · Must · What a thread is "inside of" is always undone
 **Rule.** Per-thread state that says "this thread is now doing X" (a `ThreadLocal`, a stack of frames) is undone in a `finally`, or reset at a boundary we control, never only by a second hook at the method's end.
 
-**Why.** The JDK's documentation of `ThreadLocal`: each thread keeps its copy "as long as the thread is alive", and the game's worker threads live for the whole session, so a value left behind stays forever. A pair of hooks at a method's start and end breaks when the method throws (the end hook never runs), and can break when another mod cancels the method between them (whether the end hook still runs then depends on the order Mixin applies the two mods' hooks, which nothing guarantees). The risk is real in the pack: seven of YUNG's mods cancel `ChunkGenerator.tryGenerateStructure` at its start (`@Inject(at = HEAD, cancellable = true)`), the same method where `divine_worldgen` opens a scope at the start and closes it at the end, and `WorkingFor` already carries a guard for an end that never ran. MixinExtras' `@WrapMethod` exists for this ("running code at the start and end of a method even if someone else cancels it").
+**Why.** The JDK's documentation of `ThreadLocal`: each thread keeps its copy "as long as the thread is alive", and the game's worker threads live for the whole session, so a value left behind stays forever. A pair of hooks at a method's start and end breaks when the method throws (the end hook never runs), and breaks when another mod's hook, applied after ours, cancels the method at its start: Mixin finds every mod's hook spots before it writes any hook in, so our end hook sits only on the method's own returns, and the other mod's cancel runs after our start. Which mod's hooks are applied first follows from the set of mods installed. It happened to us: seven of YUNG's mods cancel `ChunkGenerator.tryGenerateStructure` at its start (`@Inject(at = HEAD, cancellable = true)`), where `divine_worldgen` opened a scope at the start and closed it at the end; with YUNG's mods alone, two of them came after ours and 63 ends were skipped in 1,156 chunks, while the old instance's order was the safe one by luck (`systems/worldgen.md`, section 17). Every such pair is a wrapper now. MixinExtras' `@WrapMethod` exists for this ("running code at the start and end of a method even if someone else cancels it").
 
 **Example.**
 ```java
@@ -179,7 +179,7 @@ private boolean divine$inDimension(/* the method's arguments */, Operation<Boole
 // Without MixinExtras: also reset the state at a boundary we own (each chunk step, each server tick)
 ```
 
-**Check.** For every `enter`/`set` there is a `finally`, or a reset at a boundary, on every thread that can run it; search for `@At("HEAD")` and `@At("RETURN")` hooks on the same method.
+**Check.** For every `enter`/`set` there is a `finally`, or a reset at a boundary, on every thread that can run it; search for `@At("HEAD")` and `@At("RETURN")` hooks on the same method. `tools\pairs-test.ps1` proves it for `divine_worldgen`: every such place counts its starts and ends, and after generating land nothing may be left open on any thread.
 
 ## 5. Lifecycle and events
 

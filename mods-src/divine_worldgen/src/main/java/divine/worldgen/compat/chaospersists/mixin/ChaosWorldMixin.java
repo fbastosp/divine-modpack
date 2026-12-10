@@ -1,5 +1,7 @@
 package divine.worldgen.compat.chaospersists.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import divine.worldgen.HookCounts;
 import divine.worldgen.ModScope;
 import divine.worldgen.Rules;
@@ -66,24 +68,28 @@ public abstract class ChaosWorldMixin {
     @Shadow(remap = false) private void generateNether(Level level, Random random, int chunkX, int chunkZ, LevelChunk chunk) { throw new AssertionError(); }
 
     // ------------------------------------------------------------------ the generator (D-028)
-    @Inject(method = "generate", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
-    private void divine$generatorStarts(Random random, int chunkX, int chunkZ, Level level, LevelChunk chunk, Object chunkGenerator, Object chunkProvider, CallbackInfo ci) {
+    /**
+     * Around the whole of generate (Chaos Persists 0.9.2): kept out, it doesn't run; otherwise the scope and the chunk's
+     * frame are closed whatever leaves the method (C-06). The thread its generator runs on (the server's).
+     */
+    @WrapMethod(method = "generate", remap = false, require = 0, expect = 1)
+    private void divine$whileGenerating(Random random, int chunkX, int chunkZ, Level level, LevelChunk chunk, Object chunkGenerator, Object chunkProvider,
+                                        Operation<Void> original) {
         ResourceKey<Level> dim = ModScope.realDimension(level);
         if (!level.isClientSide() && Rules.active() && Rules.blocked(Rules.Kind.FEATURE, dim, divine$WORLD_GENERATOR, List::of, false)) {
             Generator.keptOut(dim);
-            ci.cancel();
             return;
         }
         Generator.CHUNK.start();
         ModScope.enterScope(dim, ChaosPersistsCompat.MOD);
         Generator.chunkStarts(level, dim, chunkX, chunkZ);
-    }
-
-    @Inject(method = "generate", at = @At("RETURN"), remap = false, require = 0, expect = 1)
-    private void divine$generatorEnds(Random random, int chunkX, int chunkZ, Level level, LevelChunk chunk, Object chunkGenerator, Object chunkProvider, CallbackInfo ci) {
-        Generator.CHUNK.end();
-        Generator.chunkEnds();
-        ModScope.exitScope();
+        try {
+            original.call(random, chunkX, chunkZ, level, chunk, chunkGenerator, chunkProvider);
+        } finally {
+            Generator.chunkEnds();
+            ModScope.exitScope();
+            Generator.CHUNK.end();
+        }
     }
 
     // ------------------------------------------------------------------ crops

@@ -1,14 +1,19 @@
 package divine.worldgen.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import divine.worldgen.Copies;
 import divine.worldgen.CopyTags;
 import divine.worldgen.Dimensions;
 import divine.worldgen.Eras;
+import divine.worldgen.ModScope;
+import divine.worldgen.Pairs;
+import divine.worldgen.Rates;
 import divine.worldgen.Rules;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.WorldGenLevel;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import divine.worldgen.SpawnFilter;
+import divine.worldgen.StructureSpots;
 import divine.worldgen.WorkingFor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -86,40 +91,63 @@ public abstract class ChunkGeneratorMixin {
                 return;
             }
         }
-        divine.worldgen.Pairs.STRUCTURE.start();
-        WorkingFor.enter(dim, WorkingFor.Doing.PLACING); // which dimension this thread places a structure for (read where the game doesn't say it)
-        divine.worldgen.ModScope.enterLayout(dim); // pools are read without the pieces of mods kept out of this dimension
-        // while a mod's structure is laid out in a copy that allows the mod, the copy answers as the overworld to that mod's code
-        divine.worldgen.ModScope.enterScope(dim, key.map(k -> k.location().getNamespace()).orElse(null));
     }
 
+    /**
+     * While a structure is tried, this thread carries three notes: which dimension it places a structure for (read
+     * where the game doesn't say it), whose pools are read (without the pieces of mods kept out of this dimension), and,
+     * in a copy that allows the structure's mod, that the copy answers as the overworld to that mod's code. They are
+     * opened and closed around the whole method (C-06): whatever leaves it, another mod's hook cancelling it at its
+     * start included, closes them. World generation threads, and the server thread (searches).
+     */
+    @WrapMethod(method = "tryGenerateStructure")
+    private boolean divine$whilePlacing(StructureSet.StructureSelectionEntry entry, StructureManager structureManager, RegistryAccess registryAccess,
+                                        RandomState randomState, StructureTemplateManager templateManager, long seed, ChunkAccess chunk,
+                                        ChunkPos chunkPos, SectionPos sectionPos, Operation<Boolean> original) {
+        ResourceKey<Level> dim = Rules.active() || Rates.hasStructureRules() ? Dimensions.of((ChunkGenerator) (Object) this) : null;
+        Optional<ResourceKey<Structure>> key = entry.structure().unwrapKey();
+        Pairs.STRUCTURE.start();
+        WorkingFor.enter(dim, WorkingFor.Doing.PLACING);
+        ModScope.enterLayout(dim);
+        ModScope.enterScope(dim, key.isPresent() ? key.get().location().getNamespace() : null);
+        try {
+            return original.call(entry, structureManager, registryAccess, randomState, templateManager, seed, chunk, chunkPos, sectionPos);
+        } finally {
+            ModScope.exitScope();
+            ModScope.exitLayout();
+            WorkingFor.exit();
+            Pairs.STRUCTURE.end();
+        }
+    }
+
+    /** Counted for /divineworldgen rates and the test: a structure the game's own code placed here. */
     @Inject(method = "tryGenerateStructure", at = @At("RETURN"))
     private void divine$structurePlaced(StructureSet.StructureSelectionEntry entry, StructureManager structureManager, RegistryAccess registryAccess,
                                         RandomState randomState, StructureTemplateManager templateManager, long seed, ChunkAccess chunk,
                                         ChunkPos chunkPos, SectionPos sectionPos, CallbackInfoReturnable<Boolean> cir) {
-        divine.worldgen.Pairs.STRUCTURE.end();
-        WorkingFor.exit();
-        divine.worldgen.ModScope.exitLayout();
-        divine.worldgen.ModScope.exitScope();
-        if (cir.getReturnValueZ() && divine.worldgen.Rates.hasStructureRules()) { // counted for /divineworldgen rates and the test
-            divine.worldgen.Rates.StructureRate rate = divine.worldgen.Rates.structure(Dimensions.of((ChunkGenerator) (Object) this), entry.structure().value());
+        if (cir.getReturnValueZ() && Rates.hasStructureRules()) {
+            Rates.StructureRate rate = Rates.structure(Dimensions.of((ChunkGenerator) (Object) this), entry.structure().value());
             if (rate != null) rate.placed();
         }
     }
 
-    /** A chunk's ores, plants and structure pieces are placed now: its era is the stages unlocked at this moment. */
-    @Inject(method = "applyBiomeDecoration", at = @At("HEAD"))
-    private void divine$recordEra(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, CallbackInfo ci) {
-        if (level instanceof WorldGenRegion region) Eras.record(region.getLevel().dimension(), chunk.getPos(), Rules.unlocked());
-        divine.worldgen.Pairs.DECORATION.start();
-        // snow and ice are laid now: this thread works for the chunk's dimension (WorkingFor)
-        WorkingFor.enter(level instanceof WorldGenRegion region ? region.getLevel().dimension() : null, WorkingFor.Doing.DECORATION);
-    }
-
-    @Inject(method = "applyBiomeDecoration", at = @At("RETURN"))
-    private void divine$decorated(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, CallbackInfo ci) {
-        divine.worldgen.Pairs.DECORATION.end();
-        WorkingFor.exit();
+    /**
+     * A chunk's ores, plants and structure pieces are placed now: its era is the stages unlocked at this moment, and
+     * while snow and ice are laid this thread works for the chunk's dimension (WorkingFor), a note closed whatever
+     * leaves the method (C-06). World generation threads.
+     */
+    @WrapMethod(method = "applyBiomeDecoration")
+    private void divine$whileDecorating(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, Operation<Void> original) {
+        ResourceKey<Level> dim = level instanceof WorldGenRegion region ? region.getLevel().dimension() : null;
+        if (dim != null) Eras.record(dim, chunk.getPos(), Rules.unlocked());
+        Pairs.DECORATION.start();
+        WorkingFor.enter(dim, WorkingFor.Doing.DECORATION);
+        try {
+            original.call(level, chunk, structureManager);
+        } finally {
+            WorkingFor.exit();
+            Pairs.DECORATION.end();
+        }
     }
 
     /** In a copy, a structure placed by a vanilla biome tag uses vanilla's own list for it (CopyTags). */
@@ -129,38 +157,46 @@ public abstract class ChunkGeneratorMixin {
         return CopyTags.structureBiomes(Dimensions.of((ChunkGenerator) (Object) this), structure);
     }
 
-    /** Which structure types a world can have is decided while this runs (ChunkGeneratorStructureStateMixin). */
-    @Inject(method = "createState", at = @At("HEAD"))
-    private void divine$stateFor(HolderLookup<StructureSet> sets, RandomState randomState, long seed, CallbackInfoReturnable<ChunkGeneratorStructureState> cir) {
-        divine.worldgen.Pairs.STATE.start();
-        CopyTags.enterState(Copies.copyOf((ChunkGenerator) (Object) this));
-    }
-
-    @Inject(method = "createState", at = @At("RETURN"))
-    private void divine$stateDone(HolderLookup<StructureSet> sets, RandomState randomState, long seed, CallbackInfoReturnable<ChunkGeneratorStructureState> cir) {
-        divine.worldgen.Pairs.STATE.end();
-        CopyTags.rememberState(cir.getReturnValue(), Copies.copyOf((ChunkGenerator) (Object) this));
-        CopyTags.exitState();
-        divine.worldgen.StructureSpots.stateMade(cir.getReturnValue(), (ChunkGenerator) (Object) this); // which dimension a spot question is about
+    /**
+     * Which structure types a world can have is decided while this runs (ChunkGeneratorStructureStateMixin): the copy
+     * it is decided for is noted on this thread for that long, and the note is closed whatever leaves the method
+     * (C-06). The state made is remembered with its dimension. Server thread, while a level is made.
+     */
+    @WrapMethod(method = "createState")
+    private ChunkGeneratorStructureState divine$whileMakingState(HolderLookup<StructureSet> sets, RandomState randomState, long seed,
+                                                                 Operation<ChunkGeneratorStructureState> original) {
+        ResourceKey<Level> copy = Copies.copyOf((ChunkGenerator) (Object) this);
+        ChunkGeneratorStructureState state;
+        Pairs.STATE.start();
+        CopyTags.enterState(copy);
+        try {
+            state = original.call(sets, randomState, seed);
+        } finally {
+            CopyTags.exitState();
+            Pairs.STATE.end();
+        }
+        CopyTags.rememberState(state, copy);
+        StructureSpots.stateMade(state, (ChunkGenerator) (Object) this); // which dimension a spot question is about
+        return state;
     }
 
     /**
      * The game's own structure step for a chunk. It applies our structure rules itself, one structure at a time
      * (tryGenerateStructure, above), so the game's spot question steps aside for it; other code asking that question
-     * gets our rules' answer (StructureSpots, D-047).
+     * gets our rules' answer (StructureSpots, D-047). The note "the game's step runs on this thread" is closed whatever
+     * leaves the method (C-06). World generation threads.
      */
-    @Inject(method = "createStructures", at = @At("HEAD"))
-    private void divine$gameStepStarts(RegistryAccess registryAccess, ChunkGeneratorStructureState structureState, StructureManager structureManager,
-                                       ChunkAccess chunk, StructureTemplateManager templateManager, CallbackInfo ci) {
-        divine.worldgen.Pairs.GAME_STEP.start();
-        divine.worldgen.StructureSpots.gameStepStarts();
-    }
-
-    @Inject(method = "createStructures", at = @At("RETURN"))
-    private void divine$gameStepEnds(RegistryAccess registryAccess, ChunkGeneratorStructureState structureState, StructureManager structureManager,
-                                     ChunkAccess chunk, StructureTemplateManager templateManager, CallbackInfo ci) {
-        divine.worldgen.Pairs.GAME_STEP.end();
-        divine.worldgen.StructureSpots.gameStepEnds();
+    @WrapMethod(method = "createStructures")
+    private void divine$whileGameStep(RegistryAccess registryAccess, ChunkGeneratorStructureState structureState, StructureManager structureManager,
+                                      ChunkAccess chunk, StructureTemplateManager templateManager, Operation<Void> original) {
+        Pairs.GAME_STEP.start();
+        StructureSpots.gameStepStarts();
+        try {
+            original.call(registryAccess, structureState, structureManager, chunk, templateManager);
+        } finally {
+            StructureSpots.gameStepEnds();
+            Pairs.GAME_STEP.end();
+        }
     }
 
     /**

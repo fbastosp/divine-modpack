@@ -52,20 +52,16 @@ public final class WorkingFor {
         ALL.put(Thread.currentThread(), s);
         return s;
     });
-    /** placements found still on top when the next one began: each is an end that never ran */
-    private static final java.util.concurrent.atomic.LongAdder REPLACED = new java.util.concurrent.atomic.LongAdder();
 
     private WorkingFor() { }
 
-    /** This thread now works for this dimension (null when unknown), doing this, until exit. */
+    /**
+     * This thread now works for this dimension (null when unknown), doing this, until exit. Every caller pairs it with
+     * exit in a finally, or in a wrapper around the whole of a game method (C-06): an entry never outlives what it notes.
+     * Entries stack: a vanilla structure restored in a copy is placed inside the game's own try at that spot.
+     */
     public static void enter(ResourceKey<Level> dim, Doing doing) {
         Stack s = STACK.get();
-        // a structure is never placed inside another one's placement: a placement still on top was left there by one
-        // whose end never ran (another mod cancelled it after it began), so it is replaced, not stacked
-        if (doing == Doing.PLACING && s.depth > 0 && s.depth <= MAX && s.entries[s.depth - 1].doing == Doing.PLACING) {
-            s.depth--;
-            REPLACED.increment();
-        }
         if (s.depth < MAX) {
             Entry e = s.entries[s.depth];
             e.dim = dim;
@@ -108,6 +104,6 @@ public final class WorkingFor {
             }
         }
         return "working-for notes: " + threads + " threads, deepest " + deepest + " of " + MAX + ", left open now " + left
-                + (left > 0 ? " (" + where + ")" : "") + ", placements found left behind " + REPLACED.sum();
+                + (left > 0 ? " (" + where + ")" : "");
     }
 }

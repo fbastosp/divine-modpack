@@ -1,13 +1,12 @@
 package divine.worldgen.compat.chaospersists.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import divine.worldgen.ModScope;
 import divine.worldgen.compat.chaospersists.Generator;
 import net.minecraft.server.level.ServerLevel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * While its generator runs in a copy, Chaos Persists queues chunks to relight by the dimension's name and looks the
@@ -17,13 +16,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "com.astryxion.chaospersists.core.ChaosPersists", remap = false)
 public abstract class ChaosPersistsRelightMixin {
-    @Inject(method = "queueChunkRelight", at = @At("HEAD"), remap = false, require = 0, expect = 1)
-    private static void divine$realNameStarts(ServerLevel level, Iterable<Long> chunkKeys, CallbackInfo ci) {
+    /**
+     * Around the whole of queueChunkRelight (Chaos Persists 0.9.2): the stretch with the real name ends whatever leaves
+     * the method (C-06). The thread its generator runs on.
+     */
+    @WrapMethod(method = "queueChunkRelight", remap = false, require = 0, expect = 1)
+    private static void divine$withRealName(ServerLevel level, Iterable<Long> chunkKeys, Operation<Void> original) {
         Generator.RELIGHT_NAME.start();
         ModScope.suspendScope();
         Generator.RELIGHT.count(null, 0);
+        try {
+            original.call(level, chunkKeys);
+        } finally {
+            ModScope.exitScope();
+            Generator.RELIGHT_NAME.end();
+        }
     }
-
-    @Inject(method = "queueChunkRelight", at = @At("RETURN"), remap = false, require = 0, expect = 1)
-    private static void divine$realNameEnds(ServerLevel level, Iterable<Long> chunkKeys, CallbackInfo ci) { Generator.RELIGHT_NAME.end(); ModScope.exitScope(); }
 }

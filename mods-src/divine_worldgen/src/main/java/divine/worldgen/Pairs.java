@@ -37,7 +37,6 @@ public final class Pairs {
     public static final Pair STATE_SPOTS = of("structure spots worked out (ensureStructuresGenerated)");
     public static final Pair GAME_STEP = of("structure step (createStructures)");
     public static final Pair FEATURE = of("feature placed (ConfiguredFeature.place)");
-    public static final Pair CHUNK_MOBS = of("animals placed with new land (spawnMobsForChunkGeneration)");
     public static final Pair SPAWN_RULES = of("spawn rules asked (checkSpawnRules)");
     public static final Pair LEVEL_TICK = of("level tick (ServerLevel.tick)");
     public static final Pair COMMAND = of("command (performCommand)");

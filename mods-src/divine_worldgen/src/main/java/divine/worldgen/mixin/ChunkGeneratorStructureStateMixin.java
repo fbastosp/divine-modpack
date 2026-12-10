@@ -1,6 +1,9 @@
 package divine.worldgen.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import divine.worldgen.CopyTags;
+import divine.worldgen.Pairs;
 import net.minecraft.core.HolderSet;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -9,9 +12,7 @@ import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * A world's structure layout: which structure types it can have (decided when the state is made) and where each may
@@ -22,16 +23,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(ChunkGeneratorStructureState.class)
 public abstract class ChunkGeneratorStructureStateMixin {
-    @Inject(method = "ensureStructuresGenerated", at = @At("HEAD"))
-    private void divine$enter(CallbackInfo ci) {
-        divine.worldgen.Pairs.STATE_SPOTS.start();
+    /**
+     * While the spots are worked out, the copy they are worked out for is noted on this thread; the note is closed
+     * whatever leaves the method (C-06). Any thread that first asks a level for its structure spots.
+     */
+    @WrapMethod(method = "ensureStructuresGenerated")
+    private void divine$whileWorkingOutSpots(Operation<Void> original) {
+        Pairs.STATE_SPOTS.start();
         CopyTags.enterState(CopyTags.stateOf((ChunkGeneratorStructureState) (Object) this));
-    }
-
-    @Inject(method = "ensureStructuresGenerated", at = @At("RETURN"))
-    private void divine$exit(CallbackInfo ci) {
-        divine.worldgen.Pairs.STATE_SPOTS.end();
-        CopyTags.exitState();
+        try {
+            original.call();
+        } finally {
+            CopyTags.exitState();
+            Pairs.STATE_SPOTS.end();
+        }
     }
 
     /*

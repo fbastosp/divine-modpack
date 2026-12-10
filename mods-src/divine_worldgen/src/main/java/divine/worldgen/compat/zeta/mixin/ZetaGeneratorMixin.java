@@ -1,5 +1,7 @@
 package divine.worldgen.compat.zeta.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import divine.worldgen.Copies;
 import divine.worldgen.ModScope;
 import divine.worldgen.Rules;
@@ -16,9 +18,6 @@ import net.minecraft.world.level.levelgen.WorldgenRandom;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
@@ -52,21 +51,31 @@ public abstract class ZetaGeneratorMixin {
         return true;
     }
 
-    @Inject(method = "canGenerate", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
-    private void divine$askStarts(ServerLevelAccessor world, CallbackInfoReturnable<Boolean> cir) {
-        if (!divine$enter(world.getLevel(), 0)) cir.setReturnValue(false);
+    /**
+     * Around the whole question: kept out, the answer is no; otherwise the scope is closed whatever leaves the method
+     * (C-06). World generation threads.
+     */
+    @WrapMethod(method = "canGenerate", remap = false, require = 0, expect = 1)
+    private boolean divine$whileAsked(ServerLevelAccessor world, Operation<Boolean> original) {
+        if (!divine$enter(world.getLevel(), 0)) return false;
+        try {
+            return original.call(world);
+        } finally {
+            ModScope.exitScope();
+            ZetaCompat.ASKED.end();
+        }
     }
 
-    @Inject(method = "canGenerate", at = @At("RETURN"), remap = false, require = 0, expect = 1)
-    private void divine$askEnds(ServerLevelAccessor world, CallbackInfoReturnable<Boolean> cir) { ZetaCompat.ASKED.end(); ModScope.exitScope(); }
-
-    @Inject(method = "generate", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
-    private void divine$generatorStarts(int seedIncrement, long seed, GenerationStep.Decoration stage, WorldGenRegion region, ChunkGenerator generator,
-                                        WorldgenRandom random, BlockPos pos, CallbackInfoReturnable<Integer> cir) {
-        if (!divine$enter(region.getLevel(), 1)) cir.setReturnValue(seedIncrement + 1);
+    /** Around the whole run: kept out, nothing runs (the seed moves on as if it had); otherwise as above. World generation threads. */
+    @WrapMethod(method = "generate", remap = false, require = 0, expect = 1)
+    private int divine$whileGenerating(int seedIncrement, long seed, GenerationStep.Decoration stage, WorldGenRegion region, ChunkGenerator generator,
+                                       WorldgenRandom random, BlockPos pos, Operation<Integer> original) {
+        if (!divine$enter(region.getLevel(), 1)) return seedIncrement + 1;
+        try {
+            return original.call(seedIncrement, seed, stage, region, generator, random, pos);
+        } finally {
+            ModScope.exitScope();
+            ZetaCompat.RAN.end();
+        }
     }
-
-    @Inject(method = "generate", at = @At("RETURN"), remap = false, require = 0, expect = 1)
-    private void divine$generatorEnds(int seedIncrement, long seed, GenerationStep.Decoration stage, WorldGenRegion region, ChunkGenerator generator,
-                                      WorldgenRandom random, BlockPos pos, CallbackInfoReturnable<Integer> cir) { ZetaCompat.RAN.end(); ModScope.exitScope(); }
 }

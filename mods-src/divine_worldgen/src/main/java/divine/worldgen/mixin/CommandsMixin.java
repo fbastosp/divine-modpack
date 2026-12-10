@@ -1,18 +1,27 @@
 package divine.worldgen.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.mojang.brigadier.ParseResults;
 import divine.worldgen.ModScope;
+import divine.worldgen.Pairs;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** What a command places or summons is its sender's doing, not a mod's (ModScope's keep-out). */
 @Mixin(Commands.class)
 public abstract class CommandsMixin {
-    @Inject(method = "performCommand", at = @At("HEAD"))
-    private void divine$commandStarts(CallbackInfoReturnable<Integer> cir) { divine.worldgen.Pairs.COMMAND.start(); ModScope.enterByHand(); }
-
-    @Inject(method = "performCommand", at = @At("RETURN"))
-    private void divine$commandEnds(CallbackInfoReturnable<Integer> cir) { divine.worldgen.Pairs.COMMAND.end(); ModScope.exitByHand(); }
+    /** Around the whole command, so "by hand" ends whatever leaves the method (C-06). Server thread. */
+    @WrapMethod(method = "performCommand")
+    private int divine$byHand(ParseResults<CommandSourceStack> parse, String command, Operation<Integer> original) {
+        Pairs.COMMAND.start();
+        ModScope.enterByHand();
+        try {
+            return original.call(parse, command);
+        } finally {
+            ModScope.exitByHand();
+            Pairs.COMMAND.end();
+        }
+    }
 }
