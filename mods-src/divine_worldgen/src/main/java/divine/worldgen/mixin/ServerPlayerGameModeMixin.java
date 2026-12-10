@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ServerPlayerGameMode.class)
 public abstract class ServerPlayerGameModeMixin {
     @Inject(method = {"useItemOn", "useItem"}, at = @At("HEAD"))
-    private void divine$handStarts(CallbackInfoReturnable<?> cir) { ModScope.enterByHand(); }
+    private void divine$handStarts(CallbackInfoReturnable<?> cir) { divine.worldgen.Pairs.HAND.start(); ModScope.enterByHand(); }
 
     @Inject(method = {"useItemOn", "useItem"}, at = @At("RETURN"))
-    private void divine$handEnds(CallbackInfoReturnable<?> cir) { ModScope.exitByHand(); }
+    private void divine$handEnds(CallbackInfoReturnable<?> cir) { divine.worldgen.Pairs.HAND.end(); ModScope.exitByHand(); }
 }

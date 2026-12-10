@@ -33,7 +33,7 @@ import java.util.List;
  * Step 3: recipes that don't exist yet (Recipes, Brewing, the quiet viewer: client/ViewerRecipes; the viewer's folder in compat/).
  * Step 4: loot, trades and enchantments by absence (Loot, Trades, Enchants, Holds, the villager rule in Villagers,
  * the safety nets in Nets). Its settings: config/divine_unlocks.json (UnlocksConfig).
- * Admin commands (op level 2), under divine_stage's /divine: recipes, loot, trades [PROFESSION LEVEL], nets [reset],
+ * Admin commands (op level 2), under divine_stage's /divine: recipes, loot, trades [PROFESSION LEVEL], brewing, nets [reset],
  * why ID. Nothing here shows the player anything (D-031): the commands answer only whoever runs them.
  */
 @Mod(DivineUnlocks.MOD_ID)
@@ -145,6 +145,7 @@ public final class DivineUnlocks {
                         .then(Commands.argument("profession", StringArgumentType.string()).then(Commands.argument("level", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 5))
                                 .executes(c -> say(c, "trades of " + StringArgumentType.getString(c, "profession") + " at level " + com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "level") + ": "
                                         + Trades.detail(StringArgumentType.getString(c, "profession"), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "level")))))))
+                .then(Commands.literal("brewing").executes(c -> say(c, "brewing: " + Brewing.summary())))
                 .then(Commands.literal("nets").executes(c -> say(c, "nets: " + Nets.summary()))
                         .then(Commands.literal("reset").executes(c -> { Nets.reset(); return say(c, "nets: the record is empty"); })))
                 .then(Commands.literal("why").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id()).executes(DivineUnlocks::why))));

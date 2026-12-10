@@ -62,6 +62,7 @@ public final class Content {
         // The same rules again (a player in their own world is sent what this very game already holds, at joining and
         // at every stage change): nothing to forget. Forgetting here made every recipe be worked out again each time.
         if (sameRules(rules, state.rules())) return;
+        noteWriter(null);
         epoch++; state = new State(List.copyOf(rules), state.open(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>()); version++; }
 
     /** By stage and text: a rule holds a compiled pattern, which never equals another. */
@@ -76,7 +77,37 @@ public final class Content {
     public static void tagsChanged(boolean tellOthers) { epoch++; state = new State(state.rules(), state.open(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>()); if (tellOthers) version++; }
 
     /** The open stages changed. */
-    static void setOpen(Set<String> open) { State s = state; state = new State(s.rules(), Set.copyOf(open), s.itemStage(), s.idStage()); version++; }
+    static void setOpen(Set<String> open) {
+        State s = state;
+        state = new State(s.rules(), Set.copyOf(open), s.itemStage(), s.idStage());
+        version++;
+        noteWriter(open);
+    }
+
+    // ------------------------------------------------------------------ the two sides kept apart (C-02)
+    private static final java.util.concurrent.atomic.AtomicInteger OUTSIDE_WRITES = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.atomic.AtomicInteger OUTSIDE_DIFFERENT = new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * The rules or the open stages were just written. In single player the built-in server and the client share this
+     * class, and only the server may write it: a write from another thread while this game's own server runs is
+     * counted (the client's message handler, the code audit's finding S-1), and so is one that left the open stages
+     * here different from the server's own (Stages). /divine stage sides shows both; a test expects none.
+     */
+    private static void noteWriter(Set<String> open) {
+        net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.isSameThread()) return;
+        if (OUTSIDE_WRITES.getAndIncrement() == 0)
+            DivineStage.LOG.warn("divine_stage: what belongs to each stage was written from outside the server thread ({}) while this game's own server runs", Thread.currentThread().getName());
+        if (open != null && !Stages.open().equals(open)) OUTSIDE_DIFFERENT.incrementAndGet();
+    }
+
+    /** For /divine stage sides: whether the server and what judges "locked" agree, and who else wrote here. */
+    static String sides() {
+        return "the server's open stages " + Stages.open() + "; what is locked is judged by " + new java.util.TreeSet<>(state.open())
+                + "; written from outside the server thread while this game's own server runs: " + OUTSIDE_WRITES.get()
+                + " times, leaving the two different: " + OUTSIDE_DIFFERENT.get() + " times";
+    }
 
     public static List<Rule> rules() { return state.rules(); }
 

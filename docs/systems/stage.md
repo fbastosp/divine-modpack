@@ -93,12 +93,13 @@ always: [alexsmobs:banana]
 |---|---|
 | `/divine stage list` | the open stages (and, with two or more, the order they opened in) |
 | `/divine stage info <id>` | open or not, what it requires, whether its trigger is loaded |
+| `/divine stage sides` | the two sides kept apart in single player (C-02): the server's open stages, the stages "locked" is judged by, and how many times what belongs to each stage was written from outside the server thread while this game's own server ran (a test expects none: `docs/guides/test-tools.md`) |
 | `/divine stage unlock <id>`, `lock <id>`, `reset` | change the stages |
 | `/divine stage fire <id>` | as if its trigger fired: opens it if what it requires is open, otherwise it waits |
 | `/divine stage simulate kill <mob>` | as if a player killed that mob: which stages open, wait, or need more |
 | `/divine reload` | read `divine_stage.json` again; the followers follow (`divine_unlocks` also reads its own settings again) |
 
-`divine_unlocks` adds its own under `/divine` (`recipes`, `loot`, `trades`, `nets`, `why`).
+`divine_unlocks` adds its own under `/divine` (`recipes`, `loot`, `trades`, `brewing`, `nets`, `why`).
 
 ## 9. Where the code is
 | File (`mods-src/divine_stage/src/main/java/divine/stage/`) | What |

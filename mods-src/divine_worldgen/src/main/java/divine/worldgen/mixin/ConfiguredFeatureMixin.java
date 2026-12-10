@@ -42,12 +42,14 @@ public abstract class ConfiguredFeatureMixin {
                 return;
             }
         }
+        divine.worldgen.Pairs.FEATURE.start();
         // while a mod's feature runs in a copy that allows the mod, the copy answers as the overworld to that mod's code
         divine.worldgen.ModScope.enterScope(dim, divine$id == null ? null : divine$id.getNamespace());
     }
 
     @Inject(method = "place", at = @At("RETURN"))
     private void divine$featureDone(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        divine.worldgen.Pairs.FEATURE.end();
         divine.worldgen.ModScope.exitScope();
     }
 }

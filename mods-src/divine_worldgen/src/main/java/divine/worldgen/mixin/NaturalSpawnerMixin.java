@@ -31,12 +31,14 @@ public abstract class NaturalSpawnerMixin {
 
     @Inject(method = "spawnMobsForChunkGeneration", at = @At("HEAD"))
     private static void divine$enter(ServerLevelAccessor level, Holder<Biome> biome, ChunkPos pos, RandomSource random, CallbackInfo ci) {
+        divine.worldgen.Pairs.CHUNK_MOBS.start();
         divine$dimension.set(level.getLevel().dimension());
         divine$biome.set(biome);
     }
 
     @Inject(method = "spawnMobsForChunkGeneration", at = @At("RETURN"))
     private static void divine$exit(ServerLevelAccessor level, Holder<Biome> biome, ChunkPos pos, RandomSource random, CallbackInfo ci) {
+        divine.worldgen.Pairs.CHUNK_MOBS.end();
         divine$dimension.remove();
         divine$biome.remove();
     }

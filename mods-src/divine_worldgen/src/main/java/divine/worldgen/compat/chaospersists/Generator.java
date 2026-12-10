@@ -60,6 +60,9 @@ public final class Generator {
     /** The generator's own hook (D-028): ran, kept out by the rules, ran in a copy that allows it. */
     public static final HookCounts.Hook GENERATE = HookCounts.hook(ChaosPersistsCompat.MOD + "|generate", "ran", "keptOut", "inCopy");
     public static final HookCounts.Hook RELIGHT = HookCounts.hook(ChaosPersistsCompat.MOD + "|queueChunkRelight", "realName");
+    /** The notes its hooks open at a method's start and close at its end, counted (Pairs). */
+    public static final divine.worldgen.Pairs.Pair CHUNK = divine.worldgen.Pairs.of(ChaosPersistsCompat.MOD + " generator (generate)"),
+            RELIGHT_NAME = divine.worldgen.Pairs.of(ChaosPersistsCompat.MOD + " relight (queueChunkRelight)");
 
     /** A part's hook: called (where a knob applies), skipped, run again. Named after its kind, so a test knows its factor. */
     public static HookCounts.Hook part(Kind k, String method) { return HookCounts.hook(k.id + "|" + method, "called", "skipped", "again"); }

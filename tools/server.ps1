@@ -40,6 +40,7 @@ param(
   [switch]$Stop,
   [int]$TimeoutSec = 900,
   [string]$Memory = '6G',
+  [string[]]$JvmArgs = @(),      # extra Java options for this boot (Mixin's debugging switches: -Dmixin.debug.export=true ...)
   [ValidateSet('peaceful', 'easy', 'normal', 'hard')][string]$Difficulty = 'normal'
 )
 $ErrorActionPreference = 'Stop'
@@ -243,7 +244,7 @@ if ($holders.Count) { throw "ports 25566/$RconPort are taken by process $($holde
 $stdout = Join-Path $dir 'stdout.log'; $stderr = Join-Path $dir 'stderr.log'
 Remove-Item -LiteralPath $stdout, $stderr -ErrorAction SilentlyContinue
 $jarsBefore = @(Get-ChildItem -LiteralPath (Join-Path $dir 'mods') -Filter *.jar -File -ErrorAction SilentlyContinue).Count
-$argsLine = @("-Xms1G", "-Xmx$Memory", "@libraries/net/minecraftforge/forge/$ForgeVersion/win_args.txt", 'nogui')
+$argsLine = @("-Xms1G", "-Xmx$Memory") + $JvmArgs + @("@libraries/net/minecraftforge/forge/$ForgeVersion/win_args.txt", 'nogui')
 $sw = [Diagnostics.Stopwatch]::StartNew()
 $proc = Start-Process -FilePath 'java' -ArgumentList $argsLine -WorkingDirectory $dir -RedirectStandardOutput $stdout -RedirectStandardError $stderr -NoNewWindow -PassThru
 Set-Content -LiteralPath $pidFile -Value $proc.Id

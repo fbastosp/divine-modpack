@@ -38,12 +38,22 @@ public final class WorkingFor {
 
     private static final class Stack {
         int depth;
+        /** the deepest this thread's stack has been (for /divineworldgen pairs) */
+        int deepest;
         final Entry[] entries = new Entry[MAX];
 
         Stack() { for (int i = 0; i < MAX; i++) entries[i] = new Entry(); }
     }
 
-    private static final ThreadLocal<Stack> STACK = ThreadLocal.withInitial(Stack::new);
+    /** Every thread's stack, by thread (weak: a thread that ended takes its stack with it), for /divineworldgen pairs. */
+    private static final java.util.Map<Thread, Stack> ALL = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final ThreadLocal<Stack> STACK = ThreadLocal.withInitial(() -> {
+        Stack s = new Stack();
+        ALL.put(Thread.currentThread(), s);
+        return s;
+    });
+    /** placements found still on top when the next one began: each is an end that never ran */
+    private static final java.util.concurrent.atomic.LongAdder REPLACED = new java.util.concurrent.atomic.LongAdder();
 
     private WorkingFor() { }
 
@@ -52,7 +62,10 @@ public final class WorkingFor {
         Stack s = STACK.get();
         // a structure is never placed inside another one's placement: a placement still on top was left there by one
         // whose end never ran (another mod cancelled it after it began), so it is replaced, not stacked
-        if (doing == Doing.PLACING && s.depth > 0 && s.depth <= MAX && s.entries[s.depth - 1].doing == Doing.PLACING) s.depth--;
+        if (doing == Doing.PLACING && s.depth > 0 && s.depth <= MAX && s.entries[s.depth - 1].doing == Doing.PLACING) {
+            s.depth--;
+            REPLACED.increment();
+        }
         if (s.depth < MAX) {
             Entry e = s.entries[s.depth];
             e.dim = dim;
@@ -60,6 +73,7 @@ public final class WorkingFor {
             e.leftOut = null;
         }
         s.depth++;
+        if (s.depth > s.deepest) s.deepest = s.depth;
     }
 
     public static void exit() {
@@ -75,5 +89,25 @@ public final class WorkingFor {
             if (among.contains(e.doing)) return e;
         }
         return null;
+    }
+
+    /**
+     * For /divineworldgen pairs: each thread's stack. Read from another thread without a lock, so it is exact only
+     * while nothing generates; an entry still there then is an end that never ran.
+     */
+    static String stacksSummary() {
+        int threads = 0, deepest = 0, left = 0;
+        java.util.StringJoiner where = new java.util.StringJoiner(", ");
+        synchronized (ALL) {
+            for (java.util.Map.Entry<Thread, Stack> e : ALL.entrySet()) {
+                Stack s = e.getValue();
+                threads++;
+                deepest = Math.max(deepest, s.deepest);
+                int depth = s.depth;
+                if (depth > 0) { left += depth; where.add(e.getKey().getName() + " " + depth); }
+            }
+        }
+        return "working-for notes: " + threads + " threads, deepest " + deepest + " of " + MAX + ", left open now " + left
+                + (left > 0 ? " (" + where + ")" : "") + ", placements found left behind " + REPLACED.sum();
     }
 }

@@ -61,6 +61,7 @@ final class Brewing {
             List<IBrewingRecipe> forge = new ArrayList<>(forgeFull.size());
             for (IBrewingRecipe recipe : forgeFull) if (!absent(recipe)) forge.add(recipe);
             if (vanilla.size() == vanillaLive.size() && forge.size() == forgeLive.size()) return;
+            noteWriter(false);
             vanillaLive.clear();
             vanillaLive.addAll(vanilla);
             forgeLive.clear();
@@ -79,6 +80,7 @@ final class Brewing {
         try {
             if (vanillaLive == null) apply(); // first use: finds the lists
             if (vanillaLive == null) return;
+            noteWriter(true);
             vanillaLive.clear();
             vanillaLive.addAll(vanillaFull);
             forgeLive.clear();
@@ -86,6 +88,36 @@ final class Brewing {
         } catch (RuntimeException ex) {
             DivineUnlocks.LOG.error("divine_unlocks: could not put every potion recipe in place for the viewer", ex);
         }
+    }
+
+    // ------------------------------------------------------------------ the two sides kept apart (C-02)
+    private static final java.util.concurrent.atomic.AtomicInteger OUTSIDE_WRITES = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.atomic.AtomicInteger OUTSIDE_EVERYTHING = new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * The game's lists of potion recipes are about to be rewritten. In single player the built-in server's brewing
+     * stands read the same lists, and only the server may rewrite them: a rewrite from another thread while this game's
+     * own server runs is counted (the code audit's finding U-2), and so is one that puts every recipe in place for the
+     * viewer. /divine brewing shows both; a test expects none.
+     */
+    private static void noteWriter(boolean everything) {
+        net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.isSameThread()) return;
+        if (OUTSIDE_WRITES.getAndIncrement() == 0)
+            DivineUnlocks.LOG.warn("divine_unlocks: the game's potion recipes were rewritten from outside the server thread ({}) while this game's own server runs", Thread.currentThread().getName());
+        if (everything) OUTSIDE_EVERYTHING.incrementAndGet();
+    }
+
+    /** For /divine brewing: what the game's lists hold now, and who else rewrote them. */
+    static synchronized String summary() {
+        if (failed) return "could not reach the game's potion recipes; brewing is left as it is";
+        if (vanillaLive == null) return "the game's potion recipes haven't been looked at yet (nothing is locked)";
+        int locked = 0;
+        for (PotionBrewing.Mix<Potion> mix : List.copyOf(vanillaLive)) if (absent(mix)) locked++;
+        for (IBrewingRecipe recipe : List.copyOf(forgeLive)) if (absent(recipe)) locked++;
+        return (vanillaLive.size() + forgeLive.size()) + " of " + (vanillaFull.size() + forgeFull.size()) + " potion recipes are in the game's lists, "
+                + locked + " of them of things that don't exist yet; rewritten from outside the server thread while this game's own server runs: "
+                + OUTSIDE_WRITES.get() + " times, with every recipe put in place for the viewer: " + OUTSIDE_EVERYTHING.get() + " times";
     }
 
     private static boolean absent(PotionBrewing.Mix<Potion> mix) {

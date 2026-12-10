@@ -74,12 +74,14 @@ public abstract class ChaosWorldMixin {
             ci.cancel();
             return;
         }
+        Generator.CHUNK.start();
         ModScope.enterScope(dim, ChaosPersistsCompat.MOD);
         Generator.chunkStarts(level, dim, chunkX, chunkZ);
     }
 
     @Inject(method = "generate", at = @At("RETURN"), remap = false, require = 0)
     private void divine$generatorEnds(Random random, int chunkX, int chunkZ, Level level, LevelChunk chunk, Object chunkGenerator, Object chunkProvider, CallbackInfo ci) {
+        Generator.CHUNK.end();
         Generator.chunkEnds();
         ModScope.exitScope();
     }

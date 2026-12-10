@@ -18,12 +18,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class SpawnPlacementsMixin {
     @Inject(method = "checkSpawnRules", at = @At("HEAD"))
     private static void divine$ruleStarts(EntityType<?> type, ServerLevelAccessor level, MobSpawnType reason, BlockPos pos, RandomSource random, CallbackInfoReturnable<Boolean> cir) {
+        divine.worldgen.Pairs.SPAWN_RULES.start();
         var id = ForgeRegistries.ENTITY_TYPES.getKey(type);
         ModScope.enterScope(level.getLevel().dimension(), id == null ? null : id.getNamespace());
     }
 
     @Inject(method = "checkSpawnRules", at = @At("RETURN"))
     private static void divine$ruleEnds(EntityType<?> type, ServerLevelAccessor level, MobSpawnType reason, BlockPos pos, RandomSource random, CallbackInfoReturnable<Boolean> cir) {
+        divine.worldgen.Pairs.SPAWN_RULES.end();
         ModScope.exitScope();
     }
 }

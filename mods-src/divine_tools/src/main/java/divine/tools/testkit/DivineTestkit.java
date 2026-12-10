@@ -36,6 +36,9 @@ import java.util.function.Function;
  * <li><b>What a player can get</b> (Absence, step 4 of the stages, in divine_unlocks): loot PLAYER ROLLS LABEL WHICH | kills PLAYER COUNT
  * LABEL WHICH | villagers PLAYER COUNT LABEL | merchants PLAYER MOB COUNT LABEL | enchanting PLAYER COUNT LABEL |
  * bench PLAYER ROUNDS. Each writes divine_testkit/LABEL-KIND.json.</li>
+ * <li><b>The code audit's checks</b> (AuditChecks): brewwatch start BOTTLE INGREDIENT | brewwatch report (what a brewing
+ * stand would brew, asked every tick); plant unended (notes left open on purpose, the negative control of
+ * /divineworldgen pairs).</li>
  * <li><b>The client driver</b> (client/ClientDriver): on a game client started by tools\client-test.ps1, runs the
  * script in divine_testkit/script.json and writes divine_testkit/result.json.</li>
  * </ul>
@@ -52,11 +55,17 @@ public final class DivineTestkit {
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent e) {
-        if (e.phase == TickEvent.Phase.END) TestPlayers.tick();
+        if (e.phase == TickEvent.Phase.END) {
+            TestPlayers.tick();
+            AuditChecks.tick();
+        }
     }
 
     @SubscribeEvent
-    public void onServerStopped(ServerStoppedEvent e) { TestPlayers.forgetAll(); }
+    public void onServerStopped(ServerStoppedEvent e) {
+        TestPlayers.forgetAll();
+        AuditChecks.forget();
+    }
 
     @SubscribeEvent
     public void onCommands(RegisterCommandsEvent e) {
@@ -121,6 +130,17 @@ public final class DivineTestkit {
                         .then(Commands.literal("check")
                                 .then(Commands.literal("before").executes(c -> with(c, p -> Repick.check(p, "before"))))
                                 .then(Commands.literal("after").executes(c -> with(c, p -> Repick.check(p, "after")))))))
+                // the code audit's checks (AuditChecks): what a brewing stand would brew, tick by tick; notes left open on purpose
+                .then(Commands.literal("brewwatch")
+                        .then(Commands.literal("start").then(Commands.argument("bottle", ItemArgument.item(e.getBuildContext()))
+                                .then(Commands.argument("ingredient", ItemArgument.item(e.getBuildContext())).executes(c -> {
+                                    try {
+                                        return say(c, AuditChecks.brewWatchStart(ItemArgument.getItem(c, "bottle").createItemStack(1, false),
+                                                ItemArgument.getItem(c, "ingredient").createItemStack(1, false)));
+                                    } catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) { return say(c, "can't make that item: " + ex.getMessage()); }
+                                }))))
+                        .then(Commands.literal("report").executes(c -> say(c, AuditChecks.brewWatchReport()))))
+                .then(Commands.literal("plant").then(Commands.literal("unended").executes(c -> say(c, AuditChecks.plantUnended()))))
                 .then(Commands.literal("bench").then(Commands.argument("player", StringArgumentType.word())
                         .then(Commands.argument("rounds", IntegerArgumentType.integer(1, 10000))
                                 .executes(c -> with(c, p -> Absence.bench(p, IntegerArgumentType.getInteger(c, "rounds"))))))));

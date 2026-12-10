@@ -24,11 +24,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ChunkGeneratorStructureStateMixin {
     @Inject(method = "ensureStructuresGenerated", at = @At("HEAD"))
     private void divine$enter(CallbackInfo ci) {
+        divine.worldgen.Pairs.STATE_SPOTS.start();
         CopyTags.enterState(CopyTags.stateOf((ChunkGeneratorStructureState) (Object) this));
     }
 
     @Inject(method = "ensureStructuresGenerated", at = @At("RETURN"))
     private void divine$exit(CallbackInfo ci) {
+        divine.worldgen.Pairs.STATE_SPOTS.end();
         CopyTags.exitState();
     }
 

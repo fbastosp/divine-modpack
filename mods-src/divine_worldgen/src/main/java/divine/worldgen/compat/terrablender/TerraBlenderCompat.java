@@ -47,6 +47,8 @@ public final class TerraBlenderCompat {
 
     /** Which region namespaces may stay, for the level stem being set up on this thread. */
     private static final ThreadLocal<Predicate<String>> KEEP = new ThreadLocal<>();
+    /** The note its hook opens when TerraBlender starts on a level stem and closes when it is done, counted (Pairs). */
+    private static final divine.worldgen.Pairs.Pair BIOMES = divine.worldgen.Pairs.of("terrablender biomes set up (initializeBiomes)");
     private static volatile Method getName;
 
     /** Its layout of a dimension: laid out, and laid out with only some mods' biomes. */
@@ -65,6 +67,7 @@ public final class TerraBlenderCompat {
 
     /** TerraBlender starts setting up this level stem's biomes: a copy keeps its allowed mods, the main overworld drops its blacklist. */
     public static void enter(ResourceKey<LevelStem> stem) {
+        BIOMES.start();
         ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, stem.location());
         Predicate<String> keep = null;
         Set<String> allowed = Copies.allowedNamespaces(dim);
@@ -81,6 +84,7 @@ public final class TerraBlenderCompat {
     }
 
     public static void exit() {
+        BIOMES.end();
         if (KEEP.get() == null) return;
         KEEP.remove();
         VanillaLayout.clear();

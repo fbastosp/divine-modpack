@@ -1,0 +1,25 @@
+{
+  "_about": "Single player: the client must never rewrite what the built-in server keeps (C-02; the code audit's findings S-1 and U-2). Design: docs/progression/test-design-sides.yaml (two chained stages; the potion of swiftness locked until the first). 1) While the recipe viewer builds itself again after /reload, a brewing stand on the server must not be able to brew the locked potion in any tick, and the game's potion recipes must not have been rewritten by any thread but the server's. 2) When two stages open in one call, what judges 'locked' must never have been written by any thread but the server's. 3) After the stage opens the potion must brew: the watch can say yes. Mods: JEI 15.20 and ours (or the large pack's).",
+  "timeoutTicks": 12000,
+  "steps": [
+    {"waitFor": "jei", "timeout": 4800},
+    {"wait": 40},
+    {"command": "divine stage list", "expect": "none"},
+    {"command": "divine brewing", "expect": ", 0 of them of things that don't exist yet"},
+    {"command": "testkit brewwatch start minecraft:potion{Potion:\"minecraft:awkward\"} minecraft:sugar", "expect": "now: no"},
+    {"mark": "reload: the viewer builds again"},
+    {"command": "reload"},
+    {"waitFor": "jeiRestart", "timeout": 4800},
+    {"wait": 40},
+    {"command": "testkit brewwatch report", "expect": "it could be brewed in 0 of them, the question failed in 0 of them"},
+    {"command": "divine brewing", "expect": "rewritten from outside the server thread while this game's own server runs: 0 times"},
+    {"command": "divine stage fire second", "expect": "waits for first"},
+    {"command": "divine stage unlock first", "expect": "first, second"},
+    {"wait": 40},
+    {"command": "divine stage sides", "expect": "written from outside the server thread while this game's own server runs: 0 times"},
+    {"command": "divine brewing", "expect": "rewritten from outside the server thread while this game's own server runs: 0 times"},
+    {"command": "testkit brewwatch start minecraft:potion{Potion:\"minecraft:awkward\"} minecraft:sugar", "expect": "now: yes"},
+    {"wait": 20},
+    {"command": "testkit brewwatch report", "expectNot": "it could be brewed in 0 of them"}
+  ]
+}

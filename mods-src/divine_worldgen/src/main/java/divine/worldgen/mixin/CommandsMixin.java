@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Commands.class)
 public abstract class CommandsMixin {
     @Inject(method = "performCommand", at = @At("HEAD"))
-    private void divine$commandStarts(CallbackInfoReturnable<Integer> cir) { ModScope.enterByHand(); }
+    private void divine$commandStarts(CallbackInfoReturnable<Integer> cir) { divine.worldgen.Pairs.COMMAND.start(); ModScope.enterByHand(); }
 
     @Inject(method = "performCommand", at = @At("RETURN"))
-    private void divine$commandEnds(CallbackInfoReturnable<Integer> cir) { ModScope.exitByHand(); }
+    private void divine$commandEnds(CallbackInfoReturnable<Integer> cir) { divine.worldgen.Pairs.COMMAND.end(); ModScope.exitByHand(); }
 }

@@ -20,4 +20,7 @@ public final class ZetaCompat {
 
     /** The hook on its generators: asked whether to run (canGenerate), ran (generate), kept out by the rules, run in a copy. */
     public static final HookCounts.Hook GENERATORS = HookCounts.hook("zeta|generator", "asked", "ran", "keptOut", "inCopy");
+
+    /** The scope its hook opens at a generator's start and closes at its end, counted (Pairs). */
+    public static final divine.worldgen.Pairs.Pair ASKED = divine.worldgen.Pairs.of("zeta generator asked (canGenerate)"), RAN = divine.worldgen.Pairs.of("zeta generator ran (generate)");
 }

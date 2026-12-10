@@ -47,6 +47,7 @@ public abstract class ZetaGeneratorMixin {
             ZetaCompat.GENERATORS.count(dim, what);
             if (what == 1 && Copies.isCopy(dim)) ZetaCompat.GENERATORS.count(dim, 3);
         }
+        (what == 0 ? ZetaCompat.ASKED : ZetaCompat.RAN).start();
         ModScope.enterScope(dim, mod);
         return true;
     }
@@ -57,7 +58,7 @@ public abstract class ZetaGeneratorMixin {
     }
 
     @Inject(method = "canGenerate", at = @At("RETURN"), remap = false, require = 0)
-    private void divine$askEnds(ServerLevelAccessor world, CallbackInfoReturnable<Boolean> cir) { ModScope.exitScope(); }
+    private void divine$askEnds(ServerLevelAccessor world, CallbackInfoReturnable<Boolean> cir) { ZetaCompat.ASKED.end(); ModScope.exitScope(); }
 
     @Inject(method = "generate", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private void divine$generatorStarts(int seedIncrement, long seed, GenerationStep.Decoration stage, WorldGenRegion region, ChunkGenerator generator,
@@ -67,5 +68,5 @@ public abstract class ZetaGeneratorMixin {
 
     @Inject(method = "generate", at = @At("RETURN"), remap = false, require = 0)
     private void divine$generatorEnds(int seedIncrement, long seed, GenerationStep.Decoration stage, WorldGenRegion region, ChunkGenerator generator,
-                                      WorldgenRandom random, BlockPos pos, CallbackInfoReturnable<Integer> cir) { ModScope.exitScope(); }
+                                      WorldgenRandom random, BlockPos pos, CallbackInfoReturnable<Integer> cir) { ZetaCompat.RAN.end(); ModScope.exitScope(); }
 }

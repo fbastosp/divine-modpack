@@ -86,6 +86,7 @@ public abstract class ChunkGeneratorMixin {
                 return;
             }
         }
+        divine.worldgen.Pairs.STRUCTURE.start();
         WorkingFor.enter(dim, WorkingFor.Doing.PLACING); // which dimension this thread places a structure for (read where the game doesn't say it)
         divine.worldgen.ModScope.enterLayout(dim); // pools are read without the pieces of mods kept out of this dimension
         // while a mod's structure is laid out in a copy that allows the mod, the copy answers as the overworld to that mod's code
@@ -96,6 +97,7 @@ public abstract class ChunkGeneratorMixin {
     private void divine$structurePlaced(StructureSet.StructureSelectionEntry entry, StructureManager structureManager, RegistryAccess registryAccess,
                                         RandomState randomState, StructureTemplateManager templateManager, long seed, ChunkAccess chunk,
                                         ChunkPos chunkPos, SectionPos sectionPos, CallbackInfoReturnable<Boolean> cir) {
+        divine.worldgen.Pairs.STRUCTURE.end();
         WorkingFor.exit();
         divine.worldgen.ModScope.exitLayout();
         divine.worldgen.ModScope.exitScope();
@@ -109,12 +111,14 @@ public abstract class ChunkGeneratorMixin {
     @Inject(method = "applyBiomeDecoration", at = @At("HEAD"))
     private void divine$recordEra(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, CallbackInfo ci) {
         if (level instanceof WorldGenRegion region) Eras.record(region.getLevel().dimension(), chunk.getPos(), Rules.unlocked());
+        divine.worldgen.Pairs.DECORATION.start();
         // snow and ice are laid now: this thread works for the chunk's dimension (WorkingFor)
         WorkingFor.enter(level instanceof WorldGenRegion region ? region.getLevel().dimension() : null, WorkingFor.Doing.DECORATION);
     }
 
     @Inject(method = "applyBiomeDecoration", at = @At("RETURN"))
     private void divine$decorated(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, CallbackInfo ci) {
+        divine.worldgen.Pairs.DECORATION.end();
         WorkingFor.exit();
     }
 
@@ -128,11 +132,13 @@ public abstract class ChunkGeneratorMixin {
     /** Which structure types a world can have is decided while this runs (ChunkGeneratorStructureStateMixin). */
     @Inject(method = "createState", at = @At("HEAD"))
     private void divine$stateFor(HolderLookup<StructureSet> sets, RandomState randomState, long seed, CallbackInfoReturnable<ChunkGeneratorStructureState> cir) {
+        divine.worldgen.Pairs.STATE.start();
         CopyTags.enterState(Copies.copyOf((ChunkGenerator) (Object) this));
     }
 
     @Inject(method = "createState", at = @At("RETURN"))
     private void divine$stateDone(HolderLookup<StructureSet> sets, RandomState randomState, long seed, CallbackInfoReturnable<ChunkGeneratorStructureState> cir) {
+        divine.worldgen.Pairs.STATE.end();
         CopyTags.rememberState(cir.getReturnValue(), Copies.copyOf((ChunkGenerator) (Object) this));
         CopyTags.exitState();
         divine.worldgen.StructureSpots.stateMade(cir.getReturnValue(), (ChunkGenerator) (Object) this); // which dimension a spot question is about
@@ -146,12 +152,14 @@ public abstract class ChunkGeneratorMixin {
     @Inject(method = "createStructures", at = @At("HEAD"))
     private void divine$gameStepStarts(RegistryAccess registryAccess, ChunkGeneratorStructureState structureState, StructureManager structureManager,
                                        ChunkAccess chunk, StructureTemplateManager templateManager, CallbackInfo ci) {
+        divine.worldgen.Pairs.GAME_STEP.start();
         divine.worldgen.StructureSpots.gameStepStarts();
     }
 
     @Inject(method = "createStructures", at = @At("RETURN"))
     private void divine$gameStepEnds(RegistryAccess registryAccess, ChunkGeneratorStructureState structureState, StructureManager structureManager,
                                      ChunkAccess chunk, StructureTemplateManager templateManager, CallbackInfo ci) {
+        divine.worldgen.Pairs.GAME_STEP.end();
         divine.worldgen.StructureSpots.gameStepEnds();
     }
 

@@ -124,6 +124,7 @@ Rejected, with measurements (`docs/archive/core-recipe-viewer-options.md`): rest
 | `/divine recipes` | how many recipes exist now and how many don't yet |
 | `/divine loot` | loot entries left out now, loot modifiers left out, tables rolling the version without a locked mod, enchantments that don't exist yet, the last timing; loot by stage: entries and pools added, entries out now, reweighted, tables rolling another, and what a rule names that the game doesn't have |
 | `/divine trades [PROFESSION LEVEL]` | possible trades left out now, by profession; how they were judged; villagers that picked again (D-038). With a profession and level: each possible trade, what it waits for, in or out |
+| `/divine brewing` | the potion recipes in the game's lists now, how many of them are of things that don't exist yet, and how many times the lists were rewritten from outside the server thread while this game's own server ran (single player, C-02; a test expects none: `docs/guides/test-tools.md`) |
 | `/divine nets`, `/divine nets reset` | what the safety nets caught (where, what, how often) |
 | planned: `/divine leaks`, `/divine cost` | with the checker |
 

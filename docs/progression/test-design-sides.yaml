@@ -1,0 +1,20 @@
+# A TEST design, not the pack's progression: it exists for the single-player checks of the code audit
+# (docs/systems/code-audit-plan.md, findings S-1 and U-2; tests/client/sides.json). The client and the built-in
+# server share one program there, and the client must never rewrite what the server keeps.
+# Two stages in a chain: "second" requires "first", so when its trigger has fired and "first" opens, both open in one
+# call and the client is told twice in a row. "first" keeps one vanilla potion locked (by its id: a potion is not an
+# item), so that a brewing stand has a recipe that must not exist until the stage opens.
+# Format: see the header of tools/Progression.java. Generate with tools\progression.ps1 -Design <this file>.
+
+acts:
+  - id: act1
+    name: "Sides (test)"
+    stages:
+      - id: first
+        name: "First"
+        opens: [minecraft:swiftness, minecraft:long_swiftness, minecraft:strong_swiftness]
+
+      - id: second
+        name: "Second"
+        requires: [first]
+        opens: [minecraft:golden_apple]

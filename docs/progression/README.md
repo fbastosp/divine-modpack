@@ -24,6 +24,7 @@ board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the desig
 | `test-design-chaos-knobs.yaml` | Chaos Persists' own generator by its six kinds (D-049): every way a kind's rate can be written (the mod-wide rule, a share, none, twice, a dimension, biomes), two stages | used by `tools\rates-test.ps1 -ExtraMods <Chaos Persists> -Settle 30` |
 | `test-design-chaos-knobs-wrong.yaml` | the negative control: claims what `test-design-chaos-knobs.yaml` never did; each claim must fail | `tools\rates-test.ps1 -CheckOnly` |
 | `test-design-rates-wrong.yaml` | the negative control: claims what `test-design-rates.yaml` never did; each claim must fail | `tools\rates-test.ps1 -CheckOnly` |
+| `test-design-sides.yaml` | single player, the client and the built-in server kept apart (C-02): two stages in a chain (the second opens in the same call as the first) and one vanilla potion locked by its id until the first | used by `tests/client/sides.json` |
 
 ## How it is used (D-041)
 **Everything the owner tunes is written in this one design file;** the generator writes every mod's settings from it, and nobody edits a mod's settings file by hand.

@@ -34,11 +34,13 @@ public abstract class ServerLevelMixin {
     /** While a level ticks (weather, freezing, mobs), this thread works for its dimension (WorkingFor). */
     @Inject(method = "tick", at = @At("HEAD"))
     private void divine$tickStarts(java.util.function.BooleanSupplier hasTime, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        divine.worldgen.Pairs.LEVEL_TICK.start();
         divine.worldgen.WorkingFor.enter(((ServerLevel) (Object) this).dimension(), divine.worldgen.WorkingFor.Doing.TICK);
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void divine$tickEnds(java.util.function.BooleanSupplier hasTime, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        divine.worldgen.Pairs.LEVEL_TICK.end();
         divine.worldgen.WorkingFor.exit();
     }
 

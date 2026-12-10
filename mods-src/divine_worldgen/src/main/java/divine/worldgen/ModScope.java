@@ -152,7 +152,12 @@ public final class ModScope {
     private static final ThreadLocal<ResourceKey<Level>> LAYOUT = new ThreadLocal<>();
 
     /** A structure is being laid out for this dimension on this thread (its pieces are picked from pools now). */
-    public static void enterLayout(ResourceKey<Level> dim) { LAYOUT.set(dim); }
+    public static void enterLayout(ResourceKey<Level> dim) {
+        if (dim != null && LAYOUT.get() != null) LAYOUT_OVER.increment(); // the one before never ended (for /divineworldgen pairs)
+        LAYOUT.set(dim);
+    }
+
+    private static final LongAdder LAYOUT_OVER = new LongAdder();
 
     public static void exitLayout() { LAYOUT.remove(); }
 
@@ -169,9 +174,23 @@ public final class ModScope {
     }
 
     // ------------------------------------------------------------------ a copy answering as the overworld
-    private static final class Frames { int depth; final Object[] dim = new Object[16]; final String[] mod = new String[16]; }
+    private static final class Frames {
+        int depth;
+        /** the deepest this thread's stack has been (for /divineworldgen pairs) */
+        int deepest;
+        final Object[] dim = new Object[16];
+        final String[] mod = new String[16];
+    }
 
-    private static final ThreadLocal<Frames> FRAMES = ThreadLocal.withInitial(Frames::new);
+    /** Every thread's frames, by thread (weak: a thread that ended takes its frames with it), for /divineworldgen pairs. */
+    private static final Map<Thread, Frames> ALL_FRAMES = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final ThreadLocal<Frames> FRAMES = ThreadLocal.withInitial(() -> {
+        Frames f = new Frames();
+        ALL_FRAMES.put(Thread.currentThread(), f);
+        return f;
+    });
+    /** frames a new server tick found still open on the server thread: each is an end that never ran */
+    private static final LongAdder CLEARED_AT_TICK = new LongAdder();
     private static final AtomicInteger SCOPED = new AtomicInteger();
     private static volatile Map<String, String> modOfModule;
     private static final StackWalker WALKER = StackWalker.getInstance(Set.of(StackWalker.Option.RETAIN_CLASS_REFERENCE), 6);
@@ -196,6 +215,7 @@ public final class ModScope {
         boolean real = dim != null && mod != null && !"minecraft".equals(mod) && Copies.isCopy(dim) && !Rules.dimensionExcludes(dim, mod);
         if (f.depth < f.dim.length) { f.dim[f.depth] = real ? dim : null; f.mod[f.depth] = real ? mod : null; }
         f.depth++;
+        if (f.depth > f.deepest) f.deepest = f.depth;
         if (real) { SCOPED.incrementAndGet(); viewing = true; }
     }
 
@@ -204,6 +224,7 @@ public final class ModScope {
         Frames f = FRAMES.get();
         if (f.depth < f.dim.length) { f.dim[f.depth] = null; f.mod[f.depth] = null; }
         f.depth++;
+        if (f.depth > f.deepest) f.deepest = f.depth;
     }
 
     /**
@@ -219,7 +240,28 @@ public final class ModScope {
     /** A new server tick: nothing can still be running on this thread, whatever an error left behind. */
     public static void newTick() {
         Frames f = FRAMES.get();
+        if (f.depth > 0) CLEARED_AT_TICK.add(f.depth);
         while (f.depth > 0) exitScope();
+    }
+
+    /**
+     * For /divineworldgen pairs: each thread's scope frames. Read from another thread without a lock, so it is exact
+     * only while nothing generates (the test waits for that); a frame still open then is an end that never ran.
+     */
+    static String framesSummary() {
+        int threads = 0, deepest = 0, left = 0;
+        java.util.StringJoiner where = new java.util.StringJoiner(", ");
+        synchronized (ALL_FRAMES) {
+            for (Map.Entry<Thread, Frames> e : ALL_FRAMES.entrySet()) {
+                Frames f = e.getValue();
+                threads++;
+                deepest = Math.max(deepest, f.deepest);
+                if (f.depth > 0) { left += f.depth; where.add(e.getKey().getName() + " " + f.depth); }
+            }
+        }
+        return "scope frames: " + threads + " threads, deepest " + deepest + " of " + new Frames().dim.length + ", left open now " + left
+                + (left > 0 ? " (" + where + ")" : "") + ", found open at a server tick " + CLEARED_AT_TICK.sum() + ", copy scopes open " + SCOPED.get()
+                + ", layout notes set over one left behind " + LAYOUT_OVER.sum();
     }
 
     public static void exitScope() {

@@ -37,7 +37,7 @@ import java.util.List;
  * tools\progression.ps1 generates from the design file); what belongs to each stage (Content). It changes nothing in
  * the game itself: the mods that follow it ask it (Stages, Content) and are told when something changes, in order
  * (Stages.beforeTelling, Stages.onChange, Stages.onDatapackReload, StageNetwork.addPart).
- * Admin commands (op level 2): /divine stage list | info NAME | unlock NAME | fire NAME | lock NAME | reset |
+ * Admin commands (op level 2): /divine stage list | sides | info NAME | unlock NAME | fire NAME | lock NAME | reset |
  * simulate kill MOB, and /divine reload. Nothing here shows the player anything (D-031): the commands answer only
  * whoever runs them.
  */
@@ -109,6 +109,7 @@ public final class DivineStage {
                     return say(c, "design: " + summary + ". Changed triggers need /reload to take effect");
                 }))
                 .then(Commands.literal("stage")
+                        .then(Commands.literal("sides").executes(c -> say(c, Content.sides())))
                         .then(Commands.literal("list").executes(c -> say(c, "open stages: " + shown()
                                 + (Stages.order().size() > 1 ? " (in the order they opened: " + String.join(", ", Stages.order()) + ")" : ""))))
                         .then(Commands.literal("info").then(Commands.argument("name", StringArgumentType.word()).suggests(designed).executes(DivineStage::info)))

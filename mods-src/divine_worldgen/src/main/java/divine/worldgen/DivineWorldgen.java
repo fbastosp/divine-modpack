@@ -215,6 +215,7 @@ public final class DivineWorldgen {
                                     net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(c, "pos")));
                         }))))
                 .then(Commands.literal("terrain").executes(DivineWorldgen::terrainInfo))
+                .then(Commands.literal("pairs").executes(c -> say(c, Pairs.summary(true))))
                 .then(Commands.literal("cost").executes(c -> say(c, ModScope.cost() + "; " + ModScope.benchmark(c.getSource().getLevel().getChunkAt(BlockPos.containing(c.getSource().getPosition())), BlockPos.containing(c.getSource().getPosition()))
                         + "; " + HookCounts.summary())))
                 .then(Commands.literal("spawncheck").then(Commands.argument("mod", StringArgumentType.word()).executes(DivineWorldgen::spawnCheck)))
