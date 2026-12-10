@@ -29,9 +29,14 @@ import java.util.function.Supplier;
  * The mods that follow the stages (D-040) can add their own data to the same message (a Part): their client side
  * then follows in the same moment, in the order the parts were added, right after the stages and rules are in place.
  * divine_unlocks sends this way how the recipe viewer is kept up to date. The channel is optional on both sides: a
- * client without the mod joins as usual.
+ * client without the mod joins as usual, and so does a client with it on a server without; two sides that both have
+ * it must have the same version of it (C-14).
  */
 public final class StageNetwork {
+    /**
+     * The format of what this channel carries; raised in the same change as any change to it (C-14).
+     * 1: the open stages, the rules, the followers' parts by id.
+     */
     private static final String VERSION = "1";
     private static SimpleChannel channel;
 
@@ -112,7 +117,8 @@ public final class StageNetwork {
 
     static void register() {
         channel = NetworkRegistry.newSimpleChannel(new ResourceLocation(DivineStage.MOD_ID, "main"), () -> VERSION,
-                v -> true, v -> true); // either side may lack the mod
+                // the same version, or the mod missing on the other side; a build with another format is refused (C-14)
+                NetworkRegistry.acceptMissingOr(VERSION), NetworkRegistry.acceptMissingOr(VERSION));
         channel.registerMessage(0, StagesMessage.class, StagesMessage::encode, StagesMessage::decode, StagesMessage::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> divine.stage.client.StageLink.present = connection -> channel.isRemotePresent(connection));

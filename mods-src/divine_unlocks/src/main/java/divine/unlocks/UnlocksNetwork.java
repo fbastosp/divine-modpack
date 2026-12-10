@@ -21,9 +21,14 @@ import java.util.function.Supplier;
  * What players' games are told for the recipe viewer (client/ViewerRecipes). It rides on divine_stage's message (a
  * StageNetwork.Part), so on the client it follows the stages and rules in the same moment: whether the viewer is kept
  * up to date quietly, and how many pieces of "recipes that don't exist yet" follow. Those pieces come on this mod's
- * own channel right after, for the viewer alone. The channel is optional on both sides.
+ * own channel right after, for the viewer alone. The channel is optional on both sides (a side without the mod still
+ * connects); two sides that both have it must have the same version of it.
  */
 final class UnlocksNetwork {
+    /**
+     * The format of what this mod sends: the pieces on this channel, and its part of divine_stage's message. Raised in
+     * the same change as any change to either (C-14). 1: quiet viewer yes or no and the number of pieces; the pieces.
+     */
     private static final String VERSION = "1";
     private static SimpleChannel channel;
     /** the pieces worked out for the player the stage message is going to, until they are sent after it */
@@ -46,7 +51,8 @@ final class UnlocksNetwork {
 
     static void register() {
         channel = NetworkRegistry.newSimpleChannel(new ResourceLocation(DivineUnlocks.MOD_ID, "main"), () -> VERSION,
-                v -> true, v -> true); // either side may lack the mod
+                // the same version, or the mod missing on the other side; a build with another format is refused (C-14)
+                NetworkRegistry.acceptMissingOr(VERSION), NetworkRegistry.acceptMissingOr(VERSION));
         channel.registerMessage(0, RecipePiece.class, RecipePiece::encode, RecipePiece::decode, RecipePiece::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         StageNetwork.addPart(DivineUnlocks.MOD_ID, new StageNetwork.Part() {
