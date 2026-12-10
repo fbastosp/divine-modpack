@@ -1,6 +1,6 @@
 # Our four mods against the code principles: the audit, and the refactors proposed
 
-> **Status:** the principles behind it decided (D-051 to D-054, 2026-12-09); each refactor starts on the owner's go (E-14; no code changed yet) · **Updated:** 2026-12-09
+> **Status:** being built. The owner gave his go for all eleven steps on 2026-12-10, to be run by Claude without questions; where the work stands: section 5.1 · **Updated:** 2026-12-10
 > **Scope:** `divine_stage`, `divine_unlocks`, `divine_worldgen` and `divine_patches` read against `docs/guides/code-principles.md`: what already follows it, what doesn't, how much each gap matters, and the refactors proposed, in order, with their cost. Also the scan of the old instance's mods for hooks on the same game methods as ours, which intake reuses.
 > **Read when:** deciding which refactors to do and when; before refactoring any of the four mods; at intake, for the list of game methods our mods hook (section 2).
 > **Code:** `mods-src/` at commit `1b88e42` · **Principles:** `docs/guides/code-principles.md` (`C-##`) · **Decisions:** D-051 to D-054 (the principles, MixinExtras, hooks that prove they apply, unit tests); D-040, D-046, D-050.
@@ -149,6 +149,50 @@ Costs are estimates (R-01): XS under an hour, S about half a session, M about a 
 | 9 | **Tidying, as files are next touched:** imports instead of full names, one statement per line, `EraClient` into `client/`, test-only code into a `test` package, `Content.locked(Item)` without a lock, thread notes. | S-3, S-4, U-4, U-5, W-3, W-4, X-4 | S | low | none (no behaviour change) |
 | 10 | **Unit tests for pure logic** (D-054): rule matching and weights in `Content`, which stage wins (D-044), the even pattern and the runs of `Rates` (D-045, D-049), reading `loot_by_stage`. | X-3 | M | none | the go |
 | 11 | (optional) **The overlap scan as a tool** for intake: the list of game methods our mods hook, read from our own hooks, against a mod's jar. | section 2 | S | none | the go |
+
+### 5.1 Where the work stands
+The run that began 2026-12-10 (the owner: "Run the whole code audit ... all eleven steps, on your own from start to finish", with his go for every step and the order 1, 2, 4, 5, 3, 6, 7, 10, 8, 9, 11). One row per step, updated when the step ends, so that a session picking this up reads here what is done and what is next. Numbers are measured unless called estimates (R-01); "old instance" is the owner's old pack (T-02). Each step's details: section 5.2.
+
+| Step | Status | Result in one line |
+|---|---|---|
+| 1. Tests first | **done** 2026-12-10 (`505905e`) | all three findings made by reading are **confirmed by running**: S-1 (the client wrote the server's stage state 4 times in one short session, once leaving it wrong), U-2b (a locked potion brewable in 16 of 65 server ticks while JEI rebuilt), W-1 (63 ends skipped in 1,156 chunks with YUNG's mods on vanilla; none in the old instance, where the mods' hooks happen to be applied in the safe order) |
+
+| 2. The client stops writing server state | next | |
+| 4. Hooks prove they apply | waiting | |
+| 5. Channels refuse a different build | waiting | |
+| 3. Every "enter" is undone | waiting | |
+| 6. Potion recipes while the viewer builds | waiting | |
+| 7. Chaining hooks | waiting | |
+| 10. Unit tests for pure logic | waiting | |
+| 8. Build and versions | waiting | |
+| 9. Tidying | waiting | |
+| 11. The overlap scan as a tool | waiting | |
+
+### 5.2 Each step as built
+**Step 1. Tests first** (2026-12-10, commit `505905e`). Measurement only; every test was written before any fix and seen to fail on what it claims (T-08, T-15).
+
+What was added (it stays, as the regression tests of steps 2, 3 and 6):
+- **S-1:** `Content` (`divine_stage`) counts every write that comes from outside the server thread while this game's own server runs, and those that left the open stages different from the server's own; `/divine stage sides` shows both.
+- **U-2:** `Brewing` (`divine_unlocks`) counts every rewrite of the game's potion lists from outside the server thread, and those that put every recipe in place for the viewer; `/divine brewing`. The test kit's `/testkit brewwatch` asks the game every server tick what a brewing stand asks ("does this bottle brew with this ingredient?").
+- **W-1:** `Pairs` (`divine_worldgen`) counts the starts and the ends of every paired hook (12 general pairs, and those of the folders for Zeta, TerraBlender and Chaos Persists); `ModScope` and `WorkingFor` report every thread's stack: what is left open, the deepest it has been, and the two guards' catches (a placement found left behind, a layout note set over one left behind); `/divineworldgen pairs`. `tools\pairs-test.ps1` generates land with a folder's or an instance's mods and two overworld copies, reads the report once nothing generates, and plants an unended note on purpose (`/testkit plant unended`) as its negative control.
+- The single-player test `tests/client/sides.json` with the design `docs/progression/test-design-sides.yaml` (two chained stages; the potion of swiftness locked by its id until the first). `tools\server.ps1 -JvmArgs` (Mixin's debugging switches).
+
+Results, before any fix:
+
+| Finding | Test | Mods | Result |
+|---|---|---|---|
+| **S-1** | `sides.json` (57 s) | vanilla, JEI 15.20, ours | **confirmed.** What belongs to each stage was written from the client's thread 4 times (joining, `/reload`, and the two messages of the chained opening); once the write left "locked" judged by a set of stages different from the server's (the first of the two messages, handled after the server had already opened both) |
+| **U-2b** | same | same | **confirmed.** While JEI rebuilt itself after `/reload` (one frame of 0.42 s, 7 s in all), the locked potion could be brewed in **16 of 65** server ticks watched; the potion lists were rewritten from the client's thread 4 times (two viewer builds, each putting everything in and taking it out again) |
+| **U-2a** | same | same | **not seen as an effect.** The client's own rebuild of the potion lists on a stage message found nothing to change in every case: the server had rebuilt them before it sent the message, so the client rewrote nothing. The call is removed all the same in step 2 (C-02: right by construction, not by timing) |
+| **W-1** | `tools\pairs-test.ps1 -Mods` (3 min) | vanilla, YUNG's ten jars, ours; 1,156 chunks | **confirmed.** `tryGenerateStructure` started 63 times more than it ended; 63 scope frames left on worker threads, one thread's stack at 14 of the 16 it keeps; a layout note and a placement note left behind 61 times each (the guard in `WorkingFor` caught those); the control was seen |
+| **W-1** | `tools\pairs-test.ps1 -Instance` (9 min) | the old instance's 153 server-side jars, ours; 484 chunks | **does not happen there today:** 4,655 starts and 4,655 ends of `tryGenerateStructure`, every pair balanced (1.1 million features, 25,300 Zeta generators), nothing left on any thread, deepest stack 4 of 16; the control was seen |
+
+**How the end is skipped** (read in the class as the hooks left it, `-Dmixin.debug.export=true`, and in Mixin's source): Mixin finds every mod's hook spots in a method before it writes any hook in. So a hook "at the end" sits only on the method's own returns, never on the return another mod's hook adds when it cancels; and hooks "at the start" run in the order the mods' hooks were applied. With YUNG's ten mods alone the order at the start of `tryGenerateStructure` came out as Better Strongholds, Witch Huts, Desert Temples, Ocean Monuments, Nether Fortresses, **ours**, Better Mineshafts, Jungle Temples: every vanilla mineshaft or jungle temple the game tried (those two mods cancel them) had passed our start and left by a return our end isn't on. In the old instance nothing is left, so all seven must come before ours there (their cancels then happen before our start); that is read from the balanced counts, the class was not exported there. This settles what section 6 left open: the order is the order Mixin applies the hooks, it follows from the set of installed mods, and it is not ours to choose. The old instance is safe by luck, and one more mod could change it.
+
+**What a skipped end costs** (measured on the YUNG's run): each one leaves an empty frame on a worker thread for the rest of the session. A thread keeps 16; past that, new scopes on it aren't recorded, and an overworld copy stops answering "the overworld" to its allowed mods' code on that thread. One thread reached 14 after 1,156 chunks. The other effect the audit feared (every `Level.dimension()` taking the slower path) needs a frame of a copy's allowed mod to be left behind; none was (copy scopes open: 0), because the structures cancelled are vanilla's.
+
+Not tested (R-02): S-1 and U-2 with the old instance's mods before the fix (the large single-player run was first made after step 2: see step 2); how the order comes out with other mod sets.
+
 
 Not proposed: switches in `divine_patches` that remove the hook instead of its effect (P-3 above): not needed while every fix is optional and checks its switch first.
 
