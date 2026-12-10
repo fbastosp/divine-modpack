@@ -75,7 +75,7 @@ final class UnlocksNetwork {
             }
 
             @Override
-            public void read(byte[] data) {
+            public void read(byte[] data, boolean ownServer) {
                 boolean quiet = false;
                 int count = 0;
                 if (data != null) {
@@ -85,7 +85,9 @@ final class UnlocksNetwork {
                 }
                 boolean q = quiet;
                 int n = count;
-                Brewing.apply(); // this client's own copy of the potion recipes
+                // The potion recipes of a client on a server elsewhere. In single player the game's lists are the built-in
+                // server's own, which has already rebuilt them: the client leaves them alone (C-02, the audit's U-2).
+                if (!ownServer) Brewing.apply();
                 DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> divine.unlocks.client.ViewerRecipes.onStages(q, n));
                 ClientHooks.changed();
             }

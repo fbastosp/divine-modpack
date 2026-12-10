@@ -25,8 +25,9 @@ import java.util.Map;
  * Brewing that doesn't exist yet (step 3). The game keeps its potion recipes in two lists, shared by brewing stands
  * and by what recipe viewers show: vanilla's ("this potion plus this ingredient gives that potion") and Forge's,
  * where mods add theirs. While a stage is closed, the recipes that start from, make, or need something of it are
- * taken out of both lists; they go back when the stage opens. Done once per change, on the server and on each
- * client; nothing is checked while brewing.
+ * taken out of both lists; they go back when the stage opens. Done once per change, on the server thread; a client
+ * of a server elsewhere does the same for its own copy, and in single player the client leaves the lists to the
+ * built-in server, whose they are (C-02). Nothing is checked while brewing.
  * <p>
  * A mod may write a brewing recipe as its own code, which can't be asked what it makes. Such a recipe is tried once
  * with every item and every potion to learn what it takes and gives, and judged by that.

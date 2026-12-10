@@ -46,8 +46,12 @@ public final class StageNetwork {
         /** Server: the message just went to this player. The follower may send messages of its own after it. */
         default void sent(ServerPlayer player, boolean full) { }
 
-        /** Client: the stages and rules are in place. `data`: what the server's write gave, or null. Client thread. */
-        void read(byte[] data);
+        /**
+         * Client: the stages and rules are in place. `data`: what the server's write gave, or null. `ownServer`: the
+         * server is this very game's (single player, or the host of a game opened to others): everything the server
+         * keeps in this program is up to date already, and the client side must write none of it (C-02). Client thread.
+         */
+        void read(byte[] data, boolean ownServer);
     }
 
     private record Registered(String id, Part part) { }
@@ -83,15 +87,22 @@ public final class StageNetwork {
             return new StagesMessage(open, rules, parts);
         }
 
+        /** Network thread; the work itself runs on the client thread. */
         void handle(Supplier<NetworkEvent.Context> ctx) {
+            // Single player: this game's own server sent this through memory. Content is then one object for both sides
+            // and the server has already set it; written again here, a stage that opened right after this message was
+            // sent would count as closed until the next message is handled (C-02; the code audit's finding S-1).
+            boolean ownServer = ctx.get().getNetworkManager().isMemoryConnection();
             ctx.get().enqueueWork(() -> {
                 Stages.client = Set.copyOf(open);
-                List<Content.Rule> parsed = new ArrayList<>();
-                for (String[] r : rules) parsed.add(Content.Rule.parse(r[0].isEmpty() ? null : r[0], r[1]));
-                Content.setRules(parsed);
-                Content.setOpen(open);
+                if (!ownServer) { // a server elsewhere: its rules and open stages become this game's
+                    List<Content.Rule> parsed = new ArrayList<>();
+                    for (String[] r : rules) parsed.add(Content.Rule.parse(r[0].isEmpty() ? null : r[0], r[1]));
+                    Content.setRules(parsed);
+                    Content.setOpen(open);
+                }
                 for (Registered r : PARTS) {
-                    try { r.part().read(parts.get(r.id())); }
+                    try { r.part().read(parts.get(r.id()), ownServer); }
                     catch (RuntimeException ex) { DivineStage.LOG.error("divine_stage: {} failed to follow the stages on this client", r.id(), ex); }
                 }
             });
