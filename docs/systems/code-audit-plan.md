@@ -157,7 +157,7 @@ The run that began 2026-12-10 (the owner: "Run the whole code audit ... all elev
 |---|---|---|
 | 1. Tests first | **done** 2026-12-10 (`505905e`) | all three findings made by reading are **confirmed by running**: S-1 (the client wrote the server's stage state 4 times in one short session, once leaving it wrong), U-2b (a locked potion brewable in 16 of 65 server ticks while JEI rebuilt), W-1 (63 ends skipped in 1,156 chunks with YUNG's mods on vanilla; none in the old instance, where the mods' hooks happen to be applied in the safe order) |
 
-| 2. The client stops writing server state | next | |
+| 2. The client stops writing server state | **done** 2026-12-10 | S-1 fixed: 0 writes from outside the server thread, on vanilla with JEI and with the old instance's 173 mods (4 before); the client's own rebuild of the potion lists removed in single player (U-2a). U-2b is step 6's |
 | 4. Hooks prove they apply | waiting | |
 | 5. Channels refuse a different build | waiting | |
 | 3. Every "enter" is undone | waiting | |
@@ -193,6 +193,20 @@ Results, before any fix:
 
 Not tested (R-02): S-1 and U-2 with the old instance's mods before the fix (the large single-player run was first made after step 2: see step 2); how the order comes out with other mod sets.
 
+
+**Step 2. The client stops writing server state in single player** (2026-12-10). Fixes S-1 and U-2a; C-02, and the handler now says its threads (C-03).
+- `divine_stage`, `StageNetwork`: the handler of the stages message asks whether the message came from this game's own server (`Connection.isMemoryConnection()`: single player, or the host of a game opened to others). Then it only keeps the client's own copy of the open stages (`Stages.clientOpen()`); the rules and open stages in `Content` are written only when the server is elsewhere. Each follower's part is told (`Part.read(data, ownServer)`).
+- `divine_unlocks`, `UnlocksNetwork`: with its own server, the client no longer rebuilds the game's potion lists (the server has).
+- The build checklist: owned by `divine_stage` and `divine_unlocks` (their own message handling; no other mod's code, nothing named); a bug in our code, so no config or data could fix it; general (by the kind of connection); nothing added during play (one flag per stages message); nothing a player sees, nothing of vanilla changed.
+
+| Test | Mods | Result |
+|---|---|---|
+| `tests/client/sides.json` | vanilla, JEI 15.20, ours (56 s) | S-1's check passes: written from outside the server thread **0 times** (4 before), the chained stages both open. Its three other checks still fail, all U-2b (brewable in 13 of 66 ticks; the lists rewritten 4 times by two viewer builds): step 6 |
+| `tests/client/sides.json` | the old instance's 173 jars, ours (376 s) | the same: **0** writes to the stage state from outside the server thread; U-2b there: the locked potion brewable in **70 of 108** ticks while JEI rebuilt after `/reload` (one frame of 3.9 s), the lists rewritten 4 times |
+| `tests/client/jei-stage-quiet.json`, `jei-reload-quiet.json` | JEI, Alex's Mobs, Citadel, JER, JEP, JEED, ours | both pass as before (nothing of the locked mod in JEI before the stage, everything after; the longest frame at the opening 57 ms and 106 ms) |
+| `tests/client/big-all.json` | the old instance's 173 jars, 65 mods behind one stage | passes as before (245 s): nothing of the 65 mods in JEI before the stage, all of them after one zombie kill, JEI started once; the longest frame at the opening 230 ms |
+
+Not tested (R-02): a player's game on a dedicated server (the branch that still writes `Content`, unchanged code; the client test plays single player only); S-1 on the old instance before the fix (the count there would have been the same four messages).
 
 Not proposed: switches in `divine_patches` that remove the hook instead of its effect (P-3 above): not needed while every fix is optional and checks its switch first.
 

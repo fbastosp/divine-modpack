@@ -22,7 +22,7 @@ The mod that makes a closed stage's content **not exist** wherever a player coul
 | Content | How it is absent while locked (the set it leaves) | When its stage opens | State |
 |---|---|---|---|
 | Recipes | the server's recipe list holds only recipes that exist, so tables, furnaces and machines can't make them | the list is rebuilt once | built |
-| Brewing | vanilla's and Forge's potion recipe lists; a recipe written as a mod's code is tried once to learn what it takes and gives | rebuilt | built |
+| Brewing | vanilla's and Forge's potion recipe lists; a recipe written as a mod's code is tried once to learn what it takes and gives. The server thread rebuilds them; a player's game does the same for its own copy only on a server elsewhere, and in single player leaves them to the built-in server, whose lists they are (C-02; `/divine brewing` counts any other writer) | rebuilt | built |
 | The recipe book | recipes of advancements a player already earned are given when they come to exist, and at login | | built |
 | JEI and its add-ons | section 4 | | built |
 | Loot | every entry of every loot table, those a locked mod's code added included: a marked entry isn't among what a roll picks from, so a chest holds as much, and the same things, as without the locked mods; their loot modifiers; a table a locked mod replaced rolls the version without it (section 3.1) | marks recomputed | built |
