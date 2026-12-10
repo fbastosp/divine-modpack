@@ -52,21 +52,21 @@ public abstract class ZetaGeneratorMixin {
         return true;
     }
 
-    @Inject(method = "canGenerate", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "canGenerate", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$askStarts(ServerLevelAccessor world, CallbackInfoReturnable<Boolean> cir) {
         if (!divine$enter(world.getLevel(), 0)) cir.setReturnValue(false);
     }
 
-    @Inject(method = "canGenerate", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "canGenerate", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$askEnds(ServerLevelAccessor world, CallbackInfoReturnable<Boolean> cir) { ZetaCompat.ASKED.end(); ModScope.exitScope(); }
 
-    @Inject(method = "generate", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "generate", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$generatorStarts(int seedIncrement, long seed, GenerationStep.Decoration stage, WorldGenRegion region, ChunkGenerator generator,
                                         WorldgenRandom random, BlockPos pos, CallbackInfoReturnable<Integer> cir) {
         if (!divine$enter(region.getLevel(), 1)) cir.setReturnValue(seedIncrement + 1);
     }
 
-    @Inject(method = "generate", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "generate", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$generatorEnds(int seedIncrement, long seed, GenerationStep.Decoration stage, WorldGenRegion region, ChunkGenerator generator,
                                       WorldgenRandom random, BlockPos pos, CallbackInfoReturnable<Integer> cir) { ZetaCompat.RAN.end(); ModScope.exitScope(); }
 }

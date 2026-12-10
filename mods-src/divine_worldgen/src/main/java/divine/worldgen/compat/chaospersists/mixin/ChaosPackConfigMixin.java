@@ -17,12 +17,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = "com.astryxion.chaospersists.config.ChaosPackConfig", remap = false)
 public abstract class ChaosPackConfigMixin {
-    @Inject(method = "allowOverworldDriedOre", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "allowOverworldDriedOre", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private static void divine$ores(CallbackInfoReturnable<Boolean> cir) {
         if (Generator.gateOff(Kind.ORES)) cir.setReturnValue(false);
     }
 
-    @Inject(method = "allowOverworldDriedEggs", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "allowOverworldDriedEggs", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private static void divine$eggOres(CallbackInfoReturnable<Boolean> cir) {
         if (Generator.gateOff(Kind.EGG_ORES)) cir.setReturnValue(false);
     }

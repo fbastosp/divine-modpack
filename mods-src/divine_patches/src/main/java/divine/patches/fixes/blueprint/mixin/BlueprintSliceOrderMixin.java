@@ -28,7 +28,7 @@ public abstract class BlueprintSliceOrderMixin {
 
     @Shadow(remap = false) @Final private Pair[] slices;
 
-    @Inject(method = "<init>", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "<init>", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$fixedSliceOrder(CallbackInfo ci) {
         boolean on = DivinePatches.on(BlueprintFixes.SLICE_ORDER);
         if (on) Arrays.sort(this.slices, Comparator.comparing(p -> String.valueOf(((Pair<?, ?>) p).getFirst())));

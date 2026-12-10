@@ -14,7 +14,7 @@ import java.util.List;
 @Pseudo
 @Mixin(targets = "terrablender.api.Regions", remap = false)
 public abstract class TerraBlenderRegionsMixin {
-    @Inject(method = "get", at = @At("RETURN"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "get", at = @At("RETURN"), cancellable = true, remap = false, require = 0, expect = 1)
     private static void divine$onlyAllowed(@Coerce Object type, CallbackInfoReturnable<List<Object>> cir) {
         List<Object> filtered = TerraBlenderCompat.filter(cir.getReturnValue());
         if (filtered != null) cir.setReturnValue(filtered);

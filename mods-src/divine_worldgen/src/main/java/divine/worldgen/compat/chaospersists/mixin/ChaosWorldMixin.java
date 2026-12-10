@@ -66,7 +66,7 @@ public abstract class ChaosWorldMixin {
     @Shadow(remap = false) private void generateNether(Level level, Random random, int chunkX, int chunkZ, LevelChunk chunk) { throw new AssertionError(); }
 
     // ------------------------------------------------------------------ the generator (D-028)
-    @Inject(method = "generate", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "generate", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$generatorStarts(Random random, int chunkX, int chunkZ, Level level, LevelChunk chunk, Object chunkGenerator, Object chunkProvider, CallbackInfo ci) {
         ResourceKey<Level> dim = ModScope.realDimension(level);
         if (!level.isClientSide() && Rules.active() && Rules.blocked(Rules.Kind.FEATURE, dim, divine$WORLD_GENERATOR, List::of, false)) {
@@ -79,7 +79,7 @@ public abstract class ChaosWorldMixin {
         Generator.chunkStarts(level, dim, chunkX, chunkZ);
     }
 
-    @Inject(method = "generate", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "generate", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$generatorEnds(Random random, int chunkX, int chunkZ, Level level, LevelChunk chunk, Object chunkGenerator, Object chunkProvider, CallbackInfo ci) {
         Generator.CHUNK.end();
         Generator.chunkEnds();
@@ -87,10 +87,10 @@ public abstract class ChaosWorldMixin {
     }
 
     // ------------------------------------------------------------------ crops
-    @Inject(method = "addStrawberries", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "addStrawberries", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$strawberries(Level level, RandomSource random, int x, int z, CallbackInfo ci) { if (!Generator.partStarts(Kind.CROPS, divine$STRAWBERRIES)) ci.cancel(); }
 
-    @Inject(method = "addStrawberries", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "addStrawberries", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$strawberriesAgain(Level level, RandomSource random, int x, int z, CallbackInfo ci) {
         int more = Generator.partMore(Kind.CROPS, divine$STRAWBERRIES);
         if (more <= 0) return;
@@ -98,10 +98,10 @@ public abstract class ChaosWorldMixin {
         try { for (int i = 0; i < more; i++) this.addStrawberries(level, random, x, z); } finally { Generator.extraRun(false); }
     }
 
-    @Inject(method = "addCorn", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "addCorn", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$corn(Level level, RandomSource random, int x, int z, CallbackInfo ci) { if (!Generator.partStarts(Kind.CROPS, divine$CORN)) ci.cancel(); }
 
-    @Inject(method = "addCorn", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "addCorn", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$cornAgain(Level level, RandomSource random, int x, int z, CallbackInfo ci) {
         int more = Generator.partMore(Kind.CROPS, divine$CORN);
         if (more <= 0) return;
@@ -109,10 +109,10 @@ public abstract class ChaosWorldMixin {
         try { for (int i = 0; i < more; i++) this.addCorn(level, random, x, z); } finally { Generator.extraRun(false); }
     }
 
-    @Inject(method = "addTomatoes", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "addTomatoes", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$tomatoes(Level level, RandomSource random, int x, int z, CallbackInfo ci) { if (!Generator.partStarts(Kind.CROPS, divine$TOMATOES)) ci.cancel(); }
 
-    @Inject(method = "addTomatoes", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "addTomatoes", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$tomatoesAgain(Level level, RandomSource random, int x, int z, CallbackInfo ci) {
         int more = Generator.partMore(Kind.CROPS, divine$TOMATOES);
         if (more <= 0) return;
@@ -120,10 +120,10 @@ public abstract class ChaosWorldMixin {
         try { for (int i = 0; i < more; i++) this.addTomatoes(level, random, x, z); } finally { Generator.extraRun(false); }
     }
 
-    @Inject(method = "addVeggies", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "addVeggies", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$veggies(Level level, RandomSource random, int x, int z, CallbackInfo ci) { if (!Generator.partStarts(Kind.CROPS, divine$VEGGIES)) ci.cancel(); }
 
-    @Inject(method = "addVeggies", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "addVeggies", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$veggiesAgain(Level level, RandomSource random, int x, int z, CallbackInfo ci) {
         int more = Generator.partMore(Kind.CROPS, divine$VEGGIES);
         if (more <= 0) return;
@@ -132,10 +132,10 @@ public abstract class ChaosWorldMixin {
     }
 
     // ------------------------------------------------------------------ plants
-    @Inject(method = "addButterfliesAndMoths", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "addButterfliesAndMoths", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$butterflies(Level level, RandomSource random, int x, int z, CallbackInfo ci) { if (!Generator.partStarts(Kind.PLANTS, divine$BUTTERFLIES)) ci.cancel(); }
 
-    @Inject(method = "addButterfliesAndMoths", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "addButterfliesAndMoths", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$butterfliesAgain(Level level, RandomSource random, int x, int z, CallbackInfo ci) {
         int more = Generator.partMore(Kind.PLANTS, divine$BUTTERFLIES);
         if (more <= 0) return;
@@ -143,10 +143,10 @@ public abstract class ChaosWorldMixin {
         try { for (int i = 0; i < more; i++) this.addButterfliesAndMoths(level, random, x, z); } finally { Generator.extraRun(false); }
     }
 
-    @Inject(method = "addMosquitos", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "addMosquitos", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$mosquitos(Level level, RandomSource random, int x, int z, CallbackInfo ci) { if (!Generator.partStarts(Kind.PLANTS, divine$MOSQUITOS)) ci.cancel(); }
 
-    @Inject(method = "addMosquitos", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "addMosquitos", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$mosquitosAgain(Level level, RandomSource random, int x, int z, CallbackInfo ci) {
         int more = Generator.partMore(Kind.PLANTS, divine$MOSQUITOS);
         if (more <= 0) return;
@@ -154,10 +154,10 @@ public abstract class ChaosWorldMixin {
         try { for (int i = 0; i < more; i++) this.addMosquitos(level, random, x, z); } finally { Generator.extraRun(false); }
     }
 
-    @Inject(method = "addNetherMosquitos", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "addNetherMosquitos", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$netherMosquitos(Level level, RandomSource random, int x, int z, CallbackInfo ci) { if (!Generator.partStarts(Kind.PLANTS, divine$NETHER_MOSQUITOS)) ci.cancel(); }
 
-    @Inject(method = "addNetherMosquitos", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "addNetherMosquitos", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$netherMosquitosAgain(Level level, RandomSource random, int x, int z, CallbackInfo ci) {
         int more = Generator.partMore(Kind.PLANTS, divine$NETHER_MOSQUITOS);
         if (more <= 0) return;
@@ -166,10 +166,10 @@ public abstract class ChaosWorldMixin {
     }
 
     // ------------------------------------------------------------------ hills
-    @Inject(method = "addAnts", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "addAnts", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$ants(Level level, RandomSource random, int x, int z, int redfreq, CallbackInfo ci) { if (!Generator.partStarts(Kind.HILLS, divine$ANTS)) ci.cancel(); }
 
-    @Inject(method = "addAnts", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "addAnts", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$antsAgain(Level level, RandomSource random, int x, int z, int redfreq, CallbackInfo ci) {
         int more = Generator.partMore(Kind.HILLS, divine$ANTS);
         if (more <= 0) return;
@@ -177,10 +177,10 @@ public abstract class ChaosWorldMixin {
         try { for (int i = 0; i < more; i++) this.addAnts(level, random, x, z, redfreq); } finally { Generator.extraRun(false); }
     }
 
-    @Inject(method = "addNetherAnts", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "addNetherAnts", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$netherAnts(Level level, RandomSource random, int x, int z, CallbackInfo ci) { if (!Generator.partStarts(Kind.HILLS, divine$NETHER_ANTS)) ci.cancel(); }
 
-    @Inject(method = "addNetherAnts", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "addNetherAnts", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$netherAntsAgain(Level level, RandomSource random, int x, int z, CallbackInfo ci) {
         int more = Generator.partMore(Kind.HILLS, divine$NETHER_ANTS);
         if (more <= 0) return;
@@ -189,10 +189,10 @@ public abstract class ChaosWorldMixin {
     }
 
     // ------------------------------------------------------------------ rocks
-    @Inject(method = "addRocks", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "addRocks", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$rocks(Level level, RandomSource random, int x, int z, CallbackInfo ci) { if (!Generator.partStarts(Kind.ROCKS, divine$ROCKS)) ci.cancel(); }
 
-    @Inject(method = "addRocks", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "addRocks", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$rocksAgain(Level level, RandomSource random, int x, int z, CallbackInfo ci) {
         int more = Generator.partMore(Kind.ROCKS, divine$ROCKS);
         if (more <= 0) return;
@@ -201,12 +201,12 @@ public abstract class ChaosWorldMixin {
     }
 
     // ------------------------------------------------------------------ the overworld's egg ores and ores (one method)
-    @Inject(method = "generateOres", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "generateOres", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$ores(Level level, Random random, int x, int z, LevelChunk chunk, CallbackInfo ci) {
         if (!Generator.oresStarts(divine$EGG_ORES, divine$ORES)) ci.cancel();
     }
 
-    @Inject(method = "generateOres", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "generateOres", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$oresAgain(Level level, Random random, int x, int z, LevelChunk chunk, CallbackInfo ci) {
         if (Generator.oresPass() != 1) return; // not ours, or one of the extra passes below
         int passes = Generator.oresPasses(divine$EGG_ORES, divine$ORES);
@@ -221,12 +221,12 @@ public abstract class ChaosWorldMixin {
     }
 
     // ------------------------------------------------------------------ the Nether's ores (inside generateNether)
-    @Inject(method = "generateNether", at = @At("HEAD"), remap = false, require = 0)
+    @Inject(method = "generateNether", at = @At("HEAD"), remap = false, require = 0, expect = 1)
     private void divine$nether(Level level, Random random, int x, int z, LevelChunk chunk, CallbackInfo ci) {
         Generator.netherStarts(divine$NETHER_ORES);
     }
 
-    @Inject(method = "generateNether", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "generateNether", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$netherAgain(Level level, Random random, int x, int z, LevelChunk chunk, CallbackInfo ci) {
         if (Generator.netherPass() != 1) return;
         int passes = Generator.netherPasses(divine$NETHER_ORES);

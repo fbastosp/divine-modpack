@@ -17,13 +17,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "com.astryxion.chaospersists.core.ChaosPersists", remap = false)
 public abstract class ChaosPersistsRelightMixin {
-    @Inject(method = "queueChunkRelight", at = @At("HEAD"), remap = false, require = 0)
+    @Inject(method = "queueChunkRelight", at = @At("HEAD"), remap = false, require = 0, expect = 1)
     private static void divine$realNameStarts(ServerLevel level, Iterable<Long> chunkKeys, CallbackInfo ci) {
         Generator.RELIGHT_NAME.start();
         ModScope.suspendScope();
         Generator.RELIGHT.count(null, 0);
     }
 
-    @Inject(method = "queueChunkRelight", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "queueChunkRelight", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private static void divine$realNameEnds(ServerLevel level, Iterable<Long> chunkKeys, CallbackInfo ci) { Generator.RELIGHT_NAME.end(); ModScope.exitScope(); }
 }

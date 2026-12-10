@@ -41,6 +41,7 @@ param(
   [int]$TimeoutSec = 900,
   [string]$Memory = '6G',
   [string[]]$JvmArgs = @(),      # extra Java options for this boot (Mixin's debugging switches: -Dmixin.debug.export=true ...)
+  [switch]$NoHookCheck,          # boot without -Dmixin.debug.countInjections=true (D-053: on by default, see below)
   [ValidateSet('peaceful', 'easy', 'normal', 'hard')][string]$Difficulty = 'normal'
 )
 $ErrorActionPreference = 'Stop'
@@ -244,17 +245,49 @@ if ($holders.Count) { throw "ports 25566/$RconPort are taken by process $($holde
 $stdout = Join-Path $dir 'stdout.log'; $stderr = Join-Path $dir 'stderr.log'
 Remove-Item -LiteralPath $stdout, $stderr -ErrorAction SilentlyContinue
 $jarsBefore = @(Get-ChildItem -LiteralPath (Join-Path $dir 'mods') -Filter *.jar -File -ErrorAction SilentlyContinue).Count
-$argsLine = @("-Xms1G", "-Xmx$Memory") + $JvmArgs + @("@libraries/net/minecraftforge/forge/$ForgeVersion/win_args.txt", 'nogui')
-$sw = [Diagnostics.Stopwatch]::StartNew()
-$proc = Start-Process -FilePath 'java' -ArgumentList $argsLine -WorkingDirectory $dir -RedirectStandardOutput $stdout -RedirectStandardError $stderr -NoNewWindow -PassThru
-Set-Content -LiteralPath $pidFile -Value $proc.Id
-Write-Host "booting '$Name' (pid $($proc.Id); $source; $jarsBefore jars)..."
+# Every hook proves it is in place (D-053, C-19): with Mixin's injection count on, a hook that expected to apply and
+# didn't stops the game here, in our test, where a player's game would carry on without it. The count is Mixin's own
+# and concerns every mod's hooks: a pack can hold a mod with a hook of its own that fails it (the old instance's
+# ModernFix has one). When the boot stops on such a hook (never on one of ours: those fail the boot), it is said,
+# remembered for this set of jars (.cache\hookcheck-off\) and the server boots again without the count.
+$otherJars = @(Get-ChildItem -LiteralPath (Join-Path $dir 'mods') -Filter *.jar -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike 'divine_*' } | Sort-Object Name | ForEach-Object { $_.Name })
+$sha = [Security.Cryptography.SHA1]::Create()
+$setKey = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($otherJars -join '|'))) -replace '-', '').Substring(0, 16).ToLower()
+$offFile = Join-Path $ws ".cache\hookcheck-off\$setKey.txt"
+$useCheck = -not $NoHookCheck
+$hookNote = if ($NoHookCheck) { 'off (-NoHookCheck)' } else { 'on' }
+if ($useCheck -and (Test-Path -LiteralPath $offFile)) {
+  $useCheck = $false
+  $hookNote = "off: another mod's hook fails Mixin's count in this set of jars ($((Get-Content -LiteralPath $offFile -TotalCount 1)))"
+}
+while ($true) {
+  $hookCheck = if ($useCheck) { @('-Dmixin.debug.countInjections=true') } else { @() }
+  $argsLine = @("-Xms1G", "-Xmx$Memory") + $hookCheck + $JvmArgs + @("@libraries/net/minecraftforge/forge/$ForgeVersion/win_args.txt", 'nogui')
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  $proc = Start-Process -FilePath 'java' -ArgumentList $argsLine -WorkingDirectory $dir -RedirectStandardOutput $stdout -RedirectStandardError $stderr -NoNewWindow -PassThru
+  Set-Content -LiteralPath $pidFile -Value $proc.Id
+  Write-Host "booting '$Name' (pid $($proc.Id); $source; $jarsBefore jars; hook check $hookNote)..."
 
-$state = 'timeout'
-while ($sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
-  Start-Sleep -Seconds 3
-  if ((Read-Shared $stdout) -match 'Done \((\d+[\.,]\d+)s\)!') { $state = 'done'; break }
-  if ($proc.HasExited) { $state = 'exited'; break }
+  $state = 'timeout'
+  while ($sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
+    Start-Sleep -Seconds 3
+    if ((Read-Shared $stdout) -match 'Done \((\d+[\.,]\d+)s\)!') { $state = 'done'; break }
+    if ($proc.HasExited) { $state = 'exited'; break }
+  }
+  if ($state -eq 'exited' -and $useCheck) {
+    $failed = [regex]::Match((Read-Shared (Join-Path $dir 'logs\latest.log')) + (Read-Shared $stdout), 'Mixin apply (?:for mod \S+ )?failed (\S+?\.json):(\S+)[^\r\n]*Injection validation failed')
+    if ($failed.Success -and $failed.Groups[1].Value -notlike 'divine*') {
+      $hook = "$($failed.Groups[1].Value):$($failed.Groups[2].Value)"
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $offFile) | Out-Null
+      [IO.File]::WriteAllText($offFile, "$hook`n$($otherJars -join "`n")`n", $utf8)
+      Write-Host "the hook check stopped the boot on another mod's hook ($hook): booting again without it"
+      $useCheck = $false
+      $hookNote = "off: another mod's hook fails Mixin's count in this set of jars ($hook)"
+      Remove-Item -LiteralPath $stdout, $stderr -ErrorAction SilentlyContinue
+      continue
+    }
+  }
+  break
 }
 $bootSec = [int]$sw.Elapsed.TotalSeconds
 
@@ -280,7 +313,7 @@ $doneTime = if ($log -match 'Done \((\d+[\.,]\d+)s\)!') { $Matches[1] + 's (serv
 $report = New-Object Collections.Generic.List[string]
 $report.Add("RESULT: $(if ($state -eq 'done' -and -not $crash) { 'PASS' } else { 'FAIL' }) ($state)")
 $report.Add("server: $Name | source: $source | jars in mods/: $jarsBefore | dependencies: $missing | wall time to Done: ${bootSec}s | Done: $doneTime")
-$report.Add("ERROR/FATAL lines: $($errors.Count) | WARN lines: $(($lines | Where-Object { $_ -match '/WARN\]' }).Count)")
+$report.Add("ERROR/FATAL lines: $($errors.Count) | WARN lines: $(($lines | Where-Object { $_ -match '/WARN\]' }).Count) | hook check: $hookNote")
 if ($crash) { $report.Add("crash report: $($crash.FullName)") }
 if ($groups) { $report.Add('top error patterns:'); $groups | Select-Object -First 15 | ForEach-Object { $report.Add(('  {0,4}x {1}' -f $_.Count, ($_.Name.Substring(0, [Math]::Min(180, $_.Name.Length))))) } }
 if ($cmdOut) { $report.Add('commands:'); $cmdOut | ForEach-Object { $report.Add($_) } }

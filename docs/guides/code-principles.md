@@ -9,7 +9,7 @@
 ## 1. In short
 In everyday words, what the principles below say:
 
-1. **Minecraft is two programs that talk:** a server, which runs the world's rules, and a client, which draws the world and reads the player's keys. In single player both run inside one program on your PC. Our code keeps them apart: drawing code stays in the client's own corner, and the client never rewrites what the server keeps (the audit found two places where it may, in single player only, by reading the code).
+1. **Minecraft is two programs that talk:** a server, which runs the world's rules, and a client, which draws the world and reads the player's keys. In single player both run inside one program on your PC. Our code keeps them apart: drawing code stays in the client's own corner, and the client never rewrites what the server keeps (the audit found two places where it did, in single player only; a test shows it and both are fixed).
 2. **Many workers at once.** The game builds new land on several worker threads while the world keeps running. Code of ours that runs there only reads information prepared beforehand that never changes under its feet.
 3. **Think once, look up many times.** The expensive work happens when the world loads or a stage opens; during play our code only looks things up (E-02, E-03). The places that run millions of times (every block, every chunk, every spawn, every loot roll) get the most care.
 4. **Measure, don't guess**, and measure on the large pack (T-02, R-01).
@@ -277,7 +277,7 @@ catch (Exception ex) { LOG.error("could not read {}; keeping the previous settin
 ### C-14 · Must · Every channel has a version, and a different version is refused
 **Rule.** Each network channel declares a protocol version, accepts only the same version or the mod missing on the other side (`NetworkRegistry.acceptMissingOr(VERSION)`), and the version goes up whenever a message's format changes.
 
-**Why.** Forge, *SimpleImpl*: the version checks decide who may connect; returning true for everything lets a game with another build of the mod join and misread every message. Twilight Forest's channel carries a note to raise its number at every breaking change. `divine_worldgen`'s `EraNetwork` already does it (version "2", with a comment on what changed); `divine_stage`'s and `divine_unlocks`' channels accept any version.
+**Why.** Forge, *SimpleImpl*: the version checks decide who may connect; returning true for everything lets a game with another build of the mod join and misread every message. Twilight Forest's channel carries a note to raise its number at every breaking change. All three of our channels do it: `divine_worldgen`'s `EraNetwork` (version "2", with a comment on what changed), and since 2026-12-10 `divine_stage`'s and `divine_unlocks`', which accepted any version before.
 
 **Example.**
 ```java

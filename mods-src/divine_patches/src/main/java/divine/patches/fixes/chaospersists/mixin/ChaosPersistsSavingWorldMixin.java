@@ -19,9 +19,15 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Pseudo
 @Mixin(targets = "com.astryxion.chaospersists.core.ChaosPersists", remap = false)
 public abstract class ChaosPersistsSavingWorldMixin {
-    /** In relightLoadedChunk's callback, called when the light engine is done (Chaos Persists 0.9.2). */
+    /**
+     * In relightLoadedChunk's callback, called when the light engine is done (Chaos Persists 0.9.2). The callback is a
+     * lambda, so its name is one Chaos Persists' compiler made up (the number is its place among the mod's lambdas):
+     * any rebuild of Chaos Persists can renumber it, and this hook then stops applying (C-18). It is optional, so the
+     * game still starts; our test tools start the game with Mixin's injection count on, where a hook that expected to
+     * apply and didn't is an error (expect, D-053): the fix is re-tested with every version of Chaos Persists.
+     */
     @Redirect(method = "lambda$relightLoadedChunk$804", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/server/MinecraftServer;execute(Ljava/lang/Runnable;)V", remap = false), remap = false, require = 0)
+            target = "Lnet/minecraft/server/MinecraftServer;execute(Ljava/lang/Runnable;)V", remap = false), remap = false, require = 0, expect = 1)
     private static void divine$notWhileStopping(MinecraftServer server, Runnable task) {
         if (!server.isRunning() && !server.isSameThread()) { // stopping: execute() would run it here, on the light engine's thread
             if (DivinePatches.on(ChaosPersistsFixes.SAVING_WORLD)) {

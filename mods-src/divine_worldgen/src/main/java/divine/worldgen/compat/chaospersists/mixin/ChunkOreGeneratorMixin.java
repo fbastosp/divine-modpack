@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(targets = "com.astryxion.chaospersists.world.ore.ChunkOreGenerator", remap = false)
 public abstract class ChunkOreGeneratorMixin {
     @Inject(method = "generateBlockOre(Lnet/minecraft/world/level/Level;Lnet/minecraft/util/RandomSource;IIILnet/minecraft/world/level/chunk/LevelChunk;Lnet/minecraft/world/level/block/Block;ILnet/minecraft/world/level/block/Block;)Z",
-            at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+            at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$netherVein(Level level, RandomSource random, int x, int y, int z, LevelChunk chunk, Block block, int size, Block replaces, CallbackInfoReturnable<Boolean> cir) {
         if (Generator.netherVeinOff()) cir.setReturnValue(false);
     }

@@ -17,12 +17,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "terrablender.util.LevelUtils", remap = false)
 public abstract class TerraBlenderLevelUtilsMixin {
-    @Inject(method = "initializeBiomes", at = @At("HEAD"), remap = false, require = 0)
+    @Inject(method = "initializeBiomes", at = @At("HEAD"), remap = false, require = 0, expect = 1)
     private static void divine$enter(RegistryAccess access, Holder<DimensionType> type, ResourceKey<LevelStem> stem, ChunkGenerator generator, long seed, CallbackInfo ci) {
         TerraBlenderCompat.enter(stem);
     }
 
-    @Inject(method = "initializeBiomes", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "initializeBiomes", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private static void divine$exit(RegistryAccess access, Holder<DimensionType> type, ResourceKey<LevelStem> stem, ChunkGenerator generator, long seed, CallbackInfo ci) {
         TerraBlenderCompat.exit();
     }

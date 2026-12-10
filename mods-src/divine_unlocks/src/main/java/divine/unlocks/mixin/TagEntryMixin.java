@@ -28,7 +28,7 @@ public abstract class TagEntryMixin extends LootPoolSingletonContainer {
         return !((Loot.Marked) (Object) this).divine$locked() && this.canRun(context);
     }
 
-    @Redirect(method = { "expandTag", "createItemStack" }, at = @At(value = "INVOKE",
+    @Redirect(method = { "expandTag", "createItemStack" }, require = 2, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/core/DefaultedRegistry;getTagOrEmpty(Lnet/minecraft/tags/TagKey;)Ljava/lang/Iterable;"))
     private Iterable<Holder<Item>> divine$openItems(DefaultedRegistry<Item> registry, TagKey<Item> tag) {
         return Loot.tagItems(registry.getTagOrEmpty(tag), tag);

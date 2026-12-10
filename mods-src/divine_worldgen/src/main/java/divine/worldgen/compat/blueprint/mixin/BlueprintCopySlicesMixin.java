@@ -26,7 +26,7 @@ public abstract class BlueprintCopySlicesMixin {
     @Shadow(remap = false) @Final @Mutable private long slicesSeed;
     @Shadow(remap = false) @Final @Mutable private long slicesZoomSeed;
 
-    @Inject(method = "<init>", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "<init>", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$copyLayout(CallbackInfo ci) {
         // Blueprint: slicesSeed = world seed + 1791510900 + the dimension id's hash; slicesZoomSeed = world seed - 771160217 + that hash
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();

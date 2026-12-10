@@ -33,7 +33,8 @@ The log says at mod setup which fixes are on (`divine_patches: 2 fix(es): bluepr
 | `resources/divine/patches/fixes/<mod>/mixins.json` | each folder's mixin settings, listed in the jar by the build |
 
 ## 4. Limits
-- A fix names the code it changes in the other mod. A new version of that mod can move or rename it; the fix then stops applying, silently (fixes are optional, so the game still starts without the mod). Check every fix again when its mod is updated: the version each was written for is in the table, and its test in the index (`docs/systems/README.md`, section 6).
+- A fix names the code it changes in the other mod. A new version of that mod can move or rename it; the fix then stops applying. In a player's game that is silent (fixes are optional, so the game still starts, with or without the mod); in our tests it is an error: every test server and test client starts with Mixin's injection count on (`-Dmixin.debug.countInjections=true`), under which a hook that expected to apply and didn't stops the start (D-053; `expect = 1` on every hook). Check every fix again when its mod is updated: the version each was written for is in the table, and its test in the index (`docs/systems/README.md`, section 6).
+- The Chaos Persists fix hooks a method whose name Chaos Persists' compiler made up (`lambda$relightLoadedChunk$804`: a callback, numbered by its place among the mod's callbacks), so any rebuild of the mod can renumber it (C-18). No sturdier spot exists: the call it changes sits inside that callback. It is the fix most likely to stop applying at an update.
 - A switch turns the fix's effect off; its code stays loaded and does what the mod did.
 
 ## 5. Next

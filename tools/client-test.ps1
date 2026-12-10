@@ -29,6 +29,8 @@ param(
   [string]$Memory = '4G',
   [switch]$NoOwnMods,
   [switch]$Keep,
+  [string[]]$JvmArgs = @(),      # extra Java options (Mixin's debugging switches: -Dmixin.debug.export=true ...)
+  [switch]$NoHookCheck,          # start without -Dmixin.debug.countInjections=true (D-053: on by default, see below)
   [switch]$LaunchOnly            # no script: start the game, wait for the title screen, close it (checks the launch itself)
 )
 $ErrorActionPreference = 'Stop'
@@ -93,7 +95,8 @@ function Get-Args($list) {
   }
   return $out
 }
-$jvm = @("-Xmx$Memory", '-Xms1G') + (Get-Args $vanilla.arguments.jvm) + (Get-Args $forge.arguments.jvm)
+# The hook check (D-053) is added to these where the game is started, below.
+$jvm = @("-Xmx$Memory", '-Xms1G') + $JvmArgs + (Get-Args $vanilla.arguments.jvm) + (Get-Args $forge.arguments.jvm)
 $game = (Get-Args $vanilla.arguments.game) + (Get-Args $forge.arguments.game) + @('--width', '1280', '--height', '720')
 
 # ---------------------------------------------------------------- the game folder
@@ -129,34 +132,69 @@ else { throw 'give -Script <file> or -LaunchOnly' }
 # ---------------------------------------------------------------- run
 $stdout = Join-Path $gameDir 'client-stdout.log'
 $argFile = Join-Path $gameDir 'launch-args.txt'   # for looking at afterwards; the game is started with the same list
-[IO.File]::WriteAllLines($argFile, ($jvm + @($forge.mainClass) + $game), $utf8)
-$quoted = ($jvm + @($forge.mainClass) + $game) | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }
-$psi = New-Object Diagnostics.ProcessStartInfo
-$psi.FileName = 'java'
-$psi.Arguments = $quoted -join ' '
-$psi.WorkingDirectory = $gameDir
-$psi.UseShellExecute = $false
-$psi.RedirectStandardOutput = $true
-$psi.RedirectStandardError = $true
-$started = Get-Date
-$p = New-Object Diagnostics.Process
-$p.StartInfo = $psi
-$sb = New-Object Text.StringBuilder
-$handler = { if ($EventArgs.Data) { [void]$Event.MessageData.AppendLine($EventArgs.Data) } }
-$e1 = Register-ObjectEvent -InputObject $p -EventName OutputDataReceived -Action $handler -MessageData $sb
-$e2 = Register-ObjectEvent -InputObject $p -EventName ErrorDataReceived -Action $handler -MessageData $sb
-[void]$p.Start()
-$p.BeginOutputReadLine(); $p.BeginErrorReadLine()
-Write-Output "client '$Name' started (pid $($p.Id); $($modJars.Count) mod jars; game folder $gameDir)"
 $result = Join-Path $kit 'result.json'
-$killed = $false
-while (-not $p.HasExited) {
-  Start-Sleep -Milliseconds 500
-  if (((Get-Date) - $started).TotalSeconds -gt $Timeout) { $killed = $true; try { $p.Kill() } catch { }; break }
+# Every hook proves it is in place (D-053, C-19): with Mixin's injection count on, a hook that expected to apply and
+# didn't stops the game here, in our test, where a player's game would carry on without it. The count is Mixin's own
+# and concerns every mod's hooks: a pack can hold a mod with a hook of its own that fails it (the old instance's
+# ModernFix has one). When the start stops on such a hook (never on one of ours: those fail the test), it is said,
+# remembered for this set of jars (.cache\hookcheck-off\) and the game starts again without the count.
+$otherJars = @($modJars | ForEach-Object { Split-Path -Leaf $_ } | Where-Object { $_ -notlike 'divine_*' } | Sort-Object)
+$sha = [Security.Cryptography.SHA1]::Create()
+$setKey = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes('client|' + ($otherJars -join '|')))) -replace '-', '').Substring(0, 16).ToLower()
+$offFile = Join-Path $ws ".cache\hookcheck-off\$setKey.txt"
+$useCheck = -not $NoHookCheck
+$hookNote = if ($NoHookCheck) { 'off (-NoHookCheck)' } else { 'on' }
+if ($useCheck -and (Test-Path -LiteralPath $offFile)) {
+  $useCheck = $false
+  $hookNote = "off: another mod's hook fails Mixin's count in this set of jars ($((Get-Content -LiteralPath $offFile -TotalCount 1)))"
 }
-try { $p.WaitForExit(15000) | Out-Null } catch { }
-Unregister-Event -SourceIdentifier $e1.Name; Unregister-Event -SourceIdentifier $e2.Name
-[IO.File]::WriteAllText($stdout, $sb.ToString(), $utf8)
+while ($true) {
+  $hookCheck = if ($useCheck) { @('-Dmixin.debug.countInjections=true') } else { @() }
+  $launch = $hookCheck + $jvm + @($forge.mainClass) + $game
+  [IO.File]::WriteAllLines($argFile, $launch, $utf8)
+  $quoted = $launch | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }
+  $psi = New-Object Diagnostics.ProcessStartInfo
+  $psi.FileName = 'java'
+  $psi.Arguments = $quoted -join ' '
+  $psi.WorkingDirectory = $gameDir
+  $psi.UseShellExecute = $false
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $started = Get-Date
+  $p = New-Object Diagnostics.Process
+  $p.StartInfo = $psi
+  $sb = New-Object Text.StringBuilder
+  $handler = { if ($EventArgs.Data) { [void]$Event.MessageData.AppendLine($EventArgs.Data) } }
+  $e1 = Register-ObjectEvent -InputObject $p -EventName OutputDataReceived -Action $handler -MessageData $sb
+  $e2 = Register-ObjectEvent -InputObject $p -EventName ErrorDataReceived -Action $handler -MessageData $sb
+  [void]$p.Start()
+  $p.BeginOutputReadLine(); $p.BeginErrorReadLine()
+  Write-Output "client '$Name' started (pid $($p.Id); $($modJars.Count) mod jars; hook check $hookNote; game folder $gameDir)"
+  $killed = $false
+  while (-not $p.HasExited) {
+    Start-Sleep -Milliseconds 500
+    if (((Get-Date) - $started).TotalSeconds -gt $Timeout) { $killed = $true; try { $p.Kill() } catch { }; break }
+  }
+  try { $p.WaitForExit(15000) | Out-Null } catch { }
+  Unregister-Event -SourceIdentifier $e1.Name; Unregister-Event -SourceIdentifier $e2.Name
+  [IO.File]::WriteAllText($stdout, $sb.ToString(), $utf8)
+  if ($useCheck -and -not $killed -and -not (Test-Path -LiteralPath $result)) {
+    $logText = $sb.ToString()
+    $logFile = Join-Path $gameDir 'logs\latest.log'
+    if (Test-Path -LiteralPath $logFile) { $logText += [IO.File]::ReadAllText($logFile) }
+    $failed = [regex]::Match($logText, 'Mixin apply (?:for mod \S+ )?failed (\S+?\.json):(\S+)[^\r\n]*Injection validation failed')
+    if ($failed.Success -and $failed.Groups[1].Value -notlike 'divine*') {
+      $hook = "$($failed.Groups[1].Value):$($failed.Groups[2].Value)"
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $offFile) | Out-Null
+      [IO.File]::WriteAllText($offFile, "$hook`n$($otherJars -join "`n")`n", $utf8)
+      Write-Output "the hook check stopped the start on another mod's hook ($hook): starting again without it"
+      $useCheck = $false
+      $hookNote = "off: another mod's hook fails Mixin's count in this set of jars ($hook)"
+      continue
+    }
+  }
+  break
+}
 $secs = [int]((Get-Date) - $started).TotalSeconds
 
 # ---------------------------------------------------------------- report

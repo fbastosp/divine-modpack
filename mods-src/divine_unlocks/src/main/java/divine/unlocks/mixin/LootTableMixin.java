@@ -82,6 +82,7 @@ public abstract class LootTableMixin implements Loot.StandInHolder, Loot.Replace
             "getRandomItems(Lnet/minecraft/world/level/storage/loot/LootParams;)Lit/unimi/dsi/fastutil/objects/ObjectArrayList;",
             "getRandomItems(Lnet/minecraft/world/level/storage/loot/LootParams;JLjava/util/function/Consumer;)V",
             "getRandomItems(Lnet/minecraft/world/level/storage/loot/LootContext;Ljava/util/function/Consumer;)V" },
+            require = 5, // one call in each of the five (D-053: every one must apply)
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/storage/loot/LootTable;getRandomItems(Lnet/minecraft/world/level/storage/loot/LootContext;)Lit/unimi/dsi/fastutil/objects/ObjectArrayList;"))
     private ObjectArrayList<ItemStack> divine$net(LootTable self, LootContext context) {
         return Nets.afterRoll(this.getLootTableId(), this.getRandomItems(context));

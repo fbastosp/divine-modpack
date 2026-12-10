@@ -24,16 +24,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class JeiStarterMixin {
     @Shadow(remap = false) public abstract void start();
 
-    @Inject(method = "start", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "start", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$beforeStart(CallbackInfo ci) {
         JeiCompat.applied("start");
         if (!ViewerRecipes.beforeViewerStart(this::start)) ci.cancel();
     }
 
-    @Inject(method = "start", at = @At("RETURN"), remap = false, require = 0)
+    @Inject(method = "start", at = @At("RETURN"), remap = false, require = 0, expect = 1)
     private void divine$afterStart(CallbackInfo ci) { ViewerRecipes.afterViewerStart(); }
 
-    @Inject(method = "stop", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "stop", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private void divine$beforeStop(CallbackInfo ci) {
         JeiCompat.applied("stop");
         if (!ViewerRecipes.beforeViewerStop()) ci.cancel();
