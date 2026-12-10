@@ -150,7 +150,7 @@ if ($useCheck -and (Test-Path -LiteralPath $offFile)) {
 }
 while ($true) {
   $hookCheck = if ($useCheck) { @('-Dmixin.debug.countInjections=true') } else { @() }
-  $launch = $hookCheck + $jvm + @($forge.mainClass) + $game
+  $launch = @($hookCheck) + $jvm + @($forge.mainClass) + $game   # @(): an if that gives one string gives a string, not a list
   [IO.File]::WriteAllLines($argFile, $launch, $utf8)
   $quoted = $launch | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }
   $psi = New-Object Diagnostics.ProcessStartInfo
