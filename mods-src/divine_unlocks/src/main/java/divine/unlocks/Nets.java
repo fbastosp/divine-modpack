@@ -22,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * The invisible safety nets of step 4 (D-033: refusals only as nets). Some mods add things from their own code after
  * the game's choice, where there is no set to take them from: a loot modifier of an open mod, drops added when a mob
  * dies (in its drop list, or put straight into the world by a mod's death handler), equipment given when a mob
- * spawns, offers a merchant mod adds itself. There, a locked thing is removed before anyone sees it, nothing is
+ * spawns, offers a merchant mod adds itself, a brew that ends on a recipe put back or added after the lists were judged. There, a locked thing is removed before anyone sees it, nothing is
  * shown, and every catch is recorded (/divine nets) so the source can be looked at. Each net is a lookup per thing,
  * and steps aside when nothing is locked. A player's own items are never touched.
  */
@@ -126,6 +126,49 @@ public final class Nets {
             caught("trade", bad);
             return true;
         });
+    }
+
+    /**
+     * A brewing stand's brew, as its brewing time ends (Forge's event before the brew). The potion recipes that don't
+     * exist yet are out of the game's lists, so a stand never starts on one. Two things can still put one in front of
+     * a stand: in single player the recipe viewer has every recipe put in place while it builds itself (seconds, at
+     * joining and after /reload), in the very lists the built-in server's stands read (D-055); and a mod can add a
+     * brewing recipe in code after the lists were judged. A bottle that would come out as something that doesn't
+     * exist yet is left as it is; the stand's other bottles are brewed here as the game would brew them, and the
+     * ingredient is used up only if one was. True when the game's own brew must not run. Server thread; costs three
+     * lookups when a brew ends, nothing while it brews.
+     */
+    static boolean brewing(net.minecraftforge.event.brewing.PotionBrewEvent.Pre e) {
+        if (!Content.anyLocked() || e.getLength() < 4) return false;
+        ItemStack ingredient = e.getItem(3);
+        if (ingredient.isEmpty()) return false;
+        boolean any = false;
+        for (int i = 0; i < 3; i++) {
+            ItemStack out = brewed(e.getItem(i), ingredient);
+            if (!out.isEmpty() && Content.locked(out)) {
+                any = true;
+                caught("brewing", out);
+            }
+        }
+        if (!any) return false;
+        boolean used = false;
+        for (int i = 0; i < 3; i++) {
+            ItemStack out = brewed(e.getItem(i), ingredient);
+            if (out.isEmpty() || Content.locked(out)) continue;
+            e.setItem(i, out);
+            used = true;
+        }
+        if (used) { // as the stand does: one of the ingredient is used up, and what it leaves behind takes its place when it was the last
+            ItemStack rest = ingredient.copy();
+            ItemStack left = rest.hasCraftingRemainingItem() ? rest.getCraftingRemainingItem() : ItemStack.EMPTY;
+            rest.shrink(1);
+            e.setItem(3, rest.isEmpty() ? left : rest);
+        }
+        return true;
+    }
+
+    private static ItemStack brewed(ItemStack bottle, ItemStack ingredient) {
+        return bottle.isEmpty() ? ItemStack.EMPTY : net.minecraftforge.common.brewing.BrewingRecipeRegistry.getOutput(bottle, ingredient);
     }
 
     static String summary() {

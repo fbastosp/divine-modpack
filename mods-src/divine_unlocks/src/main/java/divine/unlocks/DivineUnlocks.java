@@ -113,6 +113,15 @@ public final class DivineUnlocks {
     }
 
     /**
+     * The net at the brewing stand (Nets.brewing, D-055): a brew whose time ends and that would give something that
+     * doesn't exist yet. Last among the listeners, so a mod that does the brew itself is left to it.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onBrew(net.minecraftforge.event.brewing.PotionBrewEvent.Pre e) {
+        if (Nets.brewing(e)) e.setCanceled(true);
+    }
+
+    /**
      * D-038: a player is about to trade with a villager (Forge asks this before the villager answers the click): one
      * whose trades no player has seen picks again if the stages changed since it picked.
      */

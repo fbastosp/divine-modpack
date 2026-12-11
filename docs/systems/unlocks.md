@@ -107,6 +107,8 @@ How it works now (on by default; `"quiet_viewer": false` in `divine_unlocks.json
 
 Prices accepted by the owner: the patch and two places that reach into JEI's hidden record are tied to **JEI 15.20** and must be redone for another version; locked recipes' data is on the player's computer, never displayed. A `/reload` rebuilds JEI once, as any reload does.
 
+**Potion recipes while JEI builds, in single player (D-055).** "Put in place" for potion recipes means the game's own two lists, and in single player those are also the built-in server's: for the seconds JEI builds (0.4 s with JEI alone, 3.9 s with the old instance's mods; at joining and after `/reload`) a brewing stand reads the locked recipes too. JEI doesn't read the lists in one place (Forge's list once, vanilla's through `PotionBrewing.isIngredient` and `mix`, asked for every item), so the viewer keeps this way of seeing them and **a net on the server stands at the end of every brew** (`Nets.brewing`, on Forge's event before the brew): a bottle that would come out as something that doesn't exist yet is left as it is, the stand's other bottles are brewed as the game would, and the catch is recorded (`/divine nets`). It also catches a brewing recipe a mod adds in code after the lists were judged. What it leaves: the client still rewrites those lists while the viewer builds (`/divine brewing` counts it; the one place where the two sides aren't kept apart), and a stand holding exactly a locked recipe's bottle and ingredient at that moment can show its arrow starting for those seconds. A brew takes 20 s, so nothing finishes inside the window; the net is for a longer one. Test: `tests/client/sides.json`.
+
 Rejected, with measurements (`docs/archive/core-recipe-viewer-options.md`): restarting JEI at once or at a calm moment, sending everything and hiding in JEI, telling JEI only about new recipes, EMI.
 
 ## 5. Settings
@@ -144,7 +146,7 @@ Rejected, with measurements (`docs/archive/core-recipe-viewer-options.md`): rest
 | `Trades` | the villagers' and the wandering trader's possible trades |
 | `Villagers`, mixins `VillagerMixin`, `AbstractVillagerMixin` | villagers whose trades no player has seen pick again after a stage opens (D-038) |
 | `Enchants`, mixins `EnchantmentHelperMixin`, `EnchantRandomlyFunctionMixin`, `EnchantBookForEmeraldsMixin` | the three enchantment picks |
-| `Nets`, mixin `ServerPlayerMixin` | the safety nets: after a roll, drops, equipment, a merchant's offers |
+| `Nets`, mixin `ServerPlayerMixin` | the safety nets: after a roll, drops, equipment, a merchant's offers, the end of a brew (D-055) |
 
 Dev-only companion: `mods-src/divine_tools` (the test kit: the test player and the client driver; `docs/guides/test-tools.md`).
 
@@ -188,7 +190,7 @@ Tests (`tests/client/`): `jei-stage-quiet.json`, `jei-reload-quiet.json` (small 
 | a vanilla loot table that a locked mod replaced | rolls vanilla's own version while that mod is locked (answer 1) |
 | loot tables, by stage (section 3.2) | none by default: only what the design's `loot:` sections say, from their stage on |
 | villagers whose trades no player has seen | after a stage opens, they pick their trades again just before a player first opens their trading screen (D-038); no player ever sees a villager's trades change. Villagers whose trades a player has seen are untouched. Only in a world with stages |
-| the nets (after a roll, drops, items put into the world as a mob dies, mob equipment, a merchant's offers) | none by default: they only remove what doesn't exist yet, and never a player's own items |
+| the nets (after a roll, drops, items put into the world as a mob dies, mob equipment, a merchant's offers, the end of a brew) | none by default: they only remove what doesn't exist yet, and never a player's own items. The net at the brewing stand leaves a bottle as it is when it would come out as something that doesn't exist yet; a potion that exists brews as in vanilla |
 
 ## 10. Limits, and what is next
 Known limits:
