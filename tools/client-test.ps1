@@ -15,7 +15,7 @@
   Mods: -ModsFrom <dir> (every jar in it) and/or -ExtraMods <jar>...; our own mods are built and added
   (divine_stage, divine_unlocks, divine_worldgen, divine_patches, divine_tools) unless -NoOwnMods. -ExtraConfig <file>... go to config\.
   -Timeout: seconds before the game is killed (default 600). -Keep: don't empty the game folder first (worlds,
-  options). Exit code 0 = the script finished and every "expect" in it held.
+  options); -NewWorld with it: remove its saved worlds all the same. Exit code 0 = the script finished and every "expect" in it held.
 .EXAMPLE
   tools\client-test.ps1 -Name jei -ModsFrom .cache\client-mods\jei -ExtraConfig .cache\progression\dev\divine_stage.json -Script tests\client\jei-stage.json
 #>
@@ -29,6 +29,7 @@ param(
   [string]$Memory = '4G',
   [switch]$NoOwnMods,
   [switch]$Keep,
+  [switch]$NewWorld,             # with -Keep: remove the kept folder's saved worlds first (a test that expects a fresh world)
   [string[]]$JvmArgs = @(),      # extra Java options (Mixin's debugging switches: -Dmixin.debug.export=true ...)
   [switch]$NoHookCheck,          # start without -Dmixin.debug.countInjections=true (D-053: on by default, see below)
   [switch]$LaunchOnly            # no script: start the game, wait for the title screen, close it (checks the launch itself)
@@ -101,6 +102,8 @@ $game = (Get-Args $vanilla.arguments.game) + (Get-Args $forge.arguments.game) + 
 
 # ---------------------------------------------------------------- the game folder
 if (-not $Keep -and (Test-Path -LiteralPath $gameDir)) { Remove-Item -LiteralPath $gameDir -Recurse -Force }
+# A kept folder keeps its world, with the stages an earlier run opened in it: a script that expects them closed fails.
+if ($Keep -and $NewWorld -and (Test-Path -LiteralPath (Join-Path $gameDir 'saves'))) { Remove-Item -LiteralPath (Join-Path $gameDir 'saves') -Recurse -Force }
 foreach ($d in $gameDir, (Join-Path $gameDir 'mods'), (Join-Path $gameDir 'config'), $natives) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 # a first start without questions, and a game that keeps running when its window isn't in front
 $options = Join-Path $gameDir 'options.txt'

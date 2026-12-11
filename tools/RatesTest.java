@@ -589,6 +589,9 @@ public class RatesTest {
             long placed = (long) num(c.get("placed")), validGivenUp = (long) num(c.get("givenUpWhereValid")), tried = (long) num(c.get("tried"));
             long n = placed + validGivenUp;
             double before = num(was.get(id)) / scale, after = num(now.get(id));
+            // how many the land with no rates really held: "enough to compare" is judged by that count, never by the
+            // count stretched to another land's size (3 found, stretched to 25, once failed a structure no rate touched: T-18)
+            long seen = (long) num(was.get(id));
             String counted = String.format(Locale.ROOT, "%s: %d in this land, %.0f in as much land with no rates", id, (long) after, before);
             // like with like (T-16): the yardstick's count over as much land of the biomes it can start in as this land has
             double[] like = likeForLike(id, starts, refStarts);
@@ -608,10 +611,10 @@ public class RatesTest {
                 boolean ok = f == 0 ? placed == 0 : Math.abs(share - f) <= Z * Math.sqrt(f * (1 - f) / n) + 1e-9;
                 check(phase, "structure " + id, ok, String.format(Locale.ROOT, "took %d of the %d spots it could have been at (%s), rate %s", placed, n, pct(share), f));
                 if (f == 0) check(phase, "structure " + id, after == 0, counted + "; rate 0: none");
-                else if (f <= 0.5 && before >= 20) check(phase, "structure " + id, after <= 0.8 * before, counted + "; rate " + f + ": clearly fewer");
+                else if (f <= 0.5 && before >= 20 && seen >= 20) check(phase, "structure " + id, after <= 0.8 * before, counted + "; rate " + f + ": clearly fewer");
                 else if (f <= 0.5 && compared) NOTES.add(phase + ": " + counted + "; rate " + f + ": too few in the land with no rates to judge \"clearly fewer\" (under 20 there); judged by the spots it took");
             } else if (!counts.containsKey(id) || n == 0) {
-                if (before >= 20) check(phase, "structure " + id, after >= 0.5 * before && after <= 2 * before, counted + "; no rate in force: within half to double");
+                if (before >= 20 && seen >= 20) check(phase, "structure " + id, after >= 0.5 * before && after <= 2 * before, counted + "; no rate in force: within half to double");
                 else if (compared) rare++;
             } else check(phase, "structure " + id, false, "counted as rated (" + c + ") but its rate is 1");
         }
