@@ -1,0 +1,12 @@
+# Test design for the width of climate zones (biome rates, D-058, D-059): not a design for the pack. Design B of
+# tools\biome-test.ps1 for test-design-biomes-climate.yaml: the zones half as wide.
+
+biomes:
+  minecraft:overworld:
+    patch_size: { climate: 0.5 }
+  minecraft:the_nether:
+    patch_size: { climate: 0.5 }
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

@@ -1,0 +1,13 @@
+# Test design for the width of climate zones (biome rates, D-058, D-059): not a design for the pack. Used by
+# tools\biome-test.ps1 on vanilla's own map (TerraBlender alone, which has only vanilla's region then): the overworld's
+# warm, cold, dry and wet zones twice as wide, and the Nether's biomes (laid out by the same two readings) too.
+
+biomes:
+  minecraft:overworld:
+    patch_size: { climate: 2 }
+  minecraft:the_nether:
+    patch_size: { climate: 2 }
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

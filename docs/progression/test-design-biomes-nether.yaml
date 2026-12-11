@@ -1,0 +1,24 @@
+# Test design for biome rates in the Nether and the End (D-058, D-059): not a design for the pack. Used by
+# tools\biome-test.ps1 with BetterNether and BetterEnd (through BCLib, which draws each cell's biome by a chance each):
+# every BetterNether biome at a quarter of its chance, vanilla's nether wastes at three times theirs, one biome taken
+# out, the Nether's cells twice as wide; BetterEnd's biomes at half their chance, one of them at three times, one out.
+# Biome values sit at the top of the file only: they are read when a world is made and kept by that world.
+
+biomes:
+  minecraft:the_nether:
+    patch_size: { cells: 2 }
+    mods:
+      betternether: 0.25
+    biome:
+      minecraft:nether_wastes: 3
+      betternether:gravel_desert: 0
+  minecraft:the_end:
+    mods:
+      betterend: 0.5
+    biome:
+      betterend:chorus_forest: 3
+      betterend:dust_wastelands: 0
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

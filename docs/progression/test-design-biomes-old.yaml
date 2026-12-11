@@ -1,0 +1,30 @@
+# Test design for biome rates on the old instance's mods (T-02): not a design for the pack. Used by
+# tools\biome-test.ps1 with the whole instance: in the overworld, Biomes We've Gone at a quarter of its weight (through
+# TerraBlender), Atmospheric at half and Environmental at three times theirs (through Blueprint), every kind of patch
+# twice as wide; in the Nether, BetterNether's biomes at a quarter of their chance, vanilla's nether wastes at three
+# times theirs, one biome out, cells twice as wide; in the End, BetterEnd at half, one biome at three times, one out.
+
+biomes:
+  minecraft:overworld:
+    patch_size: 2
+    mods:
+      biomeswevegone: 0.25
+      atmospheric: 0.5
+      environmental: 3
+  minecraft:the_nether:
+    patch_size: { cells: 2 }
+    mods:
+      betternether: 0.25
+    biome:
+      minecraft:nether_wastes: 3
+      betternether:gravel_desert: 0
+  minecraft:the_end:
+    mods:
+      betterend: 0.5
+    biome:
+      betterend:chorus_forest: 3
+      betterend:dust_wastelands: 0
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

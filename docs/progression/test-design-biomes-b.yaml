@@ -1,0 +1,14 @@
+# Test design for biome rates (D-058, D-059): not a design for the pack. Design B of tools\biome-test.ps1: other values
+# than test-design-biomes.yaml. A world made with design A and started again with this one in the pack must keep its
+# map (the "kept" phase); a new world made with this one gets these values (the "b" phase): Biomes We've Gone at twice
+# its weight, TerraBlender's regions half as wide, Blueprint's slices and the climate zones as the pack has them.
+
+biomes:
+  minecraft:overworld:
+    patch_size: { regions: 0.5 }
+    mods:
+      biomeswevegone: 2
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

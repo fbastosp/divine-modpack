@@ -1,0 +1,14 @@
+# The negative control of the biome rates test (T-15): not a design for the pack. It claims what test-design-biomes.yaml
+# did not do (Biomes We've Gone at one and a half times its weight, Environmental at half, no patch size), so a run
+# made with that design and checked against this one (tools\biome-test.ps1 -CheckOnly -Design this file) must fail.
+
+biomes:
+  minecraft:overworld:
+    patch_size: 1
+    mods:
+      biomeswevegone: 1.5
+      environmental: 0.5
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

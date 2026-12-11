@@ -1,0 +1,16 @@
+# Test design for biome rates (D-058, D-059): not a design for the pack. Used by tools\biome-test.ps1 as design A, with
+# TerraBlender, Biomes We've Gone, Blueprint and Environmental: a world made with it has Biomes We've Gone's three
+# regions at a quarter of their weight, Environmental's three slices at three times theirs, and every kind of patch
+# twice as wide (TerraBlender's regions, Blueprint's slices, the climate zones).
+# Biome values sit at the top of the file only: they are read when a world is made and kept by that world.
+
+biomes:
+  minecraft:overworld:
+    patch_size: 2                 # every kind of patch twice as wide
+    mods:
+      biomeswevegone: 0.25        # a quarter of its weight in the draw of regions
+      environmental: 3            # three times its slices' weight in the draw of slices
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

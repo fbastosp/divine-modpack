@@ -1,0 +1,20 @@
+# Test design for biome rates on the old instance's mods (T-02): not a design for the pack. Design B of
+# tools\biome-test.ps1 for test-design-biomes-old.yaml: other values. A world made with that one and started again
+# with this one in the pack must keep its maps.
+
+biomes:
+  minecraft:overworld:
+    patch_size: { regions: 0.5 }
+    mods:
+      biomeswevegone: 2
+      quark: 4
+  minecraft:the_nether:
+    mods:
+      betternether: 2
+  minecraft:the_end:
+    biome:
+      betterend:chorus_forest: 0
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

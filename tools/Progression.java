@@ -52,6 +52,14 @@
 // last wins); within a section the rule naming a thing most precisely applies. Two stages that can open in either order
 // and set the same thing are noted.
 //
+// Biome rates (D-058, D-059): how common each mod's biomes are and how large the patches, at the top of the file only
+// (read when a world is made, kept by that world; refused under a stage), read by divine_worldgen:
+//   biomes:
+//     minecraft:overworld:                       # a dimension; an overworld copy is divine_worldgen:ID
+//       patch_size: 2                            # every kind of patch twice as wide; or { regions: 2, slices: 1, cells: 2, climate: 2 }
+//       mods:  { biomeswevegone: 0.5 }           # a factor on a mod's weight in its biome library's draw
+//       biome: { "betternether:nether_jungle": 2 }   # a factor on one biome's chance, where a map draws biomes by a chance each; 0 takes it out
+//
 // Pure ASCII on purpose: Java 17 reads single-file sources as Windows-1252.
 
 import java.nio.charset.StandardCharsets;
@@ -105,6 +113,7 @@ public class Progression {
             if (m.get("stages") != null) readStages(m.get("stages"), null, stages);
             always.addAll(strings(m.get("always"), "always"));
             startRates = readRates(m, "(start)");
+            biomes = readBiomes(m.get("biomes"));
             testSection = m.get("test");
         }
         if (stages.isEmpty()) errors.add("the design has no stages (expected \"stages:\" or \"acts:\")");
@@ -195,6 +204,8 @@ public class Progression {
                 "  from the world's start and from each stage on, from the design file (docs/progression/README.md).",
                 "Settings not written here keep their defaults (no dimension filters, no overworld copies). Reload in game: /divine reload"));
         worldgen.put("rates", rates);
+        // biome rates (D-058, D-059): read when a world is made and kept by that world; left out when the design has none
+        if (!biomes.isEmpty()) worldgen.put("biomes", biomes);
         Path worldgenFile = out.resolve("config").resolve("divine_worldgen.json");
         StringBuilder wb = new StringBuilder();
         json(worldgen, wb, 0);
@@ -207,7 +218,7 @@ public class Progression {
             Files.writeString(out.resolve("test.json"), tb.append('\n').toString(), StandardCharsets.UTF_8);
         }
 
-        Files.writeString(out.resolve("map.md"), map(stages, actNames, design.getFileName().toString()) + ratesTable(stages), StandardCharsets.UTF_8);
+        Files.writeString(out.resolve("map.md"), map(stages, actNames, design.getFileName().toString()) + ratesTable(stages) + biomesTable(), StandardCharsets.UTF_8);
         long triggers = stages.stream().filter(s -> !s.criteria.isEmpty() || !s.advancements.isEmpty()).count();
         System.out.println(stages.size() + " stage(s), " + triggers + " with a trigger, " + lootRules + " loot rule(s), " + rateRules + " rate rule(s) -> "
                 + file + ", " + unlocksFile + ", " + worldgenFile + " and " + out.resolve("map.md"));
@@ -325,6 +336,94 @@ public class Progression {
             out.add(x);
         }
         return out;
+    }
+
+    // ------------------------------------------------------------------ biome rates (D-058, D-059)
+    /** dimension -> { patch_size, mods, biome }, as divine_worldgen reads it */
+    static Map<String, Object> biomes = new LinkedHashMap<>();
+    /** the kinds of patch a size can be given for by itself: a library's cells, and the climate zones of a map laid out by climate */
+    static final Set<String> PATCH_KINDS = Set.of("regions", "slices", "cells", "climate");
+
+    /**
+     * The "biomes" part, at the top of the file only: per dimension, how large the patches are (patch_size: one number,
+     * or one per kind), a factor per mod (mods) and a factor per biome (biome).
+     */
+    static Map<String, Object> readBiomes(Object o) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (o == null) return out;
+        if (!(o instanceof Map<?, ?> dims)) { errors.add("biomes must map dimensions to their values, like  minecraft:overworld: { mods: { biomeswevegone: 0.5 } }"); return out; }
+        for (Map.Entry<?, ?> d : dims.entrySet()) {
+            String dim = str(d.getKey()), at = "biomes." + dim;
+            if (dim == null || !dim.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) { errors.add("biomes: not a dimension (like minecraft:overworld, or divine_worldgen:COPY for a copy): " + d.getKey()); continue; }
+            if (!(d.getValue() instanceof Map<?, ?> v)) { errors.add(at + " must hold patch_size, mods or biome"); continue; }
+            Map<String, Object> one = new LinkedHashMap<>();
+            for (Object k : v.keySet()) if (!Set.of("patch_size", "mods", "biome").contains(String.valueOf(k))) errors.add(at + ": \"" + k + "\" isn't one of patch_size, mods, biome");
+            Object p = v.get("patch_size");
+            if (p instanceof Map<?, ?> kinds) {
+                Map<String, Object> sizes = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> k : kinds.entrySet()) {
+                    if (!PATCH_KINDS.contains(String.valueOf(k.getKey()))) { errors.add(at + ".patch_size: \"" + k.getKey() + "\" isn't one of " + new java.util.TreeSet<>(PATCH_KINDS)); continue; }
+                    Double f = patch(k.getValue(), at + ".patch_size." + k.getKey(), String.valueOf(k.getKey()));
+                    if (f != null) sizes.put(String.valueOf(k.getKey()), f);
+                }
+                if (!sizes.isEmpty()) one.put("patch_size", sizes);
+            } else if (p != null) {
+                Double f = patch(p, at + ".patch_size", null);
+                if (f != null) one.put("patch_size", f);
+            }
+            Map<String, Object> mods = new LinkedHashMap<>(), single = new LinkedHashMap<>();
+            if (v.get("mods") instanceof Map<?, ?> mm) for (Map.Entry<?, ?> e : mm.entrySet()) {
+                String mod = str(e.getKey());
+                if (mod == null || !mod.matches("[a-z0-9_.-]+")) { errors.add(at + ".mods: not a mod id: " + e.getKey()); continue; }
+                Double f = factor(e.getValue(), at + ".mods." + mod);
+                if (f != null) mods.put(mod, f);
+            } else if (v.get("mods") != null) errors.add(at + ".mods must map mods to a factor, like  biomeswevegone: 0.5");
+            if (v.get("biome") instanceof Map<?, ?> bm) for (Map.Entry<?, ?> e : bm.entrySet()) {
+                String id = str(e.getKey());
+                if (id == null || !id.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) { errors.add(at + ".biome: not a biome id (like terralith:volcanic_peaks): " + e.getKey()); continue; }
+                if (e.getValue() instanceof Map<?, ?>) { errors.add(at + ".biome." + id + ": a biome taking land from another (\"from\") isn't built yet; a single factor works where the dimension's map draws biomes by weight"); continue; }
+                Double f = factor(e.getValue(), at + ".biome." + id);
+                if (f != null) single.put(id, f);
+            } else if (v.get("biome") != null) errors.add(at + ".biome must map biomes to a factor, like  betternether:nether_jungle: 2");
+            if (!mods.isEmpty()) one.put("mods", mods);
+            if (!single.isEmpty()) one.put("biome", single);
+            if (!one.isEmpty()) out.put(dim, one);
+        }
+        return out;
+    }
+
+    /** A patch size: a number above 0 (2 = twice as wide). Libraries take sizes in doublings only: what another number comes to is noted. */
+    static Double patch(Object v, String where, String kind) {
+        Double f = factor(v, where);
+        if (f == null) return null;
+        if (f <= 0) { errors.add(where + ": a patch size is above 0 (1 = as the pack has it, 2 = twice as wide)"); return null; }
+        long steps = Math.round(Math.log(f) / Math.log(2));
+        double reached = Math.pow(2, steps);
+        if (Math.abs(reached - f) > 1e-9 && !"climate".equals(kind) && !"cells".equals(kind))
+            warnings.add(where + ": " + trimNumber(f) + " comes to " + trimNumber(reached) + " for regions and slices (their libraries take sizes in doublings only)");
+        return f;
+    }
+
+    static String trimNumber(double f) { return f == Math.rint(f) ? String.valueOf((long) f) : String.valueOf(f); }
+
+    /** The biome values in a table for map.md. */
+    static String biomesTable() {
+        if (biomes.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder("\n## Biome values (fixed when a world is made, D-058)\n\nA factor is against what the pack has: on a mod's weight in each biome library's draw (the land follows, less than proportionally), on a biome's chance where a map draws biomes by weight. "
+                + "A world keeps the values it was made with.\n\n| Dimension | Patch size | Mods | Single biomes |\n|---|---|---|---|\n");
+        for (Map.Entry<String, Object> d : biomes.entrySet()) {
+            Map<?, ?> v = (Map<?, ?>) d.getValue();
+            sb.append("| `").append(d.getKey()).append("` | ").append(v.get("patch_size") == null ? "as the pack has it" : cell(v.get("patch_size")))
+                    .append(" | ").append(v.get("mods") == null ? "" : cell(v.get("mods"))).append(" | ").append(v.get("biome") == null ? "" : cell(v.get("biome"))).append(" |\n");
+        }
+        return sb.toString();
+    }
+
+    static String cell(Object o) {
+        if (!(o instanceof Map<?, ?> m)) return "x" + trimNumber(((Number) o).doubleValue());
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<?, ?> e : m.entrySet()) sb.append(sb.length() == 0 ? "" : ", ").append(e.getKey()).append(" x").append(trimNumber(((Number) e.getValue()).doubleValue()));
+        return sb.toString();
     }
 
     // ------------------------------------------------------------------ rates by stage (D-043, step 6)
@@ -614,7 +713,8 @@ public class Progression {
             s.requires.addAll(strings(m.get("requires"), s.id + ".requires"));
             s.commands.addAll(strings(m.get("on_unlock"), s.id + ".on_unlock"));
             s.opens.addAll(strings(m.get("opens"), s.id + ".opens"));
-            for (Object k : m.keySet()) if (!Set.of("id", "name", "requires", "unlock", "on_unlock", "opens", "loot", "spawns", "structures", "features").contains(String.valueOf(k)))
+            if (m.get("biomes") != null) errors.add(s.id + ": \"biomes\" can't sit under a stage: how common biomes are is fixed when a world is made (D-058); write it at the top of the file");
+            for (Object k : m.keySet()) if (!Set.of("id", "name", "requires", "unlock", "on_unlock", "opens", "loot", "spawns", "structures", "features", "biomes").contains(String.valueOf(k)))
                 warnings.add(s.id + ": \"" + k + "\" is not read yet by this version of the generator");
             readLoot(s, m.get("loot"));
             s.rates = readRates(m, s.id);
