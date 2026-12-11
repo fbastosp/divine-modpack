@@ -376,7 +376,7 @@ What no option reaches: biomes inside a mod's own map (Twilight Forest, Blue Ski
 6. **Removing a biome (rate 0):** wanted. The checker (step 7) flags what only that biome holds.
 7. **Which mod:** `divine_worldgen`.
 
-So all of M, B (with BCLib) and C are wanted, in that order (D-059). Next: the plan for M and B, with its tests written first (T-08), for the owner's go-ahead.
+So all of M, B (with BCLib) and C are wanted, in that order (D-059). The plan for all of it, waiting for the owner's go-ahead: `docs/systems/worldgen-biome-rates-plan.md`.
 
 ### 18.7 What was run, what was read, what was left
 - **Run** (one small test server at a time, stopped after each; no land generated): `tools\server.ps1 -Name biome-w10` and `-Name biome-w100`, the jars of TerraBlender 3.0.1.10, Biomes We've Gone 1.7.1 and what it needs (Oh The Trees You'll Grow, CorgiLib, GeckoLib) from the old instance, with `divine_stage` and `divine_worldgen` as built, and a `terrablender.toml` with `vanilla_overworld_region_weight` at 10 and at 100; then `/divineworldgen survey NAME 6000 -6000 128 starts`. Both boots passed with 0 errors. Their folders are in `.cache\servers\`.
