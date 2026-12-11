@@ -1,7 +1,11 @@
 // HookScan: which mods hook the same game methods as our mods (the overlap scan of the code audit, C-17 and C-19;
 // docs/guides/mod-intake.md, "Judging a mod's code").
 //
-//   java -cp <asm.jar>;<asm-tree.jar> tools/HookScan.java <out.md> --ours <jar>... --mods <jar or folder>...
+//   java -cp <asm.jar>;<asm-tree.jar> tools/HookScan.java <out.md> [--targets <file>] --ours <jar>... --mods <jar or folder>...
+//
+// --targets <file>: also writes the classes our hooks go into that belong to another mod, each with the scanned jar
+// that holds it and the side the hooks are for ("class TAB jar TAB client|both", "-" when no scanned jar holds it):
+// what tools\hooked-boot.ps1 boots.
 //
 // Reads every mixin class in the jars (a class carrying Mixin's @Mixin annotation): the classes it targets, its
 // priority, and for each handler the kind of hook (@Inject, @Redirect, @Overwrite, MixinExtras' @WrapOperation ...),
@@ -74,12 +78,14 @@ public class HookScan {
     }
 
     public static void main(String[] args) throws IOException {
-        if (args.length < 3) { System.err.println("usage: HookScan <out.md> --ours <jar>... --mods <jar or folder>..."); System.exit(2); }
+        if (args.length < 3) { System.err.println("usage: HookScan <out.md> [--targets <file>] --ours <jar>... --mods <jar or folder>..."); System.exit(2); }
         Path out = Paths.get(args[0]);
+        Path targetsOut = null;
         List<Path> ours = new ArrayList<>(), mods = new ArrayList<>();
         List<Path> into = null;
         for (int i = 1; i < args.length; i++) {
-            if (args[i].equals("--ours")) into = ours;
+            if (args[i].equals("--targets") && i + 1 < args.length) targetsOut = Paths.get(args[++i]);
+            else if (args[i].equals("--ours")) into = ours;
             else if (args[i].equals("--mods")) into = mods;
             else if (into == null) { System.err.println("expected --ours or --mods before " + args[i]); System.exit(2); }
             else add(into, Paths.get(args[i]));
@@ -96,6 +102,8 @@ public class HookScan {
             scan(p, theirHooks, unread);
             if (theirHooks.size() > before) jarsWithHooks++;
         }
+
+        if (targetsOut != null) writeTargets(targetsOut, ourHooks, mods, ours);
 
         // our hooks by game method; a method is the same when its class and one of its names (written or looked up) agree
         Map<String, List<Hook>> oursByMethod = new TreeMap<>();
@@ -151,6 +159,48 @@ public class HookScan {
         System.out.println(overlaps.size() + " method(s) of ours hooked by others too (" + clashes + " hook(s) of a kind that clashes); "
                 + mods.size() + " jar(s) scanned, " + unread.size() + " thing(s) not read -> " + out);
         System.exit(clashes > 0 ? 1 : 0);
+    }
+
+    /**
+     * The classes our hooks go into that are not the game's or Forge's own (another mod's code), one per line with the
+     * scanned jar that holds the class, or "-" when none does, and the side its hooks are for: "class TAB jar TAB
+     * side", side being "client" when every hook of ours into the class is listed under "client" in our mixin settings
+     * (a dedicated server never applies those), else "both". For tools\hooked-boot.ps1.
+     */
+    static void writeTargets(Path file, List<Hook> ourHooks, List<Path> mods, List<Path> ours) throws IOException {
+        Set<String> clientMixins = new TreeSet<>();
+        Pattern pkg = Pattern.compile("\"package\"\\s*:\\s*\"([^\"]+)\""), client = Pattern.compile("\"client\"\\s*:\\s*\\[([^\\]]*)\\]"), name = Pattern.compile("\"([^\"]+)\"");
+        for (Path p : ours) {
+            try (ZipFile zip = new ZipFile(p.toFile())) {
+                for (ZipEntry e : Collections.list(zip.entries())) {
+                    if (!e.getName().endsWith(".json") || e.getName().startsWith("META-INF/") || e.getName().toLowerCase().contains("refmap")) continue;
+                    String json = new String(read(zip, e), StandardCharsets.UTF_8);
+                    Matcher inPackage = pkg.matcher(json), listed = client.matcher(json);
+                    if (!inPackage.find() || !listed.find()) continue;
+                    Matcher each = name.matcher(listed.group(1));
+                    while (each.find()) clientMixins.add((inPackage.group(1) + "." + each.group(1)).replace('.', '/'));
+                }
+            }
+        }
+        Map<String, String> holder = new TreeMap<>();
+        Set<String> notClientOnly = new TreeSet<>();
+        for (Hook h : ourHooks) {
+            String t = h.target();
+            if (t.startsWith("net/minecraft/") || t.startsWith("net/minecraftforge/") || t.startsWith("com/mojang/")) continue;
+            holder.put(t, "-");
+            if (!clientMixins.contains(h.mixin())) notClientOnly.add(t);
+        }
+        for (Path p : mods) {
+            try (ZipFile zip = new ZipFile(p.toFile())) {
+                for (Map.Entry<String, String> e : holder.entrySet())
+                    if (e.getValue().equals("-") && zip.getEntry(e.getKey() + ".class") != null) e.setValue(p.getFileName().toString());
+            } catch (IOException | RuntimeException ex) { /* an unreadable jar is already listed under "Not read" */ }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> e : holder.entrySet())
+            sb.append(e.getKey().replace('/', '.')).append('\t').append(e.getValue()).append('\t').append(notClientOnly.contains(e.getKey()) ? "both" : "client").append('\n');
+        if (file.getParent() != null) Files.createDirectories(file.getParent());
+        Files.writeString(file, sb.toString(), StandardCharsets.UTF_8);
     }
 
     static void add(List<Path> into, Path p) throws IOException {

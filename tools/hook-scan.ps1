@@ -18,7 +18,8 @@
 #>
 param(
   [Parameter(Mandatory = $true)][string[]]$Mods,
-  [string]$Out
+  [string]$Out,
+  [string]$Targets   # also write, to this file, the other mods' classes our hooks go into and the jar holding each (for tools\hooked-boot.ps1)
 )
 $ErrorActionPreference = 'Stop'
 $ws = Split-Path -Parent $PSScriptRoot
@@ -38,6 +39,7 @@ foreach ($m in 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_patc
   $ours += $jar.FullName
 }
 $theirs = @($Mods | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
-$javaArgs = @('-cp', ($cp -join ';'), (Join-Path $PSScriptRoot 'HookScan.java'), $Out, '--ours') + $ours + @('--mods') + $theirs
+$targetArgs = if ($Targets) { @('--targets', $Targets) } else { @() }
+$javaArgs = @('-cp', ($cp -join ';'), (Join-Path $PSScriptRoot 'HookScan.java'), $Out) + $targetArgs + @('--ours') + $ours + @('--mods') + $theirs
 & java @javaArgs
 exit $LASTEXITCODE
