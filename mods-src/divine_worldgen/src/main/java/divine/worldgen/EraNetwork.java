@@ -16,18 +16,34 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
- * Tells a player's client the era of the chunk they're in, when it changes, for the F3 line (EraClient), and the mods the
+ * Tells a player's client the era of the chunk they're in, when it changes, for the F3 line (client/EraClient), and the mods the
  * dimension they're in leaves out, among those a folder watches (LeftOut). The channel is optional on both sides: a
  * client without the mod joins as usual, it just has no F3 line (and draws rain and snow as the mods themselves do).
  */
 public final class EraNetwork {
-    private static final String VERSION = "2"; // 2: the mods the player's dimension leaves out (LeftOut) in place of one mod's yes or no
+    /**
+     * The format of what this channel carries; raised in the same change as any change to it (C-14).
+     * 2: the mods the player's dimension leaves out (LeftOut) in place of one mod's yes or no.
+     * 3: the copies' portal settings, told at joining.
+     */
+    private static final String VERSION = "3";
+    /** no list read from the network is longer than this (C-15) */
+    private static final int MAX_LIST = 256;
     private static SimpleChannel channel;
     private static final Map<UUID, Long> LAST_CHUNK = new ConcurrentHashMap<>();
     private static final Map<UUID, String> LAST_TEXT = new ConcurrentHashMap<>();
 
     /** Client side: the era of the chunk the player is in, as last told by the server (null = nothing yet). */
-    static volatile String clientText;
+    private static volatile String clientText;
+
+    /** Client side: what the F3 line shows, or null. */
+    public static String clientText() { return clientText; }
+
+    /** Client side: the player left the world; what the server told is forgotten. */
+    public static void forgetClient() {
+        clientText = null;
+        LeftOut.forgetClient();
+    }
 
     private EraNetwork() { }
 
@@ -49,12 +65,41 @@ public final class EraNetwork {
     record LeftOutMessage(java.util.List<String> mods) {
         void encode(FriendlyByteBuf buf) { buf.writeCollection(mods, FriendlyByteBuf::writeUtf); }
 
-        static LeftOutMessage decode(FriendlyByteBuf buf) { return new LeftOutMessage(buf.readList(FriendlyByteBuf::readUtf)); }
+        static LeftOutMessage decode(FriendlyByteBuf buf) { return new LeftOutMessage(strings(buf)); }
 
         void handle(Supplier<NetworkEvent.Context> ctx) {
             ctx.get().enqueueWork(() -> LeftOut.told(mods));
             ctx.get().setPacketHandled(true);
         }
+    }
+
+    /**
+     * The server's portal settings, sent once when a player joins (Portals.settings): the client compares them with its
+     * own and logs a difference (C-13).
+     */
+    record PortalsMessage(java.util.List<String> settings) {
+        void encode(FriendlyByteBuf buf) { buf.writeCollection(settings, FriendlyByteBuf::writeUtf); }
+
+        static PortalsMessage decode(FriendlyByteBuf buf) { return new PortalsMessage(strings(buf)); }
+
+        void handle(Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> Portals.told(settings));
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** A list of short texts from the network, no longer than MAX_LIST. */
+    private static java.util.List<String> strings(FriendlyByteBuf buf) {
+        int n = Math.min(buf.readVarInt(), MAX_LIST);
+        java.util.List<String> out = new java.util.ArrayList<>(n);
+        for (int i = 0; i < n; i++) out.add(buf.readUtf(256));
+        return out;
+    }
+
+    /** A player joined: what their game is told once. Server thread. */
+    static void joined(ServerPlayer p) {
+        if (channel != null && channel.isRemotePresent(p.connection.connection))
+            channel.send(PacketDistributor.PLAYER.with(() -> p), new PortalsMessage(Portals.settings()));
     }
 
     private static final Map<UUID, java.util.List<String>> LAST_LEFT_OUT = new ConcurrentHashMap<>();
@@ -64,6 +109,7 @@ public final class EraNetwork {
                 NetworkRegistry.acceptMissingOr(VERSION), NetworkRegistry.acceptMissingOr(VERSION));
         channel.registerMessage(0, EraMessage.class, EraMessage::encode, EraMessage::decode, EraMessage::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         channel.registerMessage(1, LeftOutMessage.class, LeftOutMessage::encode, LeftOutMessage::decode, LeftOutMessage::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        channel.registerMessage(2, PortalsMessage.class, PortalsMessage::encode, PortalsMessage::decode, PortalsMessage::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     /** Every server tick per player: cheap unless the player entered another chunk. */

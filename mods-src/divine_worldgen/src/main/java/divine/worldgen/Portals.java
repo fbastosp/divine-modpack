@@ -55,6 +55,37 @@ public final class Portals {
         return l != null && l.light(level, inside, igniter);
     }
 
+    /**
+     * The portal settings this game reads from its file, one line per copy with a portal ("copy frame igniter colour"),
+     * sorted. Portals are registered at start-up, before any connection, so the server and each client read their own
+     * copy of the file; the server tells a joining client its lines and a difference is logged (C-13). Any thread.
+     */
+    static List<String> settings() {
+        List<String> out = new java.util.ArrayList<>();
+        for (Copies.Copy c : Copies.fromConfigFile())
+            if (c.portal() != null) out.add(c.id() + " " + c.portal().frame() + " " + c.portal().igniter() + " #" + String.format("%06X", c.portal().color()));
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    /**
+     * What to say when the server's portal settings aren't this game's; null when they are the same. Pure (unit tested).
+     */
+    static String difference(List<String> here, List<String> server) {
+        if (here.equals(server)) return null;
+        List<String> onlyHere = new java.util.ArrayList<>(here), onlyServer = new java.util.ArrayList<>(server);
+        onlyHere.removeAll(server);
+        onlyServer.removeAll(here);
+        return "the copies' portal settings of this game differ from the server's (here only: " + onlyHere + "; on the server only: " + onlyServer
+                + "): portals to copies may be missing, look different or not light here until config/divine_worldgen.json is the same on both";
+    }
+
+    /** Client: the server said its portal settings (when joining). Client thread. */
+    static void told(List<String> server) {
+        String difference = difference(settings(), server);
+        if (difference != null) DivineWorldgen.LOG.warn("divine_worldgen: {}", difference);
+    }
+
     /** At mod setup: one portal per copy that has one in the config. */
     static void register() {
         List<Copies.Copy> withPortal = Copies.fromConfigFile().stream().filter(c -> c.portal() != null).toList();

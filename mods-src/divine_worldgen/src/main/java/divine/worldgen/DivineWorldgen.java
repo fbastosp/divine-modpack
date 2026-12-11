@@ -121,6 +121,12 @@ public final class DivineWorldgen {
     @SubscribeEvent
     public void onLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) { EraNetwork.forget(e.getEntity().getUUID()); }
 
+    /** A player joined: their game is told the server's portal settings, to compare with its own (C-13). */
+    @SubscribeEvent
+    public void onLogin(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) EraNetwork.joined(p);
+    }
+
     /**
      * A copy's igniter item used on a block lights the portal frame around the space next to the clicked face. If it
      * does, the click ends there (flint and steel places no fire); if not, the item does what it usually does.

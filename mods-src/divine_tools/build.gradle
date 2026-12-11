@@ -2,7 +2,7 @@
 // client) and the balance probe (a data dump for the balance toolkit).
 plugins {
     id 'idea'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'net.minecraftforge.gradle' version '6.0.54'
 }
 
 version = mod_version

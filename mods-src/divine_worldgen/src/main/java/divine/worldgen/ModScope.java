@@ -35,6 +35,10 @@ import java.util.concurrent.atomic.LongAdder;
  * the time for chosen mods. Chaos Persists notes the dimension's name when a chunk loads and later asks the server
  * for the level of that name, so its work went to the real overworld; and looking at the caller on every question
  * cost about 4.5 microseconds.)
+ * <p>
+ * Threads: every thread keeps its own frames and by-hand count (world generation threads, the server thread); the
+ * answers remembered per dimension sit in maps safe for several threads, replaced when the rules change. Every note
+ * opened here is closed by a wrapper around the method that opened it (C-06; docs/systems/worldgen.md, section 17).
  */
 public final class ModScope {
     private ModScope() { }
@@ -95,6 +99,9 @@ public final class ModScope {
         return ok;
     }
 
+    /** the six directions, copied once: values() makes a new array at every call (C-25) */
+    private static final Direction[] DIRECTIONS = Direction.values();
+
     private static boolean mayPlace0(LevelChunk chunk, BlockPos pos, BlockState now) {
         Level level = chunk.getLevel();
         Block block = now.getBlock();
@@ -106,7 +113,7 @@ public final class ModScope {
         if (chunk.getBlockState(pos).getBlock() == block) return true;
         String ns = ForgeRegistries.BLOCKS.getKey(block).getNamespace();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        for (Direction d : Direction.values()) {
+        for (Direction d : DIRECTIONS) {
             at.setWithOffset(pos, d);
             LevelChunk c = (at.getX() >> 4) == chunk.getPos().x && (at.getZ() >> 4) == chunk.getPos().z ? chunk
                     : level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4);

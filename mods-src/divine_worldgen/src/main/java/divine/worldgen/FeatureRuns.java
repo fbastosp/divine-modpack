@@ -18,6 +18,9 @@ import java.util.function.Consumer;
  * run picks is kept with the rest of the chance, before the feature is placed there. A factor of 0.5 keeps half the
  * places (an ore keeps its spread, with half the veins); 2 runs the placement twice (a building a mod places as a
  * feature, with its own one-in-a-hundred chance in its code, gets two chances). Nested features follow their parent.
+ * <p>
+ * Threads: world generation threads; the run about to start is the thread's own and is always taken back (a finally
+ * around each run).
  */
 public final class FeatureRuns {
     /** the run about to start on this thread: taken by its own list of places, so nested features never see it */

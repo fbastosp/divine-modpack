@@ -25,6 +25,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * spawns, offers a merchant mod adds itself, a brew that ends on a recipe put back or added after the lists were judged. There, a locked thing is removed before anyone sees it, nothing is
  * shown, and every catch is recorded (/divine nets) so the source can be looked at. Each net is a lookup per thing,
  * and steps aside when nothing is locked. A player's own items are never touched.
+ * <p>
+ * Threads: the server thread, and for a roll's result any thread that rolls loot: the nets only read Content, and the
+ * record of catches is a map safe for several threads.
  */
 public final class Nets {
     private Nets() { }

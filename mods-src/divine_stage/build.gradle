@@ -2,7 +2,7 @@
 // (D-015, D-040). Trimmed from the Forge 47.4.28 MDK. No code patches of its own: those live in the mods that follow it.
 plugins {
     id 'idea'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'net.minecraftforge.gradle' version '6.0.54'
 }
 
 version = mod_version

@@ -1,15 +1,23 @@
 package divine.stage;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
@@ -22,6 +30,9 @@ import java.util.regex.Pattern;
  * The one answer every mod of ours asks (D-040): divine_unlocks for items, recipes, loot and trades; divine_worldgen
  * for structures, features and mobs. The same rules run on the server and on clients (the server sends them), so
  * both agree on what doesn't exist yet.
+ * <p>
+ * Threads: asked from any thread (world generation, loot rolls, the client's); written by the server thread only, and
+ * by a client's own thread when its server is elsewhere. Each change publishes a new state in one write (C-04).
  */
 public final class Content {
     /** `stage` null: an "always available" rule. Exactly one of ns, exact, glob, tag is set. */
@@ -42,15 +53,19 @@ public final class Content {
         }
     }
 
-    /** The rules in force and the open stages they are judged by; replaced as a whole when either changes. */
     /**
+     * The rules in force and the open stages they are judged by; replaced as a whole when either changes (C-04).
      * `itemStage`, `idStage`: the stage each item and each plain id belongs to ("" for none), remembered until the
-     * rules or the tags change. Which stage a thing belongs to doesn't depend on which stages are open, so opening a
+     * rules or the tags change. Both are filled by whoever asks first, from any thread, without a lock (C-05): an
+     * answer worked out twice is the same answer. Which stage a thing belongs to doesn't depend on which stages are open, so opening a
      * stage costs nothing here: with 65 rules and thousands of items, working it out again was a third of a second.
      */
-    private record State(List<Rule> rules, Set<String> open, Map<Item, String> itemStage, Map<ResourceLocation, String> idStage) { }
+    private record State(List<Rule> rules, Set<String> open, Map<Item, String> itemStage, Map<ResourceLocation, String> idStage) {
+        /** The same rules and open stages with nothing remembered. */
+        static State fresh(List<Rule> rules, Set<String> open) { return new State(rules, open, new ConcurrentHashMap<>(), new ConcurrentHashMap<>()); }
+    }
 
-    private static volatile State state = new State(List.of(), Set.of(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>());
+    private static volatile State state = State.fresh(List.of(), Set.of());
     private static volatile int version;
     /** goes up when which stage a thing belongs to may have changed (new rules, new tags): never when a stage opens */
     private static volatile int epoch;
@@ -63,18 +78,25 @@ public final class Content {
         // at every stage change): nothing to forget. Forgetting here made every recipe be worked out again each time.
         if (sameRules(rules, state.rules())) return;
         noteWriter(null);
-        epoch++; state = new State(List.copyOf(rules), state.open(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>()); version++; }
+        epoch++;
+        state = State.fresh(List.copyOf(rules), state.open());
+        version++;
+    }
 
     /** By stage and text: a rule holds a compiled pattern, which never equals another. */
     private static boolean sameRules(List<Rule> a, List<Rule> b) {
         if (a.size() != b.size()) return false;
         for (int i = 0; i < a.size(); i++)
-            if (!java.util.Objects.equals(a.get(i).stage(), b.get(i).stage()) || !java.util.Objects.equals(a.get(i).text(), b.get(i).text())) return false;
+            if (!Objects.equals(a.get(i).stage(), b.get(i).stage()) || !Objects.equals(a.get(i).text(), b.get(i).text())) return false;
         return true;
     }
 
     /** The tags were loaded again: what a rule on a tag covers may have changed. */
-    public static void tagsChanged(boolean tellOthers) { epoch++; state = new State(state.rules(), state.open(), new IdentityHashMap<>(), new java.util.concurrent.ConcurrentHashMap<>()); if (tellOthers) version++; }
+    public static void tagsChanged(boolean tellOthers) {
+        epoch++;
+        state = State.fresh(state.rules(), state.open());
+        if (tellOthers) version++;
+    }
 
     /** The open stages changed. */
     static void setOpen(Set<String> open) {
@@ -85,8 +107,8 @@ public final class Content {
     }
 
     // ------------------------------------------------------------------ the two sides kept apart (C-02)
-    private static final java.util.concurrent.atomic.AtomicInteger OUTSIDE_WRITES = new java.util.concurrent.atomic.AtomicInteger();
-    private static final java.util.concurrent.atomic.AtomicInteger OUTSIDE_DIFFERENT = new java.util.concurrent.atomic.AtomicInteger();
+    private static final AtomicInteger OUTSIDE_WRITES = new AtomicInteger();
+    private static final AtomicInteger OUTSIDE_DIFFERENT = new AtomicInteger();
 
     /**
      * The rules or the open stages were just written. In single player the built-in server and the client share this
@@ -104,7 +126,7 @@ public final class Content {
 
     /** For /divine stage sides: whether the server and what judges "locked" agree, and who else wrote here. */
     static String sides() {
-        return "the server's open stages " + Stages.open() + "; what is locked is judged by " + new java.util.TreeSet<>(state.open())
+        return "the server's open stages " + Stages.open() + "; what is locked is judged by " + new TreeSet<>(state.open())
                 + "; written from outside the server thread while this game's own server runs: " + OUTSIDE_WRITES.get()
                 + " times, leaving the two different: " + OUTSIDE_DIFFERENT.get() + " times";
     }
@@ -114,7 +136,7 @@ public final class Content {
     /** A number that changes when the rules do (not when stages open). */
     public static int rulesSignature() {
         int h = 17;
-        for (Rule r : state.rules()) h = 31 * h + java.util.Objects.hash(r.stage(), r.text());
+        for (Rule r : state.rules()) h = 31 * h + Objects.hash(r.stage(), r.text());
         return h;
     }
 
@@ -148,13 +170,15 @@ public final class Content {
         return !stage.isEmpty() && !s.open().contains(stage);
     }
 
-    /** Whether this item doesn't exist yet. Remembered per item until the rules or the stages change. */
+    /**
+     * Whether this item doesn't exist yet. Which stage an item belongs to is remembered until the rules or the tags
+     * change; asking is then two lookups and no lock. Any thread.
+     */
     @SuppressWarnings("deprecation")
     public static boolean locked(Item item) {
         State s = state;
         if (s.rules().isEmpty()) return false;
-        String known;
-        synchronized (s.itemStage()) { known = s.itemStage().get(item); }
+        String known = s.itemStage().get(item);
         if (known != null) return !known.isEmpty() && !s.open().contains(known);
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         var holder = item.builtInRegistryHolder();
@@ -163,7 +187,7 @@ public final class Content {
             if ((best == null || r.weight() > best.weight())
                     && r.matches(id, tag -> holder.tags().anyMatch(t -> t.location().toString().equals(tag)))) best = r;
         String stage = best == null || best.stage() == null ? "" : best.stage();
-        synchronized (s.itemStage()) { s.itemStage().put(item, stage); }
+        s.itemStage().put(item, stage);
         return !stage.isEmpty() && !s.open().contains(stage);
     }
 
@@ -177,24 +201,24 @@ public final class Content {
     public static boolean locked(ItemStack stack) {
         if (stack.isEmpty() || state.rules().isEmpty()) return false;
         if (locked(stack.getItem())) return true;
-        net.minecraft.nbt.CompoundTag tag = stack.getTag();
+        CompoundTag tag = stack.getTag();
         return tag != null && carriesLocked(tag, 0);
     }
 
-    private static boolean carriesLocked(net.minecraft.nbt.Tag tag, int depth) {
+    private static boolean carriesLocked(Tag tag, int depth) {
         if (depth > 8) return false;
-        if (tag instanceof net.minecraft.nbt.StringTag s) {
+        if (tag instanceof StringTag s) {
             String v = s.getAsString();
             if (v.length() < 3 || v.length() > 128 || v.indexOf(':') <= 0) return false;
             ResourceLocation id = ResourceLocation.tryParse(v);
             return id != null && locked(id);
         }
-        if (tag instanceof net.minecraft.nbt.CompoundTag c) {
+        if (tag instanceof CompoundTag c) {
             for (String key : c.getAllKeys()) if (carriesLocked(c.get(key), depth + 1)) return true;
             return false;
         }
-        if (tag instanceof net.minecraft.nbt.ListTag l) {
-            for (net.minecraft.nbt.Tag e : l) if (carriesLocked(e, depth + 1)) return true;
+        if (tag instanceof ListTag l) {
+            for (Tag e : l) if (carriesLocked(e, depth + 1)) return true;
         }
         return false;
     }
@@ -210,8 +234,8 @@ public final class Content {
         for (int i = 0; i + 1 < parts.length; i++) {
             ResourceLocation named = ResourceLocation.tryBuild(parts[i], parts[i + 1]);
             if (named == null || "minecraft".equals(named.getNamespace())) continue;
-            if ((net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.containsKey(named) || net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(named)
-                    || net.minecraftforge.registries.ForgeRegistries.MOB_EFFECTS.containsKey(named)) && locked(named)) return true;
+            if ((ForgeRegistries.ENTITY_TYPES.containsKey(named) || ForgeRegistries.ITEMS.containsKey(named)
+                    || ForgeRegistries.MOB_EFFECTS.containsKey(named)) && locked(named)) return true;
         }
         return false;
     }
@@ -260,7 +284,7 @@ public final class Content {
     public static String openSignature() {
         int v = version;
         if (openSignatureVersion != v) {
-            openSignature = String.join(",", new java.util.TreeSet<>(state.open()));
+            openSignature = String.join(",", new TreeSet<>(state.open()));
             openSignatureVersion = v;
         }
         return openSignature;
@@ -282,24 +306,23 @@ public final class Content {
         if (stack.isEmpty()) return;
         Item item = stack.getItem();
         locked(item); // fills the memory
-        String stage;
-        synchronized (state.itemStage()) { stage = state.itemStage().get(item); }
+        String stage = state.itemStage().get(item);
         if (stage != null && !stage.isEmpty()) out.add(stage);
-        net.minecraft.nbt.CompoundTag tag = stack.getTag();
+        CompoundTag tag = stack.getTag();
         if (tag != null) carriedStages(tag, 0, out);
     }
 
-    public static void carriedStages(net.minecraft.nbt.Tag tag, int depth, Set<String> out) {
+    public static void carriedStages(Tag tag, int depth, Set<String> out) {
         if (depth > 8) return;
-        if (tag instanceof net.minecraft.nbt.StringTag s) {
+        if (tag instanceof StringTag s) {
             String v = s.getAsString();
             if (v.length() < 3 || v.length() > 128 || v.indexOf(':') <= 0) return;
             ResourceLocation id = ResourceLocation.tryParse(v);
             if (id != null) stageOf(id, out);
-        } else if (tag instanceof net.minecraft.nbt.CompoundTag c) {
+        } else if (tag instanceof CompoundTag c) {
             for (String key : c.getAllKeys()) carriedStages(c.get(key), depth + 1, out);
-        } else if (tag instanceof net.minecraft.nbt.ListTag l) {
-            for (net.minecraft.nbt.Tag e : l) carriedStages(e, depth + 1, out);
+        } else if (tag instanceof ListTag l) {
+            for (Tag e : l) carriedStages(e, depth + 1, out);
         }
     }
 
@@ -310,8 +333,8 @@ public final class Content {
         for (int i = 0; i + 1 < parts.length; i++) {
             ResourceLocation named = ResourceLocation.tryBuild(parts[i], parts[i + 1]);
             if (named == null || "minecraft".equals(named.getNamespace())) continue;
-            if (net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.containsKey(named) || net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(named)
-                    || net.minecraftforge.registries.ForgeRegistries.MOB_EFFECTS.containsKey(named)) stageOf(named, out);
+            if (ForgeRegistries.ENTITY_TYPES.containsKey(named) || ForgeRegistries.ITEMS.containsKey(named)
+                    || ForgeRegistries.MOB_EFFECTS.containsKey(named)) stageOf(named, out);
         }
     }
 

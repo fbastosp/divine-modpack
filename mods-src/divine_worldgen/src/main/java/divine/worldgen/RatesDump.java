@@ -36,6 +36,8 @@ import java.util.function.Consumer;
  * structure's own lists as the game picks from them now, and the structures and features whose rate isn't 1; and the
  * game's own facts the test needs to work the rates out by itself (the members of each tag the rules name, the sets
  * each structure is in, what each placed feature places, the mods installed); the rules that name nothing; the cost.
+ * <p>
+ * Test tooling kept in the mod's own package for the same reason as Survey (C-39). Server thread.
  */
 final class RatesDump {
     private RatesDump() { }

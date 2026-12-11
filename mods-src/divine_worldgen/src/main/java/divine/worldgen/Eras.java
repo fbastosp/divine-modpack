@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Chunk eras: which stages were unlocked when a chunk's land was decorated (its ores, plants and structure pieces
- * placed), so a player can tell early land from land that formed after an unlock. Shown on F3 (EraNetwork, EraClient).
+ * placed), so a player can tell early land from land that formed after an unlock. Shown on F3 (EraNetwork, client/EraClient).
  * Saved per dimension with the world: an era number per chunk, and the list of distinct stage sets.
  */
 public final class Eras extends SavedData {

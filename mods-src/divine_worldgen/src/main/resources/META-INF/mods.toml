@@ -29,6 +29,6 @@ displayTest="IGNORE_ALL_VERSION"
 [[dependencies.${mod_id}]]
     modId="divine_stage"
     mandatory=true
-    versionRange="[1.0.0,)"
+    versionRange="[${divine_stage_version},)"
     ordering="AFTER"
     side="BOTH"

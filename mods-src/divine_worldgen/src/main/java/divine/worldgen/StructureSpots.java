@@ -36,6 +36,9 @@ import java.util.concurrent.atomic.LongAdder;
  * its own code at the game's spots (Chaos Persists) or a search (ModernFix's faster /locate), is told "no" where every
  * structure of the set is locked by a stage or has given the spot up, by the same draw: it finds what the game placed,
  * and builds nothing where the game placed nothing. No mod is named: any code asking the game this question is covered.
+ * <p>
+ * Threads: world generation threads and the server thread (searches); the note that the game's own step is running is
+ * the thread's own, and the counters are safe for several threads.
  */
 public final class StructureSpots {
     private StructureSpots() { }

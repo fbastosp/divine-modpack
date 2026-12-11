@@ -62,6 +62,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * pool). Recorded only while data loads, never during play.</li>
  * </ul>
  * Worked out when the world loads, after a datapack reload and when stages change; a roll only reads the marks.
+ * <p>
+ * Threads: the marks and lists are worked out on the server thread, when the stages or the data change; a roll only
+ * reads them, on whichever thread rolls (the server's; world generation's for chests in new land).
  */
 public final class Loot {
     private Loot() { }
@@ -124,8 +127,15 @@ public final class Loot {
         if (reading != null && reading.get() instanceof java.util.Deque<?> d && !d.isEmpty()) return null;
         long t0 = System.nanoTime();
         Class<?>[] r;
-        try { r = WALKER.walk(Loot::builders); }
-        catch (RuntimeException | LinkageError ex) { r = null; } // never in the way of the game loading its loot
+        try {
+            r = WALKER.walk(Loot::builders);
+        } catch (RuntimeException | LinkageError ex) { // never in the way of the game loading its loot
+            r = null;
+            if (!builderFailureLogged) { // said once (C-32): the entry is then judged by what it holds alone
+                builderFailureLogged = true;
+                DivineUnlocks.LOG.warn("divine_unlocks: loot: could not tell whose code built a loot entry; such entries are judged by what they hold alone (said once)", ex);
+            }
+        }
         RECORD_NANOS.addAndGet(System.nanoTime() - t0);
         if (r != null) RECORDED.incrementAndGet();
         return r;
@@ -203,6 +213,8 @@ public final class Loot {
 
     private static volatile Collection<IGlobalLootModifier> openModifiers;
     private static volatile LootModifierManager modifiersFor;
+    /** each of the two fallbacks above is said once in the log, not at every entry */
+    private static volatile boolean builderFailureLogged, serializerFailureLogged;
     /** the manager's own collection of every modifier, as it stood when openModifiers was worked out, and the ones left out of it */
     private static volatile Collection<IGlobalLootModifier> allModifiers;
     private static volatile Set<IGlobalLootModifier> lockedModifiers = Set.of();
@@ -361,7 +373,14 @@ public final class Loot {
             Holds.Need need = MODIFIER_NEEDS.computeIfAbsent(e.getValue(), m -> {
                 Holds.Builder b = new Holds.Builder(server.registryAccess());
                 b.id(e.getKey());                                                  // the modifier's own id: its mod
-                try { b.id(ForgeRegistries.GLOBAL_LOOT_MODIFIER_SERIALIZERS.get().getKey(m.codec())); } catch (RuntimeException ignored) { }
+                try {
+                    b.id(ForgeRegistries.GLOBAL_LOOT_MODIFIER_SERIALIZERS.get().getKey(m.codec()));
+                } catch (RuntimeException ex) { // a modifier that can't say its kind: judged by its own id and what it adds
+                    if (!serializerFailureLogged) { // said once (C-32)
+                        serializerFailureLogged = true;
+                        DivineUnlocks.LOG.warn("divine_unlocks: loot: a loot modifier ({}) could not say which kind it is; it is judged by its id and what it adds (said once)", e.getKey(), ex);
+                    }
+                }
                 Holds.search(m, b, null, null);                                    // what it adds
                 return b.build();
             });

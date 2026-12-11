@@ -45,6 +45,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * each vanilla tag meaning vanilla's own list plus what the copy's allowed mods add to it in their own files
  * ("replace": true starts over). An allowed mod's own structures keep their biomes as loaded.
  * Used where Minecraft decides which structures a world can have, where it places them, and by /locate's prediction.
+ * <p>
+ * Threads: asked while structures are tried and searched (world generation threads, the server thread); what is
+ * worked out is kept in maps safe for several threads, and the copy a layout is worked out for is the thread's own
+ * note, closed by a wrapper (C-06).
  */
 public final class CopyTags {
     private static final Map<ResourceKey<Level>, Map<Structure, HolderSet<Biome>>> CACHE = new ConcurrentHashMap<>();

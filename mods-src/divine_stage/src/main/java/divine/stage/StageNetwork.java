@@ -31,6 +31,9 @@ import java.util.function.Supplier;
  * divine_unlocks sends this way how the recipe viewer is kept up to date. The channel is optional on both sides: a
  * client without the mod joins as usual, and so does a client with it on a server without; two sides that both have
  * it must have the same version of it (C-14).
+ * <p>
+ * Threads: a message is built and sent on the server thread, decoded on the network thread and handled on the client
+ * thread.
  */
 public final class StageNetwork {
     /**

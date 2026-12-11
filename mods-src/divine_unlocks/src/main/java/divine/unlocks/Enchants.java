@@ -19,6 +19,9 @@ import java.util.stream.Stream;
  * (EnchantRandomlyFunction) and the librarian's enchanted book (EnchantBookForEmeralds). At each, the mixins hand
  * the game the enchantments that exist instead of the whole list, so a locked one is never a candidate. The list is
  * worked out when the stages change; a pick costs nothing extra (and nothing at all when nothing is locked).
+ * <p>
+ * Threads: worked out on the server thread when the stages change; asked from any thread that enchants. Both lists
+ * are replaced, never changed (C-04).
  */
 public final class Enchants {
     private Enchants() { }

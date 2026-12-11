@@ -58,6 +58,9 @@ import java.util.TreeSet;
  * reads. Worked out when the loot loads and when the stages change; a roll only reads marks, weights and the
  * replacement. Remove and weight find single item entries; an entry that gives a tag's items or rolls another table is
  * left as it is.
+ * <p>
+ * Threads: the server thread (its methods take one lock, so reading the rules, preparing and applying never overlap);
+ * rolls only read the marks it leaves on the entries.
  */
 final class LootByStage {
     /** an entry a stage adds; pool counts from 1 */

@@ -34,6 +34,10 @@ import java.util.TreeMap;
  * With a settling time, the land is generated first and counted only after that many seconds: some mods decorate a
  * chunk a little after it is made, from their own queue (Chaos Persists' generator), and what they place, and the
  * creatures they bring, are counted with the rest.
+ * <p>
+ * Test tooling kept in the mod's own package (a departure from C-39, on purpose): it reads some thirty counters and
+ * lists of the classes around it that are otherwise nobody's business, and a package of its own would make all of
+ * them public. Server thread (its work is spread over ticks).
  */
 final class Survey {
     private final String name;
