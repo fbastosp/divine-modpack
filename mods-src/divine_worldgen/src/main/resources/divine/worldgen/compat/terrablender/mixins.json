@@ -6,7 +6,9 @@
   "refmap": "divine_worldgen.refmap.json",
   "mixins": [
     "TerraBlenderLevelUtilsMixin",
-    "TerraBlenderRegionsMixin"
+    "TerraBlenderRegionsMixin",
+    "TerraBlenderRegionWeightMixin",
+    "TerraBlenderRegionSizeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -206,9 +206,10 @@ public final class Rules {
             clearCache();
             Copies.rulesChanged();
             String rates = Rates.load(root); // the values by stage (step 6), from the same file
+            String biomes = BiomeValues.load(root); // biome rates (D-058): they apply when a world is made
             return divine.stage.Content.rules().size() + " rule(s) on what belongs to a stage (divine_stage), " + dims.size() + " dimension filter(s) ("
                     + copies.size() + " for overworld copies), spawns " + (filter ? "filtered before the pick" : "checked after the pick")
-                    + "; " + rates + (oldLocks ? "; the old \"locks\" in this file are no longer read" : "");
+                    + "; " + rates + "; " + biomes + (oldLocks ? "; the old \"locks\" in this file are no longer read" : "");
         } catch (Exception ex) {
             DivineWorldgen.LOG.error("divine_worldgen: could not read {}; keeping the previous rules", file, ex);
             return "error: " + ex.getMessage() + " (previous rules kept)";
@@ -264,6 +265,8 @@ public final class Rules {
                 "  Copies and portals are added or removed at restart; the allow lists reload with the rules.",
                 "rates: how often mobs spawn, how many of their spots structures take, how many times features are placed,",
                 "  from the world's start and from each stage on; written by the generator from the design file (step 6).",
+                "biomes: per dimension, how common each mod's biomes are (mods), single biomes where a map draws them by weight (biome)",
+                "  and how large the patches are (patch_size); read when a world is made and kept by that world (D-058); written by the generator.",
                 "Reload in game: /divineworldgen reload (or /divine reload)"
               ],
               "dimensions": {},

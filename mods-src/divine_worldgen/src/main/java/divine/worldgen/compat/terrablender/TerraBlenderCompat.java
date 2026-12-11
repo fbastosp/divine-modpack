@@ -36,6 +36,10 @@ import java.util.function.Predicate;
  * copy (or the main overworld with a blacklist), the list holds only the allowed mods' regions, and vanilla's own layout,
  * which it rebuilds and mods add biomes to in code, keeps only their biomes (VanillaLayout); its placeholder biome
  * ("the vanilla region's biome here") always stays.</li>
+ * <li>its draw (biome rates, D-058, D-059): each region's weight and the size of its cells are answered from the world's
+ * record of its biome values (BiomeValues) for the dimension being set up, so every mod's share and the cell size are the
+ * design's, per dimension, and stay what they were when the world was made; the regions go through the draw in the order
+ * the record first saw them. For the measure of a dimension's map, it says which region a point is in.</li>
  * </ul>
  * Its hooks are in mixin/ (config divine/worldgen/compat/terrablender/mixins.json). If TerraBlender changes, the hooks
  * just don't apply (the copy gets every region); their counts show they applied (E-08). Declared when TerraBlender is
@@ -50,11 +54,17 @@ public final class TerraBlenderCompat {
     /** The note its hook opens when TerraBlender starts on a level stem and closes when it is done, counted (Pairs). */
     private static final divine.worldgen.Pairs.Pair BIOMES = divine.worldgen.Pairs.of("terrablender biomes set up (initializeBiomes)");
     private static volatile Method getName;
+    /** The world's record of this dimension's region draw (BiomeValues), while TerraBlender sets the dimension up on this thread. */
+    private static final ThreadLocal<divine.worldgen.BiomeValues.Draw> DRAW = new ThreadLocal<>();
+    private static final ThreadLocal<ResourceKey<Level>> DIM = new ThreadLocal<>();
 
     /** Its layout of a dimension: laid out, and laid out with only some mods' biomes. */
     static final HookCounts.Hook LAYOUT = HookCounts.hook(MOD + "|initializeBiomes", "laidOut", "narrowed");
     /** Its region list: asked while a dimension keeps only some mods, and regions left out. */
     static final HookCounts.Hook REGIONS = HookCounts.hook(MOD + "|regions", "narrowed", "leftOut");
+    /** Its regions' weights and its region size: asked while a dimension is set up, and answered otherwise than the pack's own. */
+    static final HookCounts.Hook WEIGHTS = HookCounts.hook(MOD + "|regionWeights", "asked", "changed");
+    static final HookCounts.Hook SIZE = HookCounts.hook(MOD + "|regionSize", "asked", "changed");
 
     private TerraBlenderCompat() { }
 
@@ -63,6 +73,7 @@ public final class TerraBlenderCompat {
         if (!ModList.get().isLoaded(MOD)) return;
         VanillaLayout.alwaysKeep(MOD); // its placeholder biome means "the vanilla region's biome here": it has to stay
         Copies.addDataHelper(TerraBlenderCompat::writeCopiesData);
+        divine.worldgen.BiomeMap.addCellReader(MOD, new Cells());
     }
 
     /** TerraBlender starts setting up this level stem's biomes: a copy keeps its allowed mods, the main overworld drops its blacklist. */
@@ -76,6 +87,9 @@ public final class TerraBlenderCompat {
             Set<String> out = Copies.mainOverworldBlacklist();
             if (!out.isEmpty()) keep = ns -> !out.contains(ns);
         }
+        DIM.set(dim);
+        divine.worldgen.BiomeValues.Draw draw = divine.worldgen.BiomeValues.draw(net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer(), dim, MOD);
+        if (draw != null) DRAW.set(draw);
         LAYOUT.count(dim, 0);
         if (keep == null) return;
         LAYOUT.count(dim, 1);
@@ -85,6 +99,9 @@ public final class TerraBlenderCompat {
 
     public static void exit() {
         BIOMES.end();
+        divine.worldgen.BiomeValues.Draw draw = DRAW.get();
+        if (draw != null) { DRAW.remove(); draw.done(); }
+        DIM.remove();
         if (KEEP.get() == null) return;
         KEEP.remove();
         VanillaLayout.clear();
@@ -93,15 +110,113 @@ public final class TerraBlenderCompat {
     /** The regions to use, or null to leave TerraBlender's list as it is. */
     public static List<Object> filter(List<?> regions) {
         Predicate<String> keep = KEEP.get();
-        if (keep == null || regions == null) return null;
+        divine.worldgen.BiomeValues.Draw draw = DRAW.get();
+        if (regions == null || keep == null && draw == null) return null;
         List<Object> out = new ArrayList<>();
         for (Object r : regions) {
             String ns = namespace(r);
-            if (ns == null || "minecraft".equals(ns) || keep.test(ns)) out.add(r);
+            if (keep == null || ns == null || "minecraft".equals(ns) || keep.test(ns)) out.add(r);
         }
-        REGIONS.count(null, 0);
-        REGIONS.add(null, 1, regions.size() - out.size());
+        if (keep != null) {
+            REGIONS.count(null, 0);
+            REGIONS.add(null, 1, regions.size() - out.size());
+        }
+        // the draw goes through the regions in their order: the world's record keeps the order it was made with, so a
+        // mod list that registers them in another order later doesn't redraw the map (regions it doesn't know come last)
+        if (draw != null) {
+            List<String> order = draw.order();
+            if (order.size() > 1) {
+                List<Object> known = new ArrayList<>(), rest = new ArrayList<>();
+                Object[] slots = new Object[order.size()];
+                for (Object r : out) {
+                    ResourceLocation name = name(r);
+                    int i = name == null ? -1 : order.indexOf(name.toString());
+                    if (i < 0 || slots[i] != null) rest.add(r); else slots[i] = r;
+                }
+                for (Object s : slots) if (s != null) known.add(s);
+                known.addAll(rest);
+                out = known;
+            }
+        }
         return out;
+    }
+
+    /** A region's weight in the draw of the dimension being set up: the world's record answers (the pack's own, outside a set-up). */
+    public static int weight(Object region, int pack) {
+        divine.worldgen.BiomeValues.Draw draw = DRAW.get();
+        ResourceLocation name = draw == null ? null : name(region);
+        if (name == null) return pack;
+        int w = draw.weight(name.toString(), "minecraft".equals(name.getNamespace()) ? null : name.getNamespace(), pack);
+        WEIGHTS.count(DIM.get(), 0);
+        if (w != pack) WEIGHTS.count(DIM.get(), 1);
+        return w;
+    }
+
+    /** How many times TerraBlender doubles its region cells in the dimension being set up (its "region size"). */
+    public static int regionSize(int pack) {
+        divine.worldgen.BiomeValues.Draw draw = DRAW.get();
+        if (draw == null) return pack;
+        int s = draw.doublings("regions", pack, 0, 8);
+        SIZE.count(DIM.get(), 0);
+        if (s != pack) SIZE.count(DIM.get(), 1);
+        return s;
+    }
+
+    private static ResourceLocation name(Object region) {
+        try {
+            Method m = getName;
+            if (m == null) getName = m = region.getClass().getMethod("getName");
+            return (ResourceLocation) m.invoke(region);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            return null;
+        }
+    }
+
+    /**
+     * Whose region a point of a dimension's map is in (for the measure, BiomeMap): TerraBlender's own cell map, asked by
+     * reflection of the list it extends. Null where the dimension isn't laid out by TerraBlender.
+     */
+    private static final class Cells implements divine.worldgen.BiomeMap.CellReader {
+        private final Map<Object, String[]> names = new java.util.IdentityHashMap<>();
+        private Method uniqueness, initialized;
+        private boolean broken;
+
+        @Override
+        public synchronized String owner(net.minecraft.server.level.ServerLevel level, net.minecraft.world.level.biome.BiomeSource source, int qx, int qy, int qz) {
+            if (broken || !(source instanceof net.minecraft.world.level.biome.MultiNoiseBiomeSource multi)) return null;
+            try {
+                Object list = ((divine.worldgen.mixin.MultiNoiseBiomeSourceInvoker) multi).divine$parameters();
+                if (uniqueness == null) {
+                    uniqueness = list.getClass().getMethod("getUniqueness", int.class, int.class, int.class);
+                    initialized = list.getClass().getMethod("isInitialized");
+                }
+                if (!(Boolean) initialized.invoke(list)) return null;
+                String[] byIndex = names.get(list);
+                if (byIndex == null) names.put(list, byIndex = regionNames(level));
+                int i = (Integer) uniqueness.invoke(list, qx, qy, qz);
+                return i >= 0 && i < byIndex.length && byIndex[i] != null ? byIndex[i] : "region " + i;
+            } catch (ReflectiveOperationException | RuntimeException ex) {
+                broken = true;
+                DivineWorldgen.LOG.warn("divine_worldgen: could not read TerraBlender's region map; the measure goes on without it", ex);
+                return null;
+            }
+        }
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        private static String[] regionNames(net.minecraft.server.level.ServerLevel level) throws ReflectiveOperationException {
+            Class<?> regions = Class.forName("terrablender.api.Regions");
+            Class<?> regionType = Class.forName("terrablender.api.RegionType");
+            Object type = Class.forName("terrablender.util.LevelUtils").getMethod("getRegionTypeForDimension", net.minecraft.core.Holder.class).invoke(null, level.dimensionTypeRegistration());
+            if (type == null) return new String[0];
+            List<?> all = (List<?>) regions.getMethod("get", regionType).invoke(null, type);
+            String[] out = new String[all.size() + 8];
+            for (Object region : all) {
+                ResourceLocation name = (ResourceLocation) region.getClass().getMethod("getName").invoke(region);
+                int i = (Integer) regions.getMethod("getIndex", regionType, ResourceLocation.class).invoke(null, type, name);
+                if (i >= 0 && i < out.length) out[i] = name.toString();
+            }
+            return out;
+        }
     }
 
     private static String namespace(Object region) {

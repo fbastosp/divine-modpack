@@ -83,6 +83,7 @@ public final class DivineWorldgen {
      */
     @SubscribeEvent
     public void onServerAboutToStart(ServerAboutToStartEvent e) {
+        BiomeValues.summary(e.getServer()); // the world's record of its biome values is read (or begun) before any dimension's map is set up
         Rules.setUnlocked(Set.of()); // nothing carried over from a previous world in this game session
         Copies.newRun();
         CopyTags.newRun();
@@ -100,6 +101,7 @@ public final class DivineWorldgen {
             divine.stage.Stages.load(l.getServer());
             Rules.setUnlocked(divine.stage.Stages.open());
         }
+        ClimateScale.apply(l); // this world's climate zones, wider or narrower (biome rates, D-058); before any chunk generates
         Copies.patchGenerator(l); // a copy decorates from pristine vanilla plus its allowed mods; before any chunk generates
         Eras.attach(l);
     }
@@ -266,6 +268,17 @@ public final class DivineWorldgen {
                                         .then(Commands.literal("settle").then(Commands.argument("seconds", IntegerArgumentType.integer(0, 600))
                                                 .executes(c -> survey(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"), false,
                                                         IntegerArgumentType.getInteger(c, "seconds"))))))))))
+                // biome rates (D-058, D-059): the world's record of its values, and the measure of a dimension's biome map
+                .then(Commands.literal("biomes")
+                        .then(Commands.literal("values").executes(c -> say(c, "Biome values: " + BiomeValues.summary(c.getSource().getServer()),
+                                "biome values: " + BiomeValues.summary(c.getSource().getServer()) + "; " + BiomeValues.describe(c.getSource().getServer()))))
+                        .then(Commands.literal("map").then(Commands.argument("name", StringArgumentType.word())
+                                .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
+                                        .then(Commands.argument("half", IntegerArgumentType.integer(64, 200000)).then(Commands.argument("step", IntegerArgumentType.integer(4, 4096))
+                                                .executes(c -> say(c, BiomeMap.start(c.getSource().getLevel(), StringArgumentType.getString(c, "name"),
+                                                        IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"),
+                                                        IntegerArgumentType.getInteger(c, "half"), IntegerArgumentType.getInteger(c, "step"),
+                                                        msg -> LOG.info("divine_worldgen: {}", msg)))))))))))
                 // the values by stage (step 6): what is in force, and everything the rates test reads
                 .then(Commands.literal("rates").executes(DivineWorldgen::rates)
                         .then(Commands.literal("dump").then(Commands.argument("name", StringArgumentType.word())
