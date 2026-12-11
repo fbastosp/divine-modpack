@@ -153,6 +153,8 @@ Its hooks on Minecraft and Forge (`mixin/`) must apply, or the game doesn't star
 Dev-only companion: `mods-src/divine_tools` (the test kit: the test player and the client driver; `docs/guides/test-tools.md`).
 
 ## 8. Measured (the old instance, about 175 mods; 65 of them behind one zombie kill; the owner's PC, 2026-12-05)
+**After the code audit (2026-12-11; hooks that chain, D-052):** the absence test with the same 65 mods passes as before (`analysis/core/all65-audit.md`), a loot roll costs 6.06 µs with the 65 mods locked, 9.75 µs with everything open and 4.99 µs without the mods installed (6.03, 10.53 and 5.37 on 2026-12-06), and the longest frame when the 65-mod stage opens is 226 ms in `big-all.json` (299 ms then). The numbers below are those of 2026-12-05.
+
 | Moment | Longest frame |
 |---|---:|
 | The kill that opens the stage | about 0.3 s (0.06 s when the stage brings one mod) |
