@@ -1,6 +1,6 @@
 # Vision and principles
 
-> **Status:** current · **Updated:** 2026-12-05
+> **Status:** current · **Updated:** 2026-12-11
 > **Scope:** what the pack is and must be. Part 1 is the owner's pitch, verbatim. Part 2 is every principle he has
 > stated while we built, one line each, with its source.
 > **Read when:** before designing, reviewing a mod, or building anything a player will meet. Every design, mod
@@ -76,6 +76,7 @@ its decision (`decisions.md`).
 | **Every kind of mod is covered** | The pack is heavily modded; the gates must hold for add-ons (JER, JEP, JEED, Just Enough Breeding) and for Fabric mods running through Sinytra Connector, which will be part of the pack. | owner, after the step 3 playtest and on 2026-12-05 |
 | **Difficulty comes from stages only** | Mob stats, spawns, structures, ores, loot and the player's power change as stages open, never with distance from spawn or time played ("cheap and lazy designs"). Every one of these is tweakable per stage. An existing item's stats never change; later stages bring new, stronger items. | D-039 |
 | **Biomes are not locked by stage (for now)** | A mod that adds biomes is present from the start or kept to a dimension; what is found in its biomes, and its items and recipes, can still be staged. Provisional: the owner is brainstorming it. | D-035 |
+| **How common biomes are is fixed when a world is made** | Never by stage: it would leave a line where new land meets old. A world keeps the values it was made with, whatever a later version of the pack says. | D-058 |
 
 ## Vanilla
 | Principle | In short | Source |

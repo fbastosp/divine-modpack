@@ -31,7 +31,7 @@ The stages, and what belongs to each, are `divine_stage`'s (D-040): this mod ask
 | Stages read from `divine_stage` (`divine_core` until D-040) | built 2026-12-02 |
 | Compatibility run of the old instance's worldgen mods and its five fixes | done 2026-12-02 (`analysis/worldgen/compat-summary.md`) |
 | Rates by stage (step 6, D-043): spawn weights, the share of their spots structures take, ore and feature amounts, from the start and from each stage on | built 2026-12-06, tested with a test design on vanilla and on the old instance (section 15) |
-| Biome rates (how common each mod's biomes and single biomes are, how large the patches; fixed when a world is made) | studied 2026-12-11, nothing built: the options and the questions for the owner are in section 18 |
+| Biome rates (how common each mod's biomes and single biomes are, how large the patches; fixed when a world is made) | studied 2026-12-11, nothing built; decided: fixed, kept by the world (D-058), single biomes and whole mods in every dimension (D-059): section 18 |
 | The kinds of a mod's own generator following rates by stage (D-049): Chaos Persists' ores, egg ores, crops, plants, hills and rocks, in its folder (`compat/chaospersists`, D-050) | built 2026-12-08, tested on vanilla and on the old instance with Chaos Persists (section 15) |
 
 ## 3. How generation works, and the hooks
@@ -305,7 +305,7 @@ Several questions the game asks carry no dimension, and several answers of ours 
 **Cost.** A wrapper hands the method on as an object with its arguments: two small allocations per call, where the pair of hooks allocated none. It matters only where calls are counted in millions: `ConfiguredFeature.place` (about 2,300 a chunk with the old instance's mods). Measured on the old instance with `tools\pairs-test.ps1` (four squares of 121 chunks, about 1.13 million features placed): 153, 11, 11 and 91 s with the wrappers against 150, 11, 11 and 87 s with the pairs of hooks, 2 to 5% more, about what one run can tell apart. On vanilla the rates test's eight phases took 384 s each against 366 s before the code audit (5% more, with every other change of the audit in it). "Which dimension is this?" still costs 1.6 ns and a block placed in the live world 10 to 13 ns (`/divineworldgen cost`, vanilla with the mods our folders hook).
 
 ## 18. Biome rates: the study (2026-12-11; nothing built, waiting on the owner)
-The owner's goal: set how common biomes are in the pack, from the design file if possible (D-041), with a general mechanism that works for any mod; before step 5. This section is the study. **Nothing is built and nothing is decided.** The working assumption, **not yet a decision**: biome rates are fixed when a world is made and never change with a stage (the reasoning of section 14 and D-035: a biome is the land itself, so a change at a stage leaves a line where new land meets old); staged biome content goes through overworld copies or dimensions reached later.
+The owner's goal: set how common biomes are in the pack, from the design file if possible (D-041), with a general mechanism that works for any mod; before step 5. This section is the study. **Nothing is built.** Decided the same day, on its report: biome rates are fixed when a world is made, never change with a stage, and a world keeps the values it was made with (D-058; the reasoning of section 14 and D-035: a biome is the land itself, so a change at a stage leaves a line where new land meets old); staged biome content goes through overworld copies or dimensions reached later. What is wanted and in which order it is built: D-059 (18.6).
 
 How each statement below was established: **[run]** measured on a test server on 2026-12-11; **[data]** counted from the files earlier test runs left; **[read]** read in the mod's code or files (decompiled into `.cache\`, or the old instance's jars and settings), not run; **[not read]** not looked at.
 
@@ -367,14 +367,16 @@ Sizes are rough, in working sessions like those of steps 4 and 6, tests and docs
 
 What no option reaches: biomes inside a mod's own map (Twilight Forest, Blue Skies, Prehistoric Fauna) unless that mod has settings; the size of oceans, mountains and rivers (the terrain's shape: Tectonic's and Terralith's business); an existing world's land already made; a rate that changes with a stage without a seam.
 
-### 18.6 Questions for the owner
-1. **Fixed, never by stage:** confirm it, and it is recorded as a decision (staged biome content through copies or dimensions reached later; D-035 then stops being provisional on this point).
-2. **Which meanings do you want:** a whole mod's share, the size of patches, single biomes? (B covers the first two; C adds the third.)
-3. **Per dimension:** only the main overworld and its copies, or the Nether and the End too? The last two mean a folder for BCLib if BetterNether and BetterEnd stay.
-4. **Existing worlds when the pack changes these values:** kept as made, by storing the values in the world (my pick), or a rule never to change them after release, with a warning in the log?
-5. **Is "rarer only" enough for single biomes,** or do you need some biomes commoner than their mod makes them?
-6. **Removing a biome (rate 0):** wanted as a tool, knowing it removes what only that biome holds and makes searches for it run to their limit?
-7. **Which mod owns it:** `divine_worldgen` seems obvious (what generates, where and how often; "biome mods once decided" is already in its row); say if you see it elsewhere (E-11).
+### 18.6 The owner's answers (2026-12-11; D-058, D-059)
+1. **Fixed, never by stage:** confirmed (D-058).
+2. **Which meanings:** single biomes, and a whole mod's share too. Patch size: not decided (it wasn't clear to him yet); it comes with B, left at the mods' own values until he says.
+3. **Dimensions:** every one, the Nether and the End included: so a folder for BCLib while BetterNether and BetterEnd stay.
+4. **Existing worlds:** keep the values they were made with, stored in the world (D-058).
+5. **"Rarer only" for single biomes:** accepted if it is the practical way. What it means: rarer is exact; commoner is done through the mod's share, or by naming the biome it takes land from.
+6. **Removing a biome (rate 0):** wanted. The checker (step 7) flags what only that biome holds.
+7. **Which mod:** `divine_worldgen`.
+
+So all of M, B (with BCLib) and C are wanted, in that order (D-059). Next: the plan for M and B, with its tests written first (T-08), for the owner's go-ahead.
 
 ### 18.7 What was run, what was read, what was left
 - **Run** (one small test server at a time, stopped after each; no land generated): `tools\server.ps1 -Name biome-w10` and `-Name biome-w100`, the jars of TerraBlender 3.0.1.10, Biomes We've Gone 1.7.1 and what it needs (Oh The Trees You'll Grow, CorgiLib, GeckoLib) from the old instance, with `divine_stage` and `divine_worldgen` as built, and a `terrablender.toml` with `vanilla_overworld_region_weight` at 10 and at 100; then `/divineworldgen survey NAME 6000 -6000 128 starts`. Both boots passed with 0 errors. Their folders are in `.cache\servers\`.
