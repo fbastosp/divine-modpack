@@ -215,7 +215,12 @@ if ($ConfigFrom) {
 }
 
 foreach ($x in $ExtraMods) {
-  # dev-only jars (e.g. the balance probe): added after the sync, never part of the pack
+  # dev-only jars (e.g. the balance probe): added after the sync, never part of the pack. A jar of the same mod with
+  # another version, left by an earlier run, goes first: two versions of one mod stop the boot.
+  $leaf = Split-Path -Leaf $x
+  if ($leaf -match '^(.+)-\d[^-]*\.jar$') {
+    Get-ChildItem -LiteralPath (Join-Path $dir 'mods') -Filter "$($Matches[1])-*.jar" -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne $leaf } | Remove-Item -Force
+  }
   Copy-Item -LiteralPath (Resolve-Path -LiteralPath $x).Path -Destination (Join-Path $dir 'mods') -Force
   $source += " + $(Split-Path -Leaf $x)"
 }
