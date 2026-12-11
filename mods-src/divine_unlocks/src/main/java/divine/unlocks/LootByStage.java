@@ -177,12 +177,23 @@ final class LootByStage {
         return out;
     }
 
+    /**
+     * Whether the game knows an item of this id. A question of its own so that reading the rules can be tested without
+     * a running game (D-054: the test asks a list of its own).
+     */
+    static java.util.function.Predicate<ResourceLocation> knownItem = id -> BuiltInRegistries.ITEM.get(id) != Items.AIR;
+
     /** An item id the game knows, or null after noting why. */
     private static ResourceLocation item(String s, String where) {
         ResourceLocation id = ResourceLocation.tryParse(s);
-        if (id == null || BuiltInRegistries.ITEM.get(id) == Items.AIR) { problems.add(where + ": not an item: " + s); return null; }
+        if (id == null || !knownItem.test(id)) { problems.add(where + ": not an item: " + s); return null; }
         return id;
     }
+
+    /** What was read last, by stage and table, and what couldn't be read (for the unit tests). */
+    static synchronized Map<String, Map<ResourceLocation, Rule>> rulesRead() { return rules; }
+
+    static synchronized List<String> problemsRead() { return List.copyOf(problems); }
 
     /** An item id the game knows or a #tag, as a key; null after noting why. */
     private static String key(String s, String where) {
@@ -392,7 +403,7 @@ final class LootByStage {
     }
 
     /** The place in the opening order of the last open stage of these, or -1 if none is open. */
-    private static int latest(Set<String> stages, Map<String, Integer> when) {
+    static int latest(Set<String> stages, Map<String, Integer> when) {
         int at = -1;
         for (String s : stages) { Integer w = when.get(s); if (w != null && w > at) at = w; }
         return at;

@@ -117,6 +117,9 @@ tools\client-test.ps1 -Name sides -ExtraMods .cache\client-mods\jei\jei-1.20.1-f
   -ExtraConfig .cache\progression\sides\config\divine_stage.json, .cache\progression\sides\config\divine_unlocks.json -Script tests\client\sides.json
 ```
 
+## Unit tests (D-054)
+Logic that needs no running game has small tests beside the code, in each mod's `src/test/java` (JUnit 5): `divine_stage`'s `ContentTest`, `divine_worldgen`'s `RatesTest`, `divine_unlocks`' `LootByStageTest`. `tools\build-mod.ps1 <mod>` runs them with every build, in under a second, and a failing test fails the build (the report: `mods-src\<mod>\build\reports\tests\test\index.html`; the failing test and what it expected are printed). They catch a slip in rule matching, in which stage wins, in the even pattern or in reading a settings section in seconds; what the game does with it stays the business of the tools above. A test may use only what exists without a game: names, numbers, the settings' JSON. Where the code asks the game (is this an item?), the test answers the question itself.
+
 ## The client test
 `tools\client-test.ps1` starts the installed Forge client by itself (the same one the launcher starts), as an offline player "DivineTest", in a game folder of its own: `.cache\client\<Name>\`. It never touches the owner's dev client or the launcher's profiles; from `%APPDATA%\.minecraft` it only reads. The testkit mod then drives the game from a script: it makes a new world (the test server's seed), runs the steps, writes a result and closes the game.
 

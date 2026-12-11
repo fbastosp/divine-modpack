@@ -92,7 +92,7 @@ public final class Rates {
      * The design's sections, the open stages in the order they opened, and the sections in force in the order they
      * override each other: the start's first, then each open stage's in the order it opened (the last one wins).
      */
-    private record State(List<Section> sections, List<String> order, List<Section> active, int spawnRules, int structureRules, int featureRules) {
+    record State(List<Section> sections, List<String> order, List<Section> active, int spawnRules, int structureRules, int featureRules) {
         static final State EMPTY = new State(List.of(), List.of(), List.of(), 0, 0, 0);
 
         static State of(List<Section> sections, List<String> order, int spawnRules, int structureRules, int featureRules) {
@@ -156,7 +156,7 @@ public final class Rates {
         return new Section(stage, spawns, structures, features);
     }
 
-    private static List<Rule> rules(JsonArray arr, String where, boolean biomesAllowed, List<String> problems) {
+    static List<Rule> rules(JsonArray arr, String where, boolean biomesAllowed, List<String> problems) {
         List<Rule> out = new ArrayList<>();
         if (arr == null) return out;
         int order = 0;
@@ -232,7 +232,7 @@ public final class Rates {
 
     // ================================================================== the factor of one thing
     /** The factor of the last section in force that names the thing here (the stage opened last wins); 1 if none does. */
-    private static double effective(State s, Kind kind, String dim, Predicate<Rules.Matcher> names, Predicate<Rules.Matcher> inBiome) {
+    static double effective(State s, Kind kind, String dim, Predicate<Rules.Matcher> names, Predicate<Rules.Matcher> inBiome) {
         double f = 1;
         for (Section sec : s.active()) {
             Rule best = null;
@@ -379,7 +379,7 @@ public final class Rates {
      * 4096, as evenly spread as k cells can be (the cells under 1024 are those with both coordinates even, under 2048 a
      * checkerboard).
      */
-    private static final int[][] DITHER = dither(64);
+    static final int[][] DITHER = dither(64);
 
     private static int[][] dither(int n) {
         if (n == 1) return new int[][]{{0}};

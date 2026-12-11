@@ -163,7 +163,7 @@ The run that began 2026-12-10 (the owner: "Run the whole code audit ... all elev
 | 3. Every "enter" is undone | waiting | |
 | 6. Potion recipes while the viewer builds | waiting | |
 | 7. Chaining hooks | waiting | |
-| 10. Unit tests for pure logic | waiting | |
+| 10. Unit tests for pure logic | **done** 2026-12-11 (built while step 3's long runs went on) | 28 tests in three mods, run by every build in under a second each: what belongs to a stage, the even pattern and the runs of rates, which stage wins, reading the rates and the loot rules. Each mod's tests were seen to fail on a deliberate break |
 | 8. Build and versions | waiting | |
 | 9. Tidying | waiting | |
 | 11. The overlap scan as a tool | waiting | |
@@ -225,6 +225,18 @@ Not tested (R-02): a player's game on a dedicated server (the branch that still 
 
 **Step 5. Channels refuse a different build** (2026-12-10). C-14. `StageNetwork` and `UnlocksNetwork` register with `NetworkRegistry.acceptMissingOr(VERSION)` on both sides, as `EraNetwork` does: the same version, or the mod missing on the other side (a game without our mods still joins a server with them, and the other way round). Each `VERSION` now carries what its format holds and the rule to raise it in the same change as any change to the format; `divine_unlocks`' covers its part of `divine_stage`'s message too. Both stay "1": the formats didn't change (step 2 changed only how the client handles them).
 Tested: every client test of this run joins its own built-in server through both channels (same version on both sides). Not tested (R-02): a client with another build being refused, and a client without our mods joining: both need a dedicated server and a second build, which the client test (single player) doesn't do; what decides it is Forge's own `acceptMissingOr`, the same call `divine_worldgen` has used since its channel was made.
+
+**Step 10. Unit tests for pure logic** (2026-12-11; D-054, C-35). JUnit 5 in the builds of `divine_stage`, `divine_unlocks` and `divine_worldgen` (`src/test/java`; `tools\build-mod.ps1` runs them as part of every build, and a failing test fails the build; the versions are pinned in each `gradle.properties`). `divine_patches` has no logic of its own to test.
+
+| Mod | Tests | What they hold |
+|---|---:|---|
+| `divine_stage`, `ContentTest` | 7 | a rule read by its shape (mod, #tag, pattern, id) and what it names (only `*` is a wildcard); the most specific rule wins and "always" beats everything; locked until its stage opens, again when it is locked; the same rules set again forget nothing (E-03); a stage's name |
+| `divine_worldgen`, `RatesTest` | 17 | the pattern holds every number once; 1 or more takes every spot and 0 none; a half is a checkerboard; a quarter never puts two in neighbouring cells; any share to the nearest cell and never fewer than one in 4096; a higher share keeps what a lower one kept; one answer per grid cell; fixed by the world and shifting with it; without a grid a fixed draw close to the share; whole factors and their rest as runs, counted; a rule that can't be read is left out and said; structures take no biomes; the stage opened last wins (D-044); within a section the most precise rule wins |
+| `divine_unlocks`, `LootByStageTest` | 4 | every kind of change read (`add`, `add_pool`, `remove`, `weight`, `replace`); what can't be read is left out and said, one problem each; the stage opened last has the last word |
+
+What the code gave up for it: four members of `Rates` and one of `LootByStage` are visible to their package instead of private, and `LootByStage` asks "is this an item" through a question the test can answer itself (the game's registries don't exist in a unit test). Nothing else changed.
+Seen to fail (T-15): with a pattern's weight broken in `Content`, two of its tests fail; with "a later section overrides" broken in `Rates`, `theStageOpenedLastWins` fails; with "the last open stage" broken in `LootByStage`, its test fails. Each was restored and the build passed again.
+Not covered (R-02): anything that needs the game's registries or a world (an item's tags, loot tables, spawn lists): our in-game tests keep proving those.
 
 ### 5.3 Findings made on the way, waiting on the owner (E-14)
 Nothing here was built beyond what its step needed; each has its options and Claude's pick.
