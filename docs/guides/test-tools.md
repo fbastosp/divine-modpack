@@ -18,7 +18,7 @@ A real player object joined to the server through a connection that leads nowher
 Run it on the test server by adding the tools jar (with our mods) and using its commands:
 
 ```
-tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\divine_stage-1.0.0.jar, .cache\mods-build\divine_unlocks-1.0.0.jar, .cache\mods-build\divine_worldgen-1.0.0.jar, .cache\mods-build\divine_tools-1.0.0.jar `
+tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\divine_stage-1.1.0.jar, .cache\mods-build\divine_unlocks-1.1.0.jar, .cache\mods-build\divine_worldgen-1.1.0.jar, .cache\mods-build\divine_tools-1.1.0.jar `
   -ExtraConfig <divine_stage.json> -Commands 'testkit player spawn Tester', 'testkit kill Tester minecraft:zombie', 'divine stage list'
 ```
 

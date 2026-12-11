@@ -809,3 +809,4 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 [IO.File]::WriteAllText((Join-Path $out "$Name.md"), ($L -join "`n") + "`n", $utf8)
 $L | ForEach-Object { Write-Output $_ }
 if (-not $pass) { exit 1 }
+exit 0   # said outright: without it the exit code is whatever the last program run above left (robocopy leaves 1 for "copied")

@@ -1,12 +1,14 @@
 # Our four mods against the code principles: the audit, and the refactors proposed
 
-> **Status:** being built. The owner gave his go for all eleven steps on 2026-12-10, to be run by Claude without questions; where the work stands: section 5.1 · **Updated:** 2026-12-10
+> **Status:** built: all eleven refactors, 2026-12-10 and 11, on the owner's go for the whole run (section 5.1: one line per step; 5.2: each step as built, with its tests; 4.6: what became of each finding). Two points wait on the owner (section 5.3 and D-055); once he has read them this plan moves to `archive/` · **Updated:** 2026-12-11
 > **Scope:** `divine_stage`, `divine_unlocks`, `divine_worldgen` and `divine_patches` read against `docs/guides/code-principles.md`: what already follows it, what doesn't, how much each gap matters, and the refactors proposed, in order, with their cost. Also the scan of the old instance's mods for hooks on the same game methods as ours, which intake reuses.
 > **Read when:** deciding which refactors to do and when; before refactoring any of the four mods; at intake, for the list of game methods our mods hook (section 2).
 > **Code:** `mods-src/` at commit `1b88e42` · **Principles:** `docs/guides/code-principles.md` (`C-##`) · **Decisions:** D-051 to D-054 (the principles, MixinExtras, hooks that prove they apply, unit tests); D-040, D-046, D-050.
 > Once refactors are built, what they change goes into each mod's document (`systems/<name>.md`) and this plan moves to `archive/` (`docs/README.md`).
 
 ## 1. In short
+**Outcome (2026-12-11).** All eleven refactors of section 5 are built, each tested and committed (section 5.1 has one line per step, 5.2 the details). The three findings this audit made by reading were all confirmed by running, each by a test written first: the client did write the server's stage state in single player (S-1), a locked potion was brewable while JEI rebuilt (U-2), and ends of paired hooks were skipped, though with YUNG's mods alone and not in the old instance, where the order of the mods' hooks happens to be the safe one (W-1). What became of every finding: section 4.6. Two things wait on the owner: a limit of the hook check found on the way (X-5, section 5.3) and whether he wants more than the net chosen for the potion recipes (D-055). The rest of this section and sections 2 to 4.5 are the audit as written on 2026-12-09, before any change.
+
 **The code is in good shape.** It is careful about cost where the game spends its time (a check on every block placed costs 14.5 ns; loot rolls read a mark worked out in advance), the data other threads read is published as finished snapshots, every class says what it is for and which decision it carries out, failures are kept to the part that failed and the log says what applies instead, no hook replaces a whole method, and our general code names no other mod (D-050). Most of the guide's principles are already followed; the gaps are few, and each has a known fix.
 
 **What needs work, most important first:**
@@ -133,6 +135,31 @@ Severity: **high** (a player could meet it, or a lock could fail), **medium** (c
 | X-3 | No unit tests anywhere: everything is tested through the game (our tools). Pure logic (rule matching, which stage wins, the even pattern of D-045, the rates' runs) would be checked in seconds by small tests (C-35, D-054). | low |
 | X-4 | Thread notes (C-03): the world generation hooks say which threads run them; most other public methods don't. Adding a line when a class is next touched is enough. | nit |
 
+### 4.6 What became of each finding (2026-12-11)
+| Id | Outcome | Step |
+|---|---|---|
+| S-1 | **confirmed by a test, fixed**: the client keeps only its own copy of the open stages when the server is this game's own | 1, 2 |
+| S-2, U-3 | fixed: both channels refuse another version and accept a side without the mod. A refusal between two real builds wasn't tested | 5 |
+| S-3, S-4 | done: no lock on item lookups; `Content` tidied | 9 |
+| S-5 | left: the settings are still read by hand (the generator checks the file first) | |
+| U-1 | fixed: `divine_unlocks`' vanilla hooks must apply, and no hook of ours owns a call any more | 4, 7 |
+| U-2a | not seen as an effect (the client's rebuild never found anything to change); the call is removed in single player all the same | 1, 2 |
+| U-2b | **confirmed by a test**; a net at the end of every brew keeps locked potions from coming out (D-055, picked by Claude on the owner's delegation). The client still rewrites the lists while the viewer builds: known, in D-055 | 1, 6 |
+| U-4 | done: both fallbacks log once | 9 |
+| U-5 | left as it is | |
+| W-1 | **confirmed by a test** with YUNG's mods on vanilla (not in the old instance, by the luck of its hook order); fixed: one wrapper per note | 1, 3 |
+| W-2, P-2 | done: no `@Redirect` left | 7 |
+| W-3 | not done, on purpose (29 internal members would become public); said in the two classes | 9 |
+| W-4 | done | 3, 8, 9 |
+| W-5 | no gap; the overlap scan now says it in its report (a method replaced by ModernFix and Radium that we hook only at its start) | 11 |
+| W-6 | done: the server tells a joining client its portal settings and a difference is logged. Between two real files only its wording is tested | 8 |
+| P-1 | stays (no sturdier spot exists); said in the code, the index and `patches.md`, and the hook is proved under the hook check with Chaos Persists 0.9.2 | 4 |
+| P-3 | unchanged (a design note) | |
+| X-1, X-2 | done | 4, 8 |
+| X-3 | done: 30 unit tests in three mods | 10 |
+| X-4 | done for the classes several threads share and every hook rewritten; the others when next touched | 9 |
+| **X-5** (new) | Mixin's injection count is global and the old instance's ModernFix fails it: the tools fall back and say so; options for the owner in section 5.3 | 4 |
+
 ## 5. Proposed refactors, in order, with cost
 Costs are estimates (R-01): XS under an hour, S about half a session, M about a session, L more. Each step is tested with our tools on vanilla and on the old instance (T-02), and starts on the owner's go (E-14); the principles behind steps 3, 4, 7 and 10 are decided (D-052 to D-054).
 
@@ -160,12 +187,12 @@ The run that began 2026-12-10 (the owner: "Run the whole code audit ... all elev
 | 2. The client stops writing server state | **done** 2026-12-10 | S-1 fixed: 0 writes from outside the server thread, on vanilla with JEI and with the old instance's 173 mods (4 before); the client's own rebuild of the potion lists removed in single player (U-2a). U-2b is step 6's |
 | 4. Hooks prove they apply | **done** 2026-12-10 | `divine_unlocks`' 15 hooks on vanilla must apply now, and do (vanilla and the old instance); every optional hook carries `expect = 1`; the test tools start the game with Mixin's injection count on, shown to stop a boot on a broken hook of ours. **New finding X-5:** that count is global, and the old instance's ModernFix fails it, so with the whole pack the tools fall back and say so (section 5.3) |
 | 5. Channels refuse a different build | **done** 2026-12-10 | `divine_stage`'s and `divine_unlocks`' channels accept the same version or the mod missing on the other side, as `divine_worldgen`'s did; single player still joins. Not tested: a refusal between two real builds |
-| 3. Every "enter" is undone | waiting | |
-| 6. Potion recipes while the viewer builds | waiting | |
-| 7. Chaining hooks | waiting | |
+| 3. Every "enter" is undone | **done** 2026-12-10 (`af438e5`) | W-1 fixed: every note a thread carries is opened and closed by one wrapper around the whole method (MixinExtras 0.4.1 bundled, D-052). With YUNG's mods on vanilla: 0 ends skipped (63 before). Every world-generation test passes on the old instance with the final code |
+| 6. Potion recipes while the viewer builds | **done** 2026-12-11 (`3e0a6ba`) | pick **(b)**, made by Claude on the owner's delegation (D-055): JEI 15.20 reads vanilla's potion recipes through two of vanilla's own functions, not in one place. A net at the end of every brew (`Nets.brewing`, Forge's own event): with the old instance's mods it caught all 74 finished brews of a locked potion while JEI rebuilt, and none came out. The client still rewrites the lists for those seconds (known, in D-055) |
+| 7. Chaining hooks | **done** 2026-12-11 (`efc2bbb`) | no `@Redirect` is left in our mods (21 before): each became the injector that adjusts or wraps (`@ModifyExpressionValue`, `@WrapOperation`, `@ModifyArg`), so another mod hooking the same spot chains with ours; MixinExtras bundled in `divine_unlocks` and `divine_patches` too. Loot, rates, paired-hooks and client tests pass on vanilla and on the old instance; the absence test on the old instance was still running when this was committed |
 | 10. Unit tests for pure logic | **done** 2026-12-11 (built while step 3's long runs went on) | 28 tests in three mods, run by every build in under a second each: what belongs to a stage, the even pattern and the runs of rates, which stage wins, reading the rates and the loot rules. Each mod's tests were seen to fail on a deliberate break |
-| 8. Build and versions | waiting | |
-| 9. Tidying | waiting | |
+| 8. Build and versions | **done** 2026-12-11 (`f912bee`, `d8fcac6`, `d2c2d99`) | every Mixin settings file names 0.8.5; ForgeGradle 6.0.54 and MixinGradle 0.7.38 pinned; versions raised (stage, unlocks, worldgen, tools 1.1.0; patches 1.0.1) with the dependency on `divine_stage` following; the server tells a joining client its portal settings and a difference is logged. Tested with the whole final chain |
+| 9. Tidying | **done** 2026-12-11 (`d8fcac6`) | item lookups in `Content` take no lock; imports for full names; the two silent fallbacks in `Loot` say once what happened; a line on threads in the shared classes. One item not done on purpose (test-only code stays in `divine_worldgen`'s package: moving it would make 29 internal members public) |
 | 11. The overlap scan as a tool | **done** 2026-12-11 (built while step 3's long runs went on; its report for the old instance is made again after step 7) | `tools\hook-scan.ps1`: our hooks and a mod's read from the jars, every game method both hook, what each pair means. The old instance: 22 methods of ours hooked by 173 jars' 3,502 hooks, none of a kind that clashes |
 
 ### 5.2 Each step as built
@@ -226,6 +253,83 @@ Not tested (R-02): a player's game on a dedicated server (the branch that still 
 **Step 5. Channels refuse a different build** (2026-12-10). C-14. `StageNetwork` and `UnlocksNetwork` register with `NetworkRegistry.acceptMissingOr(VERSION)` on both sides, as `EraNetwork` does: the same version, or the mod missing on the other side (a game without our mods still joins a server with them, and the other way round). Each `VERSION` now carries what its format holds and the rule to raise it in the same change as any change to the format; `divine_unlocks`' covers its part of `divine_stage`'s message too. Both stay "1": the formats didn't change (step 2 changed only how the client handles them).
 Tested: every client test of this run joins its own built-in server through both channels (same version on both sides). Not tested (R-02): a client with another build being refused, and a client without our mods joining: both need a dedicated server and a second build, which the client test (single player) doesn't do; what decides it is Forge's own `acceptMissingOr`, the same call `divine_worldgen` has used since its channel was made.
 
+**Step 3. Every "enter" is undone** (2026-12-10; D-052, C-06; `systems/worldgen.md`, section 17).
+- **MixinExtras 0.4.1 bundled** in `divine_worldgen` (jar-in-jar, range `[0.4.1,)`), as its own instructions for Forge with ForgeGradle say and as the first build confirmed: `jarJar.enable()`, `compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))`, `implementation(jarJar("io.github.llamalad7:mixinextras-forge:0.4.1")) { jarJar.ranged(it, "[0.4.1,)") }`; the jar that ships is the `jarJar` task's (renamed to runtime names by `reobfJarJar`), the plain one is kept as `-slim`. No start-up code of ours is needed: the Forge artifact starts itself. It adds 183 KB to the jar (310 KB of ours, 494 KB with it). Row in `docs/modlist.md` (Libraries). ModernFix's build was read as a working example (it uses another build plugin; nothing copied).
+- **Every note a thread carries is opened and closed by one wrapper** (`@WrapMethod`, `try`/`finally`): 12 game methods and 5 methods of other mods (the list: `systems/worldgen.md`, section 17). `ConfiguredFeature.place` has its gate in the same wrapper. The structure gate stays a hook at the start of `tryGenerateStructure`, in the order it had among the other mods' hooks, so what it refuses and counts is as before. Animals placed with new land need no note: the hook reads the dimension and the biome from the method's own arguments (`@WrapOperation` with `@Local`).
+- `WorkingFor`'s guard for "a placement left behind" is gone (entries stack properly; a vanilla structure restored in a copy is placed inside the game's own try). The server thread's scope frames are still cleared at each tick, as a second net.
+- The build checklist: owned by `divine_worldgen` and its folders; general (a wrapper names no mod); nothing a player sees; vanilla untouched. Cost: a wrapper hands the method on as an object with its arguments, two small allocations per call where the pair allocated none (a departure from C-25 said in the code, for `ConfiguredFeature.place`); measured below.
+
+| Test | Mods | Result |
+|---|---|---|
+| `tools\pairs-test.ps1 -Mods` | vanilla, YUNG's ten jars; 1,156 chunks | **PASS**: every pair balanced (63 skipped ends before), nothing left on any thread (63 frames before), deepest stack 4 of 16 (14 before); the planted control seen. Land generated in 21 to 25 s per square, as before |
+| `tools\rates-test.ps1` (50 min) | vanilla | **PASS**, 611 of 611 checks, right after the step and again on the final code; its negative control fails 204 of 737 false claims. A phase's surveys took 384 s against 366 s before the audit (5% more, with every other change in it) |
+| `tools\pairs-test.ps1 -Instance` (11 min) | the old instance, 153 server-side jars; 484 chunks | **PASS** on the final code: 1.13 million features, every pair balanced, deepest stack 4; the planted control seen. The four squares took 153, 11, 11 and 91 s against 150, 11, 11 and 87 s before the fix |
+| `tools\rates-test.ps1 -Instance` (2 h 39 min; the first run there without Structurify, T-20) | the old instance | **PASS**, 3,563 of 3,563, after a correction to the checker: it first failed 2 of 3,565 on a structure no rate touches (`terralith:rubble_forest`: 7 and 8 found against "25 expected"), because the land with no rates held 3 of it and the checker stretched that to 25 by biome area. Its counts in the eight lands are 3, 0, 0, 7, 8, 0, 3, 1 whatever the rates say. The checker now compares two lands only when the one with no rates really held 20 or more (T-18). Negative control: 1,305 of 4,311 false claims fail |
+| `tools\worldgen-test.ps1 -Copies -Fresh` (22 min) | the old instance, three copies | **PASS**: the copies hold only vanilla and their allowed mods, the biome copy has its biome mod's biomes, the copies differ from each other |
+| `tools\worldgen-test.ps1 -Terrain -Fresh` (17 min) | the old instance | **PASS**: each worldgen mod shapes only its own copy; the main overworld and the vanilla copy show none of them |
+| `tools\worldgen-test.ps1 -Lock` twelve mods, radius 10 (18 min) | the old instance | **PASS**: nothing of the twelve locked mods in the land made before the stage (0 structures, blocks and mobs each), theirs back after it; the checks took 0.01 to 0.02% of generation. (The tool ended with exit code 1 though its verdict was "yes": its last line never said `exit 0` and a copy command's code was left; fixed) |
+| `tools\worldgen-1to1.ps1 -Mods terralith` (6 min) | Terralith and ours | **PASS**: the copy has the same biomes in every column and differs from Terralith's own world in 0.132% of 28.9 million blocks, where that world differs from itself by 0.079% between two runs (0.132% and 0.084% on 2026-12-01) |
+
+These old-instance runs were made once, on the final code (steps 3, 6, 7, 8 and 9 together), not after step 3 alone (R-02): run step by step they would have taken a day of machine time. Step 3 alone was tested on vanilla (the rows for YUNG's mods and for the vanilla rates test).
+
+**Step 6. Potion recipes while the viewer builds** (2026-12-11; D-055). The pick was the owner's to make and he delegated it: (a) if JEI reads the brewing lists in one place, otherwise (b). **JEI 15.20.0.118 reads them in three:** Forge's list once (`BrewingRecipeRegistry.getRecipes()`), and vanilla's through `PotionBrewing.isIngredient` for every item and `PotionBrewing.mix` for every potion with every reagent (read in its jar with `javap`). So **(b)**: `divine_unlocks`' `Nets.brewing`, on Forge's own event before a brew (`PotionBrewEvent.Pre`; no hook, C-16). A bottle that would come out as something that doesn't exist yet is left as it is, the stand's other bottles are brewed as the game would brew them, the ingredient is used up only if one was, and the catch is recorded (`/divine nets`). Cost: three lookups when a brew ends, nothing while it brews, nothing at all when nothing is locked.
+What (b) leaves (in D-055, for the owner): the client still rewrites the potion lists while the viewer builds, the one place where C-02 isn't met (`/divine brewing` counts it: twice per build), and a stand holding exactly a locked recipe's bottle and ingredient at that moment can show its arrow starting for those seconds. Nothing can finish inside the window (a brew takes 20 s; the window measured 0.4 to 3.9 s), and the net covers a longer one.
+The test (`tests/client/sides.json`; the test kit's watch now also does, every tick, what a stand does when its brewing time ends: Forge's event, the brew, the event after):
+
+| Run | Result |
+|---|---|
+| without the net (T-15), JEI alone | fails as it should: while JEI rebuilt, a finished brew gave the locked potion in 13 of 13 ticks; nets: nothing caught |
+| with the net, JEI alone (63 s) | **PASS**: an unlocked potion (healing) brews with the locks on and nothing is caught; while JEI rebuilt, a stand could have started in 21 ticks and a finished brew gave nothing in any; the net caught all 21; with the stage open the potion brews |
+| with the net, the old instance's 173 jars | **PASS** (369 s, the final code): the unlocked potion brews (6 of 6 ticks); while JEI rebuilt (one frame of 3.96 s), a stand could have started in 74 of 113 ticks and a finished brew gave nothing in any; the net caught all 74; with the stage open it brews (23 of 23). The stage state was written by the server only (0 outside writes) |
+
+Not tested (R-02): a brewing stand block in the world (the watch makes the same three calls a stand makes, without the block); an ingredient that leaves something behind when a stack of several is in the stand (the net keeps what it leaves only when it was the last; vanilla drops it into the world).
+
+**Step 7. Chaining hooks** (2026-12-11; D-052, C-17). MixinExtras 0.4.1 bundled in `divine_unlocks` and `divine_patches` as in `divine_worldgen`. Every `@Redirect` of ours (21: 9 in `divine_unlocks`, 11 in `divine_worldgen`, 1 in `divine_patches`) is now an injector that adjusts or wraps, so a second mod hooking the same spot applies on top of ours instead of one of the two failing:
+
+| Hook | Was | Now |
+|---|---|---|
+| `divine_unlocks`: a loot entry's and a tag entry's "can this run?" | `@Redirect` of `canRun` | `@ModifyExpressionValue`: the game's answer, and no when the entry is marked |
+| a tag entry's items (2 methods) | `@Redirect` of `getTagOrEmpty` | `@ModifyExpressionValue`: what the game read, without what doesn't exist yet |
+| the net after a roll (5 methods) | `@Redirect` of `getRandomItems` | `@ModifyExpressionValue`: the roll's result, looked at |
+| Forge's loot modifiers for a roll | `@Redirect` of `getAllLootMods` | `@WrapOperation`: the game's call runs; while it gives the manager's own collection, the list worked out beforehand answers (a lookup, as before); another mod's collection is filtered as it comes |
+| the enchantments a table, a loot function or a librarian picks from (4) | `@Redirect` of the registry's `iterator()` / `stream()`, of a function's own list | `@ModifyExpressionValue`: what the game read, without the locked ones (untouched when nothing is locked; one lookup per enchantment otherwise, where a list worked out beforehand was handed over before) |
+| `divine_worldgen`: a structure's biomes as a copy sees them (4 places) | `@Redirect` of `Structure.biomes()` | `@WrapOperation` around the read |
+| a structure's rarity in a search | `@Redirect` of the remembered prediction | `@WrapOperation`, the method's own arguments read with `@Local` |
+| "which dimension is this?" | `@Redirect` of the field read | `@ModifyExpressionValue` |
+| a copy's seed in the level's constructor | `@Redirect` of `WorldOptions.seed()` | `@ModifyExpressionValue` |
+| a structure pool's pieces (2) | `@Redirect` of the field read | `@ModifyExpressionValue`: the pool's own list judged once per dimension and remembered, another mod's as it comes |
+| the places a feature run keeps | `@Redirect` of the loop (`forEach`) | `@ModifyArg`: only what each place is handed to changes |
+| `divine_patches`: Chaos Persists' last relight step | `@Redirect` of `MinecraftServer.execute` | `@WrapOperation` |
+
+| Test | Mods | Result |
+|---|---|---|
+| `tools\loot-test.ps1` | vanilla | **PASS**, 107 of 107, after the step and on the final code; negative control: 29 of 61 false claims fail |
+| `tools\pairs-test.ps1 -Mods` | vanilla, YUNG's ten jars | **PASS** |
+| boot under the hook check | vanilla, the 18 jars our folders hook | **PASS**, 0 errors, every rewritten hook applied (MixinExtras 0.4.1, ours); "which dimension is this?" 1.6 to 1.7 ns (1.5 with the redirect), a block placed 10.5 to 12.8 ns |
+| `tests/client/sides.json`, `jei-stage-quiet.json`, `jei-reload-quiet.json` | JEI alone; JEI with Alex's Mobs and four more | all three **PASS** under the hook check; the longest frame at a stage opening 62 and 64 ms |
+| `tests/client/big-all.json` | the old instance's 173 jars, 65 mods behind one stage | **PASS** twice (step 7's code, then the final code): nothing of the 65 mods before the stage, all after; the longest frame at the opening 226 ms. The game loads MixinExtras 0.5.0 there (another mod's newer copy) and our hooks work with it |
+| `tools\loot-test.ps1 -Instance` | the old instance | **PASS**, 107 of 107, on the final code |
+| `tools\rates-test.ps1`, vanilla and `-Instance` | | **PASS** on the final code (step 3's table) |
+| `tools\absence-test.ps1 -Instance -Design test-design-everything.yaml -Reload` | the old instance, 65 mods behind one stage | still running when this was committed (the last test of the final chain); its result is in the next commit |
+
+**Step 8. Build and versions** (2026-12-11; C-22, C-38, C-13, C-14, C-15).
+- All 10 Mixin settings files say `"minVersion": "0.8.5"`, the Mixin Forge 47.4.28 ships and we build against (X-1).
+- Build plugins pinned to what the open ranges resolved to: ForgeGradle `6.0.54` (was `[6.0,6.2)`), MixinGradle `0.7.38` (was `0.7.+`); MixinExtras and JUnit were pinned when added (X-2).
+- Versions raised for what shipped in this run: `divine_stage` 1.1.0 (its `Part.read` gained a parameter), `divine_unlocks` 1.1.0, `divine_worldgen` 1.1.0, `divine_tools` 1.1.0, `divine_patches` 1.0.1 (its one hook chains; nothing else changed). `divine_unlocks` and `divine_worldgen` need `divine_stage` `[1.1.0,)`; each names that version once (`divine_stage_version` in its `gradle.properties`, used for the jar it compiles against and for `mods.toml`). The jars are now `divine_<name>-1.1.0.jar` (`divine_patches-1.0.1.jar`); `tools\server.ps1` removes a jar of the same mod with another version before it adds a test jar (two versions of one mod stop a boot).
+- **Portal settings told at joining (W-6):** the copies' portals are registered at start-up, before any connection, so the server and each client read their own copy of `divine_worldgen.json`. The server now sends a joining player its portal lines (`EraNetwork`, a third message; the channel's version is 3), and the client logs a warning that names what each side has alone when they differ (`Portals.difference`). No list read from the network is longer than 256 entries now (the uncapped one was W-4's).
+- Tests: every mod builds from an emptied output folder with the pinned plugins; the unit test `PortalsTest` (the same settings say nothing; a difference names what each side has alone). In game, on the final code: vanilla and the old instance boot with the new versions and the new dependency range (every test of the final chain: sections above); the client tests join through the channel at version 3 and no warning about portal settings is logged in single player (one file). Not tested (R-02): the warning between two real files (a dedicated server and a client with another file).
+
+**Step 9. Tidying** (2026-12-11; no behaviour change intended).
+- S-3: `Content.locked(Item)` and `stagesOf` read a map safe for several threads instead of taking a lock on every call.
+- S-4: `Content` uses imports and one statement per line; the stray javadoc above its state is folded in.
+- U-4: the two fallbacks in `Loot` that swallowed an exception without a word (whose code built a loot entry; a loot modifier's kind) log once, with the exception (C-32).
+- W-4: the hooks of `divine_worldgen` use imports instead of full class names; `ModScope` copies the six directions once; `EraClient` lives in `client/`; the list count read from the network is capped (both done with step 8). The misindented block went with step 3's rewrite of `ConfiguredFeatureMixin`.
+- X-4: a line on threads in the javadoc of the classes several threads share (`Content`, `StageNetwork`, `Loot`, `LootByStage`, `Nets`, `Enchants`, `ModScope`, `StructureSpots`, `FeatureRuns`, `CopyTags`), and on every hook rewritten in steps 3 and 7. Other classes get theirs when next touched.
+- **W-3, not done, on purpose:** `Survey` and `RatesDump` stay in `divine_worldgen`'s package. Moved to a package of their own they would need 29 counters, lists and dumps of the classes around them made public (tried and counted); both now say in their javadoc that they are test tooling and why they sit there (a departure from the Should C-39, explained in the code).
+- U-5 (`Loot` does five jobs in one class): left as it is; its sections keep it readable and nothing in this run needed it split.
+- A slip in the commits: the command that staged step 8's files failed on one path, so `f912bee` holds only `EraClient`'s move and step 8's other changes went into `d8fcac6` with step 9's; `d2c2d99` says so.
+- Tests: builds, the 30 unit tests and `tools\names-check.ps1` (0 lines of code name another mod) right after the step; in game, the whole final chain ran on this code (steps 3 and 7's tables): every test that passed before the tidying passes after it.
+
 **Step 10. Unit tests for pure logic** (2026-12-11; D-054, C-35). JUnit 5 in the builds of `divine_stage`, `divine_unlocks` and `divine_worldgen` (`src/test/java`; `tools\build-mod.ps1` runs them as part of every build, and a failing test fails the build; the versions are pinned in each `gradle.properties`). `divine_patches` has no logic of its own to test.
 
 | Mod | Tests | What they hold |
@@ -252,8 +356,8 @@ Options for more: (a) **our own check in the test kit:** a small Mixin extension
 
 Not proposed: switches in `divine_patches` that remove the hook instead of its effect (P-3 above): not needed while every fix is optional and checks its switch first.
 
-## 6. What this audit is not sure about
-- **S-1, U-2 and W-1 are found by reading.** How often they happen is unknown: S-1 needs two stages opening in one call and lasts until the client handles the next message; U-2b needs a brewing stand working while the viewer builds; W-1 depends on the order Mixin applies our hooks and YUNG's (whether our start runs first, and whether our end also covers their early return), which isn't written anywhere and can depend on the order mods load. Step 1 settles each before anything is fixed.
-- **MixinExtras on Forge 1.20.1:** its own instructions say to bundle it with jar-in-jar and, on Forge, to start it from a mixin plugin; the exact build lines are to be checked on the first build. If another mod bundles a newer MixinExtras, Forge loads the newest; MixinExtras keeps older hooks working.
-- **Must-apply hooks in `divine_unlocks`:** today every one of them applies (the absence tests pass on the old instance), so the switch shouldn't crash anything; a boot of the old instance confirms it before the change.
-- **MoreJS and Soulbound** add to the enchanting table's choice at its end; whether either could bring back a locked enchantment is not checked (neither is in the pack).
+## 6. What the audit was not sure about, and what the run settled
+- **S-1, U-2 and W-1 were found by reading:** all three were confirmed by tests (section 5.2, step 1). W-1 depends on the order Mixin applies the mods' hooks, as feared, and the run found the rule: Mixin finds every mod's hook spots before it writes any hook in, so the order at a method's start is the order the mods' hooks were applied, and an end hook never covers another mod's cancel. That order follows from the set of mods installed: safe in the old instance, not with YUNG's mods alone.
+- **MixinExtras on Forge 1.20.1:** bundled with jar-in-jar as its instructions say; no start-up code of ours is needed with ForgeGradle (the first build and the first boot confirmed it). The old instance brings 0.5.0 and the game loads that one; vanilla with our mods loads our 0.4.1; both were tested.
+- **Must-apply hooks in `divine_unlocks`:** every one applies, on vanilla and in the old instance.
+- **Still not checked:** whether MoreJS or Soulbound could bring back a locked enchantment at the end of the enchanting table's choice (neither is in the pack; the overlap scan lists both on that method); a dedicated server with a second game (the channels' refusal, the portal settings' warning, a remote client's `Content`); what the hook order is in packs other than the two tested.

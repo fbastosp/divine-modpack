@@ -1,9 +1,9 @@
 # `divine_stage`: the stages
 
-> **Status:** current, the one document for this system · **Updated:** 2026-12-06
+> **Status:** current, the one document for this system · **Updated:** 2026-12-11
 > **Scope:** what `divine_stage` is, how it works as built, how the other mods follow it, its settings, commands, limits and what is next.
 > **Read when:** working on stages, what opens them, what belongs to them, or on any mod that follows the stages.
-> **Code:** `mods-src/divine_stage` · **Decisions:** D-015, D-031, D-033, D-040 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
+> **Code:** `mods-src/divine_stage` · **Decisions:** D-015, D-031, D-033, D-040, D-051 to D-054 (how its code is written, hooked and tested) · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
 > **Not here:** what a player can make, find, trade and look up (`docs/systems/unlocks.md`), world generation (`docs/systems/worldgen.md`), open work (`docs/backlog.md`). Until 2026-12-06 this mod was `divine_core`, which also held what is now `divine_unlocks` (`docs/archive/2026-12-06-core.md`).
 
 ## 1. What it is
@@ -113,7 +113,7 @@ always: [alexsmobs:banana]
 | `Content` | the rules: which stage a thing belongs to |
 | `StageNetwork`, `client/StageLink` | what the server sends each player, and the followers' parts of it |
 
-No code patches (mixins) of its own: those live in the mods that follow it.
+No code patches (mixins) of its own: those live in the mods that follow it. Its channel to players' games carries a version: two sides that both have the mod must have the same one, and a side without the mod still connects (C-14). Version 1.1.0 since 2026-12-11 (a follower's part is told whether the message came from this game's own server). Unit tests (`src/test/java`, run by every build): `ContentTest`, what belongs to a stage and what counts as locked.
 
 ## 10. Limits, and what is next
 - Single player is what is tested; a dedicated server with several players is not.

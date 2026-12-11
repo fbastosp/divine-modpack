@@ -1,9 +1,9 @@
 # `divine_unlocks`: what a player can make, find, trade and look up
 
-> **Status:** current, the one document for this system · **Updated:** 2026-12-06
+> **Status:** current, the one document for this system · **Updated:** 2026-12-11
 > **Scope:** what `divine_unlocks` is, how it works as built, what is planned, what is measured, its limits, what is next.
 > **Read when:** working on recipes, brewing, the recipe book, the recipe viewer (JEI), loot, loot by stage, trades, enchantments, the safety nets, advancements.
-> **Code:** `mods-src/divine_unlocks` · **Decisions:** D-031, D-032, D-033, D-034, D-036, D-038, D-040, D-041, D-042, D-043 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
+> **Code:** `mods-src/divine_unlocks` · **Decisions:** D-031, D-032, D-033, D-034, D-036, D-038, D-040, D-041, D-042, D-043, D-052, D-053, D-055 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
 > **Not here:** the stages and what belongs to them (`docs/systems/stage.md`), world generation (`docs/systems/worldgen.md`), open work (`docs/backlog.md`). Until 2026-12-06 this was part of `divine_core` (`docs/archive/2026-12-06-core.md`); superseded research is listed at the end.
 
 ## 1. What it is
@@ -131,6 +131,8 @@ Rejected, with measurements (`docs/archive/core-recipe-viewer-options.md`): rest
 | planned: `/divine leaks`, `/divine cost` | with the checker |
 
 ## 7. Where the code is
+Its hooks on Minecraft and Forge (`mixin/`) must apply, or the game doesn't start (D-053): a mod added later that takes one of those spots for itself stops the boot test instead of letting a locked thing through. None owns the call it hooks: each adjusts what the game's own call gave or wraps it (`@ModifyExpressionValue`, `@WrapOperation`; MixinExtras, bundled in the jar, D-052), so another mod hooking the same spot applies on top. The hook into JEI is optional and proved in the client tests. Unit tests (`src/test/java`, run by every build): `LootByStageTest`, reading `loot_by_stage` and which stage has the last word. Version 1.1.0 since 2026-12-11; it needs `divine_stage` 1.1.0.
+
 | File (`mods-src/divine_unlocks/src/main/java/divine/unlocks/`) | What |
 |---|---|
 | `DivineUnlocks` | set-up, events, commands, the order things happen in when the stages change |

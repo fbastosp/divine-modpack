@@ -1,6 +1,6 @@
 # The docs: start here
 
-> **Status:** current · **Updated:** 2026-12-09
+> **Status:** current · **Updated:** 2026-12-11
 > **Scope:** the index of every document, which ones are current, and where a new piece of information goes.
 > **For an agent or tool picking this project up:** read the "Current documents" table top to bottom as far as your
 > task needs. Everything current is listed there. `archive/` and `reference/` are **not current**: don't read them
@@ -26,7 +26,7 @@ Each topic has exactly one current document.
 | for mods | [`modlist.md`](modlist.md), [`mods/`](mods/) | the mod list (why each mod earns its place) and one evaluation per mod under consideration |
 | for our tools | [`guides/test-tools.md`](guides/test-tools.md), [`guides/balance-toolkit.md`](guides/balance-toolkit.md), [`guides/mod-intake.md`](guides/mod-intake.md) | how the test player and client test, the balance toolkit and mod intake work |
 | for code | [`guides/code-principles.md`](guides/code-principles.md) | the principles our mods' code follows (`C-01` to `C-40`: sides and threads, events, data, settings, networking, hooks into other code, performance, compatibility, errors, tests, build, layout), each with its source and how a review checks it; the same principles judge a mod's code at intake |
-| for refactoring our mods | [`systems/code-audit-plan.md`](systems/code-audit-plan.md) | the refactors wait on the owner's go (the principles behind them: D-051 to D-054): our four mods read against the code principles (what follows, the gaps and how much each matters), the refactors in order with their cost, and the game methods our mods hook with the other mods that hook them too |
+| for what the code audit changed, and what it left | [`systems/code-audit-plan.md`](systems/code-audit-plan.md) | our four mods read against the code principles (2026-12-09), and its eleven refactors as built on 2026-12-10 and 11: each step with what changed, its tests and numbers (section 5), the findings made on the way that wait on the owner (5.3), which of the first findings running confirmed |
 
 ## Not current
 | Folder | What it holds | Read it when |

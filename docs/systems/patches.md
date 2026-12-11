@@ -1,9 +1,9 @@
 # `divine_patches`: fixes and tweaks to other mods
 
-> **Status:** current · **Updated:** 2026-12-08
+> **Status:** current · **Updated:** 2026-12-11
 > **Scope:** `divine_patches`, built 2026-12-07: fixes and tweaks to other mods that we'd want even if our progression didn't exist (D-040, D-046, D-050). What it fixes, its switches, how each fix was tested, its limits.
 > **Read when:** another mod misbehaves in a way that isn't about progression: a bug, a freeze, a leak, slowness, two mods clashing, starting items its config can't switch off, a behaviour that must not run in one dimension (D-026). Code that makes one of our features work with another mod stays in that feature's mod, in its folder for that mod (D-050; every piece: `docs/systems/README.md`, section 6).
-> **Decisions:** D-026, D-040, D-046, D-050.
+> **Decisions:** D-026, D-040, D-046, D-050, D-052, D-053.
 
 ## 1. What it is
 A mod of its own, so changes to other mods' code stay apart from the progression rules. Each fix is aimed at one mod and one behaviour, does nothing when that mod isn't installed, and has a switch.
@@ -25,6 +25,8 @@ The log says at mod setup which fixes are on (`divine_patches: 2 fix(es): bluepr
 - `blueprint_slice_order` (2026-12-08, `tools\worldgen-1to1.ps1 -Mods environmental`: three fresh worlds, each a new start of the game, with Environmental, Blueprint and our mods). With the fix: a copy allowing Environmental has the same biomes as Environmental's own overworld in every column of 294 chunks at six places, its blocks 0.184% different where the world differs from itself by 0.134% (`analysis/worldgen/onetoone-environmental.md`). Switched off: the copy has other biomes in 20,062 columns, and the world differs from itself by 0.395% (`onetoone-sliceorder-off-environmental.md`): the layout changes with every start.
 
 ## 3. Where the code is
+Its hooks are optional (`require = 0`: a fix never stops a player's game) and say `expect = 1` (D-053: a fix that no longer applies stops our test boots; section 4). The Chaos Persists fix wraps the call it changes (`@WrapOperation`; MixinExtras, bundled in the jar, D-052), so another mod wrapping the same call chains with it. Version 1.0.1 since 2026-12-11.
+
 | File (`mods-src/divine_patches/src/main/`) | What |
 |---|---|
 | `java/divine/patches/DivinePatches` | the mod: the fixes the folders declare, the switches (`on(id)`), the settings file |

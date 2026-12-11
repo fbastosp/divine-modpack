@@ -10,7 +10,7 @@
 .EXAMPLE
   tools\sync-client.ps1                 # sync pack\ into the dev client
   tools\sync-client.ps1 -ProfileOnly    # only (re)create the launcher profile
-  tools\sync-client.ps1 -ExtraMods .cache\mods-build\divine_worldgen-1.0.0.jar   # plus dev-only jars (prototypes)
+  tools\sync-client.ps1 -ExtraMods .cache\mods-build\divine_worldgen-1.1.0.jar   # plus dev-only jars (prototypes)
   tools\sync-client.ps1 -ExtraMods (old instance's jars + ours) -ConfigFrom "..\Eyes of Divine (Copy)" -ExtraConfig ...
                                         # a playtest of another instance's mods, with that instance's settings
 #>

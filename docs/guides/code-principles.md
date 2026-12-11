@@ -1,6 +1,6 @@
 # Code principles: how we write our mods, and how we judge a mod's code
 
-> **Status:** current · **Updated:** 2026-12-09
+> **Status:** current · **Updated:** 2026-12-11
 > **Scope:** the principles the code of our mods follows (Minecraft 1.20.1, Forge 47.4.28, Java 17), each with the rule, why it matters (with its source), a short good and bad example, and how to check it in a review; the sources they come from; where they meet the rules we already have. Used three ways: writing our mods; deciding whether built code needs refactoring (the audit: `docs/systems/code-audit-plan.md`); judging a mod's code before it joins the pack (`mod-intake.md`, "Judging a mod's code").
 > **Read when:** before writing or reviewing code in `mods-src/`, and when reading a mod's code at intake.
 > **Decisions:** D-051 (this guide binds our code), D-052 (MixinExtras in our mods), D-053 (every hook proves it is in place), D-054 (unit tests for pure logic); D-040, D-046, D-050 (who owns what, fixes, code for other mods).
@@ -397,7 +397,7 @@ public abstract class GeneratorMixin { ... }
 ### C-22 · Must · Mixin settings are complete
 **Rule.** Every mixin settings file sets `"required": true`, `"minVersion"` to the Mixin version we build against (`"0.8.5"`), `"compatibilityLevel": "JAVA_17"`, the mod's single refmap, the `defaultRequire` of C-19, and lists client-only hooks under `"client"`.
 
-**Why.** Mixin's *PSA: forward compatibility*: `minVersion` "is the most important piece of forward-compatibility infrastructure available to you": an older Mixin loaded by another mod then fails fast and clearly instead of strangely; *Mixins on Minecraft Forge*: one refmap per source set. Ours say `"minVersion": "0.8"` today.
+**Why.** Mixin's *PSA: forward compatibility*: `minVersion` "is the most important piece of forward-compatibility infrastructure available to you": an older Mixin loaded by another mod then fails fast and clearly instead of strangely; *Mixins on Minecraft Forge*: one refmap per source set. Ours said `"minVersion": "0.8"` until 2026-12-11; they name `"0.8.5"` now.
 
 **Check.** Read each `*mixins.json`.
 
@@ -578,7 +578,7 @@ for (Part p : parts) {
 ### C-38 · Should · Versions are pinned and real
 **Rule.** Plugins and libraries are pinned to exact versions (not `0.7.+`, not open ranges), so the build of tomorrow is the build of today; each shipped change raises the mod's version (Forge, *Versioning*: `MCVERSION-MAJORMOD.MAJORAPI.MINOR.PATCH`), and the dependency ranges between our mods follow.
 
-**Why.** An open range downloads whatever is newest the day it builds. Our mods have been `1.0.0` since the first build, while the others depend on `divine_stage` `[1.0.0,)`.
+**Why.** An open range downloads whatever is newest the day it builds. Our mods stayed `1.0.0` from their first build until the code audit; since 2026-12-11 each is raised with what it ships (`divine_stage` 1.1.0 and so on), the others name the `divine_stage` they need once (`divine_stage_version` in their `gradle.properties`), and the build plugins are pinned to exact versions.
 
 **Check.** `build.gradle` and `gradle.properties` have no `+` and no open ranges for plugins.
 
@@ -627,7 +627,7 @@ for (Part p : parts) {
 5. **A switch that removes the hook.** In ModernFix a patch switched off is never applied; in `divine_patches` a switch turns the fix's effect off and its hook stays (`systems/patches.md`, section 4, D-046). Kept: with optional hooks a fix that can't apply doesn't crash; revisit if a fix ever fails in its hook itself.
 
 ## 16. Decided with the owner (2026-12-09)
-The guide's four proposals, approved after each was explained in detail ("yes i say yes to all of them!"). The code follows as the audit's refactors are built (`docs/systems/code-audit-plan.md`, section 5); the full wording is in `decisions.md`.
+The guide's four proposals, approved after each was explained in detail ("yes i say yes to all of them!"). The code follows them since the audit's refactors were built, 2026-12-10 and 11 (`docs/systems/code-audit-plan.md`, section 5); the full wording is in `decisions.md`.
 - **D-051. This guide binds our code.** Its **Must** principles bind new code and refactors; a departure from a **Should** is explained in the code; point 11 of the build checklist (`workflow.md`, part 2) and `CLAUDE.md` point here, and a report names the principles its change touches.
 - **D-052. MixinExtras is bundled in our mods** (inside our jars, jar-in-jar; Forge loads the newest copy any mod brings): the injectors that chain (C-17) where we only adjust or wrap, and `@WrapMethod` for the start-and-end pairs (C-06). The audit's steps 3 and 7, one mod at a time with its tests; listed in `modlist.md`'s libraries when first bundled.
 - **D-053. Every hook proves it is in place** (C-19): hooks on Minecraft and Forge must apply in every mod (`"defaultRequire": 1`, `divine_unlocks`' included); hooks on other mods stay optional with `expect = 1`, and our test tools run with `-Dmixin.debug.countInjections=true`. The audit's step 4.

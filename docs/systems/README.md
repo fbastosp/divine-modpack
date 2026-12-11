@@ -1,6 +1,6 @@
 # Our mods: who owns what
 
-> **Status:** current · **Updated:** 2026-12-08
+> **Status:** current · **Updated:** 2026-12-11
 > **Scope:** our six mods, what each owns and never contains, where code for another mod goes (D-050), how they connect, the settings each offers, the values that change with the stage and who owns them, the requirements each answers, and the index of the code we have for other mods.
 > **Read when:** deciding where a feature belongs (ask the owner unless it's obvious: E-11), or before working on any of our mods. Each mod's own document says how it works.
 > **Decisions:** D-015, D-026, D-039, D-040, D-046, D-050.
@@ -38,6 +38,8 @@ How it is organized (built 2026-12-08: worklog `docs/archive/2026-12-08-code-for
 A value that changes with the stage lives in the settings of the mod that applies it, tied to a stage by its name. The design file stays the one place where everything is written; the generator files each value into the right mod's settings and refuses a stage name that doesn't exist.
 
 Splitting costs nothing in play: the mods call each other directly, as parts of one mod do.
+
+**How the four are built, hooked and tested** (D-051 to D-054; the code audit of 2026-12-09, built 2026-12-10 and 11: `code-audit-plan.md`). Each mod has its version, raised with what it ships (`divine_stage`, `divine_unlocks`, `divine_worldgen` 1.1.0, `divine_patches` 1.0.1), and the followers name the `divine_stage` they need. The three with hooks carry MixinExtras inside their jars (D-052): no hook of ours owns a call (`@Redirect`) or replaces a method; each adjusts or wraps, so another mod hooking the same spot chains with it, and every note a hook keeps on a thread is opened and closed by one wrapper around the whole method. Hooks on Minecraft and Forge must apply or the game doesn't start; hooks on other mods are optional and proved in tests (D-053: `docs/guides/test-tools.md`, "The hook check"). The three network channels refuse another version of the same mod and accept a side without it. Pure logic has unit tests that run with every build (D-054). `tools\hook-scan.ps1` lists which mods hook the same game methods as ours.
 
 ## 3. The settings each mod offers
 Every mod reads one file in `config/`. **Everything you tune is written in one place, the design file** (`docs/progression/progression.yaml`, D-041): the stages, what each opens, the values that change when each opens, and the settings that don't change with stages (overworld copies, item stats, starting items to take away). The generator checks it and writes every mod's file; nobody edits a mod's file by hand. Until the generator writes a mod's file, that file keeps its defaults and is edited only for tests. A worked example, one stage from the design file to the game: `docs/progression/README.md`.

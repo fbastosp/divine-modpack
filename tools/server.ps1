@@ -16,7 +16,7 @@
                                                        #    by default, T-20; -KeepStructureTuning keeps them)
   tools\server.ps1 -ModsFrom <dir> -ConfigFrom <instance>   # ...plus that instance's config, defaultconfigs, kubejs
                                                        #    and its newest world's serverconfig (as defaultconfigs)
-  tools\server.ps1 -ExtraMods .cache\mods-build\divine_tools-1.0.0.jar   # dev-only jars on top of the set
+  tools\server.ps1 -ExtraMods .cache\mods-build\divine_tools-1.1.0.jar   # dev-only jars on top of the set
   tools\server.ps1 -ExtraConfig my\divine_worldgen.json  # test config files into config\, in place before the world generates
   tools\server.ps1 -Commands 'forge tps','locate structure minecraft:village_plains'
   tools\server.ps1 -KeepRunning                        # leave it up; then use -Rcon / -Stop
