@@ -24,6 +24,8 @@ board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the desig
 | `test-design-chaos-knobs.yaml` | Chaos Persists' own generator by its six kinds (D-049): every way a kind's rate can be written (the mod-wide rule, a share, none, twice, a dimension, biomes), two stages | used by `tools\rates-test.ps1 -ExtraMods <Chaos Persists> -Settle 30` |
 | `test-design-chaos-knobs-wrong.yaml` | the negative control: claims what `test-design-chaos-knobs.yaml` never did; each claim must fail | `tools\rates-test.ps1 -CheckOnly` |
 | `test-design-rates-wrong.yaml` | the negative control: claims what `test-design-rates.yaml` never did; each claim must fail | `tools\rates-test.ps1 -CheckOnly` |
+| `test-design-biomes.yaml`, `test-design-biomes-b.yaml` | biome rates (D-058, D-059): two sets of values for the overworld (mods' shares, patch sizes); a world made with the first must keep its map when the pack holds the second | `toolsiome-test.ps1 -Design ... -DesignB ...` |
+| `test-design-biomes-wrong.yaml` | the negative control: claims what `test-design-biomes.yaml` never did; each claim must fail | `toolsiome-test.ps1 -CheckOnly -Design ...` |
 | `test-design-sides.yaml` | single player, the client and the built-in server kept apart (C-02): two stages in a chain (the second opens in the same call as the first) and one vanilla potion locked by its id until the first | used by `tests/client/sides.json` |
 
 ## How it is used (D-041)
@@ -92,6 +94,25 @@ stages:
   - **Structures:** the share of its spots a structure takes, chosen evenly over its set's grid (0.5: every other spot, never two side by side; any share to the nearest 1/4096, and never none above 0), never more than the pack places it (above 1 stays at 1; the generator warns). A spot it gives up goes to the rest of its set. New land only.
   - **Features:** a feature as listed in a biome's decorations (`/divineworldgen decorations <biome>`), by its placed id or by what it places (its configured id). New land only. **Buildings a mod places as features** (MCreator mods: Stalwart Dungeons' dungeons, Unearthed Journey's ruined portals) are written here, not under `structures`. **The kinds of a mod's own generator** (D-049: a mod that decorates chunks from code of its own, which a folder of `divine_worldgen` splits into kinds) are written here too, by their names: Chaos Persists' `chaospersists:generator/ores`, `egg_ores`, `crops`, `plants`, `hills`, `rocks` (`docs/systems/worldgen.md`, section 15). A kind runs in a share of the chunks, chosen evenly (0.5 every other chunk), or more than once a chunk (2: twice); the mod's whole rule (`chaospersists: 0.01`) covers every kind at once, and a rule for one kind wins over it within a section.
   - A test design can have a `test:` section, read by the test tools only (`tools\rates-test.ps1`): `blocks` (what each feature rule shows in; an id, a pattern with `*`, or one with `!` to leave out), `ground` (what those blocks are counted against, by biome, instead of rock: grass for what grows on it) and `entities` (the creatures a kind places).
+- **`biomes`** (D-058, D-059): how common each mod's biomes are and how large the patches, per dimension (`divine_worldgen`; how it works: `docs/systems/worldgen.md`, section 18). **At the top of the file only:** the values are read when a world is made and that world keeps them; the generator refuses `biomes` under a stage.
+
+```yaml
+biomes:
+  minecraft:overworld:                 # a dimension; an overworld copy is divine_worldgen:<id>
+    patch_size: 2                      # every kind of patch twice as wide (1 = as the pack has it, 0.5 = half)
+    mods:
+      biomeswevegone: 0.5              # half its weight in the draw of the library it uses
+      atmospheric: 2
+  minecraft:the_nether:
+    patch_size: { cells: 2 }           # one kind only: regions, slices, cells, climate
+    mods: { betternether: 0.5 }
+    biome: { "betternether:nether_jungle": 2, "betternether:gravel_desert": 0 }   # single biomes: twice its chance; taken out
+```
+
+  - **`mods`:** a factor on a mod's weight in the draw of the biome library that lays its biomes out (TerraBlender's regions, Blueprint's slices, BCLib's biomes in the Nether and the End). It is a factor on the draw, not on the land: the land follows, less than proportionally, because a mod's cell holds its biomes only where the climate fits. `tools\biome-test.ps1` shows what a value really gives. Vanilla's own map and what replaces it (Terralith) is what the others are weighed against: it takes no factor of its own.
+  - **`biome`:** a factor on one biome's chance, where the dimension's map draws biomes by a chance each (BCLib's: the Nether and the End with BetterNether and BetterEnd); 0 takes the biome out. A single biome under a map laid out by climate (the overworld) is not built yet.
+  - **`patch_size`:** one number for every kind of patch, or one per kind: `regions` (TerraBlender's cells), `slices` (Blueprint's), `cells` (BCLib's; the End's four kinds also apart: `cells_land`, `cells_void`, `cells_center`, `cells_barrens`), `climate` (how wide the warm, cold, dry and wet zones are, for any map laid out by climate; the ground's shape, and so oceans and mountains, keeps its size). Regions and slices take sizes in doublings only: 1.5 comes to 2, and the generator says so.
+  - The generator's map (`map.md`) lists the values; the world's own record is `data/divine_worldgen_biomes.json` in its folder (`/divineworldgen biomes values`).
 - Planned, not in the format yet (D-041): the other values under a stage (mob stats, the player's power) and the settings that don't change with stages (overworld copies and their portals, item stats, starting items to take away).
 
 ## One stage, end to end (an example)

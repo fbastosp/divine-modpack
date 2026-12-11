@@ -1,6 +1,8 @@
 # Plan: biome rates (D-058, D-059)
 
-> **Status:** a plan, waiting for the owner's go-ahead · **Written:** 2026-12-11 · nothing is built
+> **Archive, not current.** Built 2026-12-11, parts M and B1 to B4 (the owner: "you can start building! do not wait for my input"); part C (single biomes under a map laid out by climate) is not built. How things are today: `docs/systems/worldgen.md`, section 18; what was built, what differs from this plan and what was found on the way: `docs/archive/2026-12-11-biome-rates.md`. The owner's answers to its questions (section 6): a biome mod added to a live world "probably won't happen"; the order, "go with whatever you find best"; the mods with their own map, "leave it" for their own dimensions, look into it only if they had overworld biomes (they have none).
+>
+> **Status (as it was when written):** a plan, waiting for the owner's go-ahead · **Written:** 2026-12-11 · nothing is built
 > **Scope:** everything to build so that how common biomes are, and how large their patches, is set from the design file, per dimension, for any mod, fixed when a world is made and kept by that world.
 > **Read when:** before building any part of it. The study it rests on: `docs/systems/worldgen.md`, section 18 (how each way of adding biomes gives them land; what was run and what was only read).
 > **Decisions:** D-058 (fixed when a world is made, never by stage, kept by the world), D-059 (what is wanted and the order), D-041 (the design file), D-050 (code for other mods), D-031, D-032, D-033.

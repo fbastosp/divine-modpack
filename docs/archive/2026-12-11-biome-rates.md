@@ -1,0 +1,43 @@
+# Worklog: biome rates, from the study to the build (2026-12-11)
+
+> **Archive, not current.** How biome rates work today: `docs/systems/worldgen.md`, section 18. The plan this round followed: `docs/archive/worldgen-biome-rates-plan.md`. Decisions: D-058, D-059.
+
+## The day, in order
+1. **The study** (no code): how each way of adding biomes gives them land, what the mods' settings reach, what a world keeps. One small test with existing tools: TerraBlender's weight of vanilla's region at 10 and at 100, Biomes We've Gone's land 29.5% and 9.1% of a 4 km square. Written as section 18 of `worldgen.md`.
+2. **The owner's answers:** fixed, never by stage, if by stage is impractical (it is: a line where new land meets old); single biomes and a whole mod's share; every dimension, the Nether and the End included; existing worlds keep their values; a biome at 0 wanted; `divine_worldgen`. Recorded as D-058 and D-059. Then: patch size too ("the bigger the control we have over the biomes the better"); single biomes wanted but "not a priority".
+3. **The plan**, and its questions answered: a biome mod added to a live world "probably won't happen"; the order left to Claude; the mods with their own map left alone for their own dimensions. "You can start building! do not wait for my input ... the pc is free, take your time!"
+4. **The build**, in the plan's order: the measure (M), the world's record and the design file (B1), TerraBlender and Blueprint (B2), BCLib (B3), climate zones (B4).
+
+## The options the study compared (kept here; the current document says only what is built)
+- **A. By hand in the mods' own settings.** No code; whole mods under TerraBlender, patch sizes, biomes on or off. Not one place, not per dimension, nothing kept by the world.
+- **B. The libraries' own dials answered by our code from the design file, kept by the world.** Chosen and built.
+- **C. B plus our own rate for single biomes on any climate map:** a biome kept in a share of large cells, the next closest biome elsewhere. Wanted, not a priority, not built. Its cost is the concern: it sits on every biome lookup (an estimate of 1,500 a new chunk, and every search), so it is measured on the large pack before it is relied on; rarer is exact, commoner is done through the mod's share or by naming the biome it takes land from; searches for a rarer biome get longer.
+- Storing the values in the world against a rule never to change them after release: the owner chose storing.
+
+## What was built differently from the plan
+- **The measure reads cells too:** which region (TerraBlender) or slice (Blueprint) each point was drawn for, so the libraries' own draw is checked exactly, not only the land. Where Blueprint is installed it wraps the dimension's map: its folder says what it wrapped, so TerraBlender's cells are still read underneath (found in the first run: they were missing).
+- **A mod removed from the pack is not handled** (the plan kept its place in the draw): left out after the owner's "probably won't happen". A mod *added* is handled (weight 0), and tested.
+- **No command to rewrite the record:** the file can be deleted or edited by hand in a world's `data` folder; a test deletes the world.
+- **The order of TerraBlender's regions is recorded too:** its draw walks the regions in the order mods registered them, which follows the mod list.
+- **Whole weights are counted in hundredths only where a factor is set:** scaling every weight would itself change the draw, so a pack with no `biomes:` part would no longer get its own map.
+- **BCLib's chances are set when the dimension is loaded,** not when its map is first built: its pickers know no dimension until then. After that, every rebuild of its pickers is followed by ours.
+
+## Mistakes and fixes on the way
+- The world's record marked a draw as "recorded earlier" as soon as its section existed, so a library that comes back to a dimension in the same start (BCLib: once at load, once per rebuild) would have had every biome treated as a latecomer and set to 0. Caught reading the code before the first BCLib run; the rule became "late only in a dimension the record knew before this start".
+- Perl one-liners used to splice Java ate `@SuppressWarnings` and `@Override` (read as arrays): caught by the build.
+- The first unit test claimed 5 values where the settings held 4 (a factor below 0 isn't one).
+- The checker first judged every BCLib biome by itself against a 5% move: wrong for a factor on a whole mod (its biomes compete mostly with each other). It now judges the mod as a whole, and a biome by itself only where it has a factor of its own.
+- The checker's log check counted BetterX's jar scanner complaining about our jars' missing `fabric.mod.json` as an error of ours (the known noise of the old instance): it now counts only our own loggers and Mixin lines naming us.
+- The climate check asked for biomes 1.15 times as wide at a scale of 2 and got 1.11 in the overworld: not a bug, a finding (below). The check now asks for the direction and reports the ratio.
+- **Climate zones crashed the large pack's first chunk.** The code built a new climate reading (`Climate.Sampler`) with the two scaled functions and put it in place of the dimension's. In the old instance another mod keeps the world's seed inside that object (a field its own hook adds), so the new one had none: "this.seed is null" making the first chunk, and the server stopped. The small sets have no such mod and passed. Fixed by changing the two readings inside the object the dimension already has (`ClimateSamplerAccessor`), never replacing it. The rule it teaches is in `workflow.md` (T-26).
+- **The Nether's and the End's values did nothing on the large pack.** There Blueprint wraps those two dimensions' maps as well, so the dimension's outermost map isn't BCLib's and our BCLib code, which looked only at that one, left quietly. The small Nether and End set has no Blueprint. Fixed: BCLib's map is looked for in every layer (`BiomeMap.layers`, what the measure already used). **And the checker didn't say so:** with no BCLib draw in the record it had nothing to compare, and the Nether even passed "another map with another design" thanks to its own instability. It now fails any value of the design that met no entry of the world's record; run on that same finished run, it fails four times.
+- **The first old-instance run died and nobody was watching:** it was started detached with a "finished" file written only on a clean end, and the wait looked only for that file, so two hours passed with nothing running. The owner noticed. Long runs are now started as a background task that reports however it ends, with a watch on its phases and on silence.
+
+## Findings
+- **BetterNether's map changes between two starts of the same world** (BCLib 3.0.14): three maps in four starts with our BCLib code switched off by a diagnostic property (removed afterwards), about 8% of points different. Likely cause, read and not proved: `BCLBiome.getSubBiomes` walks a registry whose order isn't fixed between starts. Not ours, not fixed: a candidate for `divine_patches`, for the owner (E-14).
+- **Climate zones alone barely change the overworld's patch size** (1.11 times at 2; the Nether 1.90): most of an overworld biome's edges follow the ground. Really larger overworld biomes need the ground's wide shapes scaled too (vanilla's "large biomes"): a question for the owner.
+- **A factor is on the draw, not on the land:** Biomes We've Gone at a quarter of its weight went from 70.6% of the cells to 37.5%, and from 34.1% of the land to 17.2%.
+- The measure costs 16 microseconds a point with TerraBlender, 30 to 43 with Blueprint laid over it: half a million points in 8 to 21 seconds.
+
+## Runs
+Every run one server at a time, stopped after. Small sets (3 GB): `biomes-small` twice (36 of 36 before climate zones and TerraBlender's cells were in, then 44 of 44), its negative control (5 false claims, 5 fail), `biomes-nether-end` twice (75 of 80 the first time: two checker faults and the Nether's own instability; then 49 of 49), its negative control (7 fail), `biomes-climate` (47 of 48, then 48 of 48 with the check asking for the direction), two diagnostic series of three and four starts for the Nether's map. The old instance (151 jars, a 6 GB server, four starts a run): three runs. The first died in its second start (the climate crash) and sat unnoticed for two hours; the second finished in 19 minutes with 85 of 92 (the Nether's and End's values reaching nothing, a checker fault on empty draws, the End's map differing by itself); the third, 118 of 118. Numbers in section 18.6 of `worldgen.md`.
