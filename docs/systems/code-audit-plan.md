@@ -166,7 +166,7 @@ The run that began 2026-12-10 (the owner: "Run the whole code audit ... all elev
 | 10. Unit tests for pure logic | **done** 2026-12-11 (built while step 3's long runs went on) | 28 tests in three mods, run by every build in under a second each: what belongs to a stage, the even pattern and the runs of rates, which stage wins, reading the rates and the loot rules. Each mod's tests were seen to fail on a deliberate break |
 | 8. Build and versions | waiting | |
 | 9. Tidying | waiting | |
-| 11. The overlap scan as a tool | waiting | |
+| 11. The overlap scan as a tool | **done** 2026-12-11 (built while step 3's long runs went on; its report for the old instance is made again after step 7) | `tools\hook-scan.ps1`: our hooks and a mod's read from the jars, every game method both hook, what each pair means. The old instance: 22 methods of ours hooked by 173 jars' 3,502 hooks, none of a kind that clashes |
 
 ### 5.2 Each step as built
 **Step 1. Tests first** (2026-12-10, commit `505905e`). Measurement only; every test was written before any fix and seen to fail on what it claims (T-08, T-15).
@@ -237,6 +237,11 @@ Tested: every client test of this run joins its own built-in server through both
 What the code gave up for it: four members of `Rates` and one of `LootByStage` are visible to their package instead of private, and `LootByStage` asks "is this an item" through a question the test can answer itself (the game's registries don't exist in a unit test). Nothing else changed.
 Seen to fail (T-15): with a pattern's weight broken in `Content`, two of its tests fail; with "a later section overrides" broken in `Rates`, `theStageOpenedLastWins` fails; with "the last open stage" broken in `LootByStage`, its test fails. Each was restored and the build passed again.
 Not covered (R-02): anything that needs the game's registries or a world (an item's tags, loot tables, spawn lists): our in-game tests keep proving those.
+
+**Step 11. The overlap scan as a tool** (2026-12-11). `tools\hook-scan.ps1 -Mods <a folder or jars> [-Out <file>]`, the work done by `tools/HookScan.java` with the ASM library of the test server's own install. It reads every mixin class of our four shipping jars and of the jars given: the classes each targets, its priority, and for every handler the kind of hook (Mixin's and MixinExtras'), the methods it names, where in them and whether it can cancel. A method named in a hook is looked up in its jar's refmap, so a readable name and a runtime name (`m_223104_`) meet. The report (`analysis\hook-overlaps.md`) lists each game method both sides hook with what the pair means, and every game method our mods hook (which replaces the hand-kept list of section 2). Exit 1 when a pair is of a kind that clashes: two hooks that each own the same call, or a mod replacing a whole method that we hook inside.
+- The old instance (173 jars, 125 with hooks of their own, 3,502 hooks read; our mods: 118 hooks on 80 methods at the time): **22 methods of ours hooked by others too, 0 of a clashing kind.** It finds what the scan by hand found (the seven YUNG's mods on `tryGenerateStructure`, Structurify's wrapper there, ModernFix and Radium replacing `Biome.getTemperature`, where our hook at the method's start still lands) and more: the hand scan looked for method names among strings and gave "22 overlaps in 15 mods" counted another way; this one reads the annotations.
+- Seen to fail (T-15): two of our own jars copied under other names and scanned as if they were another mod's: 24 hooks "own the same call as ours", exit 1. An empty folder: nothing, exit 0.
+- Limits (R-02): a Fabric mod run through Sinytra Connector names methods in Fabric's own naming, which the scan doesn't translate (such a hook is compared by the name as written, and would be missed); hooks a mod adds from code rather than from a mixin class in its jar aren't seen; a jar inside a jar is scanned only when it is also a jar of its own.
 
 ### 5.3 Findings made on the way, waiting on the owner (E-14)
 Nothing here was built beyond what its step needed; each has its options and Claude's pick.
