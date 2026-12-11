@@ -369,7 +369,7 @@ What no option reaches: biomes inside a mod's own map (Twilight Forest, Blue Ski
 
 ### 18.6 The owner's answers (2026-12-11; D-058, D-059)
 1. **Fixed, never by stage:** confirmed (D-058).
-2. **Which meanings:** single biomes, and a whole mod's share too. Patch size: not decided (it wasn't clear to him yet); it comes with B, left at the mods' own values until he says.
+2. **Which meanings:** single biomes, and a whole mod's share too. Patch size: wanted too ("the bigger the control we have over the biomes the better"). Single biomes (C) are wanted but not a priority: after M and B, when he says.
 3. **Dimensions:** every one, the Nether and the End included: so a folder for BCLib while BetterNether and BetterEnd stay.
 4. **Existing worlds:** keep the values they were made with, stored in the world (D-058).
 5. **"Rarer only" for single biomes:** accepted if it is the practical way. What it means: rarer is exact; commoner is done through the mod's share, or by naming the biome it takes land from.
