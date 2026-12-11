@@ -1,12 +1,10 @@
 package divine.unlocks.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import divine.unlocks.Enchants;
-import net.minecraft.core.Registry;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.util.Iterator;
 
@@ -16,8 +14,12 @@ import java.util.Iterator;
  */
 @Mixin(EnchantmentHelper.class)
 public abstract class EnchantmentHelperMixin {
-    @Redirect(method = "getAvailableEnchantmentResults", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/Registry;iterator()Ljava/util/Iterator;", remap = false))
-    private static Iterator<Enchantment> divine$open(Registry<?> registry) {
-        return Enchants.iterator(registry);
+    /**
+     * What the registry's iterator gives is adjusted, not the call replaced: another mod changing the same list chains
+     * with this (C-17). Any thread that enchants (the server's; world generation for enchanted loot).
+     */
+    @ModifyExpressionValue(method = "getAvailableEnchantmentResults", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/Registry;iterator()Ljava/util/Iterator;", remap = false))
+    private static Iterator<?> divine$open(Iterator<?> all) {
+        return Enchants.open(all);
     }
 }

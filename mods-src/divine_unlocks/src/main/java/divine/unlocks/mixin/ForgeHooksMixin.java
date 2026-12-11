@@ -1,12 +1,13 @@
 package divine.unlocks.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import divine.unlocks.Loot;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.common.loot.IGlobalLootModifier;
 import net.minecraftforge.common.loot.LootModifierManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.util.Collection;
 
@@ -16,9 +17,14 @@ import java.util.Collection;
  */
 @Mixin(value = ForgeHooks.class, remap = false)
 public abstract class ForgeHooksMixin {
-    @Redirect(method = "modifyLoot(Lnet/minecraft/resources/ResourceLocation;Lit/unimi/dsi/fastutil/objects/ObjectArrayList;Lnet/minecraft/world/level/storage/loot/LootContext;)Lit/unimi/dsi/fastutil/objects/ObjectArrayList;",
+    /**
+     * Around the call that asks Forge for its modifiers: the game's own call runs (and whatever another mod wrapped
+     * around it), and Loot answers with its list worked out beforehand (C-17: a wrapper chains where a redirect would
+     * have owned the call). Any thread that rolls loot.
+     */
+    @WrapOperation(method = "modifyLoot(Lnet/minecraft/resources/ResourceLocation;Lit/unimi/dsi/fastutil/objects/ObjectArrayList;Lnet/minecraft/world/level/storage/loot/LootContext;)Lit/unimi/dsi/fastutil/objects/ObjectArrayList;",
             at = @At(value = "INVOKE", target = "Lnet/minecraftforge/common/loot/LootModifierManager;getAllLootMods()Ljava/util/Collection;"), remap = false)
-    private static Collection<IGlobalLootModifier> divine$openModifiers(LootModifierManager manager) {
-        return Loot.modifiers(manager);
+    private static Collection<IGlobalLootModifier> divine$openModifiers(LootModifierManager manager, Operation<Collection<IGlobalLootModifier>> original) {
+        return Loot.modifiers(manager, original.call(manager));
     }
 }

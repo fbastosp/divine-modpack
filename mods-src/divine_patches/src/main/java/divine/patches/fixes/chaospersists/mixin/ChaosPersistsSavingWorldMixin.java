@@ -1,12 +1,13 @@
 package divine.patches.fixes.chaospersists.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import divine.patches.DivinePatches;
 import divine.patches.fixes.chaospersists.ChaosPersistsFixes;
 import net.minecraft.server.MinecraftServer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
  * Chaos Persists relights the chunks its generator changed. When the light engine has relit one, it hands the rest
@@ -26,9 +27,9 @@ public abstract class ChaosPersistsSavingWorldMixin {
      * game still starts; our test tools start the game with Mixin's injection count on, where a hook that expected to
      * apply and didn't is an error (expect, D-053): the fix is re-tested with every version of Chaos Persists.
      */
-    @Redirect(method = "lambda$relightLoadedChunk$804", at = @At(value = "INVOKE",
+    @WrapOperation(method = "lambda$relightLoadedChunk$804", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/MinecraftServer;execute(Ljava/lang/Runnable;)V", remap = false), remap = false, require = 0, expect = 1)
-    private static void divine$notWhileStopping(MinecraftServer server, Runnable task) {
+    private static void divine$notWhileStopping(MinecraftServer server, Runnable task, Operation<Void> original) {
         if (!server.isRunning() && !server.isSameThread()) { // stopping: execute() would run it here, on the light engine's thread
             if (DivinePatches.on(ChaosPersistsFixes.SAVING_WORLD)) {
                 DivinePatches.LOG.info("divine_patches: the server is stopping: Chaos Persists' last relight step for a chunk left out (chaospersists_saving_world_freeze)");
@@ -36,6 +37,6 @@ public abstract class ChaosPersistsSavingWorldMixin {
             }
             DivinePatches.LOG.info("divine_patches: the server is stopping and Chaos Persists runs its last relight step on the light thread (chaospersists_saving_world_freeze is off)");
         }
-        server.execute(task);
+        original.call(server, task); // the call as Chaos Persists made it, and whatever another mod wrapped around it (C-17)
     }
 }

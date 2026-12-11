@@ -1,5 +1,6 @@
 package divine.worldgen.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import divine.worldgen.ModScope;
 import divine.worldgen.Rules;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -14,7 +15,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.util.Map;
 import java.util.Optional;
@@ -42,10 +42,20 @@ public abstract class StructureTemplatePoolMixin {
         return id.map(ResourceLocation::getNamespace).orElse(null);
     }
 
+    /**
+     * The pieces to pick from: {@code given} is what the game read (its own list, unless another mod's hook on the same
+     * read handed it another). The game's own list is judged once per dimension and remembered; another mod's is judged
+     * as it comes. World generation threads.
+     */
     @Unique
-    private ObjectArrayList<StructurePoolElement> divine$allowed() {
+    private ObjectArrayList<StructurePoolElement> divine$allowed(ObjectArrayList<StructurePoolElement> given) {
         ResourceKey<Level> dim = ModScope.layoutDimension();
-        if (dim == null || !Rules.active()) return templates;
+        if (dim == null || !Rules.active()) return given;
+        if (given != templates) {
+            ObjectArrayList<StructurePoolElement> kept = new ObjectArrayList<>();
+            for (StructurePoolElement e : given) { String m = divine$modOf(e); if (m == null || !ModScope.piecesLeftOut(dim, m)) kept.add(e); }
+            return kept.isEmpty() || kept.size() == given.size() ? given : kept;
+        }
         String[] mods = divine$mods;
         if (mods == null) {
             java.util.Set<String> seen = new java.util.TreeSet<>();
@@ -69,9 +79,10 @@ public abstract class StructureTemplatePoolMixin {
         return out;
     }
 
-    @Redirect(method = "getRandomTemplate", at = @At(value = "FIELD", target = "Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool;templates:Lit/unimi/dsi/fastutil/objects/ObjectArrayList;"))
-    private ObjectArrayList<StructurePoolElement> divine$pickFromAllowed(StructureTemplatePool self) { return divine$allowed(); }
+    /** What the method read from the pool's list, adjusted: another mod adjusting the same read chains with this (C-17). */
+    @ModifyExpressionValue(method = "getRandomTemplate", at = @At(value = "FIELD", target = "Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool;templates:Lit/unimi/dsi/fastutil/objects/ObjectArrayList;"))
+    private ObjectArrayList<StructurePoolElement> divine$pickFromAllowed(ObjectArrayList<StructurePoolElement> read) { return divine$allowed(read); }
 
-    @Redirect(method = "getShuffledTemplates", at = @At(value = "FIELD", target = "Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool;templates:Lit/unimi/dsi/fastutil/objects/ObjectArrayList;"))
-    private ObjectArrayList<StructurePoolElement> divine$shuffleAllowed(StructureTemplatePool self) { return divine$allowed(); }
+    @ModifyExpressionValue(method = "getShuffledTemplates", at = @At(value = "FIELD", target = "Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool;templates:Lit/unimi/dsi/fastutil/objects/ObjectArrayList;"))
+    private ObjectArrayList<StructurePoolElement> divine$shuffleAllowed(ObjectArrayList<StructurePoolElement> read) { return divine$allowed(read); }
 }

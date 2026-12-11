@@ -2,6 +2,7 @@ package divine.worldgen.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import divine.worldgen.Copies;
 import divine.worldgen.CopyTags;
 import divine.worldgen.Dimensions;
@@ -20,7 +21,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.HolderSet;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
@@ -150,11 +150,14 @@ public abstract class ChunkGeneratorMixin {
         }
     }
 
-    /** In a copy, a structure placed by a vanilla biome tag uses vanilla's own list for it (CopyTags). */
-    @Redirect(method = "tryGenerateStructure", at = @At(value = "INVOKE",
+    /**
+     * In a copy, a structure placed by a vanilla biome tag uses vanilla's own list for it (CopyTags). Around the game's
+     * read of the structure's biomes, so another mod wrapping the same read chains with it (C-17).
+     */
+    @WrapOperation(method = "tryGenerateStructure", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/levelgen/structure/Structure;biomes()Lnet/minecraft/core/HolderSet;"))
-    private HolderSet<Biome> divine$copyBiomes(Structure structure) {
-        return CopyTags.structureBiomes(Dimensions.of((ChunkGenerator) (Object) this), structure);
+    private HolderSet<Biome> divine$copyBiomes(Structure structure, Operation<HolderSet<Biome>> original) {
+        return CopyTags.structureBiomes(Dimensions.of((ChunkGenerator) (Object) this), structure, original.call(structure));
     }
 
     /**

@@ -70,7 +70,14 @@ public final class CopyTags {
 
     /** A structure's biomes as this dimension sees them (unchanged outside copies, and for allowed mods' structures). */
     public static HolderSet<Biome> structureBiomes(ResourceKey<Level> dim, Structure structure) {
-        HolderSet<Biome> loaded = structure.biomes();
+        return structureBiomes(dim, structure, structure.biomes());
+    }
+
+    /**
+     * The same, for a hook around the game's own read of a structure's biomes: {@code loaded} is what that read gave
+     * (and what another mod's hook around it made of it), handed back unchanged outside copies.
+     */
+    public static HolderSet<Biome> structureBiomes(ResourceKey<Level> dim, Structure structure, HolderSet<Biome> loaded) {
         if (dim == null || !Copies.isCopy(dim)) return loaded;
         Map<Structure, HolderSet<Biome>> byStructure = CACHE.computeIfAbsent(dim, d -> new ConcurrentHashMap<>());
         HolderSet<Biome> out = byStructure.get(structure);

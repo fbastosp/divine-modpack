@@ -11,11 +11,10 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.function.Consumer;
-import java.util.stream.Stream;
 
 /**
  * Feature amounts by stage (step 6). placeWithBiomeCheck is how a chunk's decoration places each feature of its biomes
@@ -34,9 +33,13 @@ public abstract class PlacedFeatureMixin {
         if (rate != null) cir.setReturnValue(FeatureRuns.place(self, rate, level, generator, random, pos));
     }
 
-    /** The places a run picked: kept with their chance when FeatureRuns started the run, as the game does otherwise. */
-    @Redirect(method = "placeWithContext", at = @At(value = "INVOKE", target = "Ljava/util/stream/Stream;forEach(Ljava/util/function/Consumer;)V"))
-    private void divine$keep(Stream<BlockPos> places, Consumer<? super BlockPos> place) {
-        FeatureRuns.forEach(places, place);
+    /**
+     * The places a run picked: kept with their chance when FeatureRuns started the run, as the game does otherwise. Only
+     * what each place is handed to changes (one argument of the game's own loop), so another mod changing the same
+     * argument chains with it (C-17). World generation threads.
+     */
+    @ModifyArg(method = "placeWithContext", index = 0, at = @At(value = "INVOKE", target = "Ljava/util/stream/Stream;forEach(Ljava/util/function/Consumer;)V"))
+    private Consumer<? super BlockPos> divine$keep(Consumer<? super BlockPos> place) {
+        return FeatureRuns.keeping(place);
     }
 }

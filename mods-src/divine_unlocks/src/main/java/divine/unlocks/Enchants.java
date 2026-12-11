@@ -1,7 +1,6 @@
 package divine.unlocks;
 
 import divine.stage.Content;
-import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.enchantment.Enchantment;
 
@@ -45,18 +44,20 @@ public final class Enchants {
         if (!l.isEmpty()) DivineUnlocks.LOG.info("divine_unlocks: enchantments: {} of {} exist now", o.size(), o.size() + l.size());
     }
 
-    /** What the enchanting table's choice goes through: the enchantments that exist. */
-    @SuppressWarnings("unchecked")
-    public static Iterator<Enchantment> iterator(Registry<?> registry) {
-        List<Enchantment> o = open;
-        return o == null || registry != BuiltInRegistries.ENCHANTMENT ? (Iterator<Enchantment>) registry.iterator() : o.iterator();
+    /**
+     * What the enchanting table's choice goes through: what the game was about to go through, without the enchantments
+     * that don't exist yet. Given back untouched when nothing is locked; otherwise one look-up per enchantment passed.
+     * Any thread (the set is replaced, never changed).
+     */
+    public static <T> Iterator<T> open(Iterator<T> all) {
+        Set<Enchantment> l = locked;
+        return l.isEmpty() ? all : com.google.common.collect.Iterators.filter(all, e -> !l.contains(e));
     }
 
-    /** What a random enchantment (loot, the librarian's book) is picked from. */
-    @SuppressWarnings("unchecked")
-    public static Stream<Enchantment> stream(Registry<?> registry) {
-        List<Enchantment> o = open;
-        return o == null || registry != BuiltInRegistries.ENCHANTMENT ? (Stream<Enchantment>) registry.stream() : o.stream();
+    /** The same for what a random enchantment (loot, the librarian's book) is picked from. */
+    public static <T> Stream<T> open(Stream<T> all) {
+        Set<Enchantment> l = locked;
+        return l.isEmpty() ? all : all.filter(e -> !l.contains(e));
     }
 
     /** A loot function's own list of enchantments to pick from, without the locked ones. */

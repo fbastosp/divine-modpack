@@ -1,13 +1,11 @@
 package divine.worldgen.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import divine.worldgen.ModScope;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
  * "Which dimension is this?": a copy answers "the overworld" to the code of the mods it answers so to (ModScope).
@@ -15,10 +13,12 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  */
 @Mixin(Level.class)
 public abstract class LevelMixin {
-    @Shadow @Final private ResourceKey<Level> dimension;
-
-    @Redirect(method = "dimension", at = @At(value = "FIELD", target = "Lnet/minecraft/world/level/Level;dimension:Lnet/minecraft/resources/ResourceKey;"))
-    private ResourceKey<Level> divine$view(Level self) {
-        return ModScope.viewing ? ModScope.view(this.dimension) : this.dimension;
+    /**
+     * What the method read from its field, adjusted: another mod adjusting the same read chains with this (C-17). The
+     * game's most asked question: one read of a flag, and the value handed back. Any thread.
+     */
+    @ModifyExpressionValue(method = "dimension", at = @At(value = "FIELD", target = "Lnet/minecraft/world/level/Level;dimension:Lnet/minecraft/resources/ResourceKey;"))
+    private ResourceKey<Level> divine$view(ResourceKey<Level> real) {
+        return ModScope.viewing ? ModScope.view(real) : real;
     }
 }

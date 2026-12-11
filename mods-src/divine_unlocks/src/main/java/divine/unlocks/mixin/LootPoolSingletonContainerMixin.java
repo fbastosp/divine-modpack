@@ -1,7 +1,7 @@
 package divine.unlocks.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import divine.unlocks.Loot;
-import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer;
 import net.minecraft.world.level.storage.loot.entries.LootPoolSingletonContainer;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
@@ -11,7 +11,6 @@ import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
  * Every single loot entry carries two marks, set when the stages change, never during a roll:
@@ -49,9 +48,14 @@ public abstract class LootPoolSingletonContainerMixin extends LootPoolEntryConta
     @Override
     public void divine$setWeight(int weight) { this.weight = weight; }
 
-    @Redirect(method = "expand", at = @At(value = "INVOKE",
+    /**
+     * The game's own answer to "can this entry run?", and no when the entry carries a mark. It adjusts the answer
+     * rather than replace the question, so another mod doing the same chains with it (C-17). Two field reads per
+     * entry of a pool when a roll expands it. Any thread that rolls loot.
+     */
+    @ModifyExpressionValue(method = "expand", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer;canRun(Lnet/minecraft/world/level/storage/loot/LootContext;)Z"))
-    private boolean divine$canRun(LootPoolSingletonContainer self, LootContext context) {
-        return !this.divine$isLocked && !this.divine$isClosed && this.canRun(context);
+    private boolean divine$canRun(boolean canRun) {
+        return canRun && !this.divine$isLocked && !this.divine$isClosed;
     }
 }

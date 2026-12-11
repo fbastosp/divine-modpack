@@ -1,5 +1,6 @@
 package divine.unlocks.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import divine.unlocks.Loot;
 import divine.unlocks.Nets;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -15,7 +16,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
@@ -32,7 +32,8 @@ import java.util.function.Consumer;
  * loot pages) is the table as installed;</li>
  * <li>the safety net after the roll: what a roll produced, after the loot modifiers ran (Forge's and those other
  * mods attach at the end of the roll), is looked at once before anyone gets it. Hooked where the game takes that
- * result, so it sees what every other mod added.</li>
+ * result, so it sees what every other mod added; it looks at the result the game's own call gave rather than replace
+ * the call, so another mod looking at the same result chains with it (C-17).</li>
  * </ul>
  */
 @Mixin(LootTable.class)
@@ -42,8 +43,6 @@ public abstract class LootTableMixin implements Loot.StandInHolder, Loot.Replace
     /** how deep the replacements go on this thread now: a table replaced by one that is replaced in turn rolls at most a few hops */
     @Unique private static final ThreadLocal<int[]> DIVINE$HOPS = ThreadLocal.withInitial(() -> new int[1]);
     @Unique private LootTable divine$standInTable;
-
-    @Shadow private ObjectArrayList<ItemStack> getRandomItems(LootContext context) { throw new AssertionError(); }
 
     @Shadow(remap = false) public abstract ResourceLocation getLootTableId(); // Forge's own method: not renamed
 
@@ -78,13 +77,13 @@ public abstract class LootTableMixin implements Loot.StandInHolder, Loot.Replace
         ci.cancel();
     }
 
-    @Redirect(method = { "fill", "getRandomItems(Lnet/minecraft/world/level/storage/loot/LootParams;J)Lit/unimi/dsi/fastutil/objects/ObjectArrayList;",
+    @ModifyExpressionValue(method = { "fill", "getRandomItems(Lnet/minecraft/world/level/storage/loot/LootParams;J)Lit/unimi/dsi/fastutil/objects/ObjectArrayList;",
             "getRandomItems(Lnet/minecraft/world/level/storage/loot/LootParams;)Lit/unimi/dsi/fastutil/objects/ObjectArrayList;",
             "getRandomItems(Lnet/minecraft/world/level/storage/loot/LootParams;JLjava/util/function/Consumer;)V",
             "getRandomItems(Lnet/minecraft/world/level/storage/loot/LootContext;Ljava/util/function/Consumer;)V" },
             require = 5, // one call in each of the five (D-053: every one must apply)
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/storage/loot/LootTable;getRandomItems(Lnet/minecraft/world/level/storage/loot/LootContext;)Lit/unimi/dsi/fastutil/objects/ObjectArrayList;"))
-    private ObjectArrayList<ItemStack> divine$net(LootTable self, LootContext context) {
-        return Nets.afterRoll(this.getLootTableId(), this.getRandomItems(context));
+    private ObjectArrayList<ItemStack> divine$net(ObjectArrayList<ItemStack> rolled) {
+        return Nets.afterRoll(this.getLootTableId(), rolled);
     }
 }

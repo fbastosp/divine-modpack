@@ -203,6 +203,9 @@ public final class Loot {
 
     private static volatile Collection<IGlobalLootModifier> openModifiers;
     private static volatile LootModifierManager modifiersFor;
+    /** the manager's own collection of every modifier, as it stood when openModifiers was worked out, and the ones left out of it */
+    private static volatile Collection<IGlobalLootModifier> allModifiers;
+    private static volatile Set<IGlobalLootModifier> lockedModifiers = Set.of();
     private static final Map<IGlobalLootModifier, Holds.Need> MODIFIER_NEEDS = new IdentityHashMap<>();
     private static int modifierNeedsEpoch = -1;
     private static final List<String> modifiersOut = new ArrayList<>();
@@ -224,7 +227,7 @@ public final class Loot {
     /** The server stopped: nothing is kept for the next world. */
     static synchronized void forget() {
         walkedFor = null; walkedEpoch = -1; marked.clear(); needs.clear(); walkedTables.clear(); TAGS.clear();
-        openModifiers = null; modifiersFor = null; MODIFIER_NEEDS.clear(); modifiersOut.clear();
+        openModifiers = null; modifiersFor = null; allModifiers = null; lockedModifiers = Set.of(); MODIFIER_NEEDS.clear(); modifiersOut.clear();
         for (StandInHolder h : standingIn) h.divine$setStandIn(null);
         standingIn.clear(); STAND_INS.clear(); standInsFor = null; STACKS.clear(); PACK_FILES.clear(); standInLog.clear();
         LootByStage.forget();
@@ -327,10 +330,20 @@ public final class Loot {
         return result;
     }
 
-    /** The loot modifiers a roll runs: every one, but those of locked mods and those adding locked things. */
-    public static Collection<IGlobalLootModifier> modifiers(LootModifierManager manager) {
+    /**
+     * The loot modifiers a roll runs: those the game was about to run ({@code all}), but those of locked mods and those
+     * adding locked things. While {@code all} is the manager's own collection (it hands out the same one at every call,
+     * and nobody else changed it) the answer is the list worked out when the stages changed: a lookup. Should another
+     * mod have handed the roll a collection of its own, the same modifiers are left out of that one. Any thread that rolls loot.
+     */
+    public static Collection<IGlobalLootModifier> modifiers(LootModifierManager manager, Collection<IGlobalLootModifier> all) {
         Collection<IGlobalLootModifier> open = openModifiers;
-        return open != null && manager == modifiersFor ? open : manager.getAllLootMods();
+        if (open == null || manager != modifiersFor) return all;
+        if (all == allModifiers) return open;
+        Set<IGlobalLootModifier> out = lockedModifiers;
+        List<IGlobalLootModifier> kept = new ArrayList<>(all.size());
+        for (IGlobalLootModifier m : all) if (!out.contains(m)) kept.add(m);
+        return kept;
     }
 
     // ------------------------------------------------------------------ loot modifiers
@@ -339,10 +352,11 @@ public final class Loot {
         modifiersOut.clear();
         LootModifierManager manager = manager();
         if (manager == null) return;
-        if (!Content.hasRules()) { openModifiers = null; modifiersFor = null; return; }
+        if (!Content.hasRules()) { openModifiers = null; modifiersFor = null; allModifiers = null; lockedModifiers = Set.of(); return; }
         if (modifierNeedsEpoch != Content.epoch()) { MODIFIER_NEEDS.clear(); modifierNeedsEpoch = Content.epoch(); }
         Map<ResourceLocation, IGlobalLootModifier> all = ((Modifiers) manager).divine$modifiers();
         List<IGlobalLootModifier> open = new ArrayList<>(all.size());
+        Set<IGlobalLootModifier> out = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (Map.Entry<ResourceLocation, IGlobalLootModifier> e : all.entrySet()) {
             Holds.Need need = MODIFIER_NEEDS.computeIfAbsent(e.getValue(), m -> {
                 Holds.Builder b = new Holds.Builder(server.registryAccess());
@@ -352,8 +366,10 @@ public final class Loot {
                 return b.build();
             });
             if (need.open()) open.add(e.getValue());
-            else modifiersOut.add(e.getKey().toString());
+            else { modifiersOut.add(e.getKey().toString()); out.add(e.getValue()); }
         }
+        lockedModifiers = out;
+        allModifiers = manager.getAllLootMods();
         openModifiers = modifiersOut.isEmpty() ? null : List.copyOf(open);
         modifiersFor = manager;
     }

@@ -46,9 +46,21 @@ mixin {
     mixinConfigs.each { config it }
 }
 
+jarJar.enable()
+
+repositories {
+    mavenCentral()
+}
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    // MixinExtras (D-052): the hooks that chain. Forge 47.4.28 doesn't ship it, so it rides inside our jar (jar-in-jar)
+    // with a version range: the game loads the newest copy any mod brings.
+    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${mixinextras_version}"))
+    implementation(jarJar("io.github.llamalad7:mixinextras-forge:${mixinextras_version}")) {
+        jarJar.ranged(it, "[${mixinextras_version},)")
+    }
 }
 
 tasks.named('processResources', ProcessResources).configure {
@@ -78,6 +90,22 @@ tasks.named('jar', Jar).configure {
         ])
     }
     finalizedBy 'reobfJar'
+    // the jar that ships is the one with MixinExtras inside (the jarJar task, below); this one is its plain half
+    archiveClassifier = 'slim'
+}
+
+// The jar that ships: our classes and, in META-INF/jarjar, MixinExtras. Renamed to the game's runtime names like the plain jar.
+reobf {
+    jarJar { }
+}
+
+tasks.named('jarJar') {
+    archiveClassifier = ''
+    finalizedBy 'reobfJarJar'
+}
+
+tasks.named('assemble') {
+    dependsOn 'jarJar'
 }
 
 tasks.withType(JavaCompile).configureEach {

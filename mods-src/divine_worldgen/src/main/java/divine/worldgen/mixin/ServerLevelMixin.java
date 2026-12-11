@@ -1,5 +1,6 @@
 package divine.worldgen.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import divine.worldgen.Copies;
@@ -11,12 +12,10 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.WorldOptions;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.function.BooleanSupplier;
@@ -52,9 +51,10 @@ public abstract class ServerLevelMixin {
         }
     }
 
-    @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/WorldOptions;seed()J"))
-    private long divine$copyStructureCheckSeed(WorldOptions options) {
-        return Copies.seedFor(((ServerLevel) (Object) this).dimension(), options.seed());
+    /** The seed the constructor read, adjusted for a copy: another mod adjusting the same read chains with this (C-17). */
+    @ModifyExpressionValue(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/WorldOptions;seed()J"))
+    private long divine$copyStructureCheckSeed(long seed) {
+        return Copies.seedFor(((ServerLevel) (Object) this).dimension(), seed);
     }
 
     /**

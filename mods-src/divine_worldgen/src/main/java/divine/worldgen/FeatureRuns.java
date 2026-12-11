@@ -10,7 +10,6 @@ import net.minecraft.world.level.levelgen.placement.PlacementContext;
 
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.stream.Stream;
 
 /**
  * How many times a feature is placed while land is decorated (step 6, Rates.FeatureRate). Its own placement (count,
@@ -68,20 +67,21 @@ public final class FeatureRuns {
         return any;
     }
 
-    /** The places a placement picked, each kept with its chance when a run is pending; otherwise as the game does. */
-    public static void forEach(Stream<BlockPos> places, Consumer<? super BlockPos> place) {
+    /**
+     * What a placement hands each place it picked to: the game's own when no run is pending on this thread; when one is,
+     * the same behind the run's chance (each place kept with the rest of the factor). The run is taken here, so the
+     * nested features placed at those places never see it. World generation threads.
+     */
+    public static Consumer<? super BlockPos> keeping(Consumer<? super BlockPos> place) {
         Run run = PENDING.get();
-        if (run == null) {
-            places.forEach(place);
-            return;
-        }
+        if (run == null) return place;
         PENDING.remove();
-        places.forEach(p -> {
+        return p -> {
             run.rate.picked();
             if (run.keep(p)) {
                 run.rate.kept();
                 place.accept(p);
             }
-        });
+        };
     }
 }
