@@ -133,7 +133,8 @@ public final class Nets {
 
     /**
      * A brewing stand's brew, as its brewing time ends (Forge's event before the brew). The potion recipes that don't
-     * exist yet are out of the game's lists, so a stand never starts on one. Two things can still put one in front of
+     * exist yet are out of the game's lists, and a stand is kept from starting on one even when they aren't
+     * (startable), so this net is the last line behind both. Two things can still put one in front of
      * a stand: in single player the recipe viewer has every recipe put in place while it builds itself (seconds, at
      * joining and after /reload), in the very lists the built-in server's stands read (D-055); and a mod can add a
      * brewing recipe in code after the lists were judged. A bottle that would come out as something that doesn't
@@ -169,6 +170,33 @@ public final class Nets {
         }
         return true;
     }
+
+    /** ticks in which a stand that the game's lists would have let start was kept from it; server thread only */
+    private static int keptFromStarting;
+
+    /**
+     * May a brewing stand that isn't brewing start, when the game's lists say it can (mixin
+     * BrewingStandBlockEntityMixin, D-055)? Yes when one of its bottles would come out as something that exists; no
+     * when every bottle that would change would come out as something that doesn't exist yet, as if those recipes
+     * weren't there: the arrow doesn't start and no fuel is used. The same question the net at the end of a brew asks
+     * (brewing), asked before the start. Server thread; with nothing locked it costs one check, otherwise up to three
+     * lookups a tick, and only for a stand that is ready and not yet brewing.
+     */
+    public static boolean startable(java.util.List<ItemStack> items) {
+        if (!Content.anyLocked() || items.size() < 4) return true;
+        ItemStack ingredient = items.get(3);
+        boolean lockedOne = false;
+        for (int i = 0; i < 3; i++) {
+            ItemStack out = brewed(items.get(i), ingredient);
+            if (out.isEmpty()) continue;
+            if (!Content.locked(out)) return true;
+            lockedOne = true;
+        }
+        if (lockedOne) keptFromStarting++;
+        return !lockedOne; // no bottle we can tell the result of: the game's own answer stands
+    }
+
+    static int keptFromStarting() { return keptFromStarting; }
 
     private static ItemStack brewed(ItemStack bottle, ItemStack ingredient) {
         return bottle.isEmpty() ? ItemStack.EMPTY : net.minecraftforge.common.brewing.BrewingRecipeRegistry.getOutput(bottle, ingredient);

@@ -37,7 +37,9 @@ import java.util.function.Function;
  * LABEL WHICH | villagers PLAYER COUNT LABEL | merchants PLAYER MOB COUNT LABEL | enchanting PLAYER COUNT LABEL |
  * bench PLAYER ROUNDS. Each writes divine_testkit/LABEL-KIND.json.</li>
  * <li><b>The code audit's checks</b> (AuditChecks): brewwatch start BOTTLE INGREDIENT | brewwatch report (what a brewing
- * stand would brew, asked every tick); plant unended (notes left open on purpose, the negative control of
+ * stand would brew, asked every tick); brewstand start BOTTLE INGREDIENT | brewstand report | brewstand bench BOTTLE
+ * INGREDIENT ROUNDS (a real stand placed beside whoever gives the command: whether its arrow runs, and what its tick
+ * costs); plant unended (notes left open on purpose, the negative control of
  * /divineworldgen pairs).</li>
  * <li><b>The client driver</b> (client/ClientDriver): on a game client started by tools\client-test.ps1, runs the
  * script in divine_testkit/script.json and writes divine_testkit/result.json.</li>
@@ -140,10 +142,33 @@ public final class DivineTestkit {
                                     } catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) { return say(c, "can't make that item: " + ex.getMessage()); }
                                 }))))
                         .then(Commands.literal("report").executes(c -> say(c, AuditChecks.brewWatchReport()))))
+                .then(Commands.literal("brewstand")
+                        .then(Commands.literal("start").then(Commands.argument("bottle", ItemArgument.item(e.getBuildContext()))
+                                .then(Commands.argument("ingredient", ItemArgument.item(e.getBuildContext())).executes(c -> {
+                                    try {
+                                        return say(c, AuditChecks.brewStandStart(c.getSource().getLevel(), standPlace(c),
+                                                ItemArgument.getItem(c, "bottle").createItemStack(1, false), ItemArgument.getItem(c, "ingredient").createItemStack(1, false)));
+                                    } catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) { return say(c, "can't make that item: " + ex.getMessage()); }
+                                }))))
+                        .then(Commands.literal("report").executes(c -> say(c, AuditChecks.brewStandReport())))
+                        .then(Commands.literal("bench").then(Commands.argument("bottle", ItemArgument.item(e.getBuildContext()))
+                                .then(Commands.argument("ingredient", ItemArgument.item(e.getBuildContext()))
+                                        .then(Commands.argument("rounds", IntegerArgumentType.integer(1, 10000000)).executes(c -> {
+                                            try {
+                                                return say(c, AuditChecks.brewStandBench(c.getSource().getLevel(), standPlace(c),
+                                                        ItemArgument.getItem(c, "bottle").createItemStack(1, false), ItemArgument.getItem(c, "ingredient").createItemStack(1, false),
+                                                        IntegerArgumentType.getInteger(c, "rounds")));
+                                            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) { return say(c, "can't make that item: " + ex.getMessage()); }
+                                        }))))))
                 .then(Commands.literal("plant").then(Commands.literal("unended").executes(c -> say(c, AuditChecks.plantUnended()))))
                 .then(Commands.literal("bench").then(Commands.argument("player", StringArgumentType.word())
                         .then(Commands.argument("rounds", IntegerArgumentType.integer(1, 10000))
                                 .executes(c -> with(c, p -> Absence.bench(p, IntegerArgumentType.getInteger(c, "rounds"))))))));
+    }
+
+    /** Where the test's brewing stand goes: in the air beside whoever gave the command, out of the way. */
+    private static net.minecraft.core.BlockPos standPlace(CommandContext<CommandSourceStack> c) {
+        return net.minecraft.core.BlockPos.containing(c.getSource().getPosition()).offset(2, 3, 0);
     }
 
     private static String give(CommandContext<CommandSourceStack> c, ServerPlayer p, int count) {

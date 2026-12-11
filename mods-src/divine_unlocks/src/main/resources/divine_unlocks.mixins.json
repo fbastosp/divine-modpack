@@ -6,6 +6,7 @@
   "refmap": "divine_unlocks.refmap.json",
   "mixins": [
     "AbstractVillagerMixin",
+    "BrewingStandBlockEntityMixin",
     "CompositeEntryBaseMixin",
     "EnchantBookForEmeraldsMixin",
     "EnchantRandomlyFunctionMixin",

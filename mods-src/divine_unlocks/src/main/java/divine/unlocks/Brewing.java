@@ -118,7 +118,8 @@ final class Brewing {
         for (IBrewingRecipe recipe : List.copyOf(forgeLive)) if (absent(recipe)) locked++;
         return (vanillaLive.size() + forgeLive.size()) + " of " + (vanillaFull.size() + forgeFull.size()) + " potion recipes are in the game's lists, "
                 + locked + " of them of things that don't exist yet; rewritten from outside the server thread while this game's own server runs: "
-                + OUTSIDE_WRITES.get() + " times, with every recipe put in place for the viewer: " + OUTSIDE_EVERYTHING.get() + " times";
+                + OUTSIDE_WRITES.get() + " times, with every recipe put in place for the viewer: " + OUTSIDE_EVERYTHING.get() + " times"
+                + "; a brewing stand was kept from starting on something that doesn't exist yet in " + Nets.keptFromStarting() + " ticks";
     }
 
     private static boolean absent(PotionBrewing.Mix<Potion> mix) {
