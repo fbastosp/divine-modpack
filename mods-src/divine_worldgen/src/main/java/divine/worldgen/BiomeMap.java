@@ -149,6 +149,9 @@ public final class BiomeMap {
         List<String> palette = new ArrayList<>();
         Map<Holder<Biome>, Integer> paletteIds = new IdentityHashMap<>();
         List<BiomeSource> layers = layers(source);
+        // the map as the land is made from it: with the dimension's biome shares over it, where it has any (BiomeShare, a trial)
+        net.minecraft.world.level.biome.BiomeResolver asked = BiomeShare.over(level, source);
+        BiomeShare.resetCounts(level);
         short[] grid = new short[side * side];
         for (int h = 0; h < heights.length; h++) {
             int qy = QuartPos.fromBlock(heights[h]);
@@ -162,7 +165,7 @@ public final class BiomeMap {
                 for (Tally c : cells) c.rowStart();
                 for (int col = 0; col < side; col++) {
                     int qx = QuartPos.fromBlock(x0 + (col - halfPoints) * step);
-                    Holder<Biome> b = source.getNoiseBiome(qx, qy, qz, sampler);
+                    Holder<Biome> b = asked.getNoiseBiome(qx, qy, qz, sampler);
                     String id = names.get(b);
                     if (id == null) {
                         id = b.unwrapKey().map(k -> k.location().toString()).orElse("?");
@@ -223,6 +226,24 @@ public final class BiomeMap {
         o.addProperty("source", source.getClass().getName());
         o.add("levels", levels);
         o.add("values", values);
+        JsonObject shares = BiomeShare.counts(level);
+        if (shares != null) o.add("shares", shares);
+        // what a new chunk's biomes cost: the questions a chunk asks (4 x 4 columns at every height) for 256 chunks spread
+        // over the square, of the map as it is and, where the dimension has shares, with them (BiomeShare, a trial)
+        JsonObject fill = new JsonObject();
+        int minQ = QuartPos.fromBlock(level.getMinBuildHeight()), maxQ = QuartPos.fromBlock(level.getMaxBuildHeight());
+        for (int pass = 0; pass < (shares == null ? 1 : 2); pass++) {
+            net.minecraft.world.level.biome.BiomeResolver r = pass == 0 ? source : asked;
+            BiomeShare.resetCounts(level);
+            long f0 = System.nanoTime();
+            for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+                int cx = QuartPos.fromBlock(x0 + (i * side / 16 - halfPoints) * step) & ~3, cz = QuartPos.fromBlock(z0 + (j * side / 16 - halfPoints) * step) & ~3;
+                for (int y = minQ; y < maxQ; y += 4) for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) for (int c = 0; c < 4; c++) r.getNoiseBiome(cx + a, y + b, cz + c, sampler);
+            }
+            fill.addProperty(pass == 0 ? "mapMicrosPerChunk" : "withSharesMicrosPerChunk", round1((System.nanoTime() - f0) / 1000.0 / 256));
+            if (pass == 1) fill.add("shares", BiomeShare.counts(level));
+        }
+        o.add("chunkFill", fill);
         Path dir = FMLPaths.GAMEDIR.get().resolve(DivineWorldgen.MOD_ID);
         Files.createDirectories(dir);
         // the first height's map, point by point: the names, then a number per point

@@ -1,0 +1,15 @@
+{
+  "cell": 1024,
+  "dimensions": {
+    "minecraft:overworld": {
+      "mods": { "terralith": 0.3, "biomeswevegone": 0.25 },
+      "biome": { "minecraft:desert": 0 }
+    },
+    "minecraft:the_nether": {
+      "mods": { "betternether": 0.3 }
+    },
+    "minecraft:the_end": {
+      "mods": { "betterend": 0.3 }
+    }
+  }
+}

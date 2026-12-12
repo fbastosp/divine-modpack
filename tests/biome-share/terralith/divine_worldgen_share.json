@@ -1,0 +1,9 @@
+{
+  "cell": 1024,
+  "dimensions": {
+    "minecraft:overworld": {
+      "mods": { "terralith": 0.3 },
+      "biome": { "minecraft:desert": 0, "minecraft:forest": 0.5 }
+    }
+  }
+}

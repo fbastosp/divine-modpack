@@ -1,0 +1,13 @@
+{
+  "cell": 1024,
+  "dimensions": {
+    "minecraft:the_nether": {
+      "mods": { "betternether": 0.3 },
+      "biome": { "regions_unexplored:redstone_abyss": 0 }
+    },
+    "minecraft:the_end": {
+      "mods": { "betterend": 0.3 },
+      "biome": { "endergetic:poise_forest": 0, "outer_end:crystal_crag": 0.5 }
+    }
+  }
+}

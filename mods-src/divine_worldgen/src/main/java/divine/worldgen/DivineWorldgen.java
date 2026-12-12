@@ -90,6 +90,7 @@ public final class DivineWorldgen {
         Shadows.newRun();
         StructureSpots.newRun();
         LOG.info("divine_worldgen: {}", Rules.load(configFile()));
+        LOG.info("divine_worldgen: {}", BiomeShare.load());
         LOG.info("divine_worldgen: {} indexed", BiomeRebuild.index(e.getServer()));
     }
 

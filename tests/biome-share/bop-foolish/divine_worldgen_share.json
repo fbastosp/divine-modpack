@@ -1,0 +1,16 @@
+{
+  "cell": 1024,
+  "dimensions": {
+    "minecraft:overworld": {
+      "mods": { "biomesoplenty": 0.25 },
+      "biome": { "foolish:darkened_forest": 0, "minecraft:plains": 0.5 }
+    },
+    "minecraft:the_nether": {
+      "mods": { "biomesoplenty": 0.25 },
+      "biome": { "minecraft:soul_sand_valley": 0 }
+    },
+    "foolish:stellar_hollow": {
+      "biome": { "foolish:somber_forest": 0.3 }
+    }
+  }
+}
