@@ -1,0 +1,22 @@
+# Test design for biome rates in the Nether and the End with other mods' biomes beside BetterNether's and BetterEnd's
+# (D-058, D-059; the owner's question of 2026-12-12): not a design for the pack. Used by tools\biome-test.ps1 with
+# BCLib, BetterNether, BetterEnd, Biomes O' Plenty, Regions Unexplored (both through TerraBlender in the overworld),
+# The Outer End and Endergetic Expansion (both through Blueprint's slices in the End): do values reach a biome of
+# another mod there? In the Nether, Biomes O' Plenty at a quarter, one Regions Unexplored biome out; in the End,
+# The Outer End at a quarter, Endergetic's one biome out.
+
+biomes:
+  minecraft:the_nether:
+    mods:
+      biomesoplenty: 0.25
+    biome:
+      regions_unexplored:redstone_abyss: 0
+  minecraft:the_end:
+    mods:
+      outer_end: 0.25
+    biome:
+      endergetic:poise_forest: 0
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

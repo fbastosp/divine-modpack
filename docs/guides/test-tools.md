@@ -97,6 +97,7 @@ tools\biome-test.ps1 -Name old-instance -Design docs\progression\test-design-bio
 tools\biome-test.ps1 -Name small -Jars 'Oh-The-Biomes-*','Oh-The-Trees-*','TerraBlender-*','Corgilib-*','geckolib-*','blueprint-*','environmental-*' -Late 'environmental-*' -Design docs\progression\test-design-biomes.yaml -DesignB docs\progression\test-design-biomes-b.yaml
 tools\biome-test.ps1 -Name small -CheckOnly -Design docs\progression\test-design-biomes-wrong.yaml   # the negative control
 tools\biome-test.ps1 -Name nether-end -Jars 'Connector-*','ConnectorExtras-*','fabric-api-*','bclib-*','better-nether-*','better-end-*' -Design docs\progression\test-design-biomes-nether.yaml -DesignB docs\progression\test-design-biomes-nether-b.yaml -Half 8000 -Step 32 -UnstableMaps minecraft:the_nether
+tools\biome-test.ps1 -Name mix -Instance .cache\instances\biome-mix -Jars 'Connector-*','ConnectorExtras-*','fabric-api-*','bclib-*','better-nether-*','better-end-*','TerraBlender-*','blueprint-*','BiomesOPlenty-*','GlitchCore-*','RegionsUnexplored*','TheOuterEnd-*','endergetic-*' -Design docs\progression\test-design-biomes-mix.yaml -Half 8000 -Step 32 -UnstableMaps minecraft:the_nether,minecraft:the_end   # other mods' Nether and End biomes beside BetterNether's and BetterEnd's; the four other mods are fetched from Modrinth into that scratch folder first (worldgen.md, 18.6)
 tools\biome-test.ps1 -Name climate -Jars 'TerraBlender-*' -Design docs\progression\test-design-biomes-climate.yaml -DesignB docs\progression\test-design-biomes-climate-b.yaml
 ```
 
