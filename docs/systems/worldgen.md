@@ -408,10 +408,10 @@ From then on the record answers, whatever the pack's settings and the design say
 - A biome mod removed from the pack, and a mod that changes its own regions' insides in an update, still change an existing world's map.
 - The record answers for weights, sizes and the climate scale only; the libraries' other settings (BCLib's lists of biomes forced in or out, Biomes We've Gone's biomes on or off) are still read from the pack at every start.
 
-### 18.8 Open, for the owner
-1. **BetterNether's map (and, more rarely, BetterEnd's) changing between starts** (18.6): fix it in `divine_patches`, yes or no.
-2. **Overworld patch size:** `climate` alone changes little there (1.11 times at 2). To make overworld biomes really larger, the ground's wide shapes (continents, erosion) have to scale with them, as vanilla's "large biomes" does: oceans and landmasses then grow too. Wanted?
-3. **Single biomes in the overworld** (part C): scheduled when the owner says; its cost is measured on the large pack first.
+### 18.8 Open
+1. **BetterNether's map (and, more rarely, BetterEnd's) changing between starts** (18.6): BCLib's own bug, there without our mods. The owner, 2026-12-12: left open and documented, not fixed. What a player can meet: in the Nether or the End, land explored after a restart may not line up with land explored before it (a biome ending at a straight chunk line). A fix would belong in `divine_patches`.
+2. **Overworld patch size:** `climate` alone changes little there (1.11 times at 2). To make overworld biomes really larger, the ground's wide shapes (continents, erosion) would have to scale with them, as vanilla's "large biomes" does: oceans and landmasses then grow too. The owner, 2026-12-12: fine as it is, no continent scaling for now.
+3. **Single biomes in the overworld** (part C): the owner sees it as part of this step (2026-12-12); not started, waiting for his go. Its cost is measured on the large pack first.
 
 ### 18.9 What the study ran and read (2026-12-11, before anything was built)
 - **Run** (one small test server at a time, stopped after each; no land generated): `tools\server.ps1 -Name biome-w10` and `-Name biome-w100`, the jars of TerraBlender 3.0.1.10, Biomes We've Gone 1.7.1 and what it needs (Oh The Trees You'll Grow, CorgiLib, GeckoLib) from the old instance, with `divine_stage` and `divine_worldgen` as built, and a `terrablender.toml` with `vanilla_overworld_region_weight` at 10 and at 100; then `/divineworldgen survey NAME 6000 -6000 128 starts`. Both boots passed with 0 errors. Their folders are in `.cache\servers\`.
