@@ -89,6 +89,7 @@ its decision (`decisions.md`).
 | Principle | In short | Source |
 |---|---|---|
 | **General mechanisms, not per-mod fixes** | A solution should work for any mod. Per-mod fixes only for what the general mechanism can't reach, and named as exceptions (D-027, D-028 are the recorded ones). | owner, 2026-11-30 (D-025 to D-028) |
+| **No mod list yet: our mods must work with mods we haven't met** | The old large pack is test material only; the pack's mod list isn't decided, and many worldgen mods not in any pack yet will be added. Our systems are judged by whether they work with most mods, not with the old pack's. Claude may suggest popular candidate mods and build test sets of its own (mods added or set aside), as long as results are isolated and what was set aside would also work. One system per job, not one per kind of mod. | owner, 2026-12-12 |
 | **Decide from the beginning, don't check as you go** | What is locked is determined when the world loads or a stage changes, never while the player is doing something. "Effective and dynamic". | owner, 2026-12-04 (D-033, D-034) |
 | **Everything optimized, on an old PC** | i7-8750H, 16 GB. Cost is measured, and measured on a large pack. | owner, 2026-11-29 (`backlog.md`, performance phase) |
 | **Every mod earns its place** | No mod enters `pack/` without a row in `modlist.md`. | part 1 ("No bloat"), `CLAUDE.md` rule 5 |
