@@ -134,6 +134,39 @@ Step by step:
 - **Biomes bound to their terrain.** A volcano or floating islands only make sense on the ground their mod shaped for them (way A). They need a "leave alone" list: never drawn elsewhere, their own patches never re-drawn.
 - **Authors' intent.** A mod's biome will appear where its author's way would not have put it. That is the point of the option, and it is also the thing to be comfortable with.
 
+### 4.1 Biome tags: what they are, who has them, and what about the ones that don't
+**A tag is a named list of biomes**, kept in a small data file. `minecraft:is_forest` is a file listing every biome that counts as a forest. A tag changes nothing by itself: it is a label other things ask about. The game uses tags to decide where structures may start ("villages in `#has_structure/village_plains`"), which mobs or features follow which biomes, what music plays. Three families exist: the game's own (`minecraft:is_forest`, `is_jungle`, `is_taiga`, `is_ocean`, `is_river`, `is_beach`, `is_mountain`, `is_badlands`, `is_savanna` ...), Forge's (`forge:is_hot`, `is_cold`, `is_wet`, `is_dry`, `is_swamp`, `is_desert`, `is_plains`, `is_peak`, `is_cave` ...) and Fabric's (`c:` ...). **Any mod can add its own biomes to any tag,** and a biome can be in several.
+
+**Nothing forces a mod to tag its biomes.** Mods that want vanilla's structures, mobs and other mods' features to treat their biomes properly do it; others don't.
+
+**Counted from the jars** (2026-12-13; the old instance's mods plus the ones fetched for tests; a "kind" tag is one that says what sort of place a biome is, not "is in the overworld" or "has this structure"):
+
+| Mod | Biomes | With a kind tag | Note |
+|---|---:|---:|---|
+| Terralith | 99 | 99 | |
+| Biomes We've Gone | 54 | 54 | |
+| Regions Unexplored | 71 | 69 | |
+| Biomes O' Plenty | 69 | 65 | the 4 without are its End biomes |
+| Atmospheric | 16 | 13 | |
+| Environmental | 8 | 8 | |
+| Incendium, Nullscape | 11 | 11 | |
+| BetterEnd | 25 | 19 | the 6 without are cave biomes |
+| Galosphere | 3 | 2 | |
+| Foolish | 27 | 2 | most of its biomes are in its own dimension |
+| The Outer End | 3 | 0 | |
+| BetterNether | 22 | 0 in its files | its library may add tags in code: not checked |
+| Mods with a dimension of their own (Aether and its add-ons, Twilight Forest, Blue Skies, the Undergarden, Prehistoric Fauna, Unearthed Journey, Rediscovered) | 130 | 0 | their biomes live in their own dimensions |
+| Vanilla | about 64 | all | its tags are in the game itself |
+
+So: **the mods that add biomes to the overworld are almost entirely tagged** (308 of 317 in the six above), mods of the Nether and the End partly, and mods with a dimension of their own not at all. How good the tags are as *kinds* (one biome with several, two mods meaning different things by "forest") is not looked at yet: that is what a trial would show.
+
+**For a biome with no kind tag, the choices are:**
+1. **Leave it alone:** it is never drawn into another patch, and its own patches are never re-drawn. It behaves as it does without our mod. The safe default, and right for a mod's own dimension.
+2. **You give it a kind** in the design file ("this biome is a forest"). Exact, and a few lines for a mod like The Outer End.
+3. **Work its kind out from where its mod puts it:** from its entries in a list where it has them (section 1), or from what the map shows around it. Automatic, but a guess.
+
+A biome's kind can also be **set by you against its tags**, the same way, where a mod's tag is wrong for our purpose.
+
 ## 5. The three approaches side by side
 
 ### 5.1 Through each library's own dials (built 2026-12-11, retired 2026-12-12)
