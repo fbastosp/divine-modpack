@@ -87,6 +87,28 @@ What follows: a slice only shows where its climate fits, so its land is far belo
 
 **Both together** (the old instance): the place is first looked up through TerraBlender's regions, and Blueprint's slices may then put their biome over that answer. Two draws, one over the other, each with its own weights and cell sizes.
 
+### 2.2 The settings these mods offer themselves, and what each really moves
+Read from their settings files (2026-12-13). **None of them offers a weight per biome.** What they offer:
+
+| Mod | File | What you can set |
+|---|---|---|
+| TerraBlender | `terrablender.toml` | the weight of vanilla's own region in the overworld and in the Nether (10 each); the size of the cells (2 to 6; 3 in the overworld, each step twice as wide) |
+| Biomes We've Gone | `biomeswevegone/world_generation.json5` | **one** weight for all three of its regions together (8 by default; 2 in the old instance); each biome **on or off** |
+| Biomes O' Plenty | `biomesoplenty/generation.toml`, `biome_toggles.json` | a weight for each of its regions: primary 10, secondary 8, rare 2 (overworld); 13 and 2 (Nether); each biome on or off |
+| Regions Unexplored | `regions_unexplored/ru-common.toml`, `ru-primary-region.toml`, `ru-secondary-region.toml` | a weight for each of its regions: primary 11, secondary 8, rare 1, Nether 14; each biome on or off; and, behind a switch, **the tables of its regions themselves**: which biome sits in each climate slot ("cool and wet: boreal taiga") |
+
+**How a region's weight works.** Every cell of the world draws one region; a region's chance is its weight over the sum of all weights. With vanilla at 10 and Biomes We've Gone at 2 for each of three regions (6 in all) and Quark at 1: Biomes We've Gone gets 6 of 17 cells, 35%. Measured: 35.3%.
+
+What that does and doesn't give:
+- **It moves a whole mod, not a biome.** Raising a region's weight gives the mod more cells; every biome of that region rises together, and every other mod's cells shrink.
+- **More cells is not that much more land.** Inside its cell a region is mostly vanilla's layout with some slots swapped (section 2.1). Biomes We've Gone at 35% of the cells held 9% to 12% of the land.
+- **"Rare" regions** (Biomes O' Plenty, Regions Unexplored) are how those mods make some biomes rare: they sit in a separate region with a small weight. It is the mod's own grouping; you can't move one biome from the common region to the rare one by a setting (except through Regions Unexplored's tables).
+- **A biome switched off** leaves its slot to the vanilla biome of that slot (Biomes We've Gone's file says so). It is the mod's own "never", exact and without cut patches.
+- **Regions Unexplored's tables** are the one place a single biome can be made commoner by a mod's own settings: write the same biome into more slots of a table. It is by climate slot (25 per table), only for that mod's regions, and its file warns that new biomes of later versions then have to be added by hand.
+- **None of it reaches** Terralith, Foolish, vanilla's own biomes, Blueprint's or BCLib's mods; and each file has its own format.
+
+Our retired approach of 2026-12-11 (section 5.1) turned exactly these weights, from one design file, per dimension and kept by the world.
+
 ## 3. What we have built: a filter on the answer
 
 Our mod does not touch any list, region or map. It stands at the very end, where the game has already got its answer, and may change that answer.
