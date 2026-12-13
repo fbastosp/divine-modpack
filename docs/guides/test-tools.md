@@ -161,7 +161,7 @@ tools\client-test.ps1 -Name jei -ModsFrom .cache\client-mods\jei `
   -Script tests\client\jei-stage.json
 ```
 
-Exit code 0 means the script finished and every expectation held. The summary lists each command's answer, what JEI showed, the frame times after each mark, the failures and the screenshots (PNG files Claude can look at). Our mods (`divine_stage`, `divine_unlocks`, `divine_worldgen`, `divine_patches`, `divine_tools`) are built and added automatically.
+Exit code 0 means the script finished and every expectation held. The summary lists each command's answer, what JEI showed, the frame times after each mark, the failures and the screenshots (PNG files Claude can look at). Our mods (`divine_stage`, `divine_unlocks`, `divine_worldgen`, `divine_patches`, `divine_tools`) are built and added automatically. For screenshots of land: put the player in spectator mode first (`gamemode spectator @s`: a creative player who isn't flying falls during a wait, and the camera ends up against a block), set the camera by the ground's height (`execute positioned X 0 Z positioned over motion_blocking run tp @s ~ ~90 ~33 180 70`), wait about 25 s for a new place to load (more with Tectonic), and pass `-NoClouds` (the clouds at y 192 hide land seen from above; learned 2026-12-13, the list trial).
 
 ### The script
 A JSON file: `{"steps": [ ... ]}`, optionally `"world": {"seed": "divine", "mode": "creative"}` (or `false` for no world) and `"timeoutTicks"`. Each step is an object with one of:

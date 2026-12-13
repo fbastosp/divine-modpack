@@ -32,7 +32,8 @@ param(
   [switch]$NewWorld,             # with -Keep: remove the kept folder's saved worlds first (a test that expects a fresh world)
   [string[]]$JvmArgs = @(),      # extra Java options (Mixin's debugging switches: -Dmixin.debug.export=true ...)
   [switch]$NoHookCheck,          # start without -Dmixin.debug.countInjections=true (D-053: on by default, see below)
-  [switch]$LaunchOnly            # no script: start the game, wait for the title screen, close it (checks the launch itself)
+  [switch]$LaunchOnly,           # no script: start the game, wait for the title screen, close it (checks the launch itself)
+  [switch]$NoClouds              # clouds off in a fresh game folder: screenshots of land seen from high up (the clouds sit at y 192)
 )
 $ErrorActionPreference = 'Stop'
 $ws = Split-Path -Parent $PSScriptRoot
@@ -110,7 +111,7 @@ $options = Join-Path $gameDir 'options.txt'
 if (-not (Test-Path -LiteralPath $options)) {
   [IO.File]::WriteAllLines($options, @('pauseOnLostFocus:false', 'onboardAccessibility:false', 'tutorialStep:none', 'skipMultiplayerWarning:true',
     'narrator:0', 'soundCategory_master:0.0', 'renderDistance:8', 'simulationDistance:8', 'maxFps:120', 'enableVsync:false', 'fullscreen:false',
-    'joinedFirstServer:true', 'autoJump:false'), $utf8)
+    'joinedFirstServer:true', 'autoJump:false') + @(if ($NoClouds) { 'renderClouds:"false"' }), $utf8)
 }
 Get-ChildItem -LiteralPath (Join-Path $gameDir 'mods') -Filter *.jar | Remove-Item -Force
 $modJars = @()
