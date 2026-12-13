@@ -407,6 +407,27 @@ Nothing here is decided; each point ends with Claude's recommendation.
 
 **6. Ties (a new question from the trial).** A list we edit has to have its ties settled, but settling them changes the land of mods that live in ties: Foolish under Terralith holds about 1% of the ground only through ties, and loses it (unless given land on purpose). The options: (a) settle ties only in a list we edit, the earlier entry winning; (b) settle them in every world, values or not, as a fix we'd want even without our progression (`/locate` and structures would always agree with the land); (c) let the later entry win, so a mod that adds entries gets its whole range (Foolish would take all 6.4% of the ground its entries tie on). *Recommendation:* (a) for now; (b) is your call, since it changes how much of such a mod a world has.
 
+### 5.8 The proposal for the libraries (2026-12-13, not decided)
+**One config, the same words everywhere** (a factor, a share of the ground, never, only; for one biome or for a whole mod), and **one piece of code per kind of map**, each turning those words into that map's own mechanism. Every kind is measured the same way when a world is made: sample places, work out what the map gives at each, count.
+
+| Kind of map | Mods we know | A number for one biome becomes | A number for a whole mod becomes | Where we stand |
+|---|---|---|---|---|
+| The dimension's own list | vanilla, Terralith, Foolish and every MCreator mod, Galosphere; dimensions with a fixed list (Incendium's Nether, Nullscape's End, the Aether, the Undergarden) | its entries rewritten (the trial) | the same, for each of its biomes | trialled in the overworld |
+| TerraBlender | Biomes O' Plenty, Biomes We've Gone, Regions Unexplored, Quark | entries rewritten inside each region list that holds it | its regions' weight | not tried |
+| Blueprint | Atmospheric, Environmental, The Outer End, Endergetic | its slice's weight (most slices hold one biome) | its slices' weights | our hook exists (`compat/blueprint`) |
+| BCLib | BetterNether, BetterEnd | its chance in the draw | its biomes' chances | our hook exists (`compat/bclib`); the first approach did this |
+| A mod's own map | Twilight Forest, Blue Skies | the fallback: shares, for never and only | the same | shares exist |
+| Terrain only | Tectonic | nothing to edit: its readings are part of what is measured | | done |
+
+- **The dimension's own list:** the trial's piece made real: the world records its rewrites (so it keeps its land if the pack changes, D-058), the set of entries closest to the number is picked, a fence by kind decides which entries may change hands (5.7, point 2), and "rarer" hands some of a biome's own entries away. It covers most mods met so far.
+- **TerraBlender:** a region is itself a list, so the same rewriting works inside each region's list (one Biomes We've Gone biome made commoner inside its own areas); the region weight stays the dial for the whole mod. Measured place by place: the region the place's area drew (the measure of shares already reads it), then the entry of that region's list holding it. Unknown: when TerraBlender builds its region lists and its lookups, which the edit must follow and precede any land; its code is to be read again first. The largest piece.
+- **Blueprint:** a slice is a small list, usually one biome, with a weight; its land is the areas that draw it times how often the climate there fits it. A number for that biome becomes the slice's weight (0 never, higher commoner), found by trying a few weights on the sampled places. Our hook already sets every slice's weight in every world (today, as the pack has them).
+- **BCLib:** no list; each area draws a biome by its chance. The number multiplies the chance (2 twice as often, 0 never), exact per biome; our hook already sets every chance. BetterNether's map changing between starts is BCLib's own bug, still open (`docs/systems/worldgen.md`, 18.8).
+- **A mod's own map:** nothing to edit without reading that mod's code; shares stay as the fallback there, for never and only, their cut patches accepted. The checker would name the numbers that fall to it.
+- **Layers over each other** (Blueprint over TerraBlender in the old instance): the measure reads the final answer at each place and credits it to the layer that produced it; each piece turns its own dial with every layer in place.
+
+**Order of building, each on the owner's go:** the dimension's own list made real; BCLib's chances (small: the hook exists); Blueprint's slice weights (small: the hook exists); TerraBlender (large: code to read, measuring per region); shares reduced to the fallback. Factors can be written before the mod list is settled (they follow the pack); shares of the ground need the settled list (5.7, point 1).
+
 ## 6. The other options, in one line each
 
 | Option | Idea | Why not the first choice |
