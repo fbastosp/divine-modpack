@@ -344,6 +344,23 @@ A biome's kind can also be **set by you against its tags**, the same way, where 
 ### 5.6 The trial (2026-12-13): the overworld's own list, edited when the world is made
 A small piece of our mod, switched on only by a test's file (shares untouched beside it), tried the idea of section 5.5 on the one kind of list every climate map has: the dimension's own. Details and every number: `analysis/worldgen/list-trial-tf.md` (Terralith and Foolish) and `list-trial-tft.md` (the same with Tectonic); worklog `docs/archive/2026-12-13-list-trial.md`.
 
+**In plain words: paint by numbers.** Think of the world as a paint-by-numbers picture. The readings (section 1) draw the outlines and put a number in every area: the number is the entry of the list that the place's readings fall in. The list is the key: "number 17 is dark forest, number 18 is taiga". **The trial never redraws the outlines and never changes which number an area has; it only rewrites some lines of the key** ("17 is now spruce taiga"). Every area numbered 17, all over the world, then comes out in the new biome, with exactly the outline it had. A made-up strip of land, one letter per place (the number above it is its entry, fixed by its readings):
+
+```
+entry:        3  3  3 17 17 17 18 18  9  9 41 41 41
+before:       P  P  P  D  D  D  T  T  R  R  P  P  P     P plains, D dark forest, T taiga, R river
+never D:      P  P  P  T  T  T  T  T  R  R  P  P  P     line 17 now says taiga: the patch joins its neighbour
+a little F:   P  P  P  D  D  D  T  T  R  R  F  F  F     line 41 now says aspen forest: a whole patch, same outline
+```
+
+The trial needs one more thing before it rewrites the key: **how much land each line gives**, since the key doesn't say. It reads the readings at 251,001 places and counts how many fall in each entry: if 1,255 of them fall in entry 41, entry 41 is 0.5% of the ground. Then each wish is a choice of lines to rewrite:
+- **Never dark forest:** every line that says dark forest (33 of them) is rewritten to the biome of the line most like it: one whose box touches it, with the same shape of ground and the nearest climate. Line by line, so different dark forest patches went to different neighbours (sakura grove, taiga, spruce taiga, birch forest).
+- **Lavender valley twice:** it had 0.5% of the ground, so 0.5% more is needed. Lines of other biomes whose boxes touch lavender's are rewritten to "lavender valley", most alike first, while each brings the total nearer the goal: 8 lines, 0.51% in all. No biome gives away more than half of its own land.
+- **Foolish 0.5%:** Foolish's code says where its biomes belong (aspen forest: temperature -0.3 to 0.3, humidity -0.4 to 0.3, inland ...). Lines of other biomes lying inside that box are rewritten to "aspen forest", most inside first, until they add up to 0.5%: 9 lines, mostly plains.
+- **Ties:** Foolish's own lines are big boxes laid over the key's own lines (two numbers in one area). Each such overlap is settled for the key's own line, by a hair of extra distance on the later one, so the answer no longer depends on what the game asked just before. That is why Foolish's land afterwards is exactly the lines given to it.
+
+**Why the results come in steps:** only whole lines are rewritten and each line gives a fixed amount of land, so a number is reached as nearly as the lines' sizes allow (0.508% for 0.5%). **Why nothing is deleted:** a deleted line leaves areas with no number of their own; they take the nearest line's biome, and that can be a cave biome's, at the surface.
+
 **What it does, in order, when the server is about to start** (after every mod has added its entries, before any land or structure plan exists):
 1. **Measures** how much ground each entry wins: the world's readings, made exactly as the game will make them, at a point every 96 blocks over 48 km, at the ground (depth 0: section 2.4 says why not from the sky), each looked up in the whole list. 251,001 points: 1.5 s (3.2 s with Tectonic).
 2. **Decides** from the file's wishes. *Never* dark forest: each of its 33 entries goes to its most alike neighbour (an entry that meets it, the ground's shape first, then the climate). Lavender valley *twice*: entries of other biomes that meet its own, most alike first, while each brings it nearer the goal. Foolish's two biomes *0.5% of the ground* each (they had none): entries lying inside Foolish's own climate ranges, where its author put it, most inside first. No biome gives away more than half its land; an entry takes its twin at depth 1 with it, so a column stays one biome down to the caves.
