@@ -1,11 +1,11 @@
-# Test design for biome rates in the Nether and the End (D-058, D-059): not a design for the pack. Design B of
-# tools\biome-test.ps1 for test-design-biomes-nether.yaml: other values. A world made with that one and started again
-# with this one in the pack must keep its maps; a new world made with this one gets these.
+# Design B for the Nether and the End on BCLib's maps: other values than test-design-biomes-nether.yaml (a world made
+# with that one must keep its map when the pack holds this one), and BCLib's cells twice as wide in the Nether.
 
 biomes:
   minecraft:the_nether:
+    patch_size: { cells: 2 }
     mods:
-      betternether: 2
+      betternether: 0.6
   minecraft:the_end:
     biome:
       betterend:chorus_forest: 0

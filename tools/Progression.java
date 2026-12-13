@@ -52,13 +52,15 @@
 // last wins); within a section the rule naming a thing most precisely applies. Two stages that can open in either order
 // and set the same thing are noted.
 //
-// Biome rates (D-058, D-059): how common each mod's biomes are and how large the patches, at the top of the file only
-// (read when a world is made, kept by that world; refused under a stage), read by divine_worldgen:
+// Biome values (D-058 to D-060): how common each mod's biomes and single biomes are and how large the patches, at the
+// top of the file only (read when a world is made, kept by that world; refused under a stage), read by divine_worldgen:
 //   biomes:
 //     minecraft:overworld:                       # a dimension; an overworld copy is divine_worldgen:ID
+//       mods:  { terralith: 0.3 }                # a share, 0 to 1: the mod's biomes keep 3 tenths of their land; 0: none
+//       biome: { "minecraft:desert": 0, "#minecraft:is_jungle": 0.5, "terralith:cave/*": 0 }   # the same for a biome, a pattern or a #tag
+//       only:  [biomesoplenty, "terralith:skylands*"]   # a whitelist: every other biome but vanilla's is left out
+//       share_cell: 1024                         # how wide, in blocks, the areas a share is in or out of (64 to 65536; 1024 unless set)
 //       patch_size: 2                            # every kind of patch twice as wide; or { regions: 2, slices: 1, cells: 2, climate: 2 }
-//       mods:  { biomeswevegone: 0.5 }           # a factor on a mod's weight in its biome library's draw
-//       biome: { "betternether:nether_jungle": 2 }   # a factor on one biome's chance, where a map draws biomes by a chance each; 0 takes it out
 //
 // Pure ASCII on purpose: Java 17 reads single-file sources as Windows-1252.
 
@@ -339,14 +341,15 @@ public class Progression {
     }
 
     // ------------------------------------------------------------------ biome rates (D-058, D-059)
-    /** dimension -> { patch_size, mods, biome }, as divine_worldgen reads it */
+    /** dimension -> { patch_size, mods, biome, only, share_cell }, as divine_worldgen reads it */
     static Map<String, Object> biomes = new LinkedHashMap<>();
     /** the kinds of patch a size can be given for by itself: a library's cells, and the climate zones of a map laid out by climate */
     static final Set<String> PATCH_KINDS = Set.of("regions", "slices", "cells", "climate");
 
     /**
-     * The "biomes" part, at the top of the file only: per dimension, how large the patches are (patch_size: one number,
-     * or one per kind), a factor per mod (mods) and a factor per biome (biome).
+     * The "biomes" part, at the top of the file only: per dimension, a share per mod (mods) and per biome, pattern or
+     * #tag (biome), the only mods and biomes the dimension keeps besides vanilla's (only), how wide the areas a share is
+     * in or out of (share_cell), and how large the patches are (patch_size: one number, or one per kind).
      */
     static Map<String, Object> readBiomes(Object o) {
         Map<String, Object> out = new LinkedHashMap<>();
@@ -355,9 +358,9 @@ public class Progression {
         for (Map.Entry<?, ?> d : dims.entrySet()) {
             String dim = str(d.getKey()), at = "biomes." + dim;
             if (dim == null || !dim.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) { errors.add("biomes: not a dimension (like minecraft:overworld, or divine_worldgen:COPY for a copy): " + d.getKey()); continue; }
-            if (!(d.getValue() instanceof Map<?, ?> v)) { errors.add(at + " must hold patch_size, mods or biome"); continue; }
+            if (!(d.getValue() instanceof Map<?, ?> v)) { errors.add(at + " must hold mods, biome, only, share_cell or patch_size"); continue; }
             Map<String, Object> one = new LinkedHashMap<>();
-            for (Object k : v.keySet()) if (!Set.of("patch_size", "mods", "biome").contains(String.valueOf(k))) errors.add(at + ": \"" + k + "\" isn't one of patch_size, mods, biome");
+            for (Object k : v.keySet()) if (!Set.of("patch_size", "mods", "biome", "only", "share_cell").contains(String.valueOf(k))) errors.add(at + ": \"" + k + "\" isn't one of mods, biome, only, share_cell, patch_size");
             Object p = v.get("patch_size");
             if (p instanceof Map<?, ?> kinds) {
                 Map<String, Object> sizes = new LinkedHashMap<>();
@@ -375,21 +378,38 @@ public class Progression {
             if (v.get("mods") instanceof Map<?, ?> mm) for (Map.Entry<?, ?> e : mm.entrySet()) {
                 String mod = str(e.getKey());
                 if (mod == null || !mod.matches("[a-z0-9_.-]+")) { errors.add(at + ".mods: not a mod id: " + e.getKey()); continue; }
-                Double f = factor(e.getValue(), at + ".mods." + mod);
+                Double f = share(e.getValue(), at + ".mods." + mod);
                 if (f != null) mods.put(mod, f);
-            } else if (v.get("mods") != null) errors.add(at + ".mods must map mods to a factor, like  biomeswevegone: 0.5");
+            } else if (v.get("mods") != null) errors.add(at + ".mods must map mods to a share, like  terralith: 0.3");
             if (v.get("biome") instanceof Map<?, ?> bm) for (Map.Entry<?, ?> e : bm.entrySet()) {
                 String id = str(e.getKey());
-                if (id == null || !id.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) { errors.add(at + ".biome: not a biome id (like terralith:volcanic_peaks): " + e.getKey()); continue; }
-                if (e.getValue() instanceof Map<?, ?>) { errors.add(at + ".biome." + id + ": a biome taking land from another (\"from\") isn't built yet; a single factor works where the dimension's map draws biomes by weight"); continue; }
-                Double f = factor(e.getValue(), at + ".biome." + id);
+                if (id == null || !id.contains(":") || !rule(id)) { errors.add(at + ".biome: not a biome (like terralith:volcanic_peaks), a pattern (terralith:cave/*) or a #tag (#minecraft:is_jungle): " + e.getKey() + (id != null && rule(id) ? " (a whole mod goes under mods)" : "")); continue; }
+                Double f = share(e.getValue(), at + ".biome." + id);
                 if (f != null) single.put(id, f);
-            } else if (v.get("biome") != null) errors.add(at + ".biome must map biomes to a factor, like  betternether:nether_jungle: 2");
+            } else if (v.get("biome") != null) errors.add(at + ".biome must map biomes to a share, like  minecraft:desert: 0");
+            if (v.get("only") != null) {
+                List<String> only = strings(v.get("only"), at + ".only");
+                for (String o1 : only) if (!rule(o1)) errors.add(at + ".only: not a mod, a biome, a pattern or a #tag: " + o1);
+                if (only.isEmpty()) errors.add(at + ".only is empty (leave it out to keep every biome)");
+                else one.put("only", only);
+            }
+            if (v.get("share_cell") != null) {
+                if (v.get("share_cell") instanceof Double c && c >= 64 && c <= 65536) one.put("share_cell", c);
+                else errors.add(at + ".share_cell: a width in blocks, 64 to 65536 (1024 unless set), got: " + v.get("share_cell"));
+            }
             if (!mods.isEmpty()) one.put("mods", mods);
             if (!single.isEmpty()) one.put("biome", single);
+            if (one.containsKey("share_cell") && mods.isEmpty() && single.isEmpty() && !one.containsKey("only")) warnings.add(at + ".share_cell does nothing without a share (mods, biome or only)");
             if (!one.isEmpty()) out.put(dim, one);
         }
         return out;
+    }
+
+    /** A share: a number from 0 (none of its land) to 1 (all of it, as the pack has it). A biome can be made rarer, not commoner. */
+    static Double share(Object v, String where) {
+        if (v instanceof Double d && d >= 0 && d <= 1) return d;
+        errors.add(where + ": a share is a number from 0 to 1 (0.3 = it keeps 3 tenths of its land, 0 = none; a biome can't be made commoner than the pack makes it), got: " + v);
+        return null;
     }
 
     /** A patch size: a number above 0 (2 = twice as wide). Libraries take sizes in doublings only: what another number comes to is noted. */
@@ -409,12 +429,12 @@ public class Progression {
     /** The biome values in a table for map.md. */
     static String biomesTable() {
         if (biomes.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder("\n## Biome values (fixed when a world is made, D-058)\n\nA factor is against what the pack has: on a mod's weight in each biome library's draw (the land follows, less than proportionally), on a biome's chance where a map draws biomes by weight. "
-                + "A world keeps the values it was made with.\n\n| Dimension | Patch size | Mods | Single biomes |\n|---|---|---|---|\n");
+        StringBuilder sb = new StringBuilder("\n## Biome values (fixed when a world is made, D-058)\n\nA share is the part of its land a mod's biomes, or a biome, keep (0.3: three tenths; 0: none), in any dimension and whatever lays its biomes out (D-060). "
+                + "\"Only\" leaves out every biome but vanilla's and those listed. A world keeps the values it was made with.\n\n| Dimension | Mods | Single biomes | Only | Patch size |\n|---|---|---|---|---|\n");
         for (Map.Entry<String, Object> d : biomes.entrySet()) {
             Map<?, ?> v = (Map<?, ?>) d.getValue();
-            sb.append("| `").append(d.getKey()).append("` | ").append(v.get("patch_size") == null ? "as the pack has it" : cell(v.get("patch_size")))
-                    .append(" | ").append(v.get("mods") == null ? "" : cell(v.get("mods"))).append(" | ").append(v.get("biome") == null ? "" : cell(v.get("biome"))).append(" |\n");
+            sb.append("| `").append(d.getKey()).append("` | ").append(v.get("mods") == null ? "" : cell(v.get("mods"))).append(" | ").append(v.get("biome") == null ? "" : cell(v.get("biome")))
+                    .append(" | ").append(v.get("only") == null ? "" : String.join(", ", strings(v.get("only"), "only"))).append(" | ").append(v.get("patch_size") == null ? "as the pack has it" : cell(v.get("patch_size"))).append(" |\n");
         }
         return sb.toString();
     }

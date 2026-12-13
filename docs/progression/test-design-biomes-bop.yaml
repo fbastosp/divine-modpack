@@ -1,0 +1,18 @@
+# Test design for biome values with Biomes O' Plenty (TerraBlender's regions) and Foolish (an MCreator mod that puts
+# its biomes into the game's list when the server starts) (D-060): not a design for the pack. Design A for
+# tools\biome-test.ps1. In the Nether, "only" keeps Biomes O' Plenty's biomes besides vanilla's: Foolish's are left out.
+
+biomes:
+  minecraft:overworld:
+    mods:
+      biomesoplenty: 0.25
+    biome:
+      minecraft:plains: 0.5
+  minecraft:the_nether:
+    mods:
+      biomesoplenty: 0.25
+    only: [biomesoplenty]
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

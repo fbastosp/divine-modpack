@@ -1,28 +1,23 @@
-# Test design for biome rates on the old instance's mods (T-02): not a design for the pack. Used by
-# tools\biome-test.ps1 with the whole instance: in the overworld, Biomes We've Gone at a quarter of its weight (through
-# TerraBlender), Atmospheric at half and Environmental at three times theirs (through Blueprint), every kind of patch
-# twice as wide; in the Nether, BetterNether's biomes at a quarter of their chance, vanilla's nether wastes at three
-# times theirs, one biome out, cells twice as wide; in the End, BetterEnd at half, one biome at three times, one out.
+# Test design for biome values on the old instance's mods (D-058 to D-060): not a design for the pack. Design A for
+# tools\biome-test.ps1 with no -Jars. The overworld there is Terralith's list with TerraBlender's regions and Blueprint's
+# slices over it; the Nether and the End are BCLib's maps.
 
 biomes:
   minecraft:overworld:
-    patch_size: 2
     mods:
+      terralith: 0.3
       biomeswevegone: 0.25
-      atmospheric: 0.5
-      environmental: 3
-  minecraft:the_nether:
-    patch_size: { cells: 2 }
-    mods:
-      betternether: 0.25
     biome:
-      minecraft:nether_wastes: 3
+      minecraft:desert: 0
+  minecraft:the_nether:
+    mods:
+      betternether: 0.3
+    biome:
       betternether:gravel_desert: 0
   minecraft:the_end:
     mods:
-      betterend: 0.5
+      betterend: 0.3
     biome:
-      betterend:chorus_forest: 3
       betterend:dust_wastelands: 0
 
 stages:

@@ -1,15 +1,17 @@
-# Test design for biome rates (D-058, D-059): not a design for the pack. Used by tools\biome-test.ps1 as design A, with
-# TerraBlender, Biomes We've Gone, Blueprint and Environmental: a world made with it has Biomes We've Gone's three
-# regions at a quarter of their weight, Environmental's three slices at three times theirs, and every kind of patch
-# twice as wide (TerraBlender's regions, Blueprint's slices, the climate zones).
+# Test design for biome values (D-058 to D-060): not a design for the pack. Used by tools\biome-test.ps1 as design A,
+# with TerraBlender, Biomes We've Gone, Blueprint and Environmental: in a world made with it, Biomes We've Gone's biomes
+# keep a quarter of their land and Environmental's half, deserts are gone, and taigas (a #tag) keep half of theirs.
+# No patch sizes here, so that the land can be judged against a world with no values on the same seed (design B has them).
 # Biome values sit at the top of the file only: they are read when a world is made and kept by that world.
 
 biomes:
   minecraft:overworld:
-    patch_size: 2                 # every kind of patch twice as wide
     mods:
-      biomeswevegone: 0.25        # a quarter of its weight in the draw of regions
-      environmental: 3            # three times its slices' weight in the draw of slices
+      biomeswevegone: 0.25        # its biomes keep a quarter of their land
+      environmental: 0.5
+    biome:
+      minecraft:desert: 0         # never
+      "#minecraft:is_taiga": 0.5  # every taiga, whichever mod it is from, in half the cells (together)
 
 stages:
   - id: nothing_yet

@@ -1,4 +1,4 @@
-// Checks a run of tools\biome-test.ps1 (biome rates, D-058, D-059) and writes its report.
+// Checks a run of tools\biome-test.ps1 (biome values: shares and patch sizes, D-058 to D-060) and writes its report.
 //   java tools/BiomeTest.java <runDir> <genA or -> <genB or -> <report.md> <name>
 // <runDir>\data holds, for each phase and dimension, the measure divine_worldgen wrote (/divineworldgen biomes map):
 // biomes-<phase>_<n>.json (shares, runs, the library cells, the world's record of its biome values) and .grid (the
@@ -6,11 +6,14 @@
 // the folders tools\Progression.java wrote for the two designs (config\divine_worldgen.json); "-" when there is none.
 // The phases:
 //   none    a new world with no biome values: the pack as it is (the yardstick)
-//   a       a new world made with design A: every value of the design checked against the world's record, against the
-//           libraries' own draw as measured (cells), and against the land (the way each mod's share moved)
+//   a       a new world made with design A: the design's shares against the world's record, each naming a biome of the
+//           dimension, every refused place filled, the land against the world "none" (a biome at 0 gone, a mod's land near
+//           what its shares come to), the libraries' own draws as the pack has them (cells), the sizes
 //   kept    the same world started again with design B in the pack: the same map point for point, the same record
 //   b       a new world made with design B: checked as a
 //   early   a new world with some jars left out; late: the same world with them added: the same map point for point
+// Also read from <runDir>\data when there: locate.txt (the game's searches for what design A takes out, in "none" and
+// "a") and survey-land_<phase>_<n>.json (whole chunks of new land timed, for the report's "Cost" table).
 // A check that can't judge for lack of cells says so and is listed (T-18). Exit 0 = every check held.
 // Pure ASCII on purpose: Java 17 reads single-file sources as Windows-1252.
 
@@ -83,8 +86,10 @@ public class BiomeTest {
                 if (a == null || b == null) continue;
                 check("b", !fingerprint(a).equals(fingerprint(b)), dim + ": a new world made with design B has another map than one made with design A (the designs differ there)");
             }
+        checkSearches();
         Path log = run.resolve("server.log");
         if (Files.exists(log)) checkLog(log, phases);
+        cost(md, phases);
 
         int failed = (int) CHECKS.stream().filter(c -> !c.ok()).count();
         md.append("## Checks\n\n");
@@ -144,6 +149,11 @@ public class BiomeTest {
         }
         Map<String, Object> rec = map(path(m, "values", "record", "dimensions", str(m.get("dimension"))));
         for (Map.Entry<String, Object> lib : rec.entrySet()) {
+            if (lib.getKey().equals("shares")) {
+                Map<String, Object> s = sharesOf(map(lib.getValue()));
+                md.append("- The world's record of its shares: ").append(num(s.get("cell")) == 0 ? "none" : "mods " + s.get("mods") + ", biomes " + s.get("biome") + ", only " + s.get("only") + ", cells of " + trim(num(s.get("cell"))) + " blocks").append(".\n");
+                continue;
+            }
             if (!(lib.getValue() instanceof Map<?, ?>)) { md.append("- The world's record: ").append(lib.getKey()).append(" ").append(trim(num(lib.getValue()))).append(".\n"); continue; }
             Map<String, Object> s = map(lib.getValue());
             StringBuilder e = new StringBuilder();
@@ -162,6 +172,11 @@ public class BiomeTest {
             md.append("- The world's record for `").append(lib.getKey()).append("` (weights times ").append(trim(num(s.get("scale")))).append("): ").append(e.length() == 0 ? "no entries" : e)
                     .append(z.length() == 0 ? "" : "; sizes: " + z).append(".\n");
         }
+        Map<String, Object> sh = map(m.get("shares"));
+        if (!sh.isEmpty()) md.append("- Shares in force: ").append((long) num(path(sh, "counts", "refused"))).append(" points refused, ").append((long) num(path(sh, "counts", "searched"))).append(" searched: ")
+                .append((long) num(path(sh, "counts", "filledByClimate"))).append(" filled from the climate list, ").append((long) num(path(sh, "counts", "filledByPool"))).append(" from a pool, ")
+                .append((long) num(path(sh, "counts", "filledByNeighbours"))).append(" from neighbours, ").append((long) num(path(sh, "counts", "unfilled"))).append(" kept their own; each value names ")
+                .append(path(sh, "reach", "mods")).append(" (mods) and ").append(path(sh, "reach", "biome")).append(" (biomes) of the dimension's biomes.\n");
         md.append('\n');
     }
 
@@ -182,7 +197,9 @@ public class BiomeTest {
         if (m == null) return;
         check("none", "new".equals(str(path(m, "values", "world"))), dim + ": the world is recorded as new (" + str(path(m, "values", "world")) + ")");
         Map<String, Object> rec = map(path(m, "values", "record", "dimensions", dim));
+        check("none", m.get("shares") == null && num(sharesOf(map(rec.get("shares"))).get("cell")) == 0, dim + ": with no design, the world records no shares and none is in force");
         for (Map.Entry<String, Object> lib : rec.entrySet()) {
+            if (lib.getKey().equals("shares")) continue;
             if (!(lib.getValue() instanceof Map<?, ?>)) { check("none", num(lib.getValue()) == 1, dim + ": " + lib.getKey() + " is 1 with no design (" + trim(num(lib.getValue())) + ")"); continue; }
             Map<String, Object> s = map(lib.getValue());
             int bad = 0, n = 0;
@@ -192,48 +209,70 @@ public class BiomeTest {
         }
     }
 
-    static double factorOf(Map<String, Object> d, String lib, String entry) {
-        String ns = entry.contains(":") ? entry.substring(0, entry.indexOf(':')) : entry;
-        boolean base = lib.equals("terrablender") ? ns.equals("minecraft") : lib.equals("blueprint") && entry.endsWith(":originals");
-        double f = base ? 1 : num(map(d.get("mods")).getOrDefault(ns, 1.0));
-        if (!base || lib.equals("bclib")) f *= num(map(d.get("biome")).getOrDefault(entry, 1.0));
-        return f;
-    }
-
-    /** Which of a design's factors an entry of the world's record answers to (the same reading as factorOf). */
-    static void reached(java.util.Set<String> reached, Map<String, Object> d, String lib, String entry) {
-        String ns = entry.contains(":") ? entry.substring(0, entry.indexOf(':')) : entry;
-        boolean base = lib.equals("terrablender") ? ns.equals("minecraft") : lib.equals("blueprint") && entry.endsWith(":originals");
-        if (!base && map(d.get("mods")).containsKey(ns)) reached.add("mod " + ns);
-        if ((!base || lib.equals("bclib")) && map(d.get("biome")).containsKey(entry)) reached.add("biome " + entry);
-    }
-
-    /** Every value the design sets for a dimension must have met something in the world's record: a value that reaches nothing did nothing. */
-    static void checkReached(String phase, String dim, Map<String, Object> d, java.util.Set<String> reached) {
-        List<String> lost = new ArrayList<>();
-        int n = 0;
-        for (Map.Entry<String, Object> e : map(d.get("mods")).entrySet()) if (num(e.getValue()) != 1) { n++; if (!reached.contains("mod " + e.getKey())) lost.add("mod " + e.getKey()); }
-        for (Map.Entry<String, Object> e : map(d.get("biome")).entrySet()) if (num(e.getValue()) != 1) { n++; if (!reached.contains("biome " + e.getKey())) lost.add("biome " + e.getKey()); }
-        if (d.get("patch_size") instanceof Map<?, ?>)
-            for (Map.Entry<String, Object> e : map(d.get("patch_size")).entrySet()) if (num(e.getValue()) != 1) { n++; if (!reached.contains("patch " + e.getKey())) lost.add("patch size " + e.getKey()); }
-        if (n > 0) check(phase, lost.isEmpty(), dim + ": each of the design's " + n + " value(s) for this dimension met an entry of the world's record"
-                + (lost.isEmpty() ? "" : " (these reached nothing, so they did nothing: " + String.join(", ", lost) + ")"));
-    }
-
     static double patchOf(Map<String, Object> d, String kind) {
         Object p = d.get("patch_size");
         if (p instanceof Map<?, ?>) return num(map(p).getOrDefault(kind, 1.0));
         return p == null ? 1 : num(p);
     }
 
-    static boolean anyFactor(Map<String, Object> d) {
-        for (Object v : map(d.get("mods")).values()) if (num(v) != 1) return true;
-        for (Object v : map(d.get("biome")).values()) if (num(v) != 1) return true;
-        return false;
+    /** A dimension's shares in one shape, from the generator's settings ("share_cell") or the world's record ("cell"); cell 0 when it has none. */
+    static Map<String, Object> sharesOf(Map<String, Object> d) {
+        Map<String, Object> out = new TreeMap<>();
+        Map<String, Object> mods = new TreeMap<>(map(d.get("mods"))), biome = new TreeMap<>(map(d.get("biome")));
+        List<Object> only = list(d.get("only"));
+        boolean any = !mods.isEmpty() || !biome.isEmpty() || !only.isEmpty();
+        Object c = d.get("share_cell") != null ? d.get("share_cell") : d.get("cell");
+        out.put("biome", biome);
+        out.put("cell", any ? (c == null ? 1024.0 : num(c)) : 0.0);
+        out.put("mods", mods);
+        out.put("only", only);
+        return out;
     }
 
-    /** Every value of a design against a world made with it: the record, the libraries' draw as measured, the land. */
-    static void checkDesign(String phase, Map<String, Object> design, Map<String, List<String>> phases) {
+    static boolean names(String key, String id) {
+        if (key.startsWith("#")) return false;
+        if (!key.contains(":")) return id.startsWith(key + ":");
+        if (!key.contains("*")) return key.equals(id);
+        return id.matches(java.util.regex.Pattern.quote(key).replace("*", "\\E.*\\Q"));
+    }
+
+    /**
+     * The share a design gives a biome, worked out again here as the mod does: its mod's share times its own (the rule
+     * naming it most precisely: an id, then a pattern), and 0 when "only" is set and names neither it nor its mod
+     * (vanilla's always stay). {share, 1 if certain}: not certain where a #tag might name it (a tag's members aren't
+     * known here).
+     */
+    static double[] shareFor(Map<String, Object> s, String id, Map<String, Object> reach) {
+        String ns = id.contains(":") ? id.substring(0, id.indexOf(':')) : id;
+        double mod = num(map(s.get("mods")).getOrDefault(ns, 1.0)), own = 1;
+        int rank = -1;
+        boolean certain = true;
+        for (Map.Entry<String, Object> e : map(s.get("biome")).entrySet()) {
+            String k = e.getKey();
+            int r = k.startsWith("#") ? 2 : k.contains("*") ? 3 : 4;
+            if (r <= rank) continue;
+            boolean named;
+            if (r == 2) { // a tag's members, as the game told the measure for this dimension
+                Object members = map(reach.get("named")).get(k);
+                if (reach.isEmpty()) { certain = false; continue; }
+                named = list(members).contains(id);
+            } else named = names(k, id);
+            if (named) { rank = r; own = num(e.getValue()); }
+        }
+        List<Object> only = list(s.get("only"));
+        if (!only.isEmpty() && !ns.equals("minecraft")) {
+            if (reach.get("leftOut") != null) { if (list(reach.get("leftOut")).contains(id)) own = 0; }
+            else {
+                boolean listed = false, onlyTag = false;
+                for (Object o : only) { String k = String.valueOf(o); if (k.startsWith("#")) onlyTag = true; else if (names(k, id)) listed = true; }
+                if (!listed) { if (onlyTag) certain = false; else own = 0; }
+            }
+        }
+        return new double[]{mod * own, certain ? 1 : 0};
+    }
+
+    /** Every value of a design against a world made with it: the record, the libraries' draw as measured, the shares in force, the land. */
+    static void checkDesign(String phase, Map<String, Object> design, Map<String, List<String>> phases) throws Exception {
         List<String> dims = phases.get(phase);
         for (int i = 0; i < dims.size(); i++) {
             String dim = dims.get(i);
@@ -245,43 +284,37 @@ public class BiomeTest {
             Map<String, Object> rec = map(path(m, "values", "record", "dimensions", dim));
             Map<String, Object> first = map(list(m.get("levels")).get(0));
             int libs = 0;
-            java.util.Set<String> reached = new java.util.HashSet<>();
+            java.util.Set<String> sized = new java.util.HashSet<>();
             for (Map.Entry<String, Object> lib : rec.entrySet()) {
+                if (lib.getKey().equals("shares")) continue;
                 if (!(lib.getValue() instanceof Map<?, ?>)) {
-                    reached.add("patch " + lib.getKey());
+                    sized.add(lib.getKey());
                     if (lib.getKey().equals("climate")) check(phase, Math.abs(num(lib.getValue()) - patchOf(d, "climate")) < 1e-9,
                             dim + ": climate zones recorded at " + trim(num(lib.getValue())) + " times their width (design: " + trim(patchOf(d, "climate")) + ")");
                     continue;
                 }
                 libs++;
                 Map<String, Object> s = map(lib.getValue());
-                boolean chances = lib.getKey().equals("bclib");
-                double scale = chances ? 1 : anyFactor(d) ? 100 : 1;
-                if (!chances) check(phase, num(s.get("scale")) == scale, dim + ": " + lib.getKey() + "'s weights are counted in " + (scale == 1 ? "units" : "hundredths") + " (scale " + trim(num(s.get("scale"))) + ")");
-                // 1. the record: every entry's weight is the pack's times the design's factor
-                int n = 0, bad = 0, changed = 0;
+                // 1. the record: a share never goes through a library's draw (D-060): every entry's weight is the pack's own
+                int n = 0, bad = 0;
                 StringBuilder wrong = new StringBuilder();
                 double total = 0;
                 Map<String, Double> weights = new TreeMap<>();
                 for (Map.Entry<String, Object> en : map(s.get("entries")).entrySet()) {
                     Map<String, Object> v = map(en.getValue());
-                    double f = factorOf(d, lib.getKey(), en.getKey());
-                    reached(reached, d, lib.getKey(), en.getKey());
-                    double expect = chances ? num(v.get("pack")) * f : Math.rint(num(v.get("pack")) * scale * f);
                     n++;
-                    if (f != 1) changed++;
-                    if (Math.abs(num(v.get("weight")) - expect) > 1e-6) { bad++; if (wrong.length() < 300) wrong.append(' ').append(en.getKey()).append(" is ").append(trim(num(v.get("weight")))).append(", the design gives ").append(trim(expect)).append(';'); }
+                    if (Math.abs(num(v.get("weight")) - num(v.get("pack"))) > 1e-6) { bad++; if (wrong.length() < 300) wrong.append(' ').append(en.getKey()).append(" is ").append(trim(num(v.get("weight")))).append(", the pack has ").append(trim(num(v.get("pack")))).append(';'); }
                     weights.put(en.getKey(), num(v.get("weight")));
                     total += num(v.get("weight"));
                 }
-                if (n > 0) check(phase, bad == 0, dim + ": " + lib.getKey() + ": the world's record holds the pack's weight times the design's factor for all " + n + " entries (" + changed + " with a factor)"
+                if (n > 0) check(phase, bad == 0 && num(s.get("scale")) == 1, dim + ": " + lib.getKey() + ": the world's record holds the pack's own weight for all " + n + " entries of its draw (a share never goes through a library's draw)"
                         + (bad == 0 ? "" : ":" + wrong));
                 // 2. the sizes
                 for (Map.Entry<String, Object> en : map(s.get("sizes")).entrySet()) {
                     Map<String, Object> v = map(en.getValue());
                     double f = patchOf(d, en.getKey());
-                    reached.add("patch " + en.getKey());
-                    boolean plain = en.getKey().equals("cells");
+                    sized.add(en.getKey());
+                    boolean plain = en.getKey().startsWith("cells");
                     double expect = plain ? Math.rint(num(v.get("pack")) * f) : num(v.get("pack")) + Math.rint(Math.log(f) / Math.log(2));
                     check(phase, num(v.get("size")) == expect,
                             dim + ": " + lib.getKey() + ": " + en.getKey() + " size " + trim(num(v.get("size"))) + " (pack " + trim(num(v.get("pack"))) + ", patch size " + trim(f) + ": expected " + trim(expect) + ")");
@@ -328,62 +361,25 @@ public class BiomeTest {
                         }
                     }
                 }
-                // 5. the land: a mod whose share of the draw moved clearly has its land move the same way
-                if (none != null && !chances) {
-                    Map<String, Object> ns = map(path(none, "values", "record", "dimensions", dim, lib.getKey()));
-                    Map<String, Double> draw = byMod(lib.getKey(), map(s.get("entries"))), draw0 = byMod(lib.getKey(), map(ns.get("entries")));
-                    Map<String, Object> first0 = map(list(none.get("levels")).get(0));
-                    for (String mod : draw.keySet()) {
-                        double p = draw.get(mod), p0 = draw0.getOrDefault(mod, 0.0);
-                        double land = num(map(first.get("mods")).getOrDefault(mod, 0.0)) / num(first.get("points")), land0 = num(map(first0.get("mods")).getOrDefault(mod, 0.0)) / num(first0.get("points"));
-                        if (p0 <= 0 || land0 < 0.005) continue;
-                        double r = p / p0;
-                        if (r < 0.8) check(phase, land < land0 * 0.95, dim + ": " + mod + "'s share of " + lib.getKey() + "'s draw went from " + pct(p0) + " to " + pct(p) + ", and its biomes from " + pct(land0) + " of the land to " + pct(land));
-                        else if (r > 1.25) check(phase, land > land0 * 1.05, dim + ": " + mod + "'s share of " + lib.getKey() + "'s draw went from " + pct(p0) + " to " + pct(p) + ", and its biomes from " + pct(land0) + " of the land to " + pct(land));
-                        else if (r != 1) NOT_JUDGED.add("[" + phase + "] " + dim + ": " + mod + "'s land against the world with no values: its share of " + lib.getKey() + "'s draw only went from " + pct(p0) + " to " + pct(p) + " (land " + pct(land0) + " to " + pct(land) + "): too small a move to judge its direction");
-                    }
-                }
             }
-            checkReached(phase, dim, d, reached);
-            // a map that draws biomes by a chance each (no cells to read): each biome with a factor has its land move the same way
-            if (none != null && rec.get("bclib") instanceof Map<?, ?>) {
+            // every patch size the design sets must have met a size in the world's record
+            if (d.get("patch_size") instanceof Map<?, ?>) {
+                List<String> lost = new ArrayList<>();
+                int n = 0;
+                for (Map.Entry<String, Object> e : map(d.get("patch_size")).entrySet()) if (num(e.getValue()) != 1) { n++; if (!sized.contains(e.getKey())) lost.add(e.getKey()); }
+                if (n > 0) check(phase, lost.isEmpty(), dim + ": each of the design's " + n + " patch size(s) met a size in the world's record" + (lost.isEmpty() ? "" : " (these reached nothing: " + String.join(", ", lost) + ")"));
+            }
+            // a map that draws biomes from cells of its own: its cells' width shows in the biomes' own runs
+            if (none != null && rec.get("bclib") instanceof Map<?, ?> && sharesOf(d).get("cell").equals(0.0)) {
                 Map<String, Object> first0 = map(list(none.get("levels")).get(0));
-                // its cells' width: a biome is one cell (or a few), so the biomes' own runs follow it
                 Map<String, Object> cellSize = map(map(map(rec.get("bclib")).get("sizes")).get("cells"));
                 if (!cellSize.isEmpty() && num(cellSize.get("size")) != num(cellSize.get("pack"))) {
                     double want = num(cellSize.get("size")) / num(cellSize.get("pack")), run = num(first.get("meanBiomeRunBlocks")), run0 = num(first0.get("meanBiomeRunBlocks"));
                     check(phase, run0 > 0 && run / run0 > want * 0.6 && run / run0 < want * 1.6, dim + ": bclib's cells " + trim(want) + " times as wide: a biome runs " + fmt(run) + " blocks on average, "
                             + fmt(run0) + " with no values (" + fmt(run / run0) + " times)");
                 }
-                // a factor on a whole mod moves its biomes against the other mods' only (among themselves nothing changes):
-                // judged for the mod as a whole; a biome with a factor of its own is judged by itself
-                Map<String, double[]> modLand = new TreeMap<>();
-                for (Map.Entry<String, Object> en : map(map(rec.get("bclib")).get("entries")).entrySet()) {
-                    String ns = en.getKey().substring(0, Math.max(0, en.getKey().indexOf(':')));
-                    double mf = num(map(d.get("mods")).getOrDefault(ns, 1.0));
-                    if (mf == 1 || map(d.get("biome")).containsKey(en.getKey())) continue;
-                    double[] v = modLand.computeIfAbsent(ns, k -> new double[3]);
-                    v[0] += num(map(first.get("biomes")).getOrDefault(en.getKey(), 0.0)) / num(first.get("points"));
-                    v[1] += num(map(first0.get("biomes")).getOrDefault(en.getKey(), 0.0)) / num(first0.get("points"));
-                    v[2] = mf;
-                }
-                for (Map.Entry<String, double[]> e : modLand.entrySet()) {
-                    double land = e.getValue()[0], land0 = e.getValue()[1], f = e.getValue()[2];
-                    String said = dim + ": " + e.getKey() + "'s biomes at " + trim(f) + " times their chance (those with no factor of their own): " + pct(land0) + " of the map with no values, " + pct(land) + " now";
-                    if (land0 > 0.97 || land0 < 0.003) NOT_JUDGED.add("[" + phase + "] " + said + ": they have " + (land0 > 0.97 ? "nearly the whole map, so there is nothing to weigh them against" : "too little of the map to judge"));
-                    else check(phase, f < 1 ? land < land0 : land > land0, said);
-                }
-                for (Map.Entry<String, Object> en : map(map(rec.get("bclib")).get("entries")).entrySet()) {
-                    if (!map(d.get("biome")).containsKey(en.getKey())) continue;
-                    double f = factorOf(d, "bclib", en.getKey());
-                    if (f == 1) continue;
-                    double land = num(map(first.get("biomes")).getOrDefault(en.getKey(), 0.0)) / num(first.get("points")), land0 = num(map(first0.get("biomes")).getOrDefault(en.getKey(), 0.0)) / num(first0.get("points"));
-                    String said = dim + ": " + en.getKey() + " at " + trim(f) + " times its chance: " + pct(land0) + " of the map with no values, " + pct(land) + " now";
-                    if (f == 0) check(phase, land == 0, said);
-                    else if (land0 < 0.003) NOT_JUDGED.add("[" + phase + "] " + said + ": too little of it in the square to judge");
-                    else check(phase, f < 1 ? land < land0 * 0.95 : land > land0 * 1.05, said);
-                }
             }
+            checkShares(phase, dim, d, m, rec, first, none, none == null ? null : data.resolve("biomes-none_" + phases.get("none").indexOf(dim) + ".grid"), data.resolve("biomes-" + phase + "_" + i + ".grid"));
             // climate zones: the biomes' own runs grow or shrink with them
             double climate = patchOf(d, "climate");
             if (climate != 1 && none != null && rec.get("climate") != null) {
@@ -395,6 +391,185 @@ public class BiomeTest {
                 else if (climate <= 0.67) check(phase, run < run0 * 0.95, dim + ": climate zones " + trim(climate) + " times as wide: a biome runs " + fmt(run) + " blocks on average, " + fmt(run0) + " with no values (" + fmt(run / run0) + " times)");
             }
             if (d.isEmpty()) NOT_JUDGED.add("[" + phase + "] " + dim + ": the design says nothing about this dimension; its record is listed above");
+        }
+    }
+
+    /**
+     * A dimension's shares (D-060): the world's record holds the design's; they are in force; each value names a biome
+     * the dimension can have; every refused place found another biome; and the land moved as asked, against the world
+     * with no values on the same seed (a share of 0: none left; a mod's share: its land near what its biomes' shares
+     * come to).
+     */
+    static void checkShares(String phase, String dim, Map<String, Object> d, Map<String, Object> m, Map<String, Object> rec, Map<String, Object> first, Map<String, Object> none, Path grid0, Path grid) throws Exception {
+        Map<String, Object> want = sharesOf(d), got = sharesOf(map(rec.get("shares")));
+        boolean any = num(want.get("cell")) > 0;
+        check(phase, String.valueOf(want).equals(String.valueOf(got)), dim + ": the world's record holds the design's shares (" + (any ? "mods " + want.get("mods") + ", biomes " + want.get("biome") + ", only " + want.get("only")
+                + ", cells of " + trim(num(want.get("cell"))) + " blocks" : "none") + ")" + (String.valueOf(want).equals(String.valueOf(got)) ? "" : "; the record: " + got));
+        Map<String, Object> sh = map(m.get("shares"));
+        if (!any) { check(phase, sh.isEmpty(), dim + ": no shares are in force (the design sets none here)"); return; }
+        check(phase, !sh.isEmpty(), dim + ": the shares are in force" + (sh.isEmpty() ? " (the measure reports none)" : "; a refused place is filled from " + fillText(str(sh.get("filledFrom")))));
+        if (sh.isEmpty()) return;
+        // each value names something this dimension can have
+        List<String> lost = new ArrayList<>();
+        int values = 0;
+        for (String k : map(want.get("mods")).keySet()) { values++; if (num(map(path(sh, "reach", "mods")).get(k)) < 1) lost.add("mod " + k); }
+        for (String k : map(want.get("biome")).keySet()) { values++; if (num(map(path(sh, "reach", "biome")).get(k)) < 1) lost.add("biome " + k); }
+        if (values > 0) check(phase, lost.isEmpty(), dim + ": each of the design's " + values + " share(s) names a biome this dimension can have"
+                + (lost.isEmpty() ? "" : " (these name none, so they do nothing: " + String.join(", ", lost) + ")"));
+        if (!list(want.get("only")).isEmpty()) check(phase, num(path(sh, "reach", "onlyLeavesOut")) > 0, dim + ": \"only\" keeps " + (long) num(path(sh, "reach", "onlyKeeps")) + " of the dimension's biomes and leaves out "
+                + (long) num(path(sh, "reach", "onlyLeavesOut")));
+        // every refused place found another biome
+        double refused = num(path(sh, "counts", "refused")), searched = num(path(sh, "counts", "searched")), unfilled = num(path(sh, "counts", "unfilled"));
+        check(phase, refused > 0, dim + ": the shares refused a biome at " + (long) refused + " of the points read");
+        check(phase, unfilled <= 0.02 * Math.max(1, searched), dim + ": a refused place finds another biome: " + (long) unfilled + " of " + (long) searched + " found none and kept their own ("
+                + (long) num(path(sh, "counts", "filledByClimate")) + " filled from the climate list, " + (long) num(path(sh, "counts", "filledByPool")) + " from a pool, " + (long) num(path(sh, "counts", "filledByNeighbours")) + " from neighbours)");
+        // the land, against the world with no values
+        if (none == null) { NOT_JUDGED.add("[" + phase + "] " + dim + ": the land against a world with no values: that world wasn't read"); return; }
+        Map<String, Object> first0 = map(list(none.get("levels")).get(0));
+        double points = num(first.get("points")), points0 = num(first0.get("points"));
+        Map<String, Object> biomes = map(first.get("biomes")), biomes0 = map(first0.get("biomes"));
+        boolean resized = d.get("patch_size") != null;
+        // a share of 0: none of it left
+        int zeros = 0, left = 0;
+        double zeroLand0 = 0, zeroLand = 0;
+        StringBuilder leftText = new StringBuilder();
+        java.util.Set<String> seen = new java.util.TreeSet<>(biomes0.keySet());
+        seen.addAll(biomes.keySet());
+        for (String b : seen) {
+            double[] s = shareFor(want, b, map(sh.get("reach")));
+            if (s[1] == 0 || s[0] != 0) continue;
+            zeros++;
+            zeroLand0 += num(biomes0.get(b)) / points0;
+            double now = num(biomes.get(b)) / points;
+            zeroLand += now;
+            if (now > 0) { left++; if (leftText.length() < 200) leftText.append(' ').append(b).append(' ').append(pct(now)); }
+        }
+        if (zeros > 0) check(phase, left == 0, dim + ": the " + zeros + " biome(s) at a share of 0 held " + pct(zeroLand0) + " of the map with no values and hold " + pct(zeroLand) + " now" + (left == 0 ? "" : ":" + leftText));
+        else if (want.toString().contains("=0.0") ) NOT_JUDGED.add("[" + phase + "] " + dim + ": a share of 0 names nothing that was in the square read, with or without values");
+        // a mod's share: its land near what its biomes' shares come to
+        for (Map.Entry<String, Object> e : map(want.get("mods")).entrySet()) {
+            String mod = e.getKey();
+            double land0 = 0, land = 0, expect = 0;
+            boolean certain = true;
+            for (String b : seen) {
+                if (!b.startsWith(mod + ":")) continue;
+                double l0 = num(biomes0.get(b)) / points0;
+                double[] s = shareFor(want, b, map(sh.get("reach")));
+                land0 += l0;
+                land += num(biomes.get(b)) / points;
+                expect += l0 * s[0];
+                if (s[1] == 0 && l0 > 0) certain = false;
+            }
+            String said = dim + ": " + mod + " at a share of " + trim(num(e.getValue())) + ": " + pct(land0) + " of the map with no values, " + pct(land) + " now";
+            if (land0 < 0.01) { NOT_JUDGED.add("[" + phase + "] " + said + ": too little of it in the square to judge"); continue; }
+            if (num(e.getValue()) >= 1) { check(phase, land <= land0 * 1.2 + 0.01, said + " (a share of 1 takes nothing from it; it may gain what others lose)"); continue; }
+            double asked = land0 - expect, gone = land0 - land;
+            if (resized || !certain) check(phase, land < land0, said + " (the direction only: " + (resized ? "patch sizes changed the map too" : "a #tag's biomes aren't known here") + ")");
+            else check(phase, gone >= 0.7 * asked - 0.005 && gone <= 1.35 * asked + 0.005, said + "; its biomes' shares come to " + pct(expect) + " (it lost " + pct(gone) + " of the map, " + pct(asked) + " asked: within 0.7 to 1.35 times, the cells being few)");
+        }
+        // a single biome's share between 0 and 1: less of it (its cells are too few in the square for more than the direction)
+        for (Map.Entry<String, Object> e : map(want.get("biome")).entrySet()) {
+            String b = e.getKey();
+            double s = num(e.getValue());
+            if (s <= 0 || s >= 1) continue;
+            if (b.startsWith("#") || b.contains("*")) { // a #tag or a pattern: the biomes it names here, as the game told the measure, together
+                double l0 = 0, l = 0;
+                List<Object> members = list(map(path(sh, "reach", "named")).get(b));
+                for (Object id : members) { l0 += num(biomes0.get(String.valueOf(id))) / points0; l += num(biomes.get(String.valueOf(id))) / points; }
+                String told = dim + ": " + b + " (" + members.size() + " biomes here) at a share of " + trim(s) + ": " + pct(l0) + " of the map with no values, " + pct(l) + " now";
+                if (l0 < 0.005) NOT_JUDGED.add("[" + phase + "] " + told + ": too little of them in the square to judge");
+                else check(phase, l < l0, told);
+                continue;
+            }
+            double land0 = num(biomes0.get(b)) / points0, land = num(biomes.get(b)) / points;
+            String said = dim + ": " + b + " at a share of " + trim(s) + ": " + pct(land0) + " of the map with no values, " + pct(land) + " now";
+            if (land0 < 0.005) NOT_JUDGED.add("[" + phase + "] " + said + ": too little of it in the square to judge");
+            else { // where it was with no values, it is still there in about that part of the places; elsewhere it may have gained what others lost
+                double kept = gridKept(grid0, grid, b);
+                check(phase, kept >= 0 && kept < 0.97 && Math.abs(kept - s * num(map(want.get("mods")).getOrDefault(b.substring(0, b.indexOf(':')), 1.0))) <= 0.3, said + "; of the places it had with no values it keeps " + pct(kept) + " (its share: within 30 points, its cells being few; its total can rise where it takes other refused biomes' places)");
+            }
+        }
+    }
+
+    /**
+     * What the shares cost, in absolute numbers, where the game spends its time on them: making a new chunk. Two
+     * measures per dimension, each in the world with no values and in the world made with the design: the biome step
+     * alone (the questions one chunk asks its map, for 256 chunks spread over the square, of the map as it is and with
+     * the shares, in the same server start), and whole chunks of new land generated (-Land). Loading land already made
+     * asks nothing: a chunk's biomes are saved with it. Reported, not judged: two worlds' land differs, and a start's
+     * first land is slower than its later land.
+     */
+    static void cost(StringBuilder md, Map<String, List<String>> phases) throws Exception {
+        if (!phases.containsKey("none")) return;
+        md.append("## Cost\n\nBiome shares act only when a chunk is made for the first time (its biomes are then saved with it; loading it again asks nothing). ")
+                .append("**The biome step** is the part of making a chunk that decides its biomes: timed for 256 chunks spread over the square, the map alone and then with the shares, in the same server start. ")
+                .append("**A whole chunk** is new land generated around a far place (`-Land`), every step of it, in the world with no values and in the world made with the design: two different worlds, so a few percent either way is the land, not the shares.\n\n")
+                .append("| Dimension | World | Biome step, the map alone | Biome step, with shares | Added | A whole chunk | Chunks made |\n|---|---|---:|---:|---:|---:|---:|\n");
+        for (Map.Entry<String, List<String>> ph : phases.entrySet()) {
+            if (ph.getKey().equals("kept") || ph.getKey().equals("early") || ph.getKey().equals("late")) continue;
+            for (int i = 0; i < ph.getValue().size(); i++) {
+                Map<String, Object> m = map(ph.getKey(), i);
+                if (m == null) continue;
+                Map<String, Object> fill = map(m.get("chunkFill"));
+                double alone = num(fill.get("mapMicrosPerChunk")) / 1000, with = num(fill.get("withSharesMicrosPerChunk")) / 1000;
+                Map<String, Object> land = json(data.resolve("survey-land_" + ph.getKey() + "_" + i + ".json"));
+                md.append("| `").append(ph.getValue().get(i)).append("` | ").append(phaseShort(ph.getKey())).append(" | ").append(ms(alone)).append(" | ")
+                        .append(fill.get("withSharesMicrosPerChunk") == null ? "no shares" : ms(with)).append(" | ")
+                        .append(fill.get("withSharesMicrosPerChunk") == null ? "" : (with >= alone ? "+" : "-") + ms(Math.abs(with - alone)) + " (" + String.format(Locale.ROOT, "%+.0f%%", 100 * (with - alone) / Math.max(1e-9, alone)) + ")").append(" | ")
+                        .append(land == null ? "not generated" : ms(num(land.get("msPerChunk")))).append(" | ").append(land == null ? "" : String.valueOf((long) num(land.get("chunks")))).append(" |\n");
+            }
+        }
+        md.append('\n');
+        // the biome step's cost against a whole chunk's, where both were measured in the world made with the design
+        if (phases.containsKey("a")) for (int i = 0; i < phases.get("a").size(); i++) {
+            Map<String, Object> m = map("a", i), land = json(data.resolve("survey-land_a_" + i + ".json")), land0 = json(data.resolve("survey-land_none_" + i + ".json"));
+            if (m == null || land == null) continue;
+            Map<String, Object> fill = map(m.get("chunkFill"));
+            if (fill.get("withSharesMicrosPerChunk") == null) continue;
+            double added = (num(fill.get("withSharesMicrosPerChunk")) - num(fill.get("mapMicrosPerChunk"))) / 1000, whole = num(land.get("msPerChunk"));
+            md.append("- `").append(phases.get("a").get(i)).append("`: the shares add ").append(ms(Math.abs(added))).append(added < 0 ? " less" : "").append(" to a chunk that takes ").append(ms(whole)).append(" to make: ")
+                    .append(String.format(Locale.ROOT, "%.2f%%", 100 * added / Math.max(1e-9, whole))).append(" of the chunk")
+                    .append(land0 == null ? "" : "; a whole chunk with no values took " + ms(num(land0.get("msPerChunk"))) + " (" + String.format(Locale.ROOT, "%+.1f%%", 100 * (whole - num(land0.get("msPerChunk"))) / Math.max(1e-9, num(land0.get("msPerChunk")))) + " with the shares, other land)")
+                    .append(".\n");
+        }
+        md.append('\n');
+    }
+
+    /**
+     * The game's own searches (/locate, as a player or a map would look): a biome design A takes out isn't found in the
+     * world made with it, nor a structure that needs it, though both are found in the world with no values. Lines of
+     * data\locate.txt: phase|dimension|biome or structure|id|the game's answer.
+     */
+    static void checkSearches() throws Exception {
+        Path f = data.resolve("locate.txt");
+        if (!Files.exists(f)) return;
+        Map<String, String> none = new LinkedHashMap<>(), a = new LinkedHashMap<>();
+        for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {
+            String[] p = line.split("\\|", 5);
+            if (p.length < 5) continue;
+            (p[0].equals("none") ? none : a).put(p[1] + "|" + p[2] + "|" + p[3], p[4]);
+        }
+        for (Map.Entry<String, String> e : a.entrySet()) {
+            String[] k = e.getKey().split("\\|");
+            String before = none.get(e.getKey());
+            boolean foundBefore = before != null && before.contains("The nearest"), foundNow = e.getValue().contains("The nearest"), saidNo = e.getValue().contains("Could not find");
+            String said = k[0] + ": /locate " + k[1] + " " + k[2] + " in the world made with the design: \"" + brief(e.getValue()) + "\"; with no values: \"" + brief(before == null ? "not asked" : before) + "\"";
+            if (!foundBefore) NOT_JUDGED.add("[a] " + said + ": it isn't found in the world with no values either, so its absence says nothing");
+            else check("a", !foundNow && saidNo, said);
+        }
+    }
+
+    static String brief(String s) { return s.length() > 90 ? s.substring(0, 90) + "..." : s; }
+
+    static String ms(double v) { return String.format(Locale.ROOT, v < 10 ? "%.2f ms" : "%.1f ms", v); }
+
+    static String phaseShort(String p) { return p.equals("none") ? "no values" : p.equals("a") ? "design A" : p.equals("b") ? "design B" : p; }
+
+    static String fillText(String from) {
+        switch (from) {
+            case "climate": return "the game's climate list (the next best fit for the place's climate)";
+            case "pools": return "the pool its biome was drawn from (its library's own), then its neighbours";
+            default: return "its neighbours (a map with no list and no pools)";
         }
     }
 
@@ -447,16 +622,15 @@ public class BiomeTest {
             }
             if (packNow != null) {
                 Map<String, Object> now = map(path(m, "values", "design", dim)), want = map(packNow.get(dim));
-                check(phase, String.valueOf(normal(now)).equals(String.valueOf(normal(want))), dim + ": the pack now holds design B's values for this dimension (so the world kept its own against them)");
+                check(phase, String.valueOf(normal(now, map(now.get("shares")))).equals(String.valueOf(normal(want, want))), dim + ": the pack now holds design B's values for this dimension (so the world kept its own against them)");
             }
         }
     }
 
     /** A dimension's design values in one shape, to compare what the mod read with what the generator wrote. */
-    static Map<String, Object> normal(Map<String, Object> d) {
+    static Map<String, Object> normal(Map<String, Object> d, Map<String, Object> shares) {
         Map<String, Object> out = new TreeMap<>();
-        out.put("mods", new TreeMap<>(map(d.get("mods"))));
-        out.put("biome", new TreeMap<>(map(d.get("biome"))));
+        out.put("shares", sharesOf(shares));
         Map<String, Object> patch = new TreeMap<>();
         Object p = d.get("patch_size");
         if (p instanceof Map<?, ?>) patch.putAll(map(p)); else if (p != null) patch.put("all", p);
@@ -468,6 +642,24 @@ public class BiomeTest {
         StringBuilder sb = new StringBuilder();
         for (Object l : list(m.get("levels"))) sb.append(str(map(l).get("fingerprint"))).append(' ');
         return sb.toString();
+    }
+
+    /** The part of the points that were this biome in the first map that still are in the second; -1 when the maps can't be compared. */
+    static double gridKept(Path a, Path b, String id) throws Exception {
+        if (a == null || !Files.exists(a) || !Files.exists(b)) return -1;
+        try (DataInputStream x = new DataInputStream(new GZIPInputStream(Files.newInputStream(a))); DataInputStream y = new DataInputStream(new GZIPInputStream(Files.newInputStream(b)))) {
+            int side = x.readInt(), side2 = y.readInt();
+            if (side != side2) return -1;
+            String[] px = new String[x.readInt()], py = new String[y.readInt()];
+            for (int i = 0; i < px.length; i++) px[i] = x.readUTF();
+            for (int i = 0; i < py.length; i++) py[i] = y.readUTF();
+            long had = 0, kept = 0, n = (long) side * side;
+            for (long i = 0; i < n; i++) {
+                boolean was = px[x.readUnsignedShort()].equals(id), is = py[y.readUnsignedShort()].equals(id);
+                if (was) { had++; if (is) kept++; }
+            }
+            return had == 0 ? -1 : kept / (double) had;
+        }
     }
 
     /** {points that differ, points} between two saved maps (by biome name). */
@@ -496,7 +688,7 @@ public class BiomeTest {
         for (Map.Entry<String, List<String>> ph : phases.entrySet()) for (int i = 0; i < ph.getValue().size(); i++) {
             Map<String, Object> m = map(ph.getKey(), i);
             if (m == null) continue;
-            for (Map.Entry<String, Object> lib : map(path(m, "values", "record", "dimensions", ph.getValue().get(i))).entrySet()) if (lib.getValue() instanceof Map<?, ?>) libs.add(lib.getKey());
+            for (Map.Entry<String, Object> lib : map(path(m, "values", "record", "dimensions", ph.getValue().get(i))).entrySet()) if (lib.getValue() instanceof Map<?, ?> && !lib.getKey().equals("shares")) libs.add(lib.getKey());
         }
         for (String lib : libs) check("log", text.contains("divine_worldgen: hook " + lib + "|"), "the hooks into " + lib + " said they applied (the world recorded a draw of it)");
     }

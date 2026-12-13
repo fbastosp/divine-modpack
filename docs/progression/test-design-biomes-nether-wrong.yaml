@@ -1,18 +1,15 @@
-# The negative control of the biome rates test in the Nether and the End (T-15): not a design for the pack. It claims
-# what test-design-biomes-nether.yaml did not do, so a run made with that design and checked against this one
-# (tools\biome-test.ps1 -CheckOnly -Design this file) must fail.
+# The negative control (T-15) for test-design-biomes-nether.yaml: claims that design never made; each must fail when a
+# run made with it is checked against this file (tools\biome-test.ps1 -CheckOnly).
 
 biomes:
   minecraft:the_nether:
     mods:
-      betternether: 3
+      betternether: 0.9
     biome:
-      minecraft:nether_wastes: 0.25
+      minecraft:nether_wastes: 0
   minecraft:the_end:
     mods:
-      betterend: 2
-    biome:
-      betterend:chorus_forest: 0.1
+      betterend: 0.95
 
 stages:
   - id: nothing_yet

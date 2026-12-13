@@ -1,0 +1,20 @@
+# Test design for biome values where no biome library is behind the biomes (D-060): not a design for the pack. Design A
+# for tools\biome-test.ps1 with Terralith and Tectonic (a datapack's list in the place of vanilla's, and other terrain), and
+# with an overworld copy that allows no mod (-CopiesFrom tests\biome-test\copy-plain.json): a plain vanilla overworld.
+
+biomes:
+  minecraft:overworld:
+    mods:
+      terralith: 0.3
+    biome:
+      minecraft:desert: 0
+      "terralith:cave/*": 0       # a pattern: every cave biome of Terralith's
+  divine_worldgen:plain:
+    biome:
+      minecraft:forest: 0
+      "#minecraft:is_taiga": 0.5
+    share_cell: 512
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

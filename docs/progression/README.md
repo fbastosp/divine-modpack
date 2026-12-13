@@ -94,22 +94,31 @@ stages:
   - **Structures:** the share of its spots a structure takes, chosen evenly over its set's grid (0.5: every other spot, never two side by side; any share to the nearest 1/4096, and never none above 0), never more than the pack places it (above 1 stays at 1; the generator warns). A spot it gives up goes to the rest of its set. New land only.
   - **Features:** a feature as listed in a biome's decorations (`/divineworldgen decorations <biome>`), by its placed id or by what it places (its configured id). New land only. **Buildings a mod places as features** (MCreator mods: Stalwart Dungeons' dungeons, Unearthed Journey's ruined portals) are written here, not under `structures`. **The kinds of a mod's own generator** (D-049: a mod that decorates chunks from code of its own, which a folder of `divine_worldgen` splits into kinds) are written here too, by their names: Chaos Persists' `chaospersists:generator/ores`, `egg_ores`, `crops`, `plants`, `hills`, `rocks` (`docs/systems/worldgen.md`, section 15). A kind runs in a share of the chunks, chosen evenly (0.5 every other chunk), or more than once a chunk (2: twice); the mod's whole rule (`chaospersists: 0.01`) covers every kind at once, and a rule for one kind wins over it within a section.
   - A test design can have a `test:` section, read by the test tools only (`tools\rates-test.ps1`): `blocks` (what each feature rule shows in; an id, a pattern with `*`, or one with `!` to leave out), `ground` (what those blocks are counted against, by biome, instead of rock: grass for what grows on it) and `entities` (the creatures a kind places).
-- **`biomes`** (D-058, D-059): how common each mod's biomes are and how large the patches, per dimension (`divine_worldgen`; how it works: `docs/systems/worldgen.md`, section 18). **At the top of the file only:** the values are read when a world is made and that world keeps them; the generator refuses `biomes` under a stage.
+- **`biomes`** (D-058 to D-060): how common each mod's biomes and single biomes are, which biomes a dimension keeps, and how large the patches, per dimension (`divine_worldgen`; how it works: `docs/systems/worldgen.md`, section 18). **At the top of the file only:** the values are read when a world is made and that world keeps them; the generator refuses `biomes` under a stage.
 
 ```yaml
 biomes:
   minecraft:overworld:                 # a dimension; an overworld copy is divine_worldgen:<id>
-    patch_size: 2                      # every kind of patch twice as wide (1 = as the pack has it, 0.5 = half)
     mods:
-      biomeswevegone: 0.5              # half its weight in the draw of the library it uses
-      atmospheric: 2
+      terralith: 0.3                   # a share: its biomes keep 3 tenths of their land
+      biomesoplenty: 0                 # none of its biomes here
+    biome:
+      minecraft:desert: 0              # one biome: never
+      "#minecraft:is_jungle": 0.5      # a #tag: every jungle, in half the areas
+      "terralith:cave/*": 0            # a pattern
+    patch_size: 2                      # every kind of patch twice as wide (1 = as the pack has it, 0.5 = half)
+  divine_worldgen:dragon_lands:
+    only: [iceandfire, "#minecraft:is_forest"]   # a whitelist: every other biome but vanilla's is left out
+    share_cell: 2048                   # how wide the areas a share is in or out of, in blocks (1024 unless set)
   minecraft:the_nether:
-    patch_size: { cells: 2 }           # one kind only: regions, slices, cells, climate
     mods: { betternether: 0.5 }
-    biome: { "betternether:nether_jungle": 2, "betternether:gravel_desert": 0 }   # single biomes: twice its chance; taken out
+    patch_size: { cells: 2 }           # one kind only: regions, slices, cells, climate
 ```
 
-  - **`mods`:** a factor on a mod's weight in the draw of the biome library that lays its biomes out (TerraBlender's regions, Blueprint's slices, BCLib's biomes in the Nether and the End). It is a factor on the draw, not on the land: the land follows, less than proportionally, because a mod's cell holds its biomes only where the climate fits. `tools\biome-test.ps1` shows what a value really gives. Vanilla's own map and what replaces it (Terralith) is what the others are weighed against: it takes no factor of its own.
+  - **A share** is a number from 0 to 1: the part of its land a mod's biomes (`mods`) or a biome (`biome`) keep. 1 is the pack as it is, 0.3 is three tenths, 0 is never. It works in every dimension and whatever lays the biomes out (vanilla's list, a datapack's, TerraBlender, Blueprint, BCLib, a mod with no library): it is set on the map's answer, not through a library's dials (D-060). **A biome can be made rarer or taken out, never commoner:** it only gains what others lose. The generator refuses a number above 1.
+  - **How a share is laid out:** the dimension is cut into large areas (`share_cell` blocks wide, 1,024 unless set) from the world's seed; a share of 0.3 lets the biome into 3 areas of 10. A mod's share lets all its biomes into the same areas. Where a biome is refused, the next best fitting biome that the area allows takes its place.
+  - **`biome`** takes a biome id, a pattern with `*`, or a `#tag` (in quotes: `#` starts a comment in YAML); the entry naming a biome most precisely applies (an id, then a pattern, then a tag). A biome with a share of its own in a mod with one gets both (0.5 in a mod at 0.5: a quarter).
+  - **`only`** is a whitelist, like a dimension's: mods, biomes, patterns or `#tags`. Every biome not listed is left out; **vanilla's always stay**, as in a whitelisted dimension. A blacklist is a share of 0.
   - **`biome`:** a factor on one biome's chance, where the dimension's map draws biomes by a chance each (BCLib's: the Nether and the End with BetterNether and BetterEnd); 0 takes the biome out. A single biome under a map laid out by climate (the overworld) is not built yet.
   - **`patch_size`:** one number for every kind of patch, or one per kind: `regions` (TerraBlender's cells), `slices` (Blueprint's), `cells` (BCLib's; the End's four kinds also apart: `cells_land`, `cells_void`, `cells_center`, `cells_barrens`), `climate` (how wide the warm, cold, dry and wet zones are, for any map laid out by climate; the ground's shape, and so oceans and mountains, keeps its size). Regions and slices take sizes in doublings only: 1.5 comes to 2, and the generator says so.
   - The generator's map (`map.md`) lists the values; the world's own record is `data/divine_worldgen_biomes.json` in its folder (`/divineworldgen biomes values`).

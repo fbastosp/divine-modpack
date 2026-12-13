@@ -1,9 +1,10 @@
 <#
 .SYNOPSIS
-  Measure a pack's biome maps, and test biome rates (divine_worldgen, D-058, D-059) with a design.
+  Measure a pack's biome maps, and test biome values (shares and patch sizes: divine_worldgen, D-058 to D-060) with a design.
 .DESCRIPTION
   Boots a server with an instance's mods (all of them with its settings, or only the jars -Jars names, with their own
-  defaults) and ours, and reads each dimension's biome map over a wide square with no land generated
+  defaults) and ours, and reads each dimension's biome map, as the land is made from it (shares included), over a wide square with no land
+  generated
   (/divineworldgen biomes map): each biome's and each mod's share, how wide the patches are, which mod's cell each
   point is in for the biome libraries that draw cells (TerraBlender, Blueprint), and the world's record of its biome
   values. Every phase is a server start, because biome values are fixed when a world is made:
@@ -12,9 +13,12 @@
     kept    the same world started again with -DesignB in the pack: the map must not change   (only with -DesignB)
     b       a new world made with -DesignB                        (only with -DesignB)
     early   a new world without the jars -Late names; late: the same world with them: the map must not change (only with -Late)
-  Then tools\BiomeTest.java checks every line of the designs against the worlds' records, the libraries' own draw as
-  measured and the land, and writes analysis\worldgen\biomes-<Name>.md. With no -Design it only reports where the pack
-  stands. Exit 0 = every check held.
+  Then tools\BiomeTest.java checks the designs' shares against the worlds' records, that each names a biome and that
+  every refused place found another, the land against the world with no values, the game's searches (/locate) for what
+  design A takes out (and -LocateStructures), and the libraries' own draws, and writes analysis\worldgen\biomes-<Name>.md
+  with a before/after picture per dimension. -Land: whole chunks of new land timed in the worlds none, a and b, beside
+  the biome step's cost with and without the shares (the report's "Cost" table). -CopiesFrom: overworld copies for every
+  phase. With no -Design it only reports where the pack stands. Exit 0 = every check held.
   -CheckOnly: no server; the last run checked again against -Design (a design that claims what didn't happen, to see the
   checks fail: T-15); the report goes to .cache\biome-test\<Name>\check.md.
   One test server at a time (T-19). A whole instance: 6 GB; a few jars: 3 GB.
@@ -36,6 +40,10 @@ param(
   [string]$Memory,
   [string[]]$UnstableMaps = @(),  # dimensions whose map changes between two starts of a world by a library's own fault (BCLib's Nether): "the same map" is reported there, not judged
   [string[]]$ExtraConfig = @(),   # settings files for every phase (a library's own settings)
+  [string]$CopiesFrom,            # a JSON file with a "copies" list (overworld copies, as in divine_worldgen.json): added to every phase's settings, so a copy's shares can be tested
+  [string[]]$LocateStructures = @(), # 'dimension=structure' pairs: structures whose only biomes design A takes out; each is searched for (/locate) in the worlds none and a: found without the shares, not with them
+  [int]$Land = 0,                 # whole chunks of new land generated in the worlds none, a and b, to time them: a square of 2 x Land + 1 chunks (0: none; 6: 169 chunks)
+  [string]$LandAt = '6000 6000',  # where that land is made (blocks x z): far from the spawn area
   [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -171,6 +179,29 @@ if ($CheckOnly) {
         Copy-Item -LiteralPath (Join-Path $outDir "biomes-${phase}_$i.grid") -Destination $data -Force
         $m = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
         Write-Output ("   [$phase] $($dims[$i]): {0:N0} points in {1:N1} s ({2} microseconds each)" -f $m.points, ($m.millis / 1000), $m.microsPerPoint)
+        # searches: a biome design A takes out of this dimension, and the structures named for it, looked for as a player would
+        if ($phase -in 'none', 'a') {
+          foreach ($q in $searches) {
+            if ($q.Dim -ne $dims[$i]) { continue }
+            $answer = "$(Send "execute in $($q.Dim) run locate $($q.Kind) $($q.Id)")" -replace "[`r`n|]+", ' '
+            $found.Add("$phase|$($q.Dim)|$($q.Kind)|$($q.Id)|$answer")
+            Write-Output "   [$phase] locate $($q.Kind) $($q.Id): $($answer.Substring(0, [Math]::Min(110, $answer.Length)))"
+          }
+        }
+        # whole chunks of new land, timed (the cost of the shares against a whole chunk's)
+        if ($Land -gt 0 -and $phase -in 'none', 'a', 'b') {
+          $landFile = Join-Path $outDir "survey-land_${phase}_$i.json"
+          if (Test-Path -LiteralPath $landFile) { Remove-Item -LiteralPath $landFile -Force }
+          $answer = Send "execute in $($dims[$i]) run divineworldgen survey land_${phase}_$i $LandAt $Land"
+          if ($answer -notmatch 'survey queued') { Write-Output "   [$phase] $($dims[$i]): no land made: $answer" } else {
+            $deadline = (Get-Date).AddMinutes(45)
+            while (-not (Test-Path -LiteralPath $landFile)) { if ((Get-Date) -gt $deadline) { throw "timed out waiting for $landFile" }; Start-Sleep -Seconds 2 }
+            Start-Sleep -Milliseconds 300
+            Copy-Item -LiteralPath $landFile -Destination $data -Force
+            $s = Get-Content -LiteralPath $landFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            Write-Output ("   [$phase] $($dims[$i]): {0} chunks of new land, {1:N1} ms each" -f $s.chunks, $s.msPerChunk)
+          }
+        }
       }
     } finally {
       & $server -Name $srvName -Stop | Out-Null
@@ -180,26 +211,60 @@ if ($CheckOnly) {
     if (Test-Path -LiteralPath $log) { $logs.Add("==== phase $phase`n" + [IO.File]::ReadAllText($log, [Text.Encoding]::GetEncoding(28591))) }
   }
 
-  $stageA = if ($Design) { Join-Path $genA 'config\divine_stage.json' } else { $null }
-  Phase 'none' $emptyWorldgen $stageA
+  # overworld copies for every phase (the design file doesn't write them yet): merged into each phase's divine_worldgen.json
+  function WithCopies([string]$cfg, [string]$tag) {
+    if (-not $CopiesFrom) { return $cfg }
+    $o = Get-Content -LiteralPath $cfg -Raw -Encoding UTF8 | ConvertFrom-Json
+    $c = Get-Content -LiteralPath (Resolve-Path -LiteralPath $CopiesFrom).Path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $o | Add-Member -NotePropertyName copies -NotePropertyValue @($c.copies) -Force
+    $dir = Join-Path $runDir "with-copies-$tag"
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $out = Join-Path $dir 'divine_worldgen.json'
+    [IO.File]::WriteAllText($out, ($o | ConvertTo-Json -Depth 30), $utf8)
+    $out
+  }
+  # what is searched for in the worlds none and a: every biome design A gives a share of 0 by its id, and -LocateStructures
+  $searches = New-Object System.Collections.Generic.List[object]
+  $found = New-Object System.Collections.Generic.List[string]
   if ($Design) {
-    Phase 'a' (Join-Path $genA 'config\divine_worldgen.json') $stageA
+    $cfgA = Get-Content -LiteralPath (Join-Path $genA 'config\divine_worldgen.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($dimP in $cfgA.biomes.PSObject.Properties) {
+      if ($dimP.Value.biome) { foreach ($b in $dimP.Value.biome.PSObject.Properties) { if ($b.Value -eq 0 -and $b.Name -match '^[a-z0-9_.-]+:[a-z0-9_./-]+$') { $searches.Add([pscustomobject]@{ Dim = $dimP.Name; Kind = 'biome'; Id = $b.Name }) } } }
+    }
+    foreach ($s in $LocateStructures) { $p = $s -split '=', 2; if ($p.Count -eq 2) { $searches.Add([pscustomobject]@{ Dim = $p[0].Trim(); Kind = 'structure'; Id = $p[1].Trim() }) } }
+  }
+  $stageA = if ($Design) { Join-Path $genA 'config\divine_stage.json' } else { $null }
+  Phase 'none' (WithCopies $emptyWorldgen 'none') $stageA
+  if ($Design) {
+    Phase 'a' (WithCopies (Join-Path $genA 'config\divine_worldgen.json') 'a') $stageA
     if ($DesignB) {
-      Phase 'kept' (Join-Path $genB 'config\divine_worldgen.json') (Join-Path $genB 'config\divine_stage.json') -Keep
-      Phase 'b' (Join-Path $genB 'config\divine_worldgen.json') (Join-Path $genB 'config\divine_stage.json')
+      Phase 'kept' (WithCopies (Join-Path $genB 'config\divine_worldgen.json') 'b') (Join-Path $genB 'config\divine_stage.json') -Keep
+      Phase 'b' (WithCopies (Join-Path $genB 'config\divine_worldgen.json') 'b') (Join-Path $genB 'config\divine_stage.json')
     }
   }
   if ($lateDir) {
-    $cfgLate = if ($Design) { Join-Path $genA 'config\divine_worldgen.json' } else { $emptyWorldgen }
+    $cfgLate = WithCopies $(if ($Design) { Join-Path $genA 'config\divine_worldgen.json' } else { $emptyWorldgen }) 'late'
     Phase 'early' $cfgLate $stageA -ModsFrom $lateDir
     Phase 'late' $cfgLate $stageA -Keep
   }
   [IO.File]::WriteAllText((Join-Path $runDir 'phases.txt'), (($phases -join "`n") + "`n"), $utf8)
+  [IO.File]::WriteAllText((Join-Path $data 'locate.txt'), (($found -join "`n") + "`n"), $utf8)
   [IO.File]::WriteAllText((Join-Path $runDir 'server.log'), ($logs -join "`n"), [Text.Encoding]::GetEncoding(28591))
   Write-Output ("== read in {0:N0} s; checking" -f ((Get-Date) - $t0Run).TotalSeconds)
   $reportDir = Join-Path $ws 'analysis\worldgen'
   New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
   $report = Join-Path $reportDir "biomes-$Name.md"
+  # the map before and after, and what changed, for each dimension read in both worlds
+  if ($Design) {
+    for ($i = 0; $i -lt $dims.Count; $i++) {
+      $before = Join-Path $data "biomes-none_$i.grid"; $after = Join-Path $data "biomes-a_$i.grid"
+      if ((Test-Path -LiteralPath $before) -and (Test-Path -LiteralPath $after)) {
+        $png = Join-Path $reportDir ("biomes-$Name-" + ($dims[$i] -replace '[^a-z0-9_]+', '_') + '.png')
+        $r = Invoke-Native { & java (Join-Path $PSScriptRoot 'BiomeGridPng.java') $before $after $png "$Name, $($dims[$i]): no values, then design A ($(2 * $Half) blocks across)" }
+        if ($r.Code -ne 0) { Write-Output "   no picture for $($dims[$i]): $($r.Out)" } else { Write-Output "   picture: $png" }
+      }
+    }
+  }
 }
 $r = Invoke-Native { & java (Join-Path $PSScriptRoot 'BiomeTest.java') $runDir $genA $genB $report $Name }
 Write-Output $r.Out

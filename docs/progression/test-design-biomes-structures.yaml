@@ -1,0 +1,14 @@
+# Test design for biome values and structures (D-060): not a design for the pack. Design A for tools\biome-test.ps1 on
+# vanilla's own map, with -LocateStructures minecraft:overworld=minecraft:desert_pyramid,
+# minecraft:overworld=minecraft:jungle_pyramid: deserts and jungles are taken out, so the structures that start only
+# in them must not be found (/locate) in a world made with it, though they are in a world with no values.
+
+biomes:
+  minecraft:overworld:
+    biome:
+      minecraft:desert: 0
+      "#minecraft:is_jungle": 0
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"
