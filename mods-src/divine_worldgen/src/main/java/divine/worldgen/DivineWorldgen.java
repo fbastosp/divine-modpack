@@ -71,6 +71,8 @@ public final class DivineWorldgen {
             if (e.getPackType() == PackType.SERVER_DATA) e.addRepositorySource(Copies.packSource());
         });
         EraNetwork.register();
+        // the list trial (2026-12-13, a test's file only): last of every mod's "about to start", after mods have added their entries to the lists
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, ListTrial::onAboutToStart);
         // the copies' portals (D-023), registered at mod setup on both sides
         FMLJavaModLoadingContext.get().getModEventBus().addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(Portals::register));
     }
@@ -296,7 +298,29 @@ public final class DivineWorldgen {
                                                 .executes(c -> say(c, BiomeMap.start(c.getSource().getLevel(), StringArgumentType.getString(c, "name"),
                                                         IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"),
                                                         IntegerArgumentType.getInteger(c, "half"), IntegerArgumentType.getInteger(c, "step"),
-                                                        msg -> LOG.info("divine_worldgen: {}", msg)))))))))))
+                                                        msg -> LOG.info("divine_worldgen: {}", msg))))))))))
+                        // the list trial (ListTrial, a test's file only): its report and cost; ties on the map; what the land holds where entries tie
+                        .then(Commands.literal("trial").then(Commands.argument("name", StringArgumentType.word())
+                                .executes(c -> say(c, ListTrial.trial(c.getSource().getLevel(), StringArgumentType.getString(c, "name"), msg -> LOG.info("divine_worldgen: {}", msg))))))
+                        .then(Commands.literal("ties").then(Commands.argument("name", StringArgumentType.word())
+                                .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
+                                        .then(Commands.argument("half", IntegerArgumentType.integer(64, 200000)).then(Commands.argument("step", IntegerArgumentType.integer(4, 4096))
+                                                .executes(c -> say(c, ListTrial.ties(c.getSource().getLevel(), StringArgumentType.getString(c, "name"),
+                                                        IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"),
+                                                        IntegerArgumentType.getInteger(c, "half"), IntegerArgumentType.getInteger(c, "step"),
+                                                        msg -> LOG.info("divine_worldgen: {}", msg))))))))))
+                        .then(Commands.literal("landties").then(Commands.argument("name", StringArgumentType.word())
+                                .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
+                                        .then(Commands.argument("radius", IntegerArgumentType.integer(0, 16))
+                                                .executes(c -> {
+                                                    try {
+                                                        return say(c, ListTrial.landTies(c.getSource().getLevel(), StringArgumentType.getString(c, "name"), IntegerArgumentType.getInteger(c, "x"),
+                                                                IntegerArgumentType.getInteger(c, "z"), IntegerArgumentType.getInteger(c, "radius")));
+                                                    } catch (Exception ex) {
+                                                        LOG.error("divine_worldgen: the land ties check failed", ex);
+                                                        return say(c, "land ties check failed: " + ex);
+                                                    }
+                                                })))))))
                 // the values by stage (step 6): what is in force, and everything the rates test reads
                 .then(Commands.literal("rates").executes(DivineWorldgen::rates)
                         .then(Commands.literal("dump").then(Commands.argument("name", StringArgumentType.word())

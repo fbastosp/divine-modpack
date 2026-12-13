@@ -6,6 +6,7 @@
   "refmap": "divine_worldgen.refmap.json",
   "mixins": [
     "BiomeSourceMixin",
+    "BiomeSourceInvoker",
     "ChunkAccessMixin",
     "ChunkGeneratorAccessor",
     "ChunkGeneratorMixin",
