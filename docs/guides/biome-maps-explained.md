@@ -279,6 +279,40 @@ A biome's kind can also be **set by you against its tags**, the same way, where 
 | Depends on the mods' maps for | everything | which biomes exist where | outlines and kinds only |
 | Needs to know about a biome | which library it uses | nothing | its kind |
 
+### 5.5 The owner's idea (2026-12-13): work in the lists themselves
+**The idea.** Every way of adding biomes comes down to a lookup table of entries; so let our mod change the entries, instead of changing the answer afterwards (the filter, Option 2).
+
+**How far the premise holds.**
+- **True** for vanilla's list, a datapack's (Terralith), entries added to it (Foolish, Galosphere), **and for the inside** of TerraBlender's regions and Blueprint's slices: each of those is a list of entries.
+- **Not the whole story for TerraBlender and Blueprint:** above their lists is the draw of cells that picks which list a cell uses (section 2.1). Entries don't decide that; the libraries' weights do.
+- **False for BCLib** (the Nether and the End with BetterNether and BetterEnd): no readings and no list, a weighted draw of biomes per cell. And for a mod with a map of its own in its own dimension.
+- Tectonic changes the readings, not the list: the same entries give other land.
+
+**What editing entries can do** (not built; worked out from how the lookup works):
+
+| Wish | In the list | How good |
+|---|---|---|
+| A biome never | every entry of it is handed to another biome | exact; the patch keeps its outline; nothing is cut; no cost while playing |
+| A biome commoner | some entries of similar biomes are handed to it | exact and whole; which entries to hand over comes from the list itself: the neighbours in climate |
+| A biome rarer | some of its entries are handed to others | whole patches; but in steps, one entry at a time: an entry is one slot of climate on one kind of terrain |
+| A biome with no land gets some (Foolish) | it is given an entry that wins | yes |
+| A whitelist | every entry of a biome not kept is handed to a kept one | yes |
+
+**What speaks for it, against the filter and Option 2:**
+- **The map itself is right.** The game, `/locate`, structures and every other mod see the result with no hook of ours into them. (The filter needed four hooks for that, and each was a place for a fault.)
+- **No patches to find, nothing to cut, no replacement to choose place by place:** a patch is simply what an entry produces. The three faults of the playtests (cave biomes on the surface, micro biomes, cut patches) can't happen in this design.
+- **No cost for a new chunk:** the work is done once, when the world is made.
+- **It is how the mods themselves do it,** so the land looks as natural as theirs.
+
+**What speaks against it:**
+- **One piece of code per kind of list-holder:** the dimension's own list (covers vanilla, Terralith, Foolish, Galosphere at once), TerraBlender's regions, Blueprint's slices; and BCLib needs its own weights turned, as it has no list. A library we haven't met isn't reached until a piece is written for it. That is the weakness the first approach had (section 5.1), though here one idea runs through all the pieces and single biomes work in each.
+- **How much land an entry gives isn't written in the list:** it depends on how often its readings occur in the world. To turn "three times as common" into "these entries", our mod has to measure that when the world is made (it can: reading the map without making land is what our measure does).
+- **Steps, not a dial:** a biome can't be made rarer than its smallest entry without shrinking that entry, which makes its patches smaller.
+- **The lists must be changed at the right moment:** after every mod has finished with them (Foolish adds its entries when the server starts) and before any land is made, and in place, since mods keep hold of these objects (rule T-26).
+- **Ties** (section 2.3) have to be understood first, since they decide who wins among overlapping entries.
+
+**Claude's view.** For every map that is a list, this is a sounder base than changing the answer afterwards, and it removes the parts that broke in the playtests. It doesn't escape having a piece per library, so it trades "one mechanism for everything" for "one idea, a few pieces, and a map that is simply right". A mix is possible: the lists where there are lists, BCLib's own weights where there are none, and the filter kept only as the fallback for a map of a kind we haven't met. To be tried small before anything is built on it.
+
 ## 6. The other options, in one line each
 
 | Option | Idea | Why not the first choice |
