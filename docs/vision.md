@@ -84,6 +84,7 @@ its decision (`decisions.md`).
 | **Vanilla behaviours stay as players know them** | A preference, not absolute. Every mod review lists what the mod changes in vanilla, for the owner to judge. Our own designs leave vanilla mechanics alone where they can and say so where they can't. | D-032 |
 | **The Nether is not gated** | It stays reachable as in vanilla; its progression comes from staging the content mods inside it. | D-032 |
 | **Modded dimensions with vanilla-material portals are open from the start** | Like the Nether. No portal patches. | owner's answers, 2026-12-02 |
+| **The game's searches always point where the thing is** | `/locate`, and whatever else searches for a biome or a structure, finds it where the land really holds it. | owner, 2026-12-13 ("locate should always work"; D-062) |
 
 ## How we build for it
 | Principle | In short | Source |
