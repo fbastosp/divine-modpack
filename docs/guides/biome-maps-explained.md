@@ -29,6 +29,18 @@ Three things follow, and they explain most of what we ran into:
 - **The ground and the biome come from the same readings.** Continentalness, erosion and weirdness also shape the terrain. That is why a river biome lies in a river bed and a peak biome on a peak: both come from the same numbers.
 - **A biome's patch is not a thing the game knows.** A "patch" is just all the neighbouring places whose readings happen to fall in the same biome's ranges. The game never draws its outline; it only answers place by place.
 
+### 1.1 The lookup has no candidates and no dice
+A question that comes up naturally: several entries hold the same biome, so doesn't an entry sometimes have several candidates, and how does the game choose without weights?
+
+- **One entry, one biome.** An entry says "these six ranges: this one biome". No entry offers a choice.
+- **The entries tile the readings without overlapping.** Vanilla builds its list like a grid. It splits temperature into 5 bands and humidity into 5 bands, and for each kind of terrain (coast, near inland, far inland, valleys, low and high slopes, peaks) it fills a 5 by 5 table with one biome per cell. A place's readings fall inside exactly one cell.
+- **So there is one answer, and nothing random.** The game measures how far the place's readings are from every entry (zero when they are inside its ranges) and takes the nearest; if two tie, the one earlier in the list wins.
+- **The same biome is in many entries** only because it belongs in many cells of those tables, not because it competes with others inside one entry.
+
+Where vanilla's variety comes from, then: from the readings changing as you walk. Temperature and humidity change slowly, so you cross from one cell of a table to the next (plains, forest, taiga); weirdness flips some cells to their variant (forest to flower forest, plains to sunflower plains). A biome is common because its cells cover a wide range of readings, or readings that occur often.
+
+**Why not put weights inside the list?** It is the natural idea. Two things stop it: it would only reach the mods that use the list (regions, slices and BCLib place biomes through their own layers, section 2), and the game reads an entry as one biome, so several weighted biomes in an entry means changing the lookup itself, which other mods replace or wrap when the server starts (Foolish does).
+
 ## 2. How mods add biomes: four ways
 
 Some mods **add to** vanilla's list, some **replace** it, and some **put another layer on top** of the lookup. This is the answer to "do they change how the map is built, or simply add to it": it depends on the mod.
@@ -50,6 +62,30 @@ What each way means in practice:
 **Tectonic** adds no biomes. It reshapes the terrain's readings (continents, mountains, rivers). Because the biome lookup reads the same numbers, changing the terrain also moves where every biome lands, which is why Foolish came and went with it.
 
 **The lesson of these four ways:** there is no single place where "how common is this biome" lives. Each way stores it differently or not at all, and a mod made tomorrow may use a fifth.
+
+### 2.1 TerraBlender and Blueprint, step by step
+The short version is right: **the readings and the lookup are still there; what changes from cell to cell is which list the lookup uses.**
+
+**TerraBlender** (Biomes O' Plenty, Biomes We've Gone, Regions Unexplored, Quark):
+1. Each mod registers one or more **regions**. A region is a whole list of its own, plus a weight. Usually it is vanilla's layout with some cells of the tables swapped for the mod's biomes (a mod's "forest" where vanilla has forest, and so on). "Region 0" is the dimension's normal list (vanilla's, or Terralith's when Terralith is installed), with its own weight.
+2. The world is cut into large cells (about 512 blocks across by default; a setting doubles or halves it). Each cell is given to one region by a weighted draw fixed by the seed.
+3. For a place: find its cell, take that cell's region, and do the normal lookup **in that region's list** with the place's six readings.
+4. Where a region's list has nothing for a kind of place (a mod that adds no oceans), it falls back to region 0.
+
+What follows from that:
+- The terrain doesn't change at a cell's edge: the readings are the same on both sides. Only the list changes, so a forest may turn into a mod's forest across an invisible line.
+- A mod's weight is its chance of getting a **cell**, not land for its biomes. Inside its cell most places still get vanilla biomes, because the region is mostly vanilla's layout. Measured: Biomes We've Gone had 35% of the cells and 9% to 12% of the land.
+- There is no weight for a single biome: inside a region, a biome's land is again "how much of the readings its entries cover".
+- All regions weigh against each other. Adding a mod with regions thins every other mod's cells.
+
+**Blueprint** (Atmospheric, Environmental, The Outer End, Endergetic):
+1. Each mod ships **slices**: a slice is a small list (often one biome or one family: "rainforest", "dunes") with a weight and the dimensions it applies to. "The original map" is itself a slice, of weight 100.
+2. The world is cut into cells (256 blocks by default). Each cell draws one slice by weight.
+3. For a place in a mod's slice: if the place's readings fit one of the slice's entries, that biome; if they don't, the draw is made again among the other slices, until one fits or the original map answers.
+
+What follows: a slice only shows where its climate fits, so its land is far below its share of the draw (measured: the mods' slices held 65% of the draws and 3.5% of the land). Blueprint wraps whatever map the dimension has, so it can sit on top of TerraBlender's regions, or of BCLib's map in the End.
+
+**Both together** (the old instance): the place is first looked up through TerraBlender's regions, and Blueprint's slices may then put their biome over that answer. Two draws, one over the other, each with its own weights and cell sizes.
 
 ## 3. What we have built: a filter on the answer
 
@@ -98,7 +134,59 @@ Step by step:
 - **Biomes bound to their terrain.** A volcano or floating islands only make sense on the ground their mod shaped for them (way A). They need a "leave alone" list: never drawn elsewhere, their own patches never re-drawn.
 - **Authors' intent.** A mod's biome will appear where its author's way would not have put it. That is the point of the option, and it is also the thing to be comfortable with.
 
-## 5. The other options, in one line each
+## 5. The three approaches side by side
+
+### 5.1 Through each library's own dials (built 2026-12-11, retired 2026-12-12)
+**How it worked.** Each way of adding biomes that has a dial got its dial turned from the design file. TerraBlender: the weight of a mod's regions (so its cells are drawn more or less often). Blueprint: the weight of a mod's slices. BCLib: the chance of each biome in its draw. A separate setting stretched temperature and humidity to make climate zones wider. You wrote a factor per mod (0.25, 3) and, for BCLib only, per biome.
+
+| For | Against |
+|---|---|
+| Uses each mod's own mechanism, so the result is laid out exactly as that library would lay it out: no cut patches, nothing replaced by hand | **Three systems, not one** (and a fourth for climate), each behaving differently |
+| Could make things **more common** as well as rarer | **Reaches only mods that use one of the three libraries.** Terralith, Foolish, datapacks and vanilla's own biomes had no dial at all |
+| Single biomes worked exactly in the Nether and the End (BCLib) | Single biomes worked **only** there; in the overworld a factor was per mod |
+| No cost while the game runs (the dials are set once) | A factor was a factor on a *draw of cells*, not on land: "a quarter" gave 17% where 9% was meant, and how far off depended on the mod |
+| | A mod using a way we hadn't written code for was not reached: against "must work with mods we haven't met" |
+
+### 5.2 A filter on the answer: shares (built 2026-12-12, what is in the mod now)
+**How it works.** Section 3: at the end, after any of the four ways has answered, a biome that isn't allowed in an area is swapped for a similar allowed one. A share from 0 to 1 per mod, per biome, per tag, or a whitelist.
+
+| For | Against |
+|---|---|
+| **One rule for every mod and every way**, known or not, in every dimension and in copies | **Only removes.** Nothing can be made more common |
+| A number lands close to what is asked: Terralith at 0.3 went from 23.6% of the map to 7.4% (7.1% asked) | **A biome the map doesn't place gets nothing** (Foolish at 0.02 in an overworld where it has no surface land) |
+| Single biomes, tags and whitelists everywhere, not only where a library allows | **Cuts patches** at the edges of its areas: slivers and odd small pieces ("rarer, not smaller" was the aim) |
+| Cheap: at most 2 ms on a chunk that takes 275 ms; nothing measurable with no shares set | The result still depends on what the mods' maps happen to produce, so the same number means different things in different packs |
+| `/locate` and structures follow it | A rare mod is met as "all of it in one area, none in the next", which is not the same as "rare" |
+| | Needed several repairs after playtests (cave biomes on the surface, micro biomes, a rare biome used as a replacement): the replacement is the fragile part |
+
+### 5.3 A weighted draw per patch: Option 2 (proposed, not built, not tested)
+**How it would work.** Section 4: the map is used only for each patch's outline and kind; one biome of that kind is drawn for the whole patch, by your weights, from every installed mod.
+
+| For | Against |
+|---|---|
+| **One rule for every mod**, as the filter | **Not built or tried**: everything here is expected, nothing measured |
+| **A number means what it says**: 3 is three times as often, 0.1 is rare, 0 is never | Needs each biome's **kind**. Most mods tag their biomes, but not all, and some carry several tags |
+| **A biome can be given land the map never gave it** (Foolish at a small weight exists, rarely) | Needs our mod to find a **patch's outline**, which the game has no notion of: new, with a cost to measure; oceans and other huge patches need a limit |
+| **Whole patches** by construction: nothing is cut | A mod's biome appears where its author's way would not have put it |
+| A curated dimension is natural: high weights for what you want, 0 for what you don't | Biomes bound to their terrain (a volcano, floating islands) look wrong elsewhere: they need a "leave alone" list |
+| | Doesn't change how much forest-kind or jungle-kind land a world has: a biome is drawn only into patches of its kind |
+| | A larger build than the filter was |
+
+### 5.4 The three in one table
+| | Library dials | Filter (shares) | Weighted draw (Option 2) |
+|---|---|---|---|
+| State | retired | built, in the mod | proposed |
+| Reaches | 3 libraries | everything | everything |
+| Rarer | yes | yes | yes |
+| More common | yes | no | yes |
+| A biome with no land | no | no | yes |
+| Single biomes in the overworld | no | yes | yes |
+| Whole patches | yes | no | yes |
+| A number means | a factor on a draw of cells | the part of the areas allowed | how often drawn, within a kind |
+| Depends on the mods' maps for | everything | which biomes exist where | outlines and kinds only |
+| Needs to know about a biome | which library it uses | nothing | its kind |
+
+## 6. The other options, in one line each
 
 | Option | Idea | Why not the first choice |
 |---|---|---|
@@ -107,7 +195,7 @@ Step by step:
 | 4. Write the list as data | generate the dimension's list from the design, as Terralith does by hand | fights ways B, C and D, which act while the game runs |
 | 5. An existing mod | Biome Replacer ("A becomes B"), Biolith (partial replacement) | Biome Replacer has no weights or rarity; no Forge 1.20.1 build of Biolith was found |
 
-## 6. Words used here
+## 7. Words used here
 
 | Word | Meaning |
 |---|---|
@@ -119,3 +207,7 @@ Step by step:
 | Weight | Option 2's number: how often a biome is drawn against others of its kind |
 | Kind | what sort of biome one is (forest, ocean, cave ...), read from its tags |
 | Tag | a label a mod or the game puts on a biome, such as "is a forest" |
+| Cell | a large square-ish piece of the world that a library gives to one region or slice (TerraBlender, Blueprint), or in which a library draws one biome (BCLib) |
+| Region | TerraBlender's unit: a mod's whole list, with a weight; a cell given to a region uses that list |
+| Slice | Blueprint's unit: a small list (one biome or one family), with a weight; it shows only where its climate fits |
+| Dial | a setting a library offers of its own (a region's weight, a slice's weight, a biome's chance) |
