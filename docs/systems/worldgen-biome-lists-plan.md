@@ -1,6 +1,6 @@
 # Plan: how common biomes are, through each kind of map's own mechanism
 
-> **Status:** a plan, waiting for the owner's approval · **Written:** 2026-12-13
+> **Status:** approved by the owner 2026-12-13 (D-064), to be built without his input · **Written:** 2026-12-13
 > **Scope:** what will be built for biome values (how common each biome is, per dimension and per overworld copy), in what order, how each step is tested, and what the owner gets to playtest. Once built, its content moves into `docs/systems/worldgen.md`, section 18, and this plan to `docs/archive/`.
 > **Read with:** `docs/guides/biome-maps-explained.md` (sections 2.4, 5.6 to 5.8: how lists, ties and the libraries work, and the trial), the trial's worklog `docs/archive/2026-12-13-list-trial.md`.
 > **Decisions:** D-058 (fixed when a world is made, kept by it), D-061 (the mix), D-062 (best candidate, whole entries, shares deleted, `/locate` always right), D-063 (mods laying entries over a list); D-060 (shares) superseded.
@@ -31,7 +31,7 @@ biomes:
 
 - A biome not named keeps what the pack gives; a biome laid over the list by a mod keeps, by default, what it has today (D-063).
 - The generator (`tools/Progression.java`) checks the words and refuses what can't be placed (a share over 100%, a biome named twice in contradiction, a name the pack doesn't have). Shares' old words (`mods`, `biome`, `share_cell`) are refused with a message naming what replaced them.
-- `only` in a copy keeps vanilla's oceans, rivers and shores unless they are named out: a copy of jungles still needs its coasts. (A choice for the owner to confirm; shares' `only` kept all of vanilla's biomes.)
+- `only` in a copy keeps vanilla's oceans, rivers and shores unless they are named out: a copy of jungles still needs its coasts (approved with the plan, D-064; shares' `only` kept all of vanilla's biomes).
 
 ## 3. Step 1: the dimension's own list, made real (`divine_worldgen`)
 For every dimension whose map is a climate list: the overworld and its copies, with Terralith or without, and any dimension with a fixed list. What the trial did, plus what it lacked.
@@ -104,5 +104,5 @@ Estimates (R-01: to be replaced by what it takes): step 1 about one session of b
 - **TerraBlender's layout** (its array of trees) can change with its version: the fallback and the version tie; the hooked-mods boot proves the hook.
 - **The measure's spread** (wide and sparse against dense at the spawn) is compared on the first set.
 - **Worlds made with shares** (test and playtest worlds) change for land not yet made.
-- **`only` and vanilla's coasts:** proposed above, to confirm.
+- **`only` and vanilla's coasts:** settled, kept by default (D-064).
 - **Not in this plan:** overworld patch size beyond the libraries' own (no continent scaling, 18.8); the owner's open items on copies' portals (`backlog.md`, item 01).
