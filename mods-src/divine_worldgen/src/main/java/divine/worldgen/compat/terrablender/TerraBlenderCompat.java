@@ -36,9 +36,10 @@ import java.util.function.Predicate;
  * copy (or the main overworld with a blacklist), the list holds only the allowed mods' regions, and vanilla's own layout,
  * which it rebuilds and mods add biomes to in code, keeps only their biomes (VanillaLayout); its placeholder biome
  * ("the vanilla region's biome here") always stays.</li>
- * <li>its draw (biome rates, D-058, D-059): each region's weight and the size of its cells are answered from the world's
- * record of its biome values (BiomeValues) for the dimension being set up, so every mod's share and the cell size are the
- * design's, per dimension, and stay what they were when the world was made; the regions go through the draw in the order
+ * <li>its draw (biome values, D-058 to D-060): each region's weight and the size of its cells are answered from the world's
+ * record of its biome values (BiomeValues) for the dimension being set up: the weights are the pack's as they were when
+ * the world was made (a region that came later weighs 0; how common a mod's biomes are is no longer set here but on the
+ * map's answer, BiomeShare), the cell size is the design's, per dimension; the regions go through the draw in the order
  * the record first saw them. For the measure of a dimension's map, it says which region a point is in.</li>
  * </ul>
  * Its hooks are in mixin/ (config divine/worldgen/compat/terrablender/mixins.json). If TerraBlender changes, the hooks

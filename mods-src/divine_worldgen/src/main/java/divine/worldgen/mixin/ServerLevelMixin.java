@@ -3,15 +3,21 @@ package divine.worldgen.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import divine.worldgen.BiomeShare;
 import divine.worldgen.Copies;
 import divine.worldgen.Pairs;
 import divine.worldgen.Rules;
 import divine.worldgen.SpawnFilter;
 import divine.worldgen.WorkingFor;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.Climate;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -67,5 +73,15 @@ public abstract class ServerLevelMixin {
         if (!Rules.active()) return entities;
         ResourceKey<Level> dim = ((ServerLevel) (Object) this).dimension();
         return entities.filter(e -> !SpawnFilter.blocked(e.getType(), dim, true));
+    }
+
+    /**
+     * The biome of a place whose chunk isn't made yet is asked of the dimension's map: the answer the land will be made
+     * from, by the dimension's biome shares (BiomeShare, D-060). A wrap of the one call; another mod's chains (C-17).
+     */
+    @WrapOperation(method = "getUncachedNoiseBiome",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/biome/BiomeSource;getNoiseBiome(IIILnet/minecraft/world/level/biome/Climate$Sampler;)Lnet/minecraft/core/Holder;"))
+    private Holder<Biome> divine$shares(BiomeSource map, int x, int y, int z, Climate.Sampler sampler, Operation<Holder<Biome>> original) {
+        return BiomeShare.adjust(map, original.call(map, x, y, z, sampler), x, y, z, sampler);
     }
 }

@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "divine_worldgen.refmap.json",
   "mixins": [
+    "BiomeSourceMixin",
     "ChunkAccessMixin",
     "ChunkGeneratorAccessor",
     "ChunkGeneratorMixin",
@@ -20,6 +21,7 @@
     "RandomStateAccessor",
     "ServerLevelMixin",
     "StructureCheckMixin",
+    "StructureMixin",
     "StructurePlacementMixin",
     "StructurePlacementInvoker",
     "CommandsMixin",

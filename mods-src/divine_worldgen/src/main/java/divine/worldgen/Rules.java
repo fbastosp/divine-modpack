@@ -265,8 +265,9 @@ public final class Rules {
                 "  Copies and portals are added or removed at restart; the allow lists reload with the rules.",
                 "rates: how often mobs spawn, how many of their spots structures take, how many times features are placed,",
                 "  from the world's start and from each stage on; written by the generator from the design file (step 6).",
-                "biomes: per dimension, how common each mod's biomes are (mods), single biomes where a map draws them by weight (biome)",
-                "  and how large the patches are (patch_size); read when a world is made and kept by that world (D-058); written by the generator.",
+                "biomes: per dimension, the share of its land each mod's biomes keep (mods: 0 to 1; 0 = none), the same for a biome, a pattern or a #tag (biome),",
+                "  only (a whitelist: every other biome but vanilla's is left out), share_cell (how wide, in blocks, the areas a share is in or out of)",
+                "  and how large the patches are (patch_size); read when a world is made and kept by that world (D-058, D-060); written by the generator.",
                 "Reload in game: /divineworldgen reload (or /divine reload)"
               ],
               "dimensions": {},

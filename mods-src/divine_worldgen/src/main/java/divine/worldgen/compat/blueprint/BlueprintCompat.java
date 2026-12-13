@@ -112,8 +112,9 @@ public final class BlueprintCompat {
 
     /**
      * The slices of the map Blueprint has just built for a dimension, with the weights and the slice size of the
-     * world's record of its biome values (BiomeValues): a mod's slices weigh the pack's weight times the design's
-     * factor for that mod, the "original" slice (the dimension's own map) takes no factor. Null: leave it as built.
+     * world's record of its biome values (BiomeValues): a slice weighs what the pack gave it when the world was made
+     * (one that came later weighs 0; the "original" slice, the dimension's own map, never counts as late). How common a
+     * mod's biomes are is set on the map's answer, not here (BiomeShare, D-060). Null: leave it as built.
      * {@code idHash}: the hash of the dimension's name, which is all Blueprint hands its map.
      */
     @SuppressWarnings({"unchecked", "rawtypes"})

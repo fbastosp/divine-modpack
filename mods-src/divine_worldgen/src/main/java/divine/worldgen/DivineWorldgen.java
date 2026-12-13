@@ -64,6 +64,7 @@ public final class DivineWorldgen {
         divine.stage.Stages.onDatapackReload(server -> {
             Rules.clearCache();
             Rates.recompute("datapack reload"); // a rule on a tag may name other things now
+            BiomeShare.reloaded(server.getAllLevels()); // and a biome share on a #tag
         });
         // the overworld copies' datapack, offered whenever the server builds its datapack list (see Copies)
         FMLJavaModLoadingContext.get().getModEventBus().addListener((AddPackFindersEvent e) -> {
@@ -90,7 +91,7 @@ public final class DivineWorldgen {
         Shadows.newRun();
         StructureSpots.newRun();
         LOG.info("divine_worldgen: {}", Rules.load(configFile()));
-        LOG.info("divine_worldgen: {}", BiomeShare.load());
+        BiomeShare.newRun();
         LOG.info("divine_worldgen: {} indexed", BiomeRebuild.index(e.getServer()));
     }
 
@@ -105,6 +106,7 @@ public final class DivineWorldgen {
         ClimateScale.apply(l); // this world's climate zones, wider or narrower (biome rates, D-058); before any chunk generates
         Copies.patchGenerator(l); // a copy decorates from pristine vanilla plus its allowed mods; before any chunk generates
         Eras.attach(l);
+        BiomeShare.prepare(l); // this world's biome shares for the dimension (D-060): last, once its map is what every mod made it; before any chunk generates
     }
 
     @SubscribeEvent
@@ -113,6 +115,7 @@ public final class DivineWorldgen {
         Dimensions.unregister(l);
         Copies.forgetGenerator(l);
         Eras.detach(l);
+        BiomeShare.forget(l);
     }
 
     /** The F3 era line: the client hears about the era of the chunk its player is in, when that changes. */
@@ -269,10 +272,12 @@ public final class DivineWorldgen {
                                         .then(Commands.literal("settle").then(Commands.argument("seconds", IntegerArgumentType.integer(0, 600))
                                                 .executes(c -> survey(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"), false,
                                                         IntegerArgumentType.getInteger(c, "seconds"))))))))))
-                // biome rates (D-058, D-059): the world's record of its values, and the measure of a dimension's biome map
+                // biome values (D-058 to D-060): the world's record, this dimension's shares, and the measure of a dimension's biome map
                 .then(Commands.literal("biomes")
                         .then(Commands.literal("values").executes(c -> say(c, "Biome values: " + BiomeValues.summary(c.getSource().getServer()),
                                 "biome values: " + BiomeValues.summary(c.getSource().getServer()) + "; " + BiomeValues.describe(c.getSource().getServer()))))
+                        .then(Commands.literal("shares").executes(c -> say(c, "biome shares in " + c.getSource().getLevel().dimension().location() + ": "
+                                + java.util.Objects.requireNonNullElse(BiomeShare.describe(c.getSource().getLevel()), "none"))))
                         .then(Commands.literal("map").then(Commands.argument("name", StringArgumentType.word())
                                 .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
                                         .then(Commands.argument("half", IntegerArgumentType.integer(64, 200000)).then(Commands.argument("step", IntegerArgumentType.integer(4, 4096))

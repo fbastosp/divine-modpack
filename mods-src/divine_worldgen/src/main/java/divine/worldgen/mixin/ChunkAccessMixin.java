@@ -13,8 +13,9 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
  * Where a new chunk's biomes are filled in, whatever generator and map the dimension has: the question "which biome is
- * here" is answered by the dimension's biome shares (BiomeShare, a trial). Only the question is wrapped; the
- * dimension's map stays the object it is.
+ * here" is answered by the dimension's biome shares (BiomeShare, D-060). Only the question is wrapped; the dimension's
+ * map stays the object it is. A world-generation thread; a hook that changes its argument, so another mod's chains
+ * (C-17).
  */
 @Mixin(ChunkAccess.class)
 public abstract class ChunkAccessMixin {

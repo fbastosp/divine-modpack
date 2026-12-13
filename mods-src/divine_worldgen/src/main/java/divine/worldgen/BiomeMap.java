@@ -149,7 +149,7 @@ public final class BiomeMap {
         List<String> palette = new ArrayList<>();
         Map<Holder<Biome>, Integer> paletteIds = new IdentityHashMap<>();
         List<BiomeSource> layers = layers(source);
-        // the map as the land is made from it: with the dimension's biome shares over it, where it has any (BiomeShare, a trial)
+        // the map as the land is made from it: with the dimension's biome shares over it, where it has any (BiomeShare)
         net.minecraft.world.level.biome.BiomeResolver asked = BiomeShare.over(level, source);
         BiomeShare.resetCounts(level);
         short[] grid = new short[side * side];
@@ -226,10 +226,10 @@ public final class BiomeMap {
         o.addProperty("source", source.getClass().getName());
         o.add("levels", levels);
         o.add("values", values);
-        JsonObject shares = BiomeShare.counts(level);
+        JsonObject shares = BiomeShare.describe(level);
         if (shares != null) o.add("shares", shares);
         // what a new chunk's biomes cost: the questions a chunk asks (4 x 4 columns at every height) for 256 chunks spread
-        // over the square, of the map as it is and, where the dimension has shares, with them (BiomeShare, a trial)
+        // over the square, of the map as it is and, where the dimension has shares, with them (BiomeShare)
         JsonObject fill = new JsonObject();
         int minQ = QuartPos.fromBlock(level.getMinBuildHeight()), maxQ = QuartPos.fromBlock(level.getMaxBuildHeight());
         for (int pass = 0; pass < (shares == null ? 1 : 2); pass++) {
@@ -241,7 +241,7 @@ public final class BiomeMap {
                 for (int y = minQ; y < maxQ; y += 4) for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) for (int c = 0; c < 4; c++) r.getNoiseBiome(cx + a, y + b, cz + c, sampler);
             }
             fill.addProperty(pass == 0 ? "mapMicrosPerChunk" : "withSharesMicrosPerChunk", round1((System.nanoTime() - f0) / 1000.0 / 256));
-            if (pass == 1) fill.add("shares", BiomeShare.counts(level));
+            if (pass == 1) fill.add("shares", BiomeShare.describe(level).get("counts"));
         }
         o.add("chunkFill", fill);
         Path dir = FMLPaths.GAMEDIR.get().resolve(DivineWorldgen.MOD_ID);
