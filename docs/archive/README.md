@@ -1,6 +1,6 @@
 # Archive: not current
 
-> **Status:** archive · **Updated:** 2026-12-09
+> **Status:** archive · **Updated:** 2026-12-13
 > Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
 > Read the archive for the reason behind a decision, or to check whether something was already tried.
 > Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
@@ -41,6 +41,15 @@
 | `2026-12-09-code-principles.md` | the code principles researched and written (the sources and their versions, the three mods read and those set aside, the overlap scan's first try and why it failed), the audit of our four mods, the owner's four decisions (D-051 to D-054), his question about consulting it all with another agent and the answer |
 | `2026-12-10-code-audit.md` | the code audit's eleven steps built in one unattended run (2026-12-10 and 11): the three findings made by reading confirmed by running, the fixes (the client no longer writes server state; wrappers around every note a thread carries; hooks that chain and prove they apply; a net at the end of a brew), unit tests, the overlap scan as a tool; what was tried and dropped, what was found on the way (how Mixin orders two mods' hooks; its injection count is global), what is left |
 | `2026-12-11-brewing-stand-and-hooked-boot.md` | the two points the audit left with the owner, answered and built the same day: a brewing stand never starts on a potion that doesn't exist yet (D-056: one hook on the stand's tick, measured on a real stand before and after), and the hooked-mods boot (D-057: `tools\hooked-boot.ps1`, the hook check for a whole pack, step 5b of mod intake); one step not run with the old instance's mods (low memory) |
+| `2026-12-11-biome-rates.md` | biome rates studied and built through each biome library's own dials, the world's record and climate zones (D-058, D-059) |
+| `2026-12-12-biome-share-trial.md` | the trial of one general mechanism for how common biomes are (shares on the map's answer), before it was built |
+| `2026-12-12-biome-shares-built.md` | shares built in place of the libraries' factors (D-060), and the owner's two playtests of 2026-12-13 with what each found |
+| `2026-12-13-list-trial.md` | the list trial: the overworld's own biome list edited when the world is made (Terralith, Foolish, once with Tectonic): who wins a tie, whether never, twice and a little land land near what is asked, how it looks, the cost |
+
+## Plans carried out
+| File | What | Replaced by |
+|---|---|---|
+| `worldgen-biome-rates-plan.md` | the plan for biome rates (D-058, D-059), built 2026-12-11 but for part C | `docs/systems/worldgen.md`, section 18 |
 
 ## Writing a worklog, when a round of work ends
 One file, `YYYY-MM-DD-<topic>.md` (the day it ended):

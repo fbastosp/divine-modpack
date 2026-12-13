@@ -1,0 +1,53 @@
+# Worklog: the list trial, working in the overworld's own biome list (2026-12-13)
+
+> **Archive, not current.** System: `divine_worldgen`, biome values (`docs/systems/worldgen.md`, section 18). No decision came out of it: it is a trial for the brainstorm the owner is having on how biome values should work (`docs/guides/biome-maps-explained.md`, sections 2.4, 5.6 and 5.7; `docs/backlog.md`, item 000). Rule taught: T-32 (read a climate map at the ground, not only from the sky).
+
+## What the owner asked for
+"Run the small trial you proposed: edit only the overworld's own list, with Terralith and Foolish (and once with Tectonic), when the world is made. Answer: who wins a tie between overlapping entries; whether 'Foolish gets a little surface land', 'this biome about twice as common' and 'this biome never' land near what is asked; and how it looks. It is a trial: behind a test file, nothing of shares removed." And: "Verify properly this time: check real generated land against the map, and look at it in the game with the automated client test before handing me anything. Give costs in absolute time, before and after." Then report with numbers and pictures, and continue the brainstorm; ask before building anything beyond the trial.
+
+## What was built (all of it a trial, off without its file)
+- **`ListTrial`** (`divine_worldgen`): with `config/divine_worldgen_list_trial.json`, at the last moment of "server about to start" (after every mod has added its entries: Foolish adds its own then) and before any level, land or structure plan exists: reads the dimension's climate list; makes the dimension's readings exactly as the level will (the same noise settings and seed) at a point every 96 blocks over 48 km, at the ground (depth 0), and looks each up in the whole list by the game's own distance (251,001 points, 1.5 to 3.2 s on 6 threads); decides; puts the edited entries into the game's own list object in place (its entries and its search tree, found by their types: T-26) and has the map work out its possible biomes again (T-28); writes `divine_worldgen/list-trial.json` (what it did, what it expects, places to look at). `"apply": false` is a dry run: the same report, nothing changed.
+- **`ListEdit`** (pure, unit-tested: 6 tests): never (each entry to its most alike neighbour at the same depth), times (entries meeting the biome's own, most alike first), land (entries inside the biome's own climate ranges, most inside first), a giver keeping half its land, twins at another depth following, and ties settled so that the earlier entry wins. No entry is removed and no range changed.
+- **Checks:** `/divineworldgen biomes ties` (where entries tie on the map at the ground, and what the game's search answers there asked in a scan and afresh, with two maps of the answers), `biomes landties` (real chunks: what the land holds where entries tie, the ground's depth reading, each biome at the ground), `biomes trial` (the report, and the lookup timed on the list before and after in one start).
+- **`tools/BiomeGridPng.java`**: `--labels` and `--focus` (a few biomes in bright colours over a dimmed map).
+- Scratch, in `.cache\list-trial\`: the runner (`run.ps1`: one server start per phase, `dry` the pack as it is with the trial's report, `trial` the edit applied), the checker (`check.ps1`: each claim judged with the edit and, as the negative control, without it), the client scripts and their generator, the chain of the last runs.
+
+## The trial's file (the same for both sets)
+never `minecraft:dark_forest`; `terralith:lavender_valley` times 2; `foolish:darkened_forest` and `foolish:aspen_forest` 0.5% of the ground each; ties: the earlier entry wins. Seed `divine`.
+
+## What was tried, in order
+| Attempt | Result | Kept |
+|---|---|---|
+| The trial's measure read from the sky (y 319), as the measure of shares does | ties at 269 of 251,001 points, all on edges between two entries; Foolish 0.000% of the surface | no: Terralith lists its surface biomes at depth -0.005 to 0, so above the ground its entries win outright; the ties are at the ground and below. Measured at depth 0 since |
+| The measure at the ground (depth 0) | ties at 16,131 points (6.4%), every one between an entry of the list's own and one of Foolish's | yes |
+| Ties settled by the list's original biomes (a later entry yields where it overlaps an earlier one of another biome) | 3 entries yield; but the edited list still tied at 3,119 points (1.2%): Terralith's list holds overlapping entries of one biome, harmless until the edit hands one of them to another biome. At a lavender place the land kept savanna badlands; dark forest's heirs split its patches in the tie zone | no (kept as `trial-v1` in the scratch folder) |
+| Ties settled after the hand-over, by the entries' final biomes | 28 entries yield; ties at 269 points (0.11%, the edges every list has); the land at every changed place holds the new biome | yes (a unit test for it) |
+
+## Where it ended: Terralith and Foolish (set A)
+Every claim about the edit held with it and failed without it (`analysis/worldgen/list-trial-tf.md`, 23 claims):
+- never dark forest: 1.29% of the map near the spawn and 1.71% far away, to 0.00% in both; in the land made at 15 places, 2,199 of 11,760 ground columns to 0; `/locate biome` from a find in 1.3 s to "could not find" in 0.2 s. Its land went to its neighbours in the list: sakura grove 0.52% of the ground, taiga 0.42%, old-growth spruce taiga 0.33%, birch forests 0.20%, others.
+- lavender valley times 2: 0.44% to 0.94% near the spawn (2.13 times), 0.30% to 0.66% far away (2.18 times); the trial expected 1.016% for 1.006% asked, from 8 entries (lush valley, Siberian taiga, savanna badlands, sakura valley, blooming plateau, jungle, and a river entry of 0.009%).
+- Foolish 0.5% each: darkened forest 0 to 0.59% and 0.47%; aspen forest 0 to 0.44% and 0.46%; from 8 and 9 entries inside Foolish's own climate box (highlands, pine taiga; plains, meadow, spruce taiga). At the changed places the land holds the new biome on 72% to 100% of the ground (rivers keep theirs).
+- Ties: on the map at the ground 6.36% to 0.11%, the scan and a fresh search disagreeing at 2,237 points to 70; in the land made, 3,117 tied ground columns of 11,760 to 12.
+- Cost: once at server start 1.86 s (the measure 1.53 s, deciding 0.11 s, the edit 0.07 s); a new chunk's lookup 514 microseconds on the list as the pack makes it, 457 on the edited one (one start, the same readings; the readings themselves 21.8 ms a chunk); a whole new chunk 106.5 ms and 109.1 ms (another land in each world).
+
+## Where it ended: with Tectonic (set B)
+20 of 23 claims held with the edit and failed without it (`analysis/worldgen/list-trial-tft.md`):
+- never dark forest: 0.78% and 1.41% of the two maps to 0; 2,283 of 11,760 ground columns to 0; `/locate biome` from a find in 18.5 s to "could not find" in 0.2 s.
+- lavender valley times 2: 2.40 times near the spawn (failed: the line was 2 plus or minus 0.4; the biome holds 0.11% of that square) and 1.86 times far away; 5 entries, the largest 0.04%.
+- aspen forest 0.5%: 0.54% and 0.62%; 8 entries, one of them a river's (Foolish's aspen range takes any weirdness).
+- **darkened forest 0.5%: failed, 0.68% near the spawn and 1.06% far away.** Its candidates included one forest entry winning 0.48% of the ground around the spawn; the pick, one entry at a time in the order "most inside Foolish's range first", took two small ones and then that one (0.71% expected); and the same entries won about half as much ground again far away. A big entry is coarse twice: a big step, and a size that changes across the world with Tectonic's broader landforms. A better pick (the set closest to the number) was worked out but not run: it fixes the first, not the second.
+- At the places the edit changed, the land holds the new biome on 86% to 100% of the ground; ties 4.35% of the map to 0.08%, the scan and a fresh search disagreeing at 1,661 points to 63; tied ground columns 3,326 to 1 of 11,760.
+- Cost: 3.59 s once at server start (the measure 2.98 s); a new chunk's lookup 395 microseconds before and 419 after (one start), beside 73.9 ms for its readings; a whole new chunk 275.8 ms and 278.7 ms. `/locate structure minecraft:mansion` 11.4 s before and 54.3 s after: mansions stand only in sakura groves once dark forest is gone, the nearest 12,246 blocks away.
+- With no values set, Foolish held 21.4% and 9.3% of the ground at two places, 15.6% at a tie place, from ties; `/locate biome foolish:aspen_forest` finds it at the surface (y 64).
+
+## Found on the way
+- **Who wins a tie** (read in `Climate.RTree.search` and measured): the game's search keeps the answer the same thread gave last unless an entry is strictly nearer, so on a tie the previous answer wins if it is one of the tied entries; otherwise the first tied entry in the tree's internal order. A chunk asks its places bottom to top and starts afresh, so a chunk comes out the same each time; a single question (`/locate`, a structure's biome check, our measures) depends on what that thread asked before. Measured without the edit: Foolish wins 13% of its ties asked afresh, 22% asked in a scan, and the two disagree at 2,237 places; in the land at three tie places the land agreed with a fresh search at 68% to 88% of the tied columns.
+- **Foolish has surface land under Terralith with no values at all:** 6.3% of the ground at the spawn's tie place, 12.2% at another, from ties. The earlier statement "0.00% of the surface" was a reading from the sky (corrected in the explainer).
+- **Terralith's depth -0.005 to 0:** above the ground its entries beat any mod's listed at 0; at and below the ground they tie. Deep underground Foolish wins outright (Terralith has no surface entries at depth 1), which is why `/locate` finds Foolish's biomes at y -47 to -59 next to the spawn, in both worlds.
+- **Cave biomes at the ground in the world as the pack makes it:** lush caves on 4.5% of the ground at one dark forest place, dripstone caves on 3% to 16% at the highlands places; the ground's depth reading there passes 0.2 in low ground. Not ours (no value set, no edit).
+- **Likeness by the list's numbers is not likeness to the eye:** dark forest's main heir is sakura grove (pink); lavender valley took valley-shaped places from a jungle's and a Siberian taiga's climate, and one river entry.
+- **Terralith puts sakura grove in the woodland mansion's biomes:** with dark forest gone, mansions stand in sakura groves (one found 9,052 blocks away in both worlds, in 5 to 6 s).
+
+## Left open
+`docs/backlog.md`, item 000: the brainstorm's questions, with this trial's answers (`docs/guides/biome-maps-explained.md`, section 5.7).
