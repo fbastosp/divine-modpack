@@ -229,22 +229,14 @@ public final class BiomeShare {
         Holder<Biome> fill(BiomeResolver map, Holder<Biome> b, long cell, int qx, int qy, int qz, Climate.Sampler sampler) {
             counts.searched.increment();
             if (list != null) {
-                // the game's climate list: the entry that fits this place's climate best among the biomes the cell lets in
+                // the game's climate list: among the biomes the cell lets in, the entry whose ground fits this place best
+                // (how far inland, how eroded, how deep, how "weird"), then its climate (ShareCells.fit)
                 Climate.TargetPoint t = sampler.sample(qx, qy, qz);
                 long v0 = t.temperature(), v1 = t.humidity(), v2 = t.continentalness(), v3 = t.erosion(), v4 = t.depth(), v5 = t.weirdness();
                 long best = Long.MAX_VALUE;
                 Holder<Biome> pick = null;
                 for (int i = 0; i < list.biome.length; i++) {
-                    long[] lo = list.lo[i], hi = list.hi[i];
-                    long f = list.offset[i] * list.offset[i];
-                    f += gap(v0, lo[0], hi[0]);
-                    f += gap(v1, lo[1], hi[1]);
-                    if (f >= best) continue;
-                    f += gap(v2, lo[2], hi[2]);
-                    f += gap(v3, lo[3], hi[3]);
-                    if (f >= best) continue;
-                    f += gap(v4, lo[4], hi[4]);
-                    f += gap(v5, lo[5], hi[5]);
+                    long f = ShareCells.fit(v0, v1, v2, v3, v4, v5, list.lo[i], list.hi[i], list.offset[i], best);
                     if (f >= best) continue;
                     Holder<Biome> c = list.biome[i];
                     if (c == b || c != pick && !allows(share(c), cell)) continue;
@@ -281,11 +273,6 @@ public final class BiomeShare {
             }
             counts.unfilled.increment();
             return b;
-        }
-
-        private static long gap(long v, long lo, long hi) {
-            long d = v > hi ? v - hi : v < lo ? lo - v : 0;
-            return d * d;
         }
     }
 
@@ -459,6 +446,28 @@ public final class BiomeShare {
     public static boolean noBiomeLeft(ResourceKey<Level> dimension, Holder<Structure> structure) {
         if (dimension == null) return false;
         for (Dim d : dims) if (d.dimension == dimension) return d.noBiomeLeft(structure);
+        return false;
+    }
+
+    /**
+     * True when a search over a dimension's map for the biomes {@code wanted} can find nothing because of its shares:
+     * the map could answer some of them, and every one of those is at 0 (its own share, its mod's, or "only"). The
+     * game's searches for a biome (/locate biome, a mod's compass) would ask every place out to their limit, each
+     * answer worked out through the shares, and hold the server for minutes: they are told "nothing" at once instead
+     * (mixin/BiomeSourceMixin). False with no shares, and for a biome the map can't answer at all: vanilla's own search.
+     */
+    public static boolean nothingToFind(java.util.function.Predicate<Holder<Biome>> wanted, Climate.Sampler sampler) {
+        Dim[] all = dims;
+        for (Dim d : all) if (d.sampler == sampler) {
+            boolean any = false;
+            for (Holder<Biome> b : d.possible) {
+                if (!wanted.test(b)) continue;
+                any = true;
+                Share s = d.share(b);
+                if (s == NONE || s.biome() > 0 && s.mod() > 0) return false;
+            }
+            return any;
+        }
         return false;
     }
 
