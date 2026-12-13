@@ -41,6 +41,24 @@ Where vanilla's variety comes from, then: from the readings changing as you walk
 
 **Why not put weights inside the list?** It is the natural idea. Two things stop it: it would only reach the mods that use the list (regions, slices and BCLib place biomes through their own layers, section 2), and the game reads an entry as one biome, so several weighted biomes in an entry means changing the lookup itself, which other mods replace or wrap when the server starts (Foolish does).
 
+### 1.2 Cave biomes: the same list, told apart by depth
+Cave biomes have no list of their own. **The game decides a biome for every small cube of the world, at every height,** not one per column. Five of the six readings are the same all the way down a column; only **depth** changes: about 0 at the surface, rising to about 1 near the bottom of the world. Every entry of the list says which depth it is for:
+
+| Kind of entry | Depth it is listed at |
+|---|---|
+| A surface biome (plains, forest ...) | twice: at depth 0, and again at depth 1 |
+| A cave biome (lush caves, dripstone caves) | the range 0.2 to 0.9 |
+| The deep dark | about 1.1, the very bottom |
+
+Digging straight down from a forest, with the other five readings unchanged:
+1. **At the surface (depth 0)** the forest entry fits exactly: forest.
+2. **A little down (depth 0.3)** the forest's two entries, at 0 and at 1, both miss by a little. If the place is humid enough for lush caves, that entry holds depth 0.3 exactly and fits better: **lush caves**. If no cave biome's other readings fit here, forest is still the nearest entry: **forest, underground**.
+3. **Near the bottom (depth 1)** the forest's second entry fits exactly again, unless the deep dark's conditions are met.
+
+That is why most caves are simply "forest" or "plains" underground, and cave biomes appear only where their own conditions are met (humidity for lush caves, far inland for dripstone). A mod that adds a cave biome (Galosphere) adds entries of this same sort; they win underground where their conditions are met, without removing anything (section 2.3).
+
+This is also where the surface fault of the playtest of 2026-12-13 came from: a cave biome is meant to win only underground, by depth; our replacement worked an answer out deep in a column, where a cave biome fitted, and used it again at the surface.
+
 ## 2. How mods add biomes: four ways
 
 Some mods **add to** vanilla's list, some **replace** it, and some **put another layer on top** of the lookup. This is the answer to "do they change how the map is built, or simply add to it": it depends on the mod.
