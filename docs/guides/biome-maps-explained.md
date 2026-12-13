@@ -55,7 +55,7 @@ Some mods **add to** vanilla's list, some **replace** it, and some **put another
 What each way means in practice:
 
 - **A (Terralith).** Its biomes are spread through the list like vanilla's. Nothing marks them as "Terralith's region": they are simply entries. Terralith also ships its own terrain, tied to the same readings, so its dramatic biomes sit on ground shaped for them.
-- **B (Foolish).** Its entries are tiny (a single point of climate, not a range), so how much land it gets depends on luck: on whether its points happen to be the best fit anywhere. Measured: alone on vanilla's list it holds 5.6% of the overworld; under Terralith's list with Tectonic's terrain it appears at the surface; under Terralith's list without Tectonic it holds 0.00% of the surface and exists only deep underground. Nothing about Foolish changed between those: the lists and terrain around it did.
+- **B (Foolish).** It adds entries on top of the ones that are there, removing none (section 2.3), so how much land it gets depends on which entries it happens to overlap and beat. Measured: alone on vanilla's list it holds 5.6% of the overworld; under Terralith's list with Tectonic's terrain it appears at the surface; under Terralith's list without Tectonic it holds 0.00% of the surface and exists only deep underground. Nothing about Foolish changed between those: the lists and terrain around it did.
 - **C (TerraBlender, Blueprint).** These are the only ones with real weights, but the weight is on the *mod's cells*, not on biomes. A mod's cell holds its biomes only where the climate suits them, and vanilla biomes elsewhere, so the land a mod gets is well below its share of cells (Biomes We've Gone: 35% of the cells, 9% to 12% of the land).
 - **D (BCLib).** The one true weighted draw per biome, but only in the Nether and the End, and only for biomes that go through that library.
 
@@ -120,6 +120,14 @@ What that does and doesn't give:
 - **None of it reaches** Terralith, Foolish, vanilla's own biomes, Blueprint's or BCLib's mods; and each file has its own format.
 
 Our retired approach of 2026-12-11 (section 5.1) turned exactly these weights, from one design file, per dimension and kept by the world.
+
+### 2.3 Adding entries without replacing any (Foolish, Galosphere)
+**Nothing is taken out of the list.** The mod puts more entries into it; every vanilla (or Terralith) entry stays. The new entries **overlap** the old ones: the same readings now fit two entries. What decides is the lookup's own rule, "the entry that fits best":
+
+- **Where the new entry fits better than any old one, it wins.** This is how cave biomes work, vanilla's own and Galosphere's. Surface biomes are listed at depth 0 and again at depth 1; a cave biome is listed for the depths in between (0.2 to 0.9). Underground, a cave entry fits the depth exactly and the surface entries miss it, so the cave biome wins wherever its other readings fit too. No surface entry had to be removed. Galosphere's three cave biomes are entries of this sort, for chosen ranges of the readings (read in its code).
+- **Where the new entry and an old one fit equally, it is a tie.** Foolish's entries are ordinary ranges at the surface (read in its code: for one biome, temperature -0.15 to 0.3, humidity -0.7 to 0.3, well inland, erosion -0.5 to 0.8, weirdness 0.3 to 0.9, listed at depth 0 and at depth 1). Vanilla's entries already cover all of that, so a place there fits both exactly. The game then keeps whichever of the two its search meets first, which comes from how it sorted the list internally, not from anything a pack maker sets. **Not traced by us:** which one wins in each case. What is measured is the outcome: Foolish holds 5.6% of the overworld on vanilla's list, appears at the surface under Terralith's list with Tectonic's terrain, and holds no surface land at all under Terralith's list without Tectonic (only the deep underground, where its depth-1 entries meet no rival because Terralith lists its own surface biomes at depth 0 only).
+
+So the honest answer to "to add entries, don't you have to replace vanilla's?": **no entry is replaced in the list, but in the world the added biome does take places that other biomes would have had,** and with this way neither the mod's author nor we choose how many. It is the least controllable of the four ways, and the one a filter or a library's dial can do least about.
 
 ## 3. What we have built: a filter on the answer
 
