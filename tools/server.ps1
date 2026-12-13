@@ -34,6 +34,7 @@ param(
   [string[]]$ExtraConfig = @(),
   [string[]]$Commands = @(),
   [switch]$KeepWorld,
+  [string]$Seed = 'divine',   # the world's seed (a new world only): a playtest's own seed, to look at the same land
   [switch]$KeepRunning,
   [string]$Rcon,
   [int]$RconTimeoutSec = 120,   # how long -Rcon waits for an answer (long test commands)
@@ -237,7 +238,7 @@ $secret = -join ((48..57) + (97..122) | Get-Random -Count 24 | ForEach-Object { 
 $props = [ordered]@{
   'motd' = 'Divine test server'; 'server-port' = '25566'; 'online-mode' = 'true'
   'enable-rcon' = 'true'; 'rcon.port' = "$RconPort"; 'rcon.password' = $secret; 'broadcast-rcon-to-ops' = 'false'
-  'level-seed' = 'divine'; 'difficulty' = $Difficulty; 'view-distance' = '6'; 'simulation-distance' = '4'; 'spawn-protection' = '0'
+  'level-seed' = $Seed; 'difficulty' = $Difficulty; 'view-distance' = '6'; 'simulation-distance' = '4'; 'spawn-protection' = '0'
   'max-tick-time' = '-1'; 'sync-chunk-writes' = 'false'; 'allow-flight' = 'true'; 'enable-command-block' = 'true'
 }
 [IO.File]::WriteAllText((Join-Path $dir 'server.properties'), (($props.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join "`n") + "`n", $utf8)

@@ -301,6 +301,8 @@ public final class BiomeShare {
             if (!list.entriesOf.containsKey(from)) return null;
             Holder<Biome>[] order = alike.get(from);
             if (order == null) alike.put(from, order = list.mostAlike(from));
+            // a biome with a share of its own is never given what another loses (it is being made rarer): only when nothing else is let in
+            for (Holder<Biome> c : order) if (c != refused && share(c) == NONE) return c;
             for (Holder<Biome> c : order) if (c != refused && allows(share(c), cell)) return c;
             return null;
         }
@@ -312,7 +314,7 @@ public final class BiomeShare {
          * the game would have made without the biome laid over it. Underground entries are left out (the column's
          * answer is one for every height), and the place is read at the column's top.
          */
-        private Holder<Biome> underneath(Holder<Biome> from, Holder<Biome> refused, long cell, int qx, int qz, Climate.Sampler sampler) {
+        private Holder<Biome> underneath(Holder<Biome> from, Holder<Biome> refused, long cell, int qx, int qz, Climate.Sampler sampler, boolean unsharedOnly) {
             Climate.TargetPoint t = sampler.sample(qx, topQuart, qz);
             long v0 = t.temperature(), v1 = t.humidity(), v2 = t.continentalness(), v3 = t.erosion(), v5 = t.weirdness();
             long best = Long.MAX_VALUE;
@@ -322,7 +324,7 @@ public final class BiomeShare {
                 long f = ShareCells.fit(v0, v1, v2, v3, v5, list.lo[i], list.hi[i], list.offset[i], best);
                 if (f >= best) continue;
                 Holder<Biome> c = list.biome[i];
-                if (c == refused || c == from || c != pick && !allows(share(c), cell)) continue;
+                if (c == refused || c == from || c != pick && (unsharedOnly ? share(c) != NONE : !allows(share(c), cell))) continue;
                 best = f;
                 pick = c;
             }
@@ -358,7 +360,8 @@ public final class BiomeShare {
                     }
                 }
                 Holder<Biome> pick = alike(from, b, cell);
-                if (pick == null) pick = underneath(from, b, cell, qx, qz, sampler);
+                if (pick == null) pick = underneath(from, b, cell, qx, qz, sampler, true); // first among the biomes with no share: one being made rarer isn't given what another loses
+                if (pick == null) pick = underneath(from, b, cell, qx, qz, sampler, false);
                 if (pick != null) { counts.byClimate.increment(); return pick; }
                 counts.unfilled.increment();
                 return b;
@@ -369,8 +372,13 @@ public final class BiomeShare {
                     if (p.parent() != null && p.parent() != b && allows(share(p.parent()), cell)) { counts.byPool.increment(); return p.parent(); }
                     Holder<Biome>[] in = p.biomes();
                     boolean[] ok = new boolean[in.length]; // the rare path: a refused column, once a chunk
-                    for (int i = 0; i < in.length; i++) ok[i] = in[i] != b && allows(share(in[i]), cell);
+                    // first among the pool's biomes with no share (one being made rarer isn't given what another loses), then among those the cell lets in
+                    for (int i = 0; i < in.length; i++) ok[i] = in[i] != b && share(in[i]) == NONE;
                     int i = ShareCells.pick(p.weights(), ok, cell, share(b).fillSalt());
+                    if (i < 0) {
+                        for (int k = 0; k < in.length; k++) ok[k] = in[k] != b && allows(share(in[k]), cell);
+                        i = ShareCells.pick(p.weights(), ok, cell, share(b).fillSalt());
+                    }
                     if (i >= 0) { counts.byPool.increment(); return in[i]; }
                 }
             }
