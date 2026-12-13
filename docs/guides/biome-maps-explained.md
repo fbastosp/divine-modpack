@@ -147,6 +147,15 @@ Our retired approach of 2026-12-11 (section 5.1) turned exactly these weights, f
 
 So the honest answer to "to add entries, don't you have to replace vanilla's?": **no entry is replaced in the list, but in the world the added biome does take places that other biomes would have had,** and with this way neither the mod's author nor we choose how many. It is the least controllable of the four ways, and the one a filter or a library's dial can do least about.
 
+### 2.4 Tectonic: the same list, other readings
+Tectonic adds **no biome and changes no list** (its jar holds no biome and no biome list; read 2026-12-13). It replaces the other half of the system: **where the readings come from, and how they become ground.**
+
+- **The patterns behind the readings.** The game takes each reading from a smooth random pattern. Tectonic supplies its own patterns for how far inland a place is (continents), erosion and the ridges that make rivers and peaks, each at a scale of its own choosing (its settings: continents 0.13, erosion 0.25, ridges 0.25), and it also sets the scale of temperature and of humidity (0.25 each, with a multiplier and an offset). So the same place in the same seed has other numbers with Tectonic than without.
+- **How the numbers become ground.** It replaces the rules that turn those readings into height: taller mountains (a vertical scale of 1.125), deeper oceans, wide rivers, islands, underground rivers, rolling hills.
+- **The list is untouched.** The lookup then runs as always, with Tectonic's numbers, in whatever list is there (vanilla's, Terralith's, a region's).
+
+What follows: **changing Tectonic moves every biome without touching any of them.** A biome's land is "how often its entries' readings occur", and Tectonic decides how often each reading occurs. That is why Foolish had surface land under Terralith's list with Tectonic and none without (section 2.3): the entries were the same, the numbers weren't. It also means a measurement of "how much land does this entry give" holds only for the terrain it was measured with: a copy with Tectonic and an overworld without it need measuring apart.
+
 ## 3. What we have built: a filter on the answer
 
 Our mod does not touch any list, region or map. It stands at the very end, where the game has already got its answer, and may change that answer.
@@ -312,6 +321,7 @@ A biome's kind can also be **set by you against its tags**, the same way, where 
 - **Ties** (section 2.3) have to be understood first, since they decide who wins among overlapping entries.
 
 **Claude's view.** For every map that is a list, this is a sounder base than changing the answer afterwards, and it removes the parts that broke in the playtests. It doesn't escape having a piece per library, so it trades "one mechanism for everything" for "one idea, a few pieces, and a map that is simply right". A mix is possible: the lists where there are lists, BCLib's own weights where there are none, and the filter kept only as the fallback for a map of a kind we haven't met. To be tried small before anything is built on it.
+**How this differs from the first approach** (section 5.1), which it resembles: both have one piece of code per library. The first approach turned only the weights that choose *which list a cell uses* (a region's, a slice's), so it moved a whole mod at a time and had nothing for a mod with no library. This one changes *the entries inside each list*, so a single biome can be moved in every list, including the dimension's own (vanilla, Terralith, Foolish). The two fit together: a region's weight for "more or less of this whole mod", the entries for "more or less of this biome". The owner, 2026-12-13: "we need to actually pay attention to each system from a mod and adapt to it"; the first approach "may actually be better than we thought".
 
 ## 6. The other options, in one line each
 
