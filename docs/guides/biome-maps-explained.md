@@ -407,7 +407,9 @@ Nothing here is decided; each point ends with Claude's recommendation.
 
 **6. Ties (a new question from the trial).** A list we edit has to have its ties settled, but settling them changes the land of mods that live in ties: Foolish under Terralith holds about 1% of the ground only through ties, and loses it (unless given land on purpose). The options: (a) settle ties only in a list we edit, the earlier entry winning; (b) settle them in every world, values or not, as a fix we'd want even without our progression (`/locate` and structures would always agree with the land); (c) let the later entry win, so a mod that adds entries gets its whole range (Foolish would take all 6.4% of the ground its entries tie on). *Recommendation:* (a) for now; (b) is your call, since it changes how much of such a mod a world has.
 
-### 5.8 The proposal for the libraries (2026-12-13, not decided)
+### 5.8 The proposal for the libraries (2026-12-13; its shape decided: D-061)
+**The owner's answer, the same day:** "this shape works as long as it produces the intended results, we would need to follow these tests"; commoner biomes are wanted ("a copy with tectonic and several more common bwg biomes"); every library met is to be supported "except those mods that apply in their own dimensions like twilight forest, blue skies etc". What is still open: section 5.7 (which entries change hands, ties, shares, cutting big entries).
+
 **One config, the same words everywhere** (a factor, a share of the ground, never, only; for one biome or for a whole mod), and **one piece of code per kind of map**, each turning those words into that map's own mechanism. Every kind is measured the same way when a world is made: sample places, work out what the map gives at each, count.
 
 | Kind of map | Mods we know | A number for one biome becomes | A number for a whole mod becomes | Where we stand |
