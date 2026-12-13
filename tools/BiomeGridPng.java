@@ -3,7 +3,10 @@
  * second, and where they differ. Each mod has a colour family (vanilla is grey), each biome a shade of its mod's.
  * Under the maps: each mod's share of the points in both, and the biomes whose share moved most.
  *
- *   java tools/BiomeGridPng.java <first.grid> <second.grid> <out.png> [title]
+ *   java tools/BiomeGridPng.java <first.grid> <second.grid> <out.png> [title] [--labels "first|second"] [--focus id,id,...]
+ *
+ * --labels: what the two maps are (default: before, the pack as it is; after, with the shares). --focus: biomes drawn
+ * in bright colours of their own, every other biome dimmed, and listed first under the maps (to see a few biomes move).
  *
  * Pure ASCII (Java 17 reads single-file sources as Windows-1252).
  */
@@ -68,11 +71,32 @@ public class BiomeGridPng {
 
     static int modColour(String m) { return m.equals("minecraft") ? Color.HSBtoRGB(0.3F, 0.06F, 0.65F) : Color.HSBtoRGB(hue(m), 0.8F, 0.9F); }
 
-    public static void main(String[] a) throws Exception {
-        if (a.length < 3) { System.err.println("usage: java tools/BiomeGridPng.java <first.grid> <second.grid> <out.png> [title]"); System.exit(2); }
-        Grid g1 = read(a[0]), g2 = read(a[1]);
+    /** Bright colours for the biomes in focus, in the order they are named. */
+    static final int[] FOCUS = {0xFF40E0, 0xFF9800, 0x00E5FF, 0xFFEB3B, 0xFF1744, 0x76FF03, 0x2979FF, 0xFFFFFF};
+    static final Map<String, Integer> FOCUSED = new java.util.LinkedHashMap<>();
+
+    /** A biome's colour on the maps: its own bright one if it is in focus; dimmed when others are. */
+    static int paint(String biome) {
+        Integer f = FOCUSED.get(biome);
+        if (f != null) return f;
+        int c = colour(biome);
+        if (FOCUSED.isEmpty()) return c;
+        int r = (c >> 16) & 255, gr = (c >> 8) & 255, b = c & 255, grey = (r + gr + b) / 3;
+        return (grey * 2 / 5 + 18) << 16 | (grey * 2 / 5 + 18) << 8 | (grey * 2 / 5 + 22);
+    }
+
+    public static void main(String[] args) throws Exception {
+        List<String> a = new ArrayList<>();
+        String[] labels = {"Before (the pack as it is)", "After (with the shares)"};
+        for (int i = 0; i < args.length; i++) {
+            if (args[i].equals("--labels") && i + 1 < args.length) { String[] l = args[++i].split("\\|", 2); if (l.length == 2) labels = l; }
+            else if (args[i].equals("--focus") && i + 1 < args.length) { for (String b : args[++i].split(",")) if (!b.isBlank()) FOCUSED.put(b.trim(), FOCUS[FOCUSED.size() % FOCUS.length]); }
+            else a.add(args[i]);
+        }
+        if (a.size() < 3) { System.err.println("usage: java tools/BiomeGridPng.java <first.grid> <second.grid> <out.png> [title] [--labels \"first|second\"] [--focus id,id,...]"); System.exit(2); }
+        Grid g1 = read(a.get(0)), g2 = read(a.get(1));
         if (g1.side != g2.side) { System.err.println("the two maps aren't the same size"); System.exit(2); }
-        String title = a.length > 3 ? a[3] : "";
+        String title = a.size() > 3 ? a.get(3) : "";
         int side = g1.side, n = side * side;
         Map<String, int[]> mods = new TreeMap<>(), biomes = new TreeMap<>();
         for (int i = 0; i < n; i++) {
@@ -87,6 +111,8 @@ public class BiomeGridPng {
         for (String m : modOrder) hue(m.equals("minecraft") ? "minecraft" : m);
         List<String> moved = new ArrayList<>(biomes.keySet());
         moved.sort((x, y) -> Math.abs(biomes.get(y)[1] - biomes.get(y)[0]) - Math.abs(biomes.get(x)[1] - biomes.get(x)[0]));
+        List<String> focus = new ArrayList<>(FOCUSED.keySet());
+        for (int i = focus.size() - 1; i >= 0; i--) { String f = focus.get(i); moved.remove(f); moved.add(0, f); biomes.computeIfAbsent(f, k -> new int[2]); } // the biomes in focus first
         int shown = Math.min(14, moved.size());
 
         int gap = 12, top = 46, line = 18;
@@ -101,18 +127,18 @@ public class BiomeGridPng {
         for (int i = 0; i < n; i++) {
             int x = i % side, y = i / side;
             String b1 = g1.names[g1.cells[i]], b2 = g2.names[g2.cells[i]];
-            img.setRGB(gap + x, top + y, colour(b1));
-            img.setRGB(2 * gap + side + x, top + y, colour(b2));
+            img.setRGB(gap + x, top + y, paint(b1));
+            img.setRGB(2 * gap + side + x, top + y, paint(b2));
             boolean diff = !b1.equals(b2);
             if (diff) changed++;
-            img.setRGB(3 * gap + 2 * side + x, top + y, diff ? colour(b2) : 0x303036);
+            img.setRGB(3 * gap + 2 * side + x, top + y, diff ? (FOCUSED.isEmpty() || FOCUSED.containsKey(b2) ? paint(b2) : FOCUSED.containsKey(b1) ? 0x9E9E9E : 0x505058) : 0x303036);
         }
         g.setColor(Color.WHITE);
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
         g.drawString(title, gap, 18);
         g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
-        g.drawString("Before (the pack as it is)", gap, 38);
-        g.drawString("After (with the shares)", 2 * gap + side, 38);
+        g.drawString(labels[0], gap, 38);
+        g.drawString(labels[1], 2 * gap + side, 38);
         g.drawString(String.format("What changed: %.1f%% of the map (shown in its new colour)", 100.0 * changed / n), 3 * gap + 2 * side, 38);
         int y0 = top + side + gap + line;
         g.drawString("Each mod's share of the map, before and after:", gap, y0);
@@ -128,13 +154,13 @@ public class BiomeGridPng {
         for (int i = 0; i < shown; i++) {
             String b = moved.get(i);
             int y = y0 + (i + 1) * line;
-            g.setColor(new Color(colour(b)));
+            g.setColor(new Color(FOCUSED.isEmpty() ? colour(b) : paint(b)));
             g.fillRect(2 * gap + side, y - 11, 12, 12);
             g.setColor(Color.WHITE);
             g.drawString(String.format("%s: %.1f%% -> %.1f%%", b, 100.0 * biomes.get(b)[0] / n, 100.0 * biomes.get(b)[1] / n), 2 * gap + side + 18, y);
         }
         g.dispose();
-        File out = new File(a[2]);
+        File out = new File(a.get(2));
         if (out.getParentFile() != null) out.getParentFile().mkdirs();
         ImageIO.write(img, "png", out);
         System.out.println("wrote " + out + ": " + side + " x " + side + " points a map, " + String.format("%.1f", 100.0 * changed / n) + "% changed");
