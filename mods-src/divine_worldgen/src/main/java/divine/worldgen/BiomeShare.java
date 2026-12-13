@@ -122,8 +122,79 @@ public final class BiomeShare {
         void reset() { chunks.reset(); refused.reset(); searched.reset(); byClimate.reset(); byPool.reset(); byNeighbours.reset(); unfilled.reset(); }
     }
 
-    /** The game's climate list of a dimension, laid flat: entry i fits a climate between lo[i][k] and hi[i][k] in each of the six readings. */
-    private record ClimateList(long[][] lo, long[][] hi, long[] offset, Holder<Biome>[] biome) { }
+    /**
+     * The game's climate list of a dimension, laid flat: entry i fits a climate between lo[i][k] and hi[i][k] in each of
+     * the six readings (temperature, humidity, how far inland, how eroded, depth, how "weird"). {@code deep}: an
+     * underground entry (its depths start below the surface); {@code underground}: the biomes with only such entries
+     * (cave biomes); {@code entriesOf}: each biome's entries. Never changed once made.
+     */
+    private static final class ClimateList {
+        final long[][] lo, hi;
+        final long[] offset;
+        final Holder<Biome>[] biome;
+        final boolean[] deep;
+        final Map<Holder<Biome>, int[]> entriesOf;
+        final Set<Holder<Biome>> underground;
+
+        @SuppressWarnings("unchecked")
+        ClimateList(List<Pair<Climate.ParameterPoint, Holder<Biome>>> values) {
+            int n = values.size();
+            lo = new long[n][];
+            hi = new long[n][];
+            offset = new long[n];
+            biome = (Holder<Biome>[]) new Holder[n];
+            deep = new boolean[n];
+            Map<Holder<Biome>, List<Integer>> of = new java.util.LinkedHashMap<>();
+            for (int i = 0; i < n; i++) {
+                Climate.ParameterPoint p = values.get(i).getFirst();
+                Climate.Parameter[] six = {p.temperature(), p.humidity(), p.continentalness(), p.erosion(), p.depth(), p.weirdness()};
+                lo[i] = new long[6];
+                hi[i] = new long[6];
+                for (int k = 0; k < 6; k++) { lo[i][k] = six[k].min(); hi[i][k] = six[k].max(); }
+                offset[i] = p.offset();
+                biome[i] = values.get(i).getSecond();
+                deep[i] = lo[i][4] > 0;
+                of.computeIfAbsent(biome[i], k -> new ArrayList<>()).add(i);
+            }
+            Map<Holder<Biome>, int[]> entries = new java.util.HashMap<>();
+            Set<Holder<Biome>> under = new java.util.HashSet<>();
+            of.forEach((b, list) -> {
+                int[] a = list.stream().mapToInt(Integer::intValue).toArray();
+                entries.put(b, a);
+                boolean all = true;
+                for (int i : a) if (!deep[i]) { all = false; break; }
+                if (all) under.add(b);
+            });
+            entriesOf = Map.copyOf(entries);
+            underground = Set.copyOf(under);
+        }
+
+        /**
+         * The list's surface biomes in the order of their likeness to one of its biomes, the most alike first: for
+         * each, how far each of the biome's entries is from the nearest of its own (ShareCells.between: the ground's
+         * shape first, then the climate), on average. Worked out once a refused biome, on the thread that first meets
+         * it (a few hundred thousand comparisons).
+         */
+        @SuppressWarnings("unchecked")
+        Holder<Biome>[] mostAlike(Holder<Biome> b) {
+            int[] mine = entriesOf.get(b);
+            Map<Holder<Biome>, double[]> far = new java.util.HashMap<>(); // {the sum over my entries, this entry's nearest}
+            for (int e : mine) {
+                for (double[] v : far.values()) v[1] = Double.MAX_VALUE;
+                for (int i = 0; i < biome.length; i++) {
+                    if (deep[i] || biome[i] == b) continue;
+                    double d = ShareCells.between(lo[e], hi[e], lo[i], hi[i]);
+                    double[] v = far.get(biome[i]);
+                    if (v == null) far.put(biome[i], v = new double[]{0, Double.MAX_VALUE});
+                    if (d < v[1]) v[1] = d;
+                }
+                for (double[] v : far.values()) v[0] += v[1] == Double.MAX_VALUE ? 0 : v[1];
+            }
+            List<Holder<Biome>> order = new ArrayList<>(far.keySet());
+            order.sort(java.util.Comparator.<Holder<Biome>>comparingDouble(c -> far.get(c)[0]).thenComparing(c -> c.unwrapKey().map(k -> k.location().toString()).orElse("")));
+            return order.toArray(new Holder[0]);
+        }
+    }
 
     /** A dimension's shares: a snapshot (C-04). Its only moving parts are the answers remembered per biome and the counters. */
     static final class Dim {
@@ -137,6 +208,9 @@ public final class BiomeShare {
         private final Rules.Matcher[] only;
         private final ClimateList list; // null: the dimension's map isn't the game's climate map
         private final Pools pools; // null: no library's folder reads this map's pools
+        private final int topQuart; // the height a column is read at where one answer serves every height: the top of the world
+        /** For each biome of the list refused so far, the list's other biomes by likeness: as many entries as biomes refused, gone with the snapshot (C-26). */
+        private final Map<Holder<Biome>, Holder<Biome>[]> alike = new ConcurrentHashMap<>();
         /** Each biome's shares, worked out the first time it is met: as many entries as the dimension has biomes, gone with the snapshot (C-26). */
         private final Map<Holder<Biome>, Share> known = new ConcurrentHashMap<>();
         final Counts counts = new Counts();
@@ -167,7 +241,8 @@ public final class BiomeShare {
             return b;
         }
 
-        Dim(ResourceKey<Level> dimension, Climate.Sampler sampler, long seed, BiomeValues.Shares values, ClimateList list, Pools pools, Set<Holder<Biome>> possible) {
+        Dim(ResourceKey<Level> dimension, Climate.Sampler sampler, long seed, BiomeValues.Shares values, ClimateList list, Pools pools, Set<Holder<Biome>> possible, int topQuart) {
+            this.topQuart = topQuart;
             this.possible = Set.copyOf(possible);
             this.dimension = dimension;
             this.sampler = sampler;
@@ -215,6 +290,45 @@ public final class BiomeShare {
             return s == NONE || ShareCells.in(cell, s.biomeSalt, s.biome) && ShareCells.in(cell, s.modSalt, s.mod);
         }
 
+        /**
+         * For a biome of the dimension's own climate list: the biome most like it that the cell lets in, the same one
+         * wherever the refused biome is in the cell, so its whole patch turns into one biome and keeps its outline.
+         * (Chosen place by place, one patch broke into several biomes along every change in the ground: the owner's
+         * "tons of micro biomes".) Null for a biome the list doesn't hold: one laid over it (a library's region, a
+         * slice), which {@link #underneath} answers.
+         */
+        private Holder<Biome> alike(Holder<Biome> from, Holder<Biome> refused, long cell) {
+            if (!list.entriesOf.containsKey(from)) return null;
+            Holder<Biome>[] order = alike.get(from);
+            if (order == null) alike.put(from, order = list.mostAlike(from));
+            for (Holder<Biome> c : order) if (c != refused && allows(share(c), cell)) return c;
+            return null;
+        }
+
+        /**
+         * For a biome laid over the dimension's climate list (or when nothing alike is let in): what the list itself
+         * has at this place, among the biomes the cell lets in: the entry that fits the ground's shape here, then the
+         * climate (ShareCells.fit). Where the list's own entry for the place is let in, that is the answer: the land
+         * the game would have made without the biome laid over it. Underground entries are left out (the column's
+         * answer is one for every height), and the place is read at the column's top.
+         */
+        private Holder<Biome> underneath(Holder<Biome> from, Holder<Biome> refused, long cell, int qx, int qz, Climate.Sampler sampler) {
+            Climate.TargetPoint t = sampler.sample(qx, topQuart, qz);
+            long v0 = t.temperature(), v1 = t.humidity(), v2 = t.continentalness(), v3 = t.erosion(), v5 = t.weirdness();
+            long best = Long.MAX_VALUE;
+            Holder<Biome> pick = null;
+            for (int i = 0; i < list.biome.length; i++) {
+                if (list.deep[i]) continue;
+                long f = ShareCells.fit(v0, v1, v2, v3, v5, list.lo[i], list.hi[i], list.offset[i], best);
+                if (f >= best) continue;
+                Holder<Biome> c = list.biome[i];
+                if (c == refused || c == from || c != pick && !allows(share(c), cell)) continue;
+                best = f;
+                pick = c;
+            }
+            return pick;
+        }
+
         /** The biome a place gets, given what the map answered there; no memory (a single question: a structure's biome, a search). */
         Holder<Biome> adjust(BiomeResolver map, Holder<Biome> b, int qx, int qy, int qz, Climate.Sampler sampler) {
             Share s = share(b);
@@ -225,24 +339,26 @@ public final class BiomeShare {
             return fill(map, b, cell, qx, qy, qz, sampler);
         }
 
-        /** Another biome for a place whose own is refused in its cell; the place's own if nothing else is within reach. */
+        /**
+         * Another biome for a place whose own is refused in its cell; the place's own if nothing else is let in. The
+         * answer never depends on the height asked at: a chunk asks each column at every height and remembers one
+         * answer for it (on 2026-12-13 an answer worked out deep in a column was used again at its surface, and cave
+         * biomes covered the ground).
+         */
         Holder<Biome> fill(BiomeResolver map, Holder<Biome> b, long cell, int qx, int qy, int qz, Climate.Sampler sampler) {
             counts.searched.increment();
             if (list != null) {
-                // the game's climate list: among the biomes the cell lets in, the entry whose ground fits this place best
-                // (how far inland, how eroded, how deep, how "weird"), then its climate (ShareCells.fit)
-                Climate.TargetPoint t = sampler.sample(qx, qy, qz);
-                long v0 = t.temperature(), v1 = t.humidity(), v2 = t.continentalness(), v3 = t.erosion(), v4 = t.depth(), v5 = t.weirdness();
-                long best = Long.MAX_VALUE;
-                Holder<Biome> pick = null;
-                for (int i = 0; i < list.biome.length; i++) {
-                    long f = ShareCells.fit(v0, v1, v2, v3, v4, v5, list.lo[i], list.hi[i], list.offset[i], best);
-                    if (f >= best) continue;
-                    Holder<Biome> c = list.biome[i];
-                    if (c == b || c != pick && !allows(share(c), cell)) continue;
-                    best = f;
-                    pick = c;
+                Holder<Biome> from = b;
+                if (list.underground.contains(b)) {
+                    // a cave biome of the list: the biome the column has at its top reaches down, as vanilla's surface biomes do
+                    Holder<Biome> top = map.getNoiseBiome(qx, topQuart, qz, sampler);
+                    if (top != b && !list.underground.contains(top)) {
+                        if (allows(share(top), cell)) { counts.byClimate.increment(); return top; }
+                        from = top;
+                    }
                 }
+                Holder<Biome> pick = alike(from, b, cell);
+                if (pick == null) pick = underneath(from, b, cell, qx, qz, sampler);
                 if (pick != null) { counts.byClimate.increment(); return pick; }
                 counts.unfilled.increment();
                 return b;
@@ -305,7 +421,7 @@ public final class BiomeShare {
             if (x[slot] != qx || z[slot] != qz) { x[slot] = qx; z[slot] = qz; cell[slot] = d.layout.cellAt(qx, qz); refused[slot] = null; }
             if (Dim.allows(s, cell[slot])) return b;
             d.counts.refused.increment();
-            if (refused[slot] == b) return (Holder<Biome>) answer[slot];
+            if (d.list != null && refused[slot] == b) return (Holder<Biome>) answer[slot]; // one answer a column, only where it can't depend on the height (a climate list)
             Holder<Biome> found = d.fill(map, b, cell[slot], qx, qy, qz, sampler);
             refused[slot] = b;
             answer[slot] = found;
@@ -343,7 +459,7 @@ public final class BiomeShare {
             for (Function<BiomeSource, Pools> f : POOL_FINDERS) { pools = f.apply(layer); if (pools != null) break; }
             if (pools != null) break;
         }
-        Dim d = new Dim(level.dimension(), level.getChunkSource().randomState().sampler(), level.getSeed(), values, list, pools, source.possibleBiomes());
+        Dim d = new Dim(level.dimension(), level.getChunkSource().randomState().sampler(), level.getSeed(), values, list, pools, source.possibleBiomes(), net.minecraft.core.QuartPos.fromBlock(level.getMaxBuildHeight()) - 1);
         reach(d, source);
         DivineWorldgen.LOG.info("divine_worldgen: biome shares in {} (this world's): cells of {} blocks, mods {}, biomes {}, only {}; a refused place is filled from {}",
                 level.dimension().location(), values.cell(), new TreeMap<>(values.mods()), new TreeMap<>(values.biomes()), values.only(),
@@ -420,18 +536,7 @@ public final class BiomeShare {
         for (BiomeSource layer : layers) {
             if (!(layer instanceof MultiNoiseBiomeSource)) continue;
             List<Pair<Climate.ParameterPoint, Holder<Biome>>> values = ((MultiNoiseBiomeSourceInvoker) layer).divine$parameters().values();
-            int n = values.size();
-            ClimateList l = new ClimateList(new long[n][], new long[n][], new long[n], (Holder<Biome>[]) new Holder[n]);
-            for (int i = 0; i < n; i++) {
-                Climate.ParameterPoint p = values.get(i).getFirst();
-                Climate.Parameter[] six = {p.temperature(), p.humidity(), p.continentalness(), p.erosion(), p.depth(), p.weirdness()};
-                l.lo[i] = new long[6];
-                l.hi[i] = new long[6];
-                for (int k = 0; k < 6; k++) { l.lo[i][k] = six[k].min(); l.hi[i][k] = six[k].max(); }
-                l.offset[i] = p.offset();
-                l.biome[i] = values.get(i).getSecond();
-            }
-            return n == 0 ? null : l;
+            return values.isEmpty() ? null : new ClimateList(values);
         }
         return null;
     }

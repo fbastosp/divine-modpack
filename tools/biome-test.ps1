@@ -200,6 +200,15 @@ if ($CheckOnly) {
             Copy-Item -LiteralPath $landFile -Destination $data -Force
             $s = Get-Content -LiteralPath $landFile -Raw -Encoding UTF8 | ConvertFrom-Json
             Write-Output ("   [$phase] $($dims[$i]): {0} chunks of new land, {1:N1} ms each" -f $s.chunks, $s.msPerChunk)
+            # the land against the map: the chunks just made hold the biomes the map answers by its shares (BiomeLand)
+            $checkFile = Join-Path $outDir "biomes-land-land_${phase}_$i.json"
+            if (Test-Path -LiteralPath $checkFile) { Remove-Item -LiteralPath $checkFile -Force }
+            $answer = Send "execute in $($dims[$i]) run divineworldgen biomes land land_${phase}_$i $LandAt $([Math]::Min($Land, 6))"
+            if (Test-Path -LiteralPath $checkFile) {
+              Copy-Item -LiteralPath $checkFile -Destination $data -Force
+              $c = Get-Content -LiteralPath $checkFile -Raw -Encoding UTF8 | ConvertFrom-Json
+              Write-Output "   [$phase] $($dims[$i]): the land against the map: $($c.differ) of $($c.placesAsked) places differ by the shares, $($c.differByTheGamesOwnReading) by the game's own two readings"
+            } else { Write-Output "   [$phase] $($dims[$i]): no land check: $answer" }
           }
         }
       }

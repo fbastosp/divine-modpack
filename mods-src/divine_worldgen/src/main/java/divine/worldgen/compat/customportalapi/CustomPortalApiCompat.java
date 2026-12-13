@@ -39,6 +39,9 @@ public final class CustomPortalApiCompat implements Portals.Library {
     public String name() { return "Custom Portal API Reforged"; }
 
     @Override
+    public String mod() { return MOD; }
+
+    @Override
     public void register(ResourceLocation frame, Item igniter, ResourceLocation destination, int color) throws ReflectiveOperationException {
         Class<?> b = Class.forName("net.kyrptonaught.customportalapi.api.CustomPortalBuilder");
         Method begin = b.getMethod("beginPortal"), frameBlock = b.getMethod("frameBlock", ResourceLocation.class),

@@ -278,6 +278,18 @@ public final class DivineWorldgen {
                                 "biome values: " + BiomeValues.summary(c.getSource().getServer()) + "; " + BiomeValues.describe(c.getSource().getServer()))))
                         .then(Commands.literal("shares").executes(c -> say(c, "biome shares in " + c.getSource().getLevel().dimension().location() + ": "
                                 + java.util.Objects.requireNonNullElse(BiomeShare.describe(c.getSource().getLevel()), "none"))))
+                        .then(Commands.literal("land").then(Commands.argument("name", StringArgumentType.word())
+                                .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
+                                        .then(Commands.argument("radius", IntegerArgumentType.integer(0, 16))
+                                                .executes(c -> {
+                                                    try {
+                                                        return say(c, BiomeLand.check(c.getSource().getLevel(), StringArgumentType.getString(c, "name"), IntegerArgumentType.getInteger(c, "x"),
+                                                                IntegerArgumentType.getInteger(c, "z"), IntegerArgumentType.getInteger(c, "radius")));
+                                                    } catch (Exception ex) {
+                                                        LOG.error("divine_worldgen: the biome land check failed", ex);
+                                                        return say(c, "biome land check failed: " + ex);
+                                                    }
+                                                }))))))
                         .then(Commands.literal("map").then(Commands.argument("name", StringArgumentType.word())
                                 .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
                                         .then(Commands.argument("half", IntegerArgumentType.integer(64, 200000)).then(Commands.argument("step", IntegerArgumentType.integer(4, 4096))

@@ -51,58 +51,49 @@ final class ShareCells {
     }
 
     /**
-     * How much more a miss on the ground's shape counts than a miss on the climate, in a replacement's fit: 100 times
-     * the distance (10,000 times its square), so that in practice the shape is settled first and the climate chooses
-     * among the entries that fit it equally.
+     * How much more a miss on the ground's shape counts than a miss on the climate, wherever two climates are
+     * compared for a replacement: 100 times the distance (10,000 times its square), so that in practice the shape is
+     * settled first and the climate chooses among what fits it equally.
      */
     static final long SHAPE = 10_000;
 
     /**
-     * How badly an entry of the game's climate list fits a place, for a replacement (lower is better): the squared
-     * distance from the place's six readings to the entry's ranges, as the game counts it, but with the three readings
-     * that are the ground's shape (how far inland, how eroded, how "weird": rivers, shores, oceans and peaks are told
-     * by these) counting {@link #SHAPE} times the other three (temperature, humidity, depth). So where few biomes are
-     * let in, dry land takes a land biome of another climate, and never a river or a shore because one exists at its
-     * temperature: the game's plain distance made a jungle-only world one sixth river and a tenth stony shore (found
-     * on the owner's first playtest design, 2026-12-13). Depth stays with the climate: counted as shape, everything
-     * under a refused biome turned into a cave biome. Where the place's own entry is let in (the common case: a mod's
-     * biome refused over vanilla's list), it fits exactly and both countings agree.
+     * How badly an entry of the game's climate list fits a place (lower is better): the squared distance from the
+     * place's readings to the entry's ranges, as the game counts it, but with the three readings that are the ground's
+     * shape (how far inland, how eroded, how "weird": rivers, shores, oceans and peaks are told by these) counting
+     * {@link #SHAPE} times the two that are the climate (temperature, humidity), and depth left out: a column gets one
+     * answer for every height. So where few biomes are let in, dry land takes a land biome of another climate, and
+     * never a river or a shore because one exists at its temperature (the game's plain distance made a jungle-only
+     * world one sixth river and a tenth stony shore: found on the owner's first playtest design, 2026-12-13). An entry
+     * holds its ranges as {temperature, humidity, inland, erosion, depth, weird}.
      * Stops early once it can't beat {@code best}, answering a number at least as large.
      */
-    static long fit(long temperature, long humidity, long continentalness, long erosion, long depth, long weirdness, long[] lo, long[] hi, long offset, long best) {
+    static long fit(long temperature, long humidity, long continentalness, long erosion, long weirdness, long[] lo, long[] hi, long offset, long best) {
         long f = offset * offset + SHAPE * (gap(continentalness, lo[2], hi[2]) + gap(erosion, lo[3], hi[3]));
-        if (lo[4] > 0 && depth < lo[4]) f += ABOVE_ITS_DEPTHS;
         if (f >= best) return f;
         f += SHAPE * gap(weirdness, lo[5], hi[5]);
         if (f >= best) return f;
-        return f + depthGap(depth, lo[4], hi[4]) + gap(temperature, lo[0], hi[0]) + gap(humidity, lo[1], hi[1]);
-    }
-
-    /**
-     * What an underground entry (a cave biome: its depth range starts below the surface) is set back by at a place
-     * above its depths: more than any miss on shape can come to, so it is taken there only when nothing else is let
-     * in. A cave biome's ranges hold every shape of ground, so with the shape counted first it took the mountain tops
-     * no let-in land biome is listed for (4.6% of a jungle-only world's surface was "lush caves").
-     */
-    static final long ABOVE_ITS_DEPTHS = 1L << 56;
-
-    /** Depth 1 in the game's counting: where vanilla lists every surface biome a second time, so that it reaches down under itself. */
-    static final long DEEP = 10_000;
-
-    /**
-     * An entry's miss on depth. A surface entry (its depth range ends at the surface) is counted as vanilla lists its
-     * own: once at the surface and once at depth 1, so underground it is never further than half way. A list that
-     * gives its surface biomes no second copy (a datapack that fills the underground with its own cave biomes) would
-     * otherwise leave a refused cave biome nothing to turn into but the few cave biomes left, everywhere.
-     */
-    static long depthGap(long depth, long lo, long hi) {
-        long g = gap(depth, lo, hi);
-        if (hi <= 0 && depth > 0) { long d = depth - DEEP; g = Math.min(g, d * d); }
-        return g;
+        return f + gap(temperature, lo[0], hi[0]) + gap(humidity, lo[1], hi[1]);
     }
 
     private static long gap(long v, long lo, long hi) {
         long d = v > hi ? v - hi : v < lo ? lo - v : 0;
+        return d * d;
+    }
+
+    /**
+     * How far apart two entries of a climate list are (0: their ranges meet in every reading counted): the squared gaps
+     * between their ranges, the ground's shape counting {@link #SHAPE} times the climate, depth left out. The measure
+     * of how alike two biomes are: a refused biome's whole patch turns into the biome whose entries lie nearest its
+     * own.
+     */
+    static long between(long[] loA, long[] hiA, long[] loB, long[] hiB) {
+        return SHAPE * (apart(loA[2], hiA[2], loB[2], hiB[2]) + apart(loA[3], hiA[3], loB[3], hiB[3]) + apart(loA[5], hiA[5], loB[5], hiB[5]))
+                + apart(loA[0], hiA[0], loB[0], hiB[0]) + apart(loA[1], hiA[1], loB[1], hiB[1]);
+    }
+
+    private static long apart(long loA, long hiA, long loB, long hiB) {
+        long d = loB > hiA ? loB - hiA : loA > hiB ? loA - hiB : 0;
         return d * d;
     }
 

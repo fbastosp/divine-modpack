@@ -86,6 +86,7 @@ public class BiomeTest {
                 if (a == null || b == null) continue;
                 check("b", !fingerprint(a).equals(fingerprint(b)), dim + ": a new world made with design B has another map than one made with design A (the designs differ there)");
             }
+        checkLand(phases);
         checkSearches();
         Path log = run.resolve("server.log");
         if (Files.exists(log)) checkLog(log, phases);
@@ -556,6 +557,32 @@ public class BiomeTest {
             String said = k[0] + ": /locate " + k[1] + " " + k[2] + " in the world made with the design: \"" + brief(e.getValue()) + "\"; with no values: \"" + brief(before == null ? "not asked" : before) + "\"";
             if (!foundBefore) NOT_JUDGED.add("[a] " + said + ": it isn't found in the world with no values either, so its absence says nothing");
             else check("a", !foundNow && saidNo, said);
+        }
+    }
+
+    /**
+     * The land against the map (-Land; /divineworldgen biomes land): in every world land was made in, the chunks hold
+     * the biomes the map answers by its shares, at the surface and below it; and where the world has shares, no column's
+     * surface holds a biome that only exists underground. The measure reads the map without making land: on 2026-12-13
+     * the map was right and the land wasn't (cave biomes over the ground), and only the owner's playtest saw it.
+     * Differences where no share acts are the game's own (it fills a chunk from a coarser reading) and are reported.
+     */
+    static void checkLand(Map<String, List<String>> phases) throws Exception {
+        for (Map.Entry<String, List<String>> ph : phases.entrySet()) for (int i = 0; i < ph.getValue().size(); i++) {
+            Map<String, Object> land = json(data.resolve("biomes-land-land_" + ph.getKey() + "_" + i + ".json"));
+            if (land == null) continue;
+            String dim = ph.getValue().get(i);
+            double asked = num(land.get("placesAsked")), differ = num(land.get("differ")), own = num(land.get("differByTheGamesOwnReading"));
+            check(ph.getKey(), differ == 0 && asked > 0, dim + ": the land is what the map says: of " + (long) asked + " places in " + (long) num(land.get("chunks")) + " chunks made (the surface, around it, the rock, the bottom), "
+                    + (long) differ + " differ by the shares" + (differ == 0 ? "" : " (" + (long) num(land.get("differAtSurface")) + " at the surface: " + land.get("differences") + ")")
+                    + "; " + (long) own + " differ by the game's own two readings, where no share acts");
+            Map<String, Object> m = map(ph.getKey(), i);
+            if (m == null || map(m.get("shares")).isEmpty()) continue;
+            Map<String, Object> surface = map(land.get("surface")), bottom = map(land.get("bottom"));
+            StringBuilder caves = new StringBuilder();
+            long n = 0;
+            for (Map.Entry<String, Object> e : surface.entrySet()) if (e.getKey().contains("cave") || e.getKey().endsWith(":deep_dark")) { n += (long) num(e.getValue()); caves.append(' ').append(e.getKey()).append(' ').append((long) num(e.getValue())); }
+            check(ph.getKey(), n == 0, dim + ": no cave biome at the surface of the land made (" + (long) num(land.get("columns")) + " columns)" + (n == 0 ? "" : ":" + caves));
         }
     }
 

@@ -27,7 +27,8 @@ import java.util.concurrent.atomic.LongAdder;
  * <b>Keeping a mod out.</b> In a dimension that leaves a mod out, or while a stage locks it, that mod's own blocks and creatures can't appear,
  * however its code places them (a chunk-load routine, a timer). What matters is what is placed, not how. Left alone:
  * what a player or a command does, a block next to one of its own mod (growth, spread, multi-block things), a block
- * changing state, babies, creatures arriving through a portal, and anything loaded from disk.
+ * changing state, babies, creatures arriving through a portal, anything loaded from disk, and what the copies' portals
+ * are made of (the portal library's own blocks: Portals.isLibrarys).
  *
  * <b>Letting a mod work in a copy.</b> Mods ask "is this the overworld?" in code and a copy isn't. To the mods a copy
  * allows, the copy answers that it is: only to calls made from that mod's own code (found by looking at the caller),
@@ -61,7 +62,7 @@ public final class ModScope {
         Map<Object, Boolean> m = byDimension(dim);
         Boolean b = m.get(thing);
         if (b == null) {
-            b = id != null && !"minecraft".equals(id.getNamespace())
+            b = id != null && !"minecraft".equals(id.getNamespace()) && !Portals.isLibrarys(id.getNamespace())
                     && (thing instanceof net.minecraft.world.entity.EntityType<?> type ? SpawnFilter.blocked(type, dim, false)
                     : Rules.blocked(Rules.Kind.FEATURE, dim, id, java.util.List::of, false));
             m.put(thing, b);

@@ -22,6 +22,9 @@ import java.util.List;
 public final class Portals {
     /** The library the portals are built on. */
     public interface Library {
+        /** The mod id its own blocks carry: what a portal is made of belongs in every dimension a portal can lead to, whatever that dimension's rules leave out. */
+        String mod();
+
         /** Its name, for the log. */
         String name();
 
@@ -40,6 +43,16 @@ public final class Portals {
     public static void setLibrary(Library l) { library = l; }
 
     static boolean available() { return library != null; }
+
+    /**
+     * True for a block or creature of the portals' library: never kept out of a dimension by its rules. A copy lists the
+     * mods that may generate there, and the library its own portal is made of isn't one of them: on 2026-12-13 a player
+     * arrived in a copy at a frame the rules had emptied of its portal blocks.
+     */
+    static boolean isLibrarys(String namespace) {
+        Library l = library;
+        return l != null && l.mod().equals(namespace);
+    }
 
     /** the items that light some copy's portal */
     private static final java.util.Set<Item> IGNITERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
