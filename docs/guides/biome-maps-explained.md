@@ -66,6 +66,18 @@ What each way means in practice:
 ### 2.1 TerraBlender and Blueprint, step by step
 The short version is right: **the readings and the lookup are still there; what changes from cell to cell is which list the lookup uses.**
 
+**Two words that are easy to mix up.** A **cell** is a place: the world is cut into a grid of large squares (about 512 blocks across), and that grid is the only "where". A **region is not a place: it is a list**, a complete "these readings: this biome" list that belongs to a mod (TerraBlender's name for it misleads). Each cell of the grid picks one list, and the lookup inside that cell uses it. **A region's weight is how likely a cell is to pick that list, and nothing more.**
+
+An example with three lists: vanilla's (weight 10), Biomes We've Gone's three (2 each: 6), Quark's (1). A cell picks vanilla's 10 times in 17 (59%), Biomes We've Gone's 6 in 17 (35%), Quark's 1 in 17 (6%). A small piece of the world, one letter a cell, each drawn once from the seed:
+
+```
+V B V V B
+B V V Q V
+V V B V B
+```
+
+In a **B** cell the game reads a place's six numbers as always and looks them up in Biomes We've Gone's list. That list is mostly a copy of vanilla's with some entries swapped ("warm and wet inland: jungle" becomes "jacaranda jungle"); where nothing was swapped, the place gets the vanilla biome it would have had anyway. So the weight decides how many cells are **B**, never how much of one biome there is, and a **B** cell is not full of the mod's biomes. Switching a biome off undoes that one swap: the cell still uses the mod's list, with the vanilla biome back in that entry.
+
 **TerraBlender** (Biomes O' Plenty, Biomes We've Gone, Regions Unexplored, Quark):
 1. Each mod registers one or more **regions**. A region is a whole list of its own, plus a weight. Usually it is vanilla's layout with some cells of the tables swapped for the mod's biomes (a mod's "forest" where vanilla has forest, and so on). "Region 0" is the dimension's normal list (vanilla's, or Terralith's when Terralith is installed), with its own weight.
 2. The world is cut into large cells (about 512 blocks across by default; a setting doubles or halves it). Each cell is given to one region by a weighted draw fixed by the seed.
@@ -263,6 +275,6 @@ A biome's kind can also be **set by you against its tags**, the same way, where 
 | Kind | what sort of biome one is (forest, ocean, cave ...), read from its tags |
 | Tag | a label a mod or the game puts on a biome, such as "is a forest" |
 | Cell | a large square-ish piece of the world that a library gives to one region or slice (TerraBlender, Blueprint), or in which a library draws one biome (BCLib) |
-| Region | TerraBlender's unit: a mod's whole list, with a weight; a cell given to a region uses that list |
+| Region | TerraBlender's word for **a list, not a place**: a mod's whole "these readings: this biome" list, with a weight (how likely a cell is to pick it); a cell that picked it uses that list |
 | Slice | Blueprint's unit: a small list (one biome or one family), with a weight; it shows only where its climate fits |
 | Dial | a setting a library offers of its own (a region's weight, a slice's weight, a biome's chance) |
