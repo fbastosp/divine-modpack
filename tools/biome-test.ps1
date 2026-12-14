@@ -360,7 +360,6 @@ if ($Design) {
   }
 }
 $r = Invoke-Native { & java (Join-Path $PSScriptRoot 'BiomeTest.java') $runDir $genA $genB $report $Name }
-Write-Output $r.Out
-Add-Content -LiteralPath (Join-Path $runDir 'run.log') -Value $r.Out -Encoding UTF8
+foreach ($l in ("$($r.Out)" -split "`r?`n")) { if ($l.Trim()) { Say $l } } # shown and written with retries, as every line of the run's log (T-33)
 [IO.File]::WriteAllText((Join-Path $runDir 'finished.txt'), "finished $(Get-Date -Format s), exit $($r.Code)`n", $utf8)
 exit $r.Code

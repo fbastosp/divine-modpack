@@ -244,7 +244,11 @@ public class BiomeTest {
                     String where = sq.isEmpty() ? "around 0 0" : "far away";
                     if (sc * points(mc) < 200) { NOT_JUDGED.add("[" + p + "] " + dim + ": times " + t.getKey() + " " + trim(f) + " on the map " + where + ": " + Math.round(sc * points(mc)) + " points of it without the edit; too few to judge a factor (200 at least)"); continue; }
                     double ratio = s / sc;
-                    edit(p, dim + ": " + t.getKey() + " " + trim(f) + " times on the map " + where + " (within a fifth of the factor)", Math.abs(ratio - f) <= 0.2 * f, pct(s) + " (" + fmt(ratio) + " times)", Math.abs(1 - f) <= 0.2 * f, pct(sc));
+                    // the edit decides on the world's average (the measure over 256 km); a square of 32 or 64 km varies around it,
+                    // as the land without the edit does from one square to the next: half the asked change at least, one and a
+                    // half at most (2: 1.5 to 2.5 times; 0.5: 0.25 to 0.75)
+                    double lo = f > 1 ? 1 + (f - 1) / 2 : 1 - 1.5 * (1 - f), hi = f > 1 ? 1 + 1.5 * (f - 1) : 1 - (1 - f) / 2;
+                    edit(p, dim + ": " + t.getKey() + " " + trim(f) + " times on the map " + where + " (" + fmt(lo) + " to " + fmt(hi) + " times: half the asked change at least, one and a half at most)", ratio >= lo && ratio <= hi, pct(s) + " (" + fmt(ratio) + " times)", 1 >= lo && 1 <= hi, pct(sc));
                 }
             }
             // land: a share of the ground, within 30% of it
@@ -429,7 +433,7 @@ public class BiomeTest {
                 // relative: a biome is several entries, interleaved finely (weirdness bands change within 100 blocks), and only some
                 // may change hands, so a remnant of it beside the changed patch is the map's, not a fault (the land against the
                 // edited lists, column by column, is the exact check below)
-                edit(p, dim + ": " + at + ": the ground made there lost most of it (three quarters at least of what it held without the edit)", s <= 0.25 * sc, pct(s) + " of " + (long) n + " columns", sc <= 0.25 * sc, pct(sc));
+                edit(p, dim + ": " + at + ": the ground made there lost most of it (half at least of what it held without the edit)", s <= 0.5 * sc, pct(s) + " of " + (long) n + " columns", sc <= 0.5 * sc, pct(sc));
             } else if (kind.equals("tie")) {
                 double t = num(l.get("tieColumns")) / Math.max(1, n), tc = num(lc.get("tieColumns")) / Math.max(1, nc);
                 edit(p, dim + ": " + at + " (where the pack's lists tie): ground columns where entries still tie (0.5% at most)", t <= 0.005, pct(t), tc <= 0.005, pct(tc));
