@@ -521,6 +521,10 @@ final class ListEdit {
                         if (wished[k][j] || deepCopy[k][j] || takenOut[k][j] || !(l.land[k][j] > 0) || depthKind(e[j]) != SURFACE) continue;
                         int c = cur[k][j];
                         if (c == b || never.contains(c) || fixed(c) || goals.contains(c) || !passes(fenceKind, b, c)) continue;
+                        // a giver already down to half its land can't give this entry: left out before the pools are made, or the
+                        // pools fill with entries no one can take and the pick gives up (the owner's example, design B: the whole of
+                        // Biomes We've Gone made twice as common, 23 of its biomes took nothing with land still left to take)
+                        if (now[c] - l.land[k][j] < 0.5 * base0[c] - 1e-12) continue;
                         double in = 0;
                         long touch = 1, like = Long.MAX_VALUE;
                         for (int[] o : ref) {

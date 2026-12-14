@@ -477,6 +477,23 @@ class ListEditTest {
     }
 
     @Test
+    void aCommonerBiomeTakesFromGiversWithRoomLeftWhenTheMostAlikeAreSpent() {
+        // the owner's example, design B (2026-12-14): 23 biomes made twice as common took nothing though land was left, because
+        // the most alike givers, already down to half their land, filled every pool
+        List<ListEdit.Entry> e = bands(true);
+        double[] land = new double[e.size()];
+        for (int i = 0; i < land.length; i++) if (e.get(i).lo()[ListEdit.DEPTH] == 0) land[i] = e.get(i).biome() == 2 ? 0.4 : e.get(i).biome() == 3 ? 0.051 : 0.049;
+        ListEdit.Lists l = one(e, land, 5);
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        w.times.put(1, 5.0); // decided first: takes two of biome 2's large entries, leaving it at half its land (spent)
+        w.times.put(3, 2.0); // then 3: biome 2 beside it is spent, though its land fills three times 3's need; 4 beside it has room
+        ListEdit.Result r = ListEdit.decide(l, facts(5), w);
+        assertTrue(landOf(r, l, 3) >= 4 * 0.051 + 0.049 - 1e-9, "it took from biome 4: " + landOf(r, l, 3));
+        assertTrue(r.moves.stream().anyMatch(m -> m.to() == 3 && m.from() == 4), r.moves.toString());
+        assertTrue(landOf(r, l, 2) >= 0.5 * 4 * 0.4 - 1e-9 && landOf(r, l, 4) >= 0.5 * 4 * 0.049 - 1e-9, "every giver keeps half");
+    }
+
+    @Test
     void timesWorksOnWhatABiomeHasOnceOnlyIsDone() {
         List<ListEdit.Entry> e = bands(true);
         ListEdit.Lists l = one(e, land(e), 5);
