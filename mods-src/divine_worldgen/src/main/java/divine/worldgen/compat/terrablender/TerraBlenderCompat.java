@@ -137,9 +137,17 @@ public final class TerraBlenderCompat {
         LISTS.count(dim, 0);
         try {
             var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-            if (server == null || !(generator.getBiomeSource() instanceof net.minecraft.world.level.biome.MultiNoiseBiomeSource map)) return;
+            var levelStem = server == null ? null : server.registryAccess().registryOrThrow(Registries.LEVEL_STEM).get(stem);
+            // the climate list, under any map that wraps it (Blueprint's, in the old instance)
+            net.minecraft.world.level.biome.MultiNoiseBiomeSource map = levelStem == null ? null : divine.worldgen.ListValues.climateMap(generator.getBiomeSource());
+            if (map == null) return;
             net.minecraft.world.level.biome.Climate.ParameterList<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>> list = ((divine.worldgen.mixin.MultiNoiseBiomeSourceInvoker) map).divine$parameters();
-            if (!(Boolean) list.getClass().getMethod("isInitialized").invoke(list)) { leftAlone(dim, "TerraBlender didn't build its trees for it"); return; }
+            if (!(Boolean) list.getClass().getMethod("isInitialized").invoke(list)) {
+                // claimed, but TerraBlender built no trees (a map wrapped before it looked): the dimension's own list is edited as any other
+                leftAlone(dim, "TerraBlender built no trees for it; its own list is edited as any other");
+                divine.worldgen.ListValues.editOwnList(server, stem, levelStem);
+                return;
+            }
             if (!divine.worldgen.ListValues.claim(list, stem)) return;
             java.lang.reflect.Field treesField = null;
             for (java.lang.reflect.Field f : net.minecraft.world.level.biome.Climate.ParameterList.class.getDeclaredFields())
@@ -186,11 +194,12 @@ public final class TerraBlenderCompat {
                     throw new IllegalStateException(ex);
                 }
             };
-            divine.worldgen.ListValues.Outcome o = divine.worldgen.ListValues.edit(server, stem, server.registryAccess().registryOrThrow(Registries.LEVEL_STEM).get(stem), lists, chooser, h -> h.is(PLACEHOLDER));
+            divine.worldgen.ListValues.Outcome o = divine.worldgen.ListValues.edit(server, stem, levelStem, lists, chooser, h -> h.is(PLACEHOLDER));
             if (!o.changed()) return;
             if (o.lists().get(0) != null) java.lang.reflect.Array.set(trees, 0, divine.worldgen.ListValues.replaceInPlace(list, o.lists().get(0)));
             for (int k = 1; k < lists.size(); k++) if (o.lists().get(k) != null) java.lang.reflect.Array.set(trees, regionOf[k], divine.worldgen.ListValues.treeOf(o.lists().get(k)));
             String said = divine.worldgen.ListValues.keepPossible(map, o.biomes());
+            if (generator.getBiomeSource() != map) said += "; " + divine.worldgen.ListValues.recomputePossible(generator.getBiomeSource()); // a map wrapped around it works its biomes out again
             LISTS.count(dim, 1);
             DivineWorldgen.LOG.info("divine_worldgen: biome values in {} (TerraBlender's {} lists): {}; {}", stem.location(), lists.size(), o.said(), said);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {

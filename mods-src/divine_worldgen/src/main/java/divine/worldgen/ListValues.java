@@ -166,15 +166,18 @@ public final class ListValues {
                 boolean later = false;
                 for (LaterSetUp l : LATER) if (l.claims(server, s.getKey(), s.getValue())) later = true;
                 if (later) continue; // a library sets this dimension's lists up later, and calls edit() then
-                editMain(server, s.getKey(), s.getValue());
+                editOwnList(server, s.getKey(), s.getValue());
             } catch (Exception ex) { // one dimension failing leaves the others, and its lists stay as the pack makes them (C-31)
                 DivineWorldgen.LOG.error("divine_worldgen: biome values: the lists of {} could not be edited; they stay as the pack makes them", s.getKey().location(), ex);
             }
         }
     }
 
-    /** A dimension whose map is one climate list (vanilla's, a datapack's, with entries mods laid over it). */
-    private static void editMain(MinecraftServer server, ResourceKey<LevelStem> key, LevelStem stem) throws ReflectiveOperationException {
+    /**
+     * A dimension whose map is one climate list (vanilla's, a datapack's, with entries mods laid over it); also called
+     * by a library's folder for a dimension it claimed and then didn't set up after all. Server thread, before any level.
+     */
+    public static void editOwnList(MinecraftServer server, ResourceKey<LevelStem> key, LevelStem stem) throws ReflectiveOperationException {
         BiomeSource outer = stem.generator().getBiomeSource();
         MultiNoiseBiomeSource map = climateMap(outer);
         if (map == null || !(stem.generator() instanceof NoiseBasedChunkGenerator)) return; // not a climate list, or no readings before the level

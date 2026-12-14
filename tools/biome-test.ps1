@@ -81,7 +81,14 @@ function Generate([string]$design, [string]$into) {
   Write-Output $r.Out
   if ($r.Code -ne 0) { throw "the design $design has errors (above); nothing tested" }
 }
-function Say([string]$s) { $line = "$(Get-Date -Format HH:mm:ss) $s"; Write-Output $line; Add-Content -LiteralPath (Join-Path $runDir 'run.log') -Value $line -Encoding UTF8 }
+# the run's own log: a watch may be reading it at that moment (T-27, T-33), so a write that finds it busy tries again, and never stops the run
+function Say([string]$s) {
+  $line = "$(Get-Date -Format HH:mm:ss) $s"
+  Write-Output $line
+  for ($try = 0; $try -lt 20; $try++) {
+    try { [IO.File]::AppendAllText((Join-Path $runDir 'run.log'), $line + "`r`n", (New-Object Text.UTF8Encoding($false))); break } catch { Start-Sleep -Milliseconds 250 }
+  }
+}
 
 if ($CheckOnly) {
   if (-not (Test-Path -LiteralPath (Join-Path $runDir 'phases.txt'))) { throw "no finished run to check again in $runDir" }
