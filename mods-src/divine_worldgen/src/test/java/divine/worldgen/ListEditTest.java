@@ -443,6 +443,40 @@ class ListEditTest {
     }
 
     @Test
+    void aBiomeMadeRarerWithNothingOfItsClimateBesideItGivesToItsOwnKindOfAnotherClimate() {
+        // Biomes We've Gone's dead sea at 0.5 (2026-12-14) handed nothing away: a hot sea, and no hot sea beside it
+        List<ListEdit.Entry> e = bands(true);
+        ListEdit.Lists l = one(e, land(e), 5);
+        ListEdit.Facts f = facts(5);
+        f.band[2] = ListEdit.HOT;
+        for (int b : new int[]{1, 2, 3}) f.cls[b] = ListEdit.OCEAN; // the hot sea between two milder seas; land further off
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        w.times.put(2, 0.5);
+        ListEdit.Result r = ListEdit.decide(l, f, w);
+        assertEquals(0.5 * 4 * 0.049, landOf(r, l, 2), 0.051 + 1e-9, "half its land");
+        assertFalse(r.moves.isEmpty());
+        for (ListEdit.Move m : r.moves) assertTrue(m.to() == 1 || m.to() == 3, "water stays water: " + m);
+        assertTrue(r.notes.stream().anyMatch(s -> s.contains("climate")), r.notes.toString());
+    }
+
+    @Test
+    void aBiomeMadeRarerNeverGivesToOneWhoseNumberIsDecidedEvenWithNothingElseBesideIt() {
+        // red rock valley (2026-12-14): decided first, then given land by others with nothing else beside them, 0.61% for 0.05%
+        List<ListEdit.Entry> e = bands(true);
+        ListEdit.Lists l = one(e, land(e), 5);
+        ListEdit.Facts f = facts(5);
+        for (int b : new int[]{0, 1, 4}) f.cls[b] = ListEdit.RIVER; // 3's only land neighbour is 2
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        w.land.put(2, 0.25);   // decided first
+        w.times.put(3, 0.5);   // then 3 made rarer, with only 2 to give to
+        ListEdit.Result r = ListEdit.decide(l, f, w);
+        for (ListEdit.Move m : r.moves) if (m.wish().equals("times")) assertTrue(m.to() != 2, "never to the biome whose number is decided: " + m);
+        assertEquals(r.targets.get("land " + 2).expected(), landOf(r, l, 2), 1e-9);
+        assertTrue(landOf(r, l, 2) <= 0.25 + 0.051, "its share stays near what it was given: " + landOf(r, l, 2));
+        assertTrue(r.notes.stream().anyMatch(s -> s.contains("kept")), "the rarer biome's entries stay, and the plan says so: " + r.notes);
+    }
+
+    @Test
     void timesWorksOnWhatABiomeHasOnceOnlyIsDone() {
         List<ListEdit.Entry> e = bands(true);
         ListEdit.Lists l = one(e, land(e), 5);

@@ -318,8 +318,11 @@ final class ListEdit {
         private double available = 0;
         /** biomes whose number is decided (defaults, land, times done): they take no more land unless nothing else can */
         private final Set<Integer> settled = new HashSet<>();
-        /** the biomes a hand-over now avoids as receivers, unless nothing else can take the entry */
+        /** the biomes a hand-over now avoids as receivers, unless nothing else can take the entry (softAvoid false: not even then) */
         private Set<Integer> avoid = Set.of();
+        private boolean softAvoid = true;
+        /** the biomes a hand-over never gives to (a biome made rarer never gives to one whose number is decided) */
+        private Set<Integer> hardAvoid = Set.of();
         final double[] now, start, pack;
         /** per list: entries with the same original biome and five ranges (twins), by a key */
         final List<Map<String, List<Integer>>> twins = new ArrayList<>();
@@ -668,18 +671,28 @@ final class ListEdit {
                 double dt = mid(e, TEMPERATURE) - ct, dh = mid(e, HUMIDITY) - ch;
                 return -(dt * dt + dh * dh);
             }).thenComparingDouble(o -> l.land[o[0]][o[1]]));
-            int stuck = 0;
+            int stuck = 0, climate = 0;
             // its land goes outside every biome with a number of its own (a whole mod made rarer gives to other biomes, not to its
-            // own: BWG at 0.5 kept 0.97 of its land handing it among its biomes), unless nothing else can take it
+            // own: BWG at 0.5 kept 0.97 of its land handing it among its biomes); with none inside the climate fence, to the most
+            // alike of what it is outside it (a hot sea to a warm one); only then to a biome still to be decided; never to one whose
+            // number is decided (red rock valley, made rarer, ended at 0.61% for 0.05% asked when others gave to it afterwards)
             avoid = goals;
+            hardAvoid = settled;
             for (int[] o : own) {
                 double x = l.land[o[0]][o[1]];
                 if (Math.abs(goal - (now[b] - x)) >= Math.abs(goal - now[b])) continue;
+                softAvoid = false;
                 int to = receiver(o[0], o[1], b, FENCE_ALL);
+                if (to < 0) { to = receiver(o[0], o[1], b, FENCE_CLASS); if (to >= 0) climate++; }
+                softAvoid = true;
+                if (to < 0) to = receiver(o[0], o[1], b, FENCE_ALL);
+                if (to < 0) { to = receiver(o[0], o[1], b, FENCE_CLASS); if (to >= 0) climate++; }
                 if (to < 0) { stuck++; continue; }
                 hand(o[0], o[1], to, wish);
             }
             avoid = Set.of();
+            hardAvoid = Set.of();
+            if (climate > 0) r.notes.add(wish + " " + name(b) + ": " + climate + " of its entries had no taker of its climate (temperature band, rainfall); they went to the most alike of what it is (land, water, shore, cave) outside that climate fence");
             if (stuck > 0) r.notes.add(wish + " " + name(b) + ": " + stuck + " of its entries had no alike neighbour to go to; kept");
             // the smallest entry it still holds, for "as near as whole entries allow", and all the land it still holds
             double least = -1, held = 0;
@@ -743,7 +756,7 @@ final class ListEdit {
             if (heir != null && heir != b && heir < nb && !never.contains(heir) && !fixed(heir) && present.contains(heir)) return heir;
             int to = receiver(k, i, b, fence, true, true);
             if (to < 0) to = receiver(k, i, b, fence, false, true);
-            if (to < 0 && !avoid.isEmpty()) { // the biomes avoided, when nothing else can take it
+            if (to < 0 && softAvoid && !avoid.isEmpty()) { // the biomes avoided, when nothing else can take it
                 to = receiver(k, i, b, fence, true, false);
                 if (to < 0) to = receiver(k, i, b, fence, false, false);
             }
@@ -766,7 +779,7 @@ final class ListEdit {
                     if (kk == k && j == i || deepCopy[kk][j]) continue;
                     int c = cur[kk][j];
                     if (stable && never.contains(other[j].biome)) continue;
-                    if (c == b || never.contains(c) || fixed(c) || avoiding && avoid.contains(c) || !sameDepth(e, other[j]) || !passes(fenceKind, b, c)) continue;
+                    if (c == b || never.contains(c) || fixed(c) || hardAvoid.contains(c) || avoiding && avoid.contains(c) || !sameDepth(e, other[j]) || !passes(fenceKind, b, c)) continue;
                     long[] key = {key0, kind(b, c), apart(e, other[j]), 0};
                     if (bestKey != null && (key[0] > bestKey[0] || key[0] == bestKey[0] && (key[1] > bestKey[1] || key[1] == bestKey[1] && key[2] > bestKey[2]))) continue;
                     key[3] = likeness(e, other[j]);
