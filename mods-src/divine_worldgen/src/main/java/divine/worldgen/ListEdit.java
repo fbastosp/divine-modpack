@@ -167,7 +167,12 @@ final class ListEdit {
     record Move(int list, int entry, int from, int to, double land, String wish) { }
 
     /** One wish's outcome: what the pack gives the biome, what was asked, what the edited lists give it, and how. */
-    record Target(String wish, int biome, double before, double asked, double expected, int entries, double largest) { }
+    /**
+     * A wish's outcome: the land before, asked and expected, the entries handed and the largest; {@code stepLeft} the
+     * smallest whole entry it could still have taken or handed away (-1: none), so that "as near as whole entries allow"
+     * can be checked: no single entry left would have brought it nearer than half its land.
+     */
+    record Target(String wish, int biome, double before, double asked, double expected, int entries, double largest, double stepLeft) { }
 
     static final class Result {
         final int[][] biome;
@@ -303,6 +308,8 @@ final class ListEdit {
         final int nl, nb;
         final int[][] cur;
         final boolean[][] moved, deepCopy, takenOut;
+        /** the last commoner or rarer: the smallest whole entry it could still have taken or handed away (-1: none) */
+        private double stepLeft = -1;
         final double[] now, start, pack;
         /** per list: entries with the same original biome and five ranges (twins), by a key */
         final List<Map<String, List<Integer>>> twins = new ArrayList<>();
@@ -383,7 +390,7 @@ final class ListEdit {
             for (Map.Entry<Integer, Double> t : w.land.entrySet()) {
                 int b = t.getKey();
                 if (never.contains(b)) { r.notes.add("land " + name(b) + ": it is also left out (never or only); left out"); continue; }
-                if (!present.contains(b)) { r.notes.add("land " + name(b) + ": no entry of it in this dimension's lists to say where it belongs; given nothing"); r.targets.put("land " + b, new Target("land", b, 0, t.getValue(), 0, 0, 0)); continue; }
+                if (!present.contains(b)) { r.notes.add("land " + name(b) + ": no entry of it in this dimension's lists to say where it belongs; given nothing"); r.targets.put("land " + b, new Target("land", b, 0, t.getValue(), 0, 0, 0, -1)); continue; }
                 adjust(b, t.getValue(), "land", false);
             }
             for (Map.Entry<Integer, Double> t : w.times.entrySet()) {
@@ -393,7 +400,7 @@ final class ListEdit {
                 // the factor works on what the biome has once never and only are done (a copy's kept biomes have gained what the others
                 // lost), or on what the pack gives it (a biome laid over the list wins today by luck what its entries don't hold)
                 double base = Math.max(now[b], pack[b]);
-                if (!(base > 0)) { r.notes.add("times " + name(b) + ": it has no land here today, so a factor gives it none (\"land\" gives a biome a share of the ground)"); r.targets.put("times " + b, new Target("times", b, 0, 0, now[b], 0, 0)); continue; }
+                if (!(base > 0)) { r.notes.add("times " + name(b) + ": it has no land here today, so a factor gives it none (\"land\" gives a biome a share of the ground)"); r.targets.put("times " + b, new Target("times", b, 0, 0, now[b], 0, 0, -1)); continue; }
                 adjust(b, base * t.getValue(), "times", false, base);
             }
             // deep copies out, then ties settled by the final biomes (a hand-over makes ties of its own: two overlapping entries of one biome, one handed away)
@@ -449,6 +456,7 @@ final class ListEdit {
         /** Commoner or rarer, toward a goal (a share of the ground); its outcome recorded under the wish's name, with what it was measured against. */
         private void adjust(int b, double goal, String wish, boolean insideOnly, double before) {
             int moves0 = r.moves.size();
+            stepLeft = -1;
             if (goal > now[b] + 1e-12) commoner(b, goal, wish, insideOnly);
             else if (goal < now[b] - 1e-12) rarer(b, goal, wish);
             int entries = 0;
@@ -458,7 +466,7 @@ final class ListEdit {
                 if (depthKind(l.entries[m.list()][m.entry()]) == SURFACE) entries++; // twins at another depth follow; not counted
                 largest = Math.max(largest, m.land());
             }
-            r.targets.put(wish + " " + b, new Target(wish, b, before, goal, now[b], entries, largest));
+            r.targets.put(wish + " " + b, new Target(wish, b, before, goal, now[b], entries, largest, stepLeft));
         }
 
         /** The biome's own surface entries, as the lists have them, to say where it belongs; else those it holds now. */
@@ -498,8 +506,8 @@ final class ListEdit {
             ranked.sort(Comparator.<double[]>comparingDouble(a -> a[2]).thenComparingDouble(a -> a[3]).thenComparingDouble(a -> a[4])
                     .thenComparingDouble(a -> a[5]).thenComparingDouble(a -> a[6]).thenComparingDouble(a -> a[7]).thenComparingDouble(a -> a[0]).thenComparingDouble(a -> a[1]));
             // the set closest to the goal: pools of the most alike candidates, from just enough to three times the goal; in each,
-            // the largest entries first, each kept only if it brings the total nearer; the best pool wins, a smaller (more alike)
-            // one when it lands within a tenth of the goal of the best
+            // the whole entries nearest the need (pick); the best pool wins, a smaller (more alike) one when it lands within a
+            // tenth of the goal of the best
             int m0 = 0;
             double sum = 0;
             while (m0 < ranked.size() && sum < need) sum += land(ranked.get(m0++));
@@ -507,6 +515,7 @@ final class ListEdit {
             double bestError = Double.MAX_VALUE;
             List<List<double[]>> picks = new ArrayList<>();
             List<Double> errors = new ArrayList<>();
+            List<Integer> sizes = new ArrayList<>();
             int m = Math.max(1, m0);
             while (true) {
                 List<double[]> pick = pick(ranked.subList(0, m), need);
@@ -515,6 +524,7 @@ final class ListEdit {
                 double err = Math.abs(need - got);
                 picks.add(pick);
                 errors.add(err);
+                sizes.add(m);
                 if (err < bestError) { bestError = err; best = picks.size() - 1; }
                 if (sum >= 3 * need || m >= ranked.size()) break;
                 int next = Math.min(ranked.size(), m + Math.max(1, m / 8)); // pools grow by an eighth: a few dozen tries at most
@@ -522,27 +532,75 @@ final class ListEdit {
             }
             for (int i = 0; i < picks.size(); i++) if (errors.get(i) <= bestError + 0.1 * need) { best = i; break; }
             if (best < 0) return;
-            for (double[] c : picks.get(best)) hand((int) c[0], (int) c[1], b, wish);
+            List<double[]> chosen = picks.get(best);
+            for (double[] c : chosen) hand((int) c[0], (int) c[1], b, wish);
+            // the smallest entry of that pool it could still have taken (its giver keeping half), for "as near as whole entries allow"
+            double least = -1;
+            for (double[] c : ranked.subList(0, sizes.get(best))) {
+                if (chosen.contains(c)) continue;
+                int k = (int) c[0], j = (int) c[1], giver = cur[k][j];
+                double x = l.land[k][j];
+                if (giver == b || now[giver] - x < 0.5 * start[giver] - 1e-12) continue;
+                if (least < 0 || x < least) least = x;
+            }
+            stepLeft = least;
         }
 
         private double land(double[] c) { return l.land[(int) c[0]][(int) c[1]]; }
 
-        /** In a pool: the largest entries first, each taken only if it brings the total nearer the need and its giver keeps half its land. Nothing changes. */
+        /**
+         * In a pool, the whole entries whose land comes nearest the need, each giver keeping half its land. Several tries,
+         * the nearest kept (the first on a tie): the largest entries first, each taken if it brings the total nearer; the
+         * same leaving out the largest one, two, ... (a single large entry can overshoot by more than the rest would miss:
+         * under Tectonic one entry held 0.79% of the ground for a biome given 0.5%); and the largest first that keep the
+         * total under the need, then the one entry that brings it nearest. Nothing changes.
+         */
         private List<double[]> pick(List<double[]> pool, double need) {
             List<double[]> bySize = new ArrayList<>(pool);
             bySize.sort(Comparator.<double[]>comparingDouble(c -> -land(c))); // stable: equal sizes keep the pool's order
+            List<double[]> best = null;
+            double bestErr = Double.MAX_VALUE;
+            int starts = Math.min(bySize.size(), 12);
+            for (int s = 0; s < starts; s++) for (boolean under : new boolean[]{false, true}) {
+                List<double[]> out = greedy(bySize, s, need, under);
+                double got = 0;
+                for (double[] c : out) got += land(c);
+                double err = Math.abs(need - got);
+                if (err < bestErr - 1e-12) { bestErr = err; best = out; }
+            }
+            return best == null ? List.of() : best;
+        }
+
+        /** One try: from the skip-th largest entry on, each taken if it brings the total nearer (or, under, if it keeps it under the need, then the one entry that brings it nearest); every giver keeps half its land. */
+        private List<double[]> greedy(List<double[]> bySize, int skip, double need, boolean under) {
             Map<Integer, Double> left = new HashMap<>();
             List<double[]> out = new ArrayList<>();
+            boolean[] taken = new boolean[bySize.size()];
             double got = 0;
-            for (double[] c : bySize) {
+            for (int i = skip; i < bySize.size(); i++) {
+                double[] c = bySize.get(i);
                 double x = land(c);
                 int giver = cur[(int) c[0]][(int) c[1]];
                 double has = left.getOrDefault(giver, now[giver]);
                 if (has - x < 0.5 * start[giver] - 1e-12) continue;
-                if (Math.abs(need - (got + x)) >= Math.abs(need - got)) continue;
+                if (under ? got + x > need + 1e-12 : Math.abs(need - (got + x)) >= Math.abs(need - got)) continue;
                 out.add(c);
+                taken[i] = true;
                 left.put(giver, has - x);
                 got += x;
+            }
+            if (under) { // then the one entry, of any size, that brings the total nearest
+                int at = -1;
+                double err = Math.abs(need - got);
+                for (int i = 0; i < bySize.size(); i++) {
+                    if (taken[i]) continue;
+                    double[] c = bySize.get(i);
+                    double x = land(c);
+                    int giver = cur[(int) c[0]][(int) c[1]];
+                    if (left.getOrDefault(giver, now[giver]) - x < 0.5 * start[giver] - 1e-12) continue;
+                    if (Math.abs(need - (got + x)) < err - 1e-12) { err = Math.abs(need - (got + x)); at = i; }
+                }
+                if (at >= 0) out.add(bySize.get(at));
             }
             return out;
         }
@@ -574,6 +632,10 @@ final class ListEdit {
                 hand(o[0], o[1], to, wish);
             }
             if (stuck > 0) r.notes.add(wish + " " + name(b) + ": " + stuck + " of its entries had no alike neighbour to go to; kept");
+            // the smallest entry it still holds, for "as near as whole entries allow"
+            double least = -1;
+            for (int[] o : own) if (cur[o[0]][o[1]] == b && (least < 0 || l.land[o[0]][o[1]] < least)) least = l.land[o[0]][o[1]];
+            stepLeft = least;
         }
 
         /**
@@ -602,7 +664,7 @@ final class ListEdit {
             if (crossed > 0) r.notes.add("never " + name(b) + ": " + crossed + " of its entries had no neighbour of what it is (land, water, shore, cave) either; they went to the most alike outside the whole climate fence");
             if (out > 0) r.notes.add("never " + name(b) + ": " + out + " of its cave entries had nothing kept at their depth; taken out, so the land above reaches down (as in vanilla wherever no cave biome fits)");
             if (nowhere > 0) r.notes.add("never " + name(b) + ": " + nowhere + " of its entries had no neighbour at all; kept");
-            r.targets.put("never " + b, new Target("never", b, pack[b] > 0 ? pack[b] : had, 0, now[b], own.size(), 0));
+            r.targets.put("never " + b, new Target("never", b, pack[b] > 0 ? pack[b] : had, 0, now[b], own.size(), 0, -1));
         }
 
         /** An entry of a left-out biome taken out of the list (and its twins with it). */

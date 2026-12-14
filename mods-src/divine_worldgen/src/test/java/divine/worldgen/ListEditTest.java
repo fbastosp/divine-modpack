@@ -363,6 +363,30 @@ class ListEditTest {
     }
 
     @Test
+    void aShareOfTheGroundSkipsALargeEntryThatOvershootsWhenSmallerOnesComeNearer() {
+        // under Tectonic (2026-12-14) one entry held 0.79% of the ground for a biome given 0.5%: taken largest first, it
+        // overshot by more than the smaller entries beside it would have missed
+        List<ListEdit.Entry> e = new ArrayList<>(List.of(
+                entry(-1.0, -0.9, -1, 1, 0, 0),   // the biome given a share: a thin band, a hair of land
+                entry(-0.9, -0.5, -1, 1, 0, 1),   // beside it, one large entry (8%)
+                entry(-0.5, -0.4, -1, 1, 0, 2),   // then three small ones: 2%, 2%, 1%
+                entry(-0.4, -0.3, -1, 1, 0, 3),
+                entry(-0.3, -0.2, -1, 1, 0, 4),
+                entry(0.5, 0.6, -1, 1, 0, 1),     // each giver's land elsewhere, so that it can give and keep half
+                entry(0.6, 0.7, -1, 1, 0, 2),
+                entry(0.7, 0.8, -1, 1, 0, 3),
+                entry(0.8, 0.9, -1, 1, 0, 4)));
+        ListEdit.Lists l = one(e, new double[]{0.001, 0.08, 0.02, 0.02, 0.01, 0.2, 0.1, 0.1, 0.1}, 5);
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        w.land.put(0, 0.05);
+        ListEdit.Result r = ListEdit.decide(l, facts(5), w);
+        assertEquals(0.05, landOf(r, l, 0), 0.005, "the three small entries (5%), not the large one (8%)");
+        ListEdit.Target t = r.targets.get("land " + 0);
+        assertNotNull(t);
+        assertTrue(t.stepLeft() >= 0, "it says what whole entry it could still have taken: " + t.stepLeft());
+    }
+
+    @Test
     void timesWorksOnWhatABiomeHasOnceOnlyIsDone() {
         List<ListEdit.Entry> e = bands(true);
         ListEdit.Lists l = one(e, land(e), 5);
