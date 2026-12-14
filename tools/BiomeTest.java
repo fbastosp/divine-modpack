@@ -245,10 +245,14 @@ public class BiomeTest {
                     if (sc * points(mc) < 200) { NOT_JUDGED.add("[" + p + "] " + dim + ": times " + t.getKey() + " " + trim(f) + " on the map " + where + ": " + Math.round(sc * points(mc)) + " points of it without the edit; too few to judge a factor (200 at least)"); continue; }
                     double ratio = s / sc;
                     // the edit decides on the world's average (the measure over 256 km); a square of 32 or 64 km varies around it,
-                    // as the land without the edit does from one square to the next: half the asked change at least, one and a
-                    // half at most (2: 1.5 to 2.5 times; 0.5: 0.25 to 0.75)
-                    double lo = f > 1 ? 1 + (f - 1) / 2 : 1 - 1.5 * (1 - f), hi = f > 1 ? 1 + 1.5 * (f - 1) : 1 - (1 - f) / 2;
-                    edit(p, dim + ": " + t.getKey() + " " + trim(f) + " times on the map " + where + " (" + fmt(lo) + " to " + fmt(hi) + " times: half the asked change at least, one and a half at most)", ratio >= lo && ratio <= hi, pct(s) + " (" + fmt(ratio) + " times)", 1 >= lo && 1 <= hi, pct(sc));
+                    // as the land without the edit does from one square to the next: half the change at least, one and a half at
+                    // most (2: 1.5 to 2.5 times; 0.5: 0.25 to 0.75), around the factor the plan expected (whole entries: the
+                    // plan's own check judges that against the factor asked)
+                    double[] pl = lists ? planned(plan, "times", bs, f) : null;
+                    boolean byPlan = pl != null && pl[2] > 0 && pl[0] > 0;
+                    double fe = byPlan ? pl[1] / pl[0] : f;
+                    double lo = fe > 1 ? 1 + (fe - 1) / 2 : 1 - 1.5 * (1 - fe), hi = fe > 1 ? 1 + 1.5 * (fe - 1) : 1 - (1 - fe) / 2;
+                    edit(p, dim + ": " + t.getKey() + " " + trim(f) + " times on the map " + where + " (" + (byPlan ? "the plan expected " + fmt(fe) + " times" : "no such wish in the world's plan: the factor asked") + "; " + fmt(lo) + " to " + fmt(hi) + ": half that change at least, one and a half at most)", ratio >= lo && ratio <= hi, pct(s) + " (" + fmt(ratio) + " times)", 1 >= lo && 1 <= hi, pct(sc));
                 }
             }
             // land: a share of the ground, within 30% of it
@@ -260,8 +264,11 @@ public class BiomeTest {
                     Map<String, Object> m = sq.isEmpty() ? near : far, mc = sq.isEmpty() ? nearC : farC;
                     double s = share(m, t.getKey()), sc = share(mc, t.getKey());
                     String where = sq.isEmpty() ? "around 0 0" : "far away";
-                    if (want * points(m) < 100) { NOT_JUDGED.add("[" + p + "] " + dim + ": land " + t.getKey() + " on the map " + where + ": " + Math.round(want * points(m)) + " points expected; too few to judge"); continue; }
-                    edit(p, dim + ": " + t.getKey() + " " + pct(want) + " of the ground on the map " + where + " (within 30% of it)", Math.abs(s - want) <= 0.3 * want, pct(s), Math.abs(sc - want) <= 0.3 * want, pct(sc));
+                    double[] pl = lists ? planned(plan, "land", lb, num(t.getValue())) : null;
+                    boolean byPlan = pl != null && pl[2] > 0;
+                    double target = byPlan ? pl[1] : want; // what the plan expected (whole entries: its own check judges that against the share asked)
+                    if (target * points(m) < 100) { NOT_JUDGED.add("[" + p + "] " + dim + ": land " + t.getKey() + " on the map " + where + ": " + Math.round(target * points(m)) + " points expected; too few to judge"); continue; }
+                    edit(p, dim + ": " + t.getKey() + " " + pct(want) + " of the ground on the map " + where + " (within 30% of " + (byPlan ? "the " + pct(target) + " the plan expected" : "it: no such wish in the world's plan") + ")", Math.abs(s - target) <= 0.3 * target, pct(s), Math.abs(sc - target) <= 0.3 * target, pct(sc));
                 }
             }
             // only: no biome on the maps but those kept
@@ -314,13 +321,22 @@ public class BiomeTest {
                 check(p, bad.isEmpty(), dim + ": no entry was handed between land, water, shores and caves (unless the plan notes nothing on its side could take it)" + (bad.isEmpty() ? (map(plan.get("acrossClasses")).isEmpty() ? "" : ": only where the plan notes it: " + map(plan.get("acrossClasses")).keySet()) : ": " + bad));
             }
             if (!lists) continue; // the rest is the lists' own: their plan, ties, the land at the places they changed
-            // the plan's own arithmetic: each wish lands within about half its largest entry of what was asked
+            // the plan's own arithmetic: each wish as near as whole entries allow (no single entry taken or left would bring it
+            // nearer by more than a tenth of the goal): over the goal, half the largest entry taken (or the smallest still
+            // held, made rarer); under it, half the smallest entry it could still have taken (none left: as near as it can)
             for (Map.Entry<String, Object> w : map(plan.get("wishes")).entrySet()) {
                 Map<String, Object> v = map(w.getValue());
-                double asked = num(v.get("asked")), exp = num(v.get("expected")), largest = num(v.get("largestEntry"));
+                double asked = num(v.get("asked")), exp = num(v.get("expected")), before = num(v.get("before")), largest = num(v.get("largestEntry"));
+                boolean told = v.containsKey("smallestStepLeft"); // a plan written before it said so: judged by its largest entry
+                double step = told ? num(v.get("smallestStepLeft")) : -1;
                 if (w.getKey().startsWith("never")) { check(p, exp == 0, dim + ": the plan: " + w.getKey() + " leaves it no land at the ground (" + pct(exp) + ")"); continue; }
-                double tol = 0.5 * largest + 0.1 * asked + 1e-6;
-                check(p, Math.abs(exp - asked) <= tol, dim + ": the plan: " + w.getKey() + ": " + pct(exp) + " expected for " + pct(asked) + " asked (within half its largest entry, " + pct(0.5 * largest) + ", and a tenth of the goal)");
+                boolean commoner = asked >= before, over = exp > asked;
+                boolean byLargest = commoner == over || !told;
+                double unit = byLargest ? largest : step; // the entry whose taking (or handing back) would have to be undone, or the smallest left
+                boolean none = !byLargest && step < 0;
+                double tol = 0.5 * Math.max(unit, 0) + 0.1 * asked + 1e-6;
+                check(p, none || Math.abs(exp - asked) <= tol, dim + ": the plan: " + w.getKey() + ": " + pct(exp) + " expected for " + pct(asked) + " asked, as near as whole entries allow ("
+                        + (none ? "no entry left that it could take" : "half " + (byLargest ? "the largest entry taken" : "the smallest entry left") + ", " + pct(0.5 * Math.max(unit, 0)) + ", and a tenth of the goal") + ")");
             }
             // the map lands near what the plan expected (the plan measures the ground over 256 km; the maps read the sky over two squares)
             for (Map.Entry<String, Object> w : map(plan.get("wishes")).entrySet()) {
@@ -369,6 +385,26 @@ public class BiomeTest {
         for (Object n : list(d.get("only"))) for (String b : seen) if (nameMatches(str(n), b)) kept.add(b);
         out.put("kept", kept);
         return out;
+    }
+
+    /**
+     * What the plan says of a kind of wish for these biomes, with this number (a factor, or a share of the ground in
+     * percent): {their land before, the land it expected, how many wishes it found}. Only the plan's wishes with the
+     * checked design's own number count (T-34): checked against another design, its numbers aren't the plan's.
+     */
+    static double[] planned(Map<String, Object> plan, String kind, List<String> biomes, double number) {
+        double before = 0, expected = 0, found = 0;
+        for (Map.Entry<String, Object> w : map(plan.get("wishes")).entrySet()) {
+            String[] k = w.getKey().split(" ");
+            if (k.length < 3 || !k[0].equals(kind) || !biomes.contains(k[1])) continue;
+            double n;
+            try { n = Double.parseDouble(k[2].replace("%", "").replace(',', '.')); } catch (NumberFormatException ex) { continue; }
+            if (Math.abs(n - number) > 1e-6 * Math.max(1, Math.abs(number))) continue;
+            before += num(map(w.getValue()).get("before"));
+            expected += num(map(w.getValue()).get("expected"));
+            found++;
+        }
+        return new double[]{before, expected, found};
     }
 
     /**
