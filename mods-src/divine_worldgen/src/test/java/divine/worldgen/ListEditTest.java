@@ -387,6 +387,32 @@ class ListEditTest {
     }
 
     @Test
+    void aWholeModMadeRarerGivesItsLandOutsideTheMod() {
+        // Biomes We've Gone at 0.5 (2026-12-14) kept 0.97 of its land: each of its biomes gave to the most alike, another of its own
+        List<ListEdit.Entry> e = bands(true);
+        ListEdit.Lists l = one(e, land(e), 5);
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        for (int b : new int[]{2, 3, 4}) w.times.put(b, 0.5); // the "mod": three neighbours; biome 2, decided first, touches 1 and 3 (3 has more land)
+        ListEdit.Result r = ListEdit.decide(l, facts(5), w);
+        double before = 4 * 0.049 + 4 * 0.051 + 4 * 0.049, after = landOf(r, l, 2) + landOf(r, l, 3) + landOf(r, l, 4);
+        assertEquals(before / 2, after, 0.051 + 1e-9, "the mod's land halves (to within one entry)");
+        for (ListEdit.Move m : r.moves) assertTrue(m.to() == 0 || m.to() == 1, "given outside the mod: " + m);
+    }
+
+    @Test
+    void aBiomeWhoseNumberIsDecidedTakesNoMoreAndThePlanGivesFinalLand() {
+        // crimson tundra was given its share, then allium (made rarer after it) gave it 0.9% more, and the plan said the first number
+        List<ListEdit.Entry> e = bands(true);
+        ListEdit.Lists l = one(e, land(e), 5);
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        w.land.put(2, 0.30);   // decided first (land comes before times)
+        w.times.put(3, 0.5);   // then its neighbour made rarer: its land goes to 4, not to 2
+        ListEdit.Result r = ListEdit.decide(l, facts(5), w);
+        for (ListEdit.Move m : r.moves) if (m.wish().equals("times")) assertEquals(4, m.to(), "not to the biome whose number is decided: " + m);
+        for (ListEdit.Target t : r.targets.values()) assertEquals(landOf(r, l, t.biome()), t.expected(), 1e-9, "the plan gives each wish's final land: " + t);
+    }
+
+    @Test
     void timesWorksOnWhatABiomeHasOnceOnlyIsDone() {
         List<ListEdit.Entry> e = bands(true);
         ListEdit.Lists l = one(e, land(e), 5);

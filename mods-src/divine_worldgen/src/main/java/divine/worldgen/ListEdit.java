@@ -310,6 +310,10 @@ final class ListEdit {
         final boolean[][] moved, deepCopy, takenOut;
         /** the last commoner or rarer: the smallest whole entry it could still have taken or handed away (-1: none) */
         private double stepLeft = -1;
+        /** biomes whose number is decided (defaults, land, times done): they take no more land unless nothing else can */
+        private final Set<Integer> settled = new HashSet<>();
+        /** the biomes a hand-over now avoids as receivers, unless nothing else can take the entry */
+        private Set<Integer> avoid = Set.of();
         final double[] now, start, pack;
         /** per list: entries with the same original biome and five ranges (twins), by a key */
         final List<Map<String, List<Integer>>> twins = new ArrayList<>();
@@ -403,6 +407,12 @@ final class ListEdit {
                 if (!(base > 0)) { r.notes.add("times " + name(b) + ": it has no land here today, so a factor gives it none (\"land\" gives a biome a share of the ground)"); r.targets.put("times " + b, new Target("times", b, 0, 0, now[b], 0, 0, -1)); continue; }
                 adjust(b, base * t.getValue(), "times", false, base);
             }
+            // each wish's outcome as the world gets it: its biome's land once every wish is done (one decided early can still have
+            // been given land when nothing else could take it; the plan reported crimson tundra's share before allium gave it 0.9%)
+            for (Map.Entry<String, Target> e : r.targets.entrySet()) {
+                Target t = e.getValue();
+                if (t.biome() >= 0 && t.biome() < nb) e.setValue(new Target(t.wish(), t.biome(), t.before(), t.asked(), now[t.biome()], t.entries(), t.largest(), t.stepLeft()));
+            }
             // deep copies out, then ties settled by the final biomes (a hand-over makes ties of its own: two overlapping entries of one biome, one handed away)
             for (int k = 0; k < nl; k++) for (int i = 0; i < l.entries[k].length; i++) {
                 if (deepCopy[k][i]) { r.removed[k][i] = true; r.deepCopies++; }
@@ -459,6 +469,7 @@ final class ListEdit {
             stepLeft = -1;
             if (goal > now[b] + 1e-12) commoner(b, goal, wish, insideOnly);
             else if (goal < now[b] - 1e-12) rarer(b, goal, wish);
+            settled.add(b);
             int entries = 0;
             double largest = 0;
             for (int i = moves0; i < r.moves.size(); i++) {
@@ -624,6 +635,9 @@ final class ListEdit {
                 return -(dt * dt + dh * dh);
             }).thenComparingDouble(o -> l.land[o[0]][o[1]]));
             int stuck = 0;
+            // its land goes outside every biome with a number of its own (a whole mod made rarer gives to other biomes, not to its
+            // own: BWG at 0.5 kept 0.97 of its land handing it among its biomes), unless nothing else can take it
+            avoid = goals;
             for (int[] o : own) {
                 double x = l.land[o[0]][o[1]];
                 if (Math.abs(goal - (now[b] - x)) >= Math.abs(goal - now[b])) continue;
@@ -631,6 +645,7 @@ final class ListEdit {
                 if (to < 0) { stuck++; continue; }
                 hand(o[0], o[1], to, wish);
             }
+            avoid = Set.of();
             if (stuck > 0) r.notes.add(wish + " " + name(b) + ": " + stuck + " of its entries had no alike neighbour to go to; kept");
             // the smallest entry it still holds, for "as near as whole entries allow"
             double least = -1;
@@ -650,6 +665,7 @@ final class ListEdit {
             for (int k = 0; k < nl; k++) for (int i = 0; i < l.entries[k].length; i++) if (cur[k][i] == b && !deepCopy[k][i]) own.add(new int[]{k, i});
             own.sort(Comparator.comparingInt(o -> depthKind(l.entries[o[0]][o[1]])));
             int climate = 0, crossed = 0, out = 0, nowhere = 0;
+            avoid = settled; // a biome whose number is decided takes no more (a biome still to be decided may: D-065, times after only)
             for (int[] o : own) {
                 if (cur[o[0]][o[1]] != b) continue; // gone already, as a twin
                 int to = receiver(o[0], o[1], b, FENCE_ALL);
@@ -659,6 +675,7 @@ final class ListEdit {
                 if (to < 0) { nowhere++; continue; }
                 hand(o[0], o[1], to, "never");
             }
+            avoid = Set.of();
             double had = start[b];
             if (climate > 0) r.notes.add("never " + name(b) + ": " + climate + " of its entries had no neighbour of its climate (temperature band, rainfall); they went to the most alike of what it is (land, water, shore, cave) outside that climate fence");
             if (crossed > 0) r.notes.add("never " + name(b) + ": " + crossed + " of its entries had no neighbour of what it is (land, water, shore, cave) either; they went to the most alike outside the whole climate fence");
@@ -689,15 +706,20 @@ final class ListEdit {
         private int receiver(int k, int i, int b, int fence) {
             Integer heir = w.heirs.get(b);
             if (heir != null && heir != b && heir < nb && !never.contains(heir) && !fixed(heir) && present.contains(heir)) return heir;
-            int to = receiver(k, i, b, fence, true);
-            return to >= 0 ? to : receiver(k, i, b, fence, false);
+            int to = receiver(k, i, b, fence, true, true);
+            if (to < 0) to = receiver(k, i, b, fence, false, true);
+            if (to < 0 && !avoid.isEmpty()) { // the biomes avoided, when nothing else can take it
+                to = receiver(k, i, b, fence, true, false);
+                if (to < 0) to = receiver(k, i, b, fence, false, false);
+            }
+            return to;
         }
 
         private boolean passes(int fenceKind, int b, int c) {
             return fenceKind == FENCE_NONE || (fenceKind == FENCE_CLASS ? sameClass(b, c) : fence(b, c));
         }
 
-        private int receiver(int k, int i, int b, int fenceKind, boolean stable) {
+        private int receiver(int k, int i, int b, int fenceKind, boolean stable, boolean avoiding) {
             Entry e = l.entries[k][i];
             int best = -1;
             long[] bestKey = null; // {other list, kind, apart, likeness}: the least wins, then more land
@@ -709,7 +731,7 @@ final class ListEdit {
                     if (kk == k && j == i || deepCopy[kk][j]) continue;
                     int c = cur[kk][j];
                     if (stable && never.contains(other[j].biome)) continue;
-                    if (c == b || never.contains(c) || fixed(c) || !sameDepth(e, other[j]) || !passes(fenceKind, b, c)) continue;
+                    if (c == b || never.contains(c) || fixed(c) || avoiding && avoid.contains(c) || !sameDepth(e, other[j]) || !passes(fenceKind, b, c)) continue;
                     long[] key = {key0, kind(b, c), apart(e, other[j]), 0};
                     if (bestKey != null && (key[0] > bestKey[0] || key[0] == bestKey[0] && (key[1] > bestKey[1] || key[1] == bestKey[1] && key[2] > bestKey[2]))) continue;
                     key[3] = likeness(e, other[j]);
