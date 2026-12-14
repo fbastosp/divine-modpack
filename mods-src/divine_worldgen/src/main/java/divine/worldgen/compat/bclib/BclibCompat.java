@@ -4,10 +4,12 @@ import divine.worldgen.BiomeMap;
 import divine.worldgen.BiomeValues;
 import divine.worldgen.DivineWorldgen;
 import divine.worldgen.HookCounts;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.level.LevelEvent;
@@ -23,7 +25,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -151,7 +155,23 @@ public final class BclibCompat {
             ordered.sort(Map.Entry.comparingByKey());
             Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
             Map<String, Double> factors = FACTORS.get(source);
-            for (Map.Entry<String, Object> e : ordered) if (seen.add(e.getValue())) reweigh(e.getValue(), draw, dim, factors);
+            Set<String> drawn = new HashSet<>(), zero = new HashSet<>();
+            for (Map.Entry<String, Object> e : ordered) if (seen.add(e.getValue())) reweigh(e.getValue(), draw, dim, factors, drawn, zero);
+            if (dim != null && factors != null) // a number for a biome BCLib draws inside another (a sub-biome, an edge): not in its draws, so not set
+                for (Map.Entry<String, Double> f : factors.entrySet())
+                    if (!drawn.contains(f.getKey()) && !zero.contains(f.getKey()) && NOTED.add(dim.location() + " " + f.getKey()))
+                        DivineWorldgen.LOG.warn("divine_worldgen: biome values in {}: {} is drawn inside another biome (a sub-biome or an edge), not by BCLib's own draw: its number ({}) can't be set; left as it is",
+                                dim.location(), f.getKey(), f.getValue());
+            // a biome every draw now gives no chance (never, only, or one that came after the world was made) is out of the map's
+            // possible biomes too, so a search for it answers at once (the End's took 11.6 s to say "not found" with it still listed)
+            zero.removeAll(drawn);
+            if (dim != null && !zero.isEmpty()) {
+                Field possible = field(source, "dynamicPossibleBiomes");
+                @SuppressWarnings("unchecked") Set<Holder<Biome>> had = (Set<Holder<Biome>>) possible.get(source);
+                Set<Holder<Biome>> kept = new LinkedHashSet<>();
+                for (Holder<Biome> h : had) if (!zero.contains(h.unwrapKey().map(k -> k.location().toString()).orElse(""))) kept.add(h);
+                if (kept.size() < had.size()) possible.set(source, Set.copyOf(kept));
+            }
             if (draw != null) draw.done();
         } catch (ReflectiveOperationException | RuntimeException ex) {
             broken = true;
@@ -159,6 +179,9 @@ public final class BclibCompat {
                     dim == null ? "" : " in " + dim.location(), ex);
         }
     }
+
+    /** The numbers already said to be for biomes drawn inside others (said once per dimension and biome). */
+    private static final Set<String> NOTED = Collections.synchronizedSet(new HashSet<>());
 
     /** The design's numbers turned into a factor on each biome's chance, for a map decided now (null: none), by the map it is for. */
     private static final Map<Object, Map<String, Double>> FACTORS = Collections.synchronizedMap(new WeakHashMap<>());
@@ -210,7 +233,7 @@ public final class BclibCompat {
      * proportions, so the draw's total stays the pack's: "twice" is twice the land, never half the others' (the same
      * meaning as in a climate list).
      */
-    private static void reweigh(Object picker, BiomeValues.Draw draw, ResourceKey<Level> dim, Map<String, Double> factors) throws ReflectiveOperationException {
+    private static void reweigh(Object picker, BiomeValues.Draw draw, ResourceKey<Level> dim, Map<String, Double> factors, Set<String> drawn, Set<String> zero) throws ReflectiveOperationException {
         ClassLoader loader = picker.getClass().getClassLoader();
         Class<?> listClass = Class.forName("org.betterx.bclib.util.WeightedList", false, loader), treeClass = Class.forName("org.betterx.bclib.util.WeighTree", false, loader);
         Method add = listClass.getMethod("add", Object.class, float.class);
@@ -252,7 +275,8 @@ public final class BclibCompat {
             float pack = (Float) settings.getClass().getMethod("getGenChance").invoke(settings);
             float chance = draw == null ? pack : (float) draw.chance(id.toString(), id.getNamespace(), pack, own.getOrDefault(id.toString(), 1.0));
             if (chance != pack) changed++;
-            if (!(chance > 0)) { out++; continue; }
+            if (!(chance > 0)) { out++; zero.add(id.toString()); continue; }
+            drawn.add(id.toString());
             add.invoke(list, actual, chance);
             kept.add(actual);
             chances.add(chance);
