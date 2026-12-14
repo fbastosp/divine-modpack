@@ -63,6 +63,180 @@ public final class BlueprintCompat {
         // the measure of a dimension's biome map: which slice each cell was drawn for
         divine.worldgen.BiomeMap.addCellReader(MOD, (level, source, qx, qy, qz) -> source instanceof BlueprintSlices s ? s.divine$drawnSlice(qx, qz) : null);
         divine.worldgen.BiomeMap.addUnwrapper(source -> source instanceof BlueprintSlices s ? s.divine$original() : null);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGH, BlueprintCompat::onLevelLoad);
+    }
+
+    // ------------------------------------------------------------------ biome values in its slices (D-061, the plan's step 3)
+    /** Its slices' weights from the design: a dimension decided now, measured, weights tried, slices set. */
+    static final HookCounts.Hook DESIGN = HookCounts.hook(MOD + "|sliceDesign", "decided", "weightsSet");
+
+    /**
+     * A dimension is loaded, none of its land made yet, and decided now with the design's wishes: each slice's weight is
+     * found by trying weights on sampled places. At a point every 128 blocks over 32 km, the cell's random number and
+     * what each slice answers there (its biome, or "doesn't fit") are read once; Blueprint's own draw is then replayed for
+     * any set of weights (a slice drawn where it doesn't fit is drawn again among the others, as Blueprint does), so each
+     * biome's land under those weights is known without making the map again. never, and slices holding no biome "only"
+     * keeps: weight 0; times and land: the weight whose slice lands its named biomes nearest the goal (a factor of what
+     * they have now, or a share of the ground), found by halving the range, two passes over the slices since they share
+     * one draw. A slice holding other biomes than the one named moves them too (Blueprint's own grouping; the log says
+     * so). The weights go into its map and the world's record (BiomeValues). Server thread.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void onLevelLoad(net.minecraftforge.event.level.LevelEvent.Load e) {
+        if (!(e.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        BlueprintSlices map = null;
+        for (var layer : divine.worldgen.BiomeMap.layers(level.getChunkSource().getGenerator().getBiomeSource())) if (layer instanceof BlueprintSlices s) { map = s; break; }
+        if (map == null) return;
+        var dim = level.dimension();
+        divine.worldgen.BiomeValues.Draw draw = divine.worldgen.BiomeValues.draw(level.getServer(), dim, MOD);
+        if (draw == null || draw.recorded() || draw.wishes().isEmpty()) return;
+        try {
+            var w = draw.wishes();
+            com.mojang.datafixers.util.Pair<ResourceLocation, ?>[] slices = map.divine$slices();
+            int n = slices.length;
+            var biomes = map.divine$biomes();
+            var marker = map.divine$marker();
+            var original = map.divine$original();
+            Object[] providers = new Object[n];
+            java.lang.reflect.Method getBiome = null, possible = null;
+            int[] weights = new int[n], pack = new int[n];
+            for (int i = 0; i < n; i++) {
+                Object slice = slices[i].getSecond();
+                providers[i] = slice.getClass().getMethod("provider").invoke(slice);
+                pack[i] = weights[i] = (Integer) slice.getClass().getMethod("weight").invoke(slice);
+            }
+            // each slice's biomes, and the factor or share the design names for them
+            List<Set<String>> sliceBiomes = new java.util.ArrayList<>();
+            Map<String, Double> times = new java.util.HashMap<>(), land = new java.util.HashMap<>();
+            Set<String> out = new java.util.HashSet<>();
+            boolean[] zero = new boolean[n], named = new boolean[n];
+            for (int i = 0; i < n; i++) {
+                Set<String> ids = new java.util.TreeSet<>();
+                for (java.lang.reflect.Method m : providers[i].getClass().getMethods()) if (m.getName().equals("getAdditionalPossibleBiomes") && m.getParameterCount() == 1) possible = m;
+                if (possible == null) throw new NoSuchMethodException("getAdditionalPossibleBiomes on " + providers[i].getClass().getName());
+                Set<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>> hs = (Set) possible.invoke(providers[i], biomes);
+                boolean anyKept = w.only().isEmpty();
+                for (var h : hs) {
+                    if (h.value() == marker) continue;
+                    String id = h.unwrapKey().map(k -> k.location().toString()).orElse("?");
+                    ids.add(id);
+                    for (String nm : w.never()) if (divine.worldgen.ListValues.matches(nm, h, id)) { out.add(id); zero[i] = true; named[i] = true; }
+                    if (!w.only().isEmpty() && w.only().stream().anyMatch(nm -> divine.worldgen.ListValues.matches(nm, h, id))) anyKept = true;
+                    for (var t : w.times().entrySet()) if (divine.worldgen.ListValues.matches(t.getKey(), h, id)) { times.merge(id, t.getValue(), (a, b) -> b); named[i] = true; }
+                    Double share = w.land().get(id);
+                    if (share != null) { land.put(id, share / 100); named[i] = true; }
+                }
+                boolean original0 = providers[i].getClass().getSimpleName().contains("Original");
+                if (!anyKept && !original0) { zero[i] = true; named[i] = true; }
+                sliceBiomes.add(ids);
+            }
+            for (int i = 0; i < n; i++) if (zero[i]) weights[i] = 0;
+            boolean any = false;
+            for (int i = 0; i < n; i++) if (named[i] && !zero[i]) any = true;
+            int[] chosen = null;
+            String[][] biomeAt = null;
+            long[] random = null;
+            if (any) {
+                // the sampled places: each cell's random number, and what each slice answers there
+                var sampler = level.getChunkSource().randomState().sampler();
+                int qy = net.minecraft.core.QuartPos.fromBlock(level.dimensionType().minY() + level.dimensionType().height() - 1);
+                java.lang.reflect.Method[] getters = new java.lang.reflect.Method[n];
+                for (int i = 0; i < n; i++) for (java.lang.reflect.Method m : providers[i].getClass().getMethods()) if (m.getName().equals("getNoiseBiome") && m.getParameterCount() == 6) { m.setAccessible(true); getters[i] = m; }
+                int side = 251, half = 16000, step = 128, pts = side * side;
+                random = new long[pts];
+                biomeAt = new String[pts][n];
+                for (int r = 0; r < side; r++) for (int c = 0; c < side; c++) {
+                    int qx = net.minecraft.core.QuartPos.fromBlock(-half + c * step), qz = net.minecraft.core.QuartPos.fromBlock(-half + r * step), p = r * side + c;
+                    random[p] = map.divine$random(qx, qz);
+                    for (int i = 0; i < n; i++) {
+                        var h = (net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>) getters[i].invoke(providers[i], qx, qy, qz, sampler, original, biomes);
+                        biomeAt[p][i] = h.value() == marker ? null : h.unwrapKey().map(k -> k.location().toString()).orElse("?");
+                    }
+                }
+                Map<String, Double> before = replay(pack, random, biomeAt);
+                // the goal of each slice: the land its named biomes should hold
+                for (int pass = 0; pass < 2; pass++)
+                    for (int i = 0; i < n; i++) {
+                        if (!named[i] || zero[i]) continue;
+                        // the goal is the named biomes' own land; the slice's other biomes follow them (one weight for the slice)
+                        double goal = 0, has0 = 0;
+                        Set<String> aimed = new java.util.TreeSet<>();
+                        for (String id : sliceBiomes.get(i)) {
+                            double b0 = before.getOrDefault(id, 0.0);
+                            if (land.containsKey(id)) { goal += land.get(id); aimed.add(id); has0 += b0; }
+                            else if (times.containsKey(id)) { goal += times.get(id) * b0; aimed.add(id); has0 += b0; }
+                        }
+                        int lo = 0, hi = Math.max(1, pack[i]) * 64;
+                        for (int it = 0; it < 18 && hi - lo > 1; it++) {
+                            int mid = (lo + hi) >>> 1;
+                            weights[i] = mid;
+                            double got = 0;
+                            Map<String, Double> l = replay(weights, random, biomeAt);
+                            for (String id : aimed) got += l.getOrDefault(id, 0.0);
+                            if (got < goal) lo = mid; else hi = mid;
+                        }
+                        weights[i] = hi;
+                        if (has0 <= 0 && goal > 0) DivineWorldgen.LOG.warn("divine_worldgen: biome values in {}: slice {} has no land now; its weight is a guess", dim.location(), slices[i].getFirst());
+                    }
+            }
+            // the slices with their weights, into the map and the record
+            com.mojang.datafixers.util.Pair[] newSlices = new com.mojang.datafixers.util.Pair[n];
+            int total = 0;
+            StringBuilder said = new StringBuilder();
+            for (int i = 0; i < n; i++) {
+                total += weights[i];
+                if (weights[i] == pack[i]) { newSlices[i] = slices[i]; continue; }
+                Object slice = slices[i].getSecond();
+                Class<?> c = slice.getClass();
+                Object copy = null;
+                for (var ctor : c.getDeclaredConstructors())
+                    if (ctor.getParameterCount() == 3 && ctor.getParameterTypes()[1] == int.class) { ctor.setAccessible(true); copy = ctor.newInstance(c.getMethod("levels").invoke(slice), weights[i], providers[i]); }
+                if (copy == null) throw new ReflectiveOperationException("no constructor (levels, weight, provider) on " + c.getName());
+                newSlices[i] = com.mojang.datafixers.util.Pair.of(slices[i].getFirst(), copy);
+                draw.decided(slices[i].getFirst().toString(), weights[i]);
+                said.append(said.length() == 0 ? "" : ", ").append(slices[i].getFirst()).append(' ').append(pack[i]).append(" to ").append(weights[i]).append(sliceBiomes.get(i).size() > 1 ? " (its biomes " + sliceBiomes.get(i) + " move together)" : "");
+            }
+            DESIGN.count(dim, 0);
+            if (total <= 0) { DivineWorldgen.LOG.warn("divine_worldgen: biome values in {}: every Blueprint slice would weigh 0; its map is left as it is", dim.location()); return; }
+            if (said.length() > 0) {
+                map.divine$setSlices(newSlices, total);
+                DESIGN.count(dim, 1);
+            }
+            draw.done();
+            DivineWorldgen.LOG.info("divine_worldgen: biome values in {} (Blueprint's slices): {}", dim.location(), said.length() == 0 ? "no weight changes" : said);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            DivineWorldgen.LOG.warn("divine_worldgen: could not set Blueprint's slice weights in {} from the design; its map is left with the pack's weights", dim.location(), ex);
+        }
+    }
+
+    /** Blueprint's draw replayed at the sampled places with these weights: each biome's share of the places. */
+    private static Map<String, Double> replay(int[] weights, long[] random, String[][] biomeAt) {
+        Map<String, Double> land = new java.util.HashMap<>();
+        int n = weights.length, total0 = 0;
+        for (int w : weights) total0 += w;
+        boolean[] gone = new boolean[n];
+        for (int p = 0; p < random.length; p++) {
+            java.util.Arrays.fill(gone, false);
+            int total = total0;
+            String got = null;
+            if (total > 0) {
+                int rw = (int) Math.floorMod(random[p], (long) total), i = 0;
+                while (i < n) {
+                    if (!gone[i] && (rw -= weights[i]) < 0) {
+                        if (biomeAt[p][i] != null) { got = biomeAt[p][i]; break; }
+                        gone[i] = true;
+                        total -= weights[i];
+                        if (total <= 0) break;
+                        rw = (int) Math.floorMod(random[p], (long) total);
+                        i = 0;
+                        continue;
+                    }
+                    i++;
+                }
+            }
+            if (got != null) land.merge(got, 1.0 / random.length, Double::sum);
+        }
+        return land;
     }
 
     /** `copyMods`: each copy's id with the mods its data comes from (its allowed mods and what they depend on). */

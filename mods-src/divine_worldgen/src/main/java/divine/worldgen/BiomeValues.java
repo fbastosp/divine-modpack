@@ -426,6 +426,21 @@ public final class BiomeValues {
         public synchronized double chance(String entry, String owner, double pack) { return chance(entry, owner, pack, 1); }
 
         /**
+         * A whole-number weight decided after the library first saw this draw, in a dimension decided now (a design's
+         * number for a library that has to be measured first: Blueprint's slices): written over the pack's, with its
+         * factor. Nothing changes in a world that keeps its record.
+         */
+        public synchronized void decided(String entry, int weight) {
+            if (rule != 1) return;
+            JsonObject entries = section.getAsJsonObject("entries");
+            if (!(entries.get(entry) instanceof JsonObject e)) return;
+            double pack = e.get("pack").getAsDouble();
+            e.addProperty("weight", weight);
+            if (pack > 0) e.addProperty("factor", weight / pack);
+            changed = true;
+        }
+
+        /**
          * A size counted in doublings (a library's "region size", "slice size"): the pack's, moved by as many
          * doublings as the design's patch size for this kind comes to (2 is one more, 0.5 one fewer), within the
          * library's limits.

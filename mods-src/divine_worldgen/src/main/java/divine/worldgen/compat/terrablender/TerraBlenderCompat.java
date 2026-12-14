@@ -41,6 +41,18 @@ import java.util.function.Predicate;
  * the world was made (a region that came later weighs 0), the cell size is the design's, per dimension; the regions go
  * through the draw in the order the record first saw them. For the measure of a dimension's map, it says which region a
  * point is in.</li>
+ * <li>its lists (biome values, D-061; the plan's step 2): TerraBlender sets a dimension up at "about to start", last of
+ * every handler, and copies the dimension's own list into a tree of its own for region 0, beside a tree per region built
+ * from the region's own list. So this folder claims the dimensions it will set up (ListValues leaves them alone at its
+ * own, earlier, moment) and, right after TerraBlender has built their trees, hands ListValues every list of the
+ * dimension (region 0's is the dimension's own; each region's gathered again the way TerraBlender gathers it, and
+ * checked entry for entry against the tree TerraBlender built), with TerraBlender's own cell map as "which list answers
+ * here" and its placeholder biome ("the dimension's own list answers here") as an entry that never moves. The edited
+ * lists go back in place: the dimension's own list object and region 0's tree, each region's tree in TerraBlender's
+ * array (found by its type); the map's possible biomes then follow. A number for a whole mod is set in its biomes'
+ * entries, the regions' weights staying the pack's (the plan's open choice, recorded with D-064). If anything doesn't
+ * match (TerraBlender laid out otherwise, a tree that isn't what was gathered), the dimension is left as TerraBlender
+ * made it and the log says so (C-28).</li>
  * </ul>
  * Its hooks are in mixin/ (config divine/worldgen/compat/terrablender/mixins.json). If TerraBlender changes, the hooks
  * just don't apply (the copy gets every region); their counts show they applied (E-08). Declared when TerraBlender is
@@ -75,6 +87,171 @@ public final class TerraBlenderCompat {
         VanillaLayout.alwaysKeep(MOD); // its placeholder biome means "the vanilla region's biome here": it has to stay
         Copies.addDataHelper(TerraBlenderCompat::writeCopiesData);
         divine.worldgen.BiomeMap.addCellReader(MOD, new Cells());
+        divine.worldgen.ListValues.addLaterSetUp(TerraBlenderCompat::claims);
+    }
+
+    // ------------------------------------------------------------------ biome values in its lists (D-061, step 2)
+    /** The placeholder biome of its region lists: "the dimension's own list answers here". */
+    private static final ResourceLocation PLACEHOLDER = new ResourceLocation(MOD, "deferred_placeholder");
+    /** Its lists edited: a dimension set up, the lists edited and put back, left as TerraBlender made them (something didn't match). */
+    static final HookCounts.Hook LISTS = HookCounts.hook(MOD + "|lists", "setUp", "edited", "leftAlone");
+    /** The level stems claimed in this start (ListValues left them alone; they are edited after TerraBlender's set-up), and the server they were claimed for. */
+    private static final Set<ResourceKey<LevelStem>> CLAIMED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static volatile Object claimedFor;
+
+    /**
+     * Whether TerraBlender will set this level stem's lists up later (ListValues asks, at its own moment): a noise
+     * generator on a climate map, in a dimension type TerraBlender lays regions over, and our hook around its set-up
+     * in place to hand the lists over afterwards. Without the hook the dimension isn't claimed: its own list is edited by
+     * ListValues before TerraBlender copies it, and the regions keep theirs (the log says so).
+     */
+    private static boolean claims(net.minecraft.server.MinecraftServer server, ResourceKey<LevelStem> key, LevelStem stem) {
+        if (claimedFor != server) { CLAIMED.clear(); claimedFor = server; }
+        try {
+            Class<?> utils = Class.forName("terrablender.util.LevelUtils");
+            Object type = utils.getMethod("getRegionTypeForDimension", net.minecraft.core.Holder.class).invoke(null, stem.type());
+            if (type == null || !(Boolean) utils.getMethod("shouldApplyToChunkGenerator", net.minecraft.world.level.chunk.ChunkGenerator.class).invoke(null, stem.generator())) return false;
+            boolean hooked = false;
+            for (Method m : utils.getDeclaredMethods()) if (m.getName().contains("whileLayingOut")) hooked = true;
+            if (!hooked) {
+                DivineWorldgen.LOG.warn("divine_worldgen: TerraBlender sets {} up, but our hook around its set-up isn't in place: its own list is edited before TerraBlender copies it, its regions keep their entries", key.location());
+                return false;
+            }
+            CLAIMED.add(key);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+            DivineWorldgen.LOG.warn("divine_worldgen: could not ask TerraBlender whether it sets {} up; its own list is edited at our moment", key.location(), ex);
+            return false;
+        }
+    }
+
+    /**
+     * TerraBlender has built a claimed dimension's trees: every list goes to ListValues, and what comes back goes in
+     * place. Server thread, before any level exists (called from our wrap of its initializeBiomes).
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void afterSetUp(net.minecraft.core.RegistryAccess access, net.minecraft.core.Holder<net.minecraft.world.level.dimension.DimensionType> type,
+                                  ResourceKey<LevelStem> stem, net.minecraft.world.level.chunk.ChunkGenerator generator) {
+        if (!CLAIMED.contains(stem)) return;
+        ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, stem.location());
+        LISTS.count(dim, 0);
+        try {
+            var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+            if (server == null || !(generator.getBiomeSource() instanceof net.minecraft.world.level.biome.MultiNoiseBiomeSource map)) return;
+            net.minecraft.world.level.biome.Climate.ParameterList<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>> list = ((divine.worldgen.mixin.MultiNoiseBiomeSourceInvoker) map).divine$parameters();
+            if (!(Boolean) list.getClass().getMethod("isInitialized").invoke(list)) { leftAlone(dim, "TerraBlender didn't build its trees for it"); return; }
+            if (!divine.worldgen.ListValues.claim(list, stem)) return;
+            java.lang.reflect.Field treesField = null;
+            for (java.lang.reflect.Field f : net.minecraft.world.level.biome.Climate.ParameterList.class.getDeclaredFields())
+                if (f.getType().isArray() && f.getType().getComponentType().getName().equals(net.minecraft.world.level.biome.Climate.class.getName() + "$RTree")) treesField = f;
+            if (treesField == null) { leftAlone(dim, "its array of trees wasn't found on the dimension's list (TerraBlender laid out otherwise)"); return; }
+            treesField.setAccessible(true);
+            Object trees = treesField.get(list);
+            Method uniqueness = list.getClass().getMethod("getUniqueness", int.class, int.class, int.class);
+            Class<?> regionsClass = Class.forName("terrablender.api.Regions"), regionTypeClass = Class.forName("terrablender.api.RegionType");
+            Object regionType = Class.forName("terrablender.util.LevelUtils").getMethod("getRegionTypeForDimension", net.minecraft.core.Holder.class).invoke(null, type);
+            var biomes = access.registryOrThrow(Registries.BIOME);
+            // the lists: the dimension's own (region 0's tree is a copy of it), then each region's, gathered as TerraBlender gathers it
+            List<divine.worldgen.ListValues.NamedList> lists = new ArrayList<>();
+            lists.add(new divine.worldgen.ListValues.NamedList("main", List.copyOf(list.values())));
+            int count = java.lang.reflect.Array.getLength(trees);
+            int[] listOf = new int[count];
+            java.util.Arrays.fill(listOf, -1);
+            listOf[0] = 0;
+            int[] regionOf = new int[count + 1];
+            for (Object region : (List<?>) regionsClass.getMethod("get", regionTypeClass).invoke(null, regionType)) {
+                ResourceLocation name = (ResourceLocation) region.getClass().getMethod("getName").invoke(region);
+                int idx = (Integer) regionsClass.getMethod("getIndex", regionTypeClass, ResourceLocation.class).invoke(null, regionType, name);
+                if (idx <= 0 || idx >= count) continue;
+                List<com.mojang.datafixers.util.Pair<net.minecraft.world.level.biome.Climate.ParameterPoint, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>>> values = new ArrayList<>();
+                java.util.function.Consumer<com.mojang.datafixers.util.Pair<net.minecraft.world.level.biome.Climate.ParameterPoint, ResourceKey<net.minecraft.world.level.biome.Biome>>> into = pair ->
+                        biomes.getHolder(pair.getSecond()).ifPresent(h -> values.add(com.mojang.datafixers.util.Pair.of(pair.getFirst(), h)));
+                region.getClass().getMethod("addBiomes", net.minecraft.core.Registry.class, java.util.function.Consumer.class).invoke(region, biomes, into);
+                Object tree = java.lang.reflect.Array.get(trees, idx);
+                if (values.isEmpty() || tree == null) continue; // TerraBlender built no tree for it: its cells never come up
+                String mismatch = sameEntries(tree, values);
+                if (mismatch != null) { leftAlone(dim, "region " + name + ": the entries gathered again aren't the ones in TerraBlender's tree (" + mismatch + ")"); return; }
+                lists.add(new divine.worldgen.ListValues.NamedList(name.toString(), List.copyOf(values)));
+                listOf[idx] = lists.size() - 1;
+                regionOf[lists.size() - 1] = idx;
+            }
+            String mismatch0 = sameEntries(java.lang.reflect.Array.get(trees, 0), lists.get(0).values());
+            if (mismatch0 != null) { leftAlone(dim, "region 0's tree isn't the dimension's own list (" + mismatch0 + ")"); return; }
+            final Object area = list;
+            divine.worldgen.ListValues.Chooser chooser = (qx, qz) -> {
+                try {
+                    int u = (Integer) uniqueness.invoke(area, qx, 0, qz);
+                    return u >= 0 && u < listOf.length && listOf[u] >= 0 ? listOf[u] : 0;
+                } catch (ReflectiveOperationException ex) {
+                    throw new IllegalStateException(ex);
+                }
+            };
+            divine.worldgen.ListValues.Outcome o = divine.worldgen.ListValues.edit(server, stem, server.registryAccess().registryOrThrow(Registries.LEVEL_STEM).get(stem), lists, chooser, h -> h.is(PLACEHOLDER));
+            if (!o.changed()) return;
+            if (o.lists().get(0) != null) java.lang.reflect.Array.set(trees, 0, divine.worldgen.ListValues.replaceInPlace(list, o.lists().get(0)));
+            for (int k = 1; k < lists.size(); k++) if (o.lists().get(k) != null) java.lang.reflect.Array.set(trees, regionOf[k], divine.worldgen.ListValues.treeOf(o.lists().get(k)));
+            String said = divine.worldgen.ListValues.keepPossible(map, o.biomes());
+            LISTS.count(dim, 1);
+            DivineWorldgen.LOG.info("divine_worldgen: biome values in {} (TerraBlender's {} lists): {}; {}", stem.location(), lists.size(), o.said(), said);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+            leftAlone(dim, ex.toString());
+            DivineWorldgen.LOG.warn("divine_worldgen: the biome values of {} could not be put into TerraBlender's lists", stem.location(), ex);
+        }
+    }
+
+    private static void leftAlone(ResourceKey<Level> dim, String why) {
+        LISTS.count(dim, 2);
+        DivineWorldgen.LOG.warn("divine_worldgen: biome values in {}: TerraBlender's lists are left as it made them: {}", dim.location(), why);
+    }
+
+    /**
+     * Null when a tree TerraBlender built holds exactly these entries (each biome with its seven ranges, counted), else
+     * what differs. Its tree is walked by reflection, its parts found by their types (C-28).
+     */
+    private static String sameEntries(Object tree, List<com.mojang.datafixers.util.Pair<net.minecraft.world.level.biome.Climate.ParameterPoint, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>>> values)
+            throws ReflectiveOperationException {
+        if (tree == null) return "no tree";
+        Map<String, Integer> want = new java.util.HashMap<>(), got = new java.util.HashMap<>();
+        for (var p : values) {
+            var q = p.getFirst(); // the seven ranges a leaf of the game's tree keeps (ParameterPoint.parameterSpace, which isn't public)
+            var space = new net.minecraft.world.level.biome.Climate.Parameter[]{q.temperature(), q.humidity(), q.continentalness(), q.erosion(), q.depth(), q.weirdness(),
+                    new net.minecraft.world.level.biome.Climate.Parameter(q.offset(), q.offset())};
+            want.merge(leafKey(space, p.getSecond()), 1, Integer::sum);
+        }
+        String rtree = net.minecraft.world.level.biome.Climate.class.getName() + "$RTree";
+        Object root = null;
+        for (java.lang.reflect.Field f : tree.getClass().getDeclaredFields())
+            if (f.getType().getName().equals(rtree + "$Node")) { f.setAccessible(true); root = f.get(tree); }
+        if (root == null) return "its root wasn't found";
+        java.util.ArrayDeque<Object> todo = new java.util.ArrayDeque<>();
+        todo.add(root);
+        while (!todo.isEmpty()) {
+            Object node = todo.poll();
+            Object children = null, value = null;
+            net.minecraft.world.level.biome.Climate.Parameter[] space = null;
+            for (Class<?> c = node.getClass(); c != null && c != Object.class; c = c.getSuperclass())
+                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                    f.setAccessible(true);
+                    if (f.getType().isArray() && f.getType().getComponentType().getName().equals(rtree + "$Node")) children = f.get(node);
+                    else if (f.getType() == net.minecraft.world.level.biome.Climate.Parameter[].class) space = (net.minecraft.world.level.biome.Climate.Parameter[]) f.get(node);
+                    else if (f.getType() == Object.class) value = f.get(node);
+                }
+            if (children != null) { for (int i = 0; i < java.lang.reflect.Array.getLength(children); i++) todo.add(java.lang.reflect.Array.get(children, i)); continue; }
+            if (space == null || !(value instanceof net.minecraft.core.Holder<?> h)) return "a leaf without its ranges or its biome";
+            got.merge(leafKey(space, (net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>) h), 1, Integer::sum);
+        }
+        if (want.equals(got)) return null;
+        int a = 0, b = 0;
+        for (var e : want.entrySet()) if (!e.getValue().equals(got.get(e.getKey()))) a++;
+        for (var e : got.entrySet()) if (!e.getValue().equals(want.get(e.getKey()))) b++;
+        return a + " gathered entries not in the tree, " + b + " of the tree's not gathered (" + values.size() + " gathered)";
+    }
+
+    private static String leafKey(net.minecraft.world.level.biome.Climate.Parameter[] space, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
+        StringBuilder sb = new StringBuilder(biome.unwrapKey().map(k -> k.location().toString()).orElse("?"));
+        for (var p : space) sb.append(',').append(p.min()).append(':').append(p.max());
+        return sb.toString();
     }
 
     /** TerraBlender starts setting up this level stem's biomes: a copy keeps its allowed mods, the main overworld drops its blacklist. */

@@ -35,9 +35,11 @@ import java.util.WeakHashMap;
  * with its own: cells, each drawing one biome by a chance per biome, from "pickers" it rebuilds whenever its biome
  * list changes. For biome values (D-058, D-061):
  * <ul>
- * <li>each biome's chance in a picker is the one the world's record of its biome values holds (BiomeValues): the pack's,
- * and a biome that turns up after the world was made weighs 0 there, so the map made so far stays whole. Done after
- * every rebuild of the pickers (mixin/BclibPickersMixin);</li>
+ * <li>each biome's chance in a picker is the one the world's record of its biome values holds (BiomeValues): the pack's
+ * times the design's number when the world was made (never and "only" 0; times its factor of its share of the draw;
+ * land a factor found by measuring the map; the plan's step 3, D-061), and a biome that turns up after the world was
+ * made weighs 0 there, so the map made so far stays whole. Done after every rebuild of the pickers
+ * (mixin/BclibPickersMixin);</li>
  * <li>its cell sizes (the Nether's "biome size", the End's four) are the pack's times the design's patch size,
  * set when the dimension is loaded, before any of its land is made.</li>
  * </ul>
@@ -124,7 +126,10 @@ public final class BclibCompat {
                 if (set == null) throw new NoSuchMethodException("setTogetherConfig on " + source.getClass().getName());
                 set.invoke(source, ctor.newInstance(args));
             }
-            // the chances: its pickers rebuilt now that the dimension is known (the hook answers), and its map laid out again
+            // the design's numbers for this dimension (when it is decided now): the map measured as the pack draws it, the
+            // numbers turned into a factor per biome; then its pickers rebuilt now that the dimension is known (the hook
+            // answers, with those factors), and its map laid out again
+            if (!draw.recorded() && !draw.wishes().isEmpty()) FACTORS.put(source, factors(level, source, draw.wishes()));
             source.getClass().getMethod("reloadBiomes").invoke(source);
             draw.done();
         } catch (ReflectiveOperationException | RuntimeException ex) {
@@ -145,7 +150,8 @@ public final class BclibCompat {
             for (Map.Entry<?, ?> e : pickers.entrySet()) ordered.add(Map.entry(String.valueOf(e.getKey()), e.getValue()));
             ordered.sort(Map.Entry.comparingByKey());
             Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-            for (Map.Entry<String, Object> e : ordered) if (seen.add(e.getValue())) reweigh(e.getValue(), draw, dim);
+            Map<String, Double> factors = FACTORS.get(source);
+            for (Map.Entry<String, Object> e : ordered) if (seen.add(e.getValue())) reweigh(e.getValue(), draw, dim, factors);
             if (draw != null) draw.done();
         } catch (ReflectiveOperationException | RuntimeException ex) {
             broken = true;
@@ -154,11 +160,57 @@ public final class BclibCompat {
         }
     }
 
+    /** The design's numbers turned into a factor on each biome's chance, for a map decided now (null: none), by the map it is for. */
+    private static final Map<Object, Map<String, Double>> FACTORS = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /**
+     * What the design asks of this dimension, as a factor per biome: never, and every biome "only" doesn't keep, 0;
+     * times, its factor (the name naming a biome most precisely wins: an id, a pattern, a tag, a whole mod); land (a
+     * share of the ground), that share over what the map gives the biome now, measured: the map read as the pack draws
+     * it, a point every 64 blocks over 24 km at its middle height, no land made (a share of the ground found by
+     * measuring, the plan's step 3). Server thread, as the dimension loads.
+     */
+    private static Map<String, Double> factors(ServerLevel level, BiomeSource source, BiomeValues.Wishes w) {
+        Map<String, Integer> count = new java.util.HashMap<>();
+        var sampler = level.getChunkSource().randomState().sampler();
+        int qy = net.minecraft.core.QuartPos.fromBlock(level.dimensionType().minY() + level.dimensionType().logicalHeight() / 2), points = 0;
+        for (int x = -12000; x <= 12000; x += 64) for (int z = -12000; z <= 12000; z += 64) {
+            var b = source.getNoiseBiome(net.minecraft.core.QuartPos.fromBlock(x), qy, net.minecraft.core.QuartPos.fromBlock(z), sampler);
+            count.merge(b.unwrapKey().map(k -> k.location().toString()).orElse("?"), 1, Integer::sum);
+            points++;
+        }
+        Map<String, Double> f = new java.util.HashMap<>();
+        Map<String, Integer> precision = new java.util.HashMap<>();
+        for (var h : source.possibleBiomes()) {
+            String id = h.unwrapKey().map(k -> k.location().toString()).orElse(null);
+            if (id == null) continue;
+            if (!w.only().isEmpty() && w.only().stream().noneMatch(n -> divine.worldgen.ListValues.matches(n, h, id))) f.put(id, 0.0);
+            for (String n : w.never()) if (divine.worldgen.ListValues.matches(n, h, id)) f.put(id, 0.0);
+            if (f.containsKey(id) && f.get(id) == 0) continue;
+            for (var t : w.times().entrySet()) {
+                if (!divine.worldgen.ListValues.matches(t.getKey(), h, id)) continue;
+                int p = t.getKey().startsWith("#") ? 1 : !t.getKey().contains(":") ? 0 : t.getKey().contains("*") ? 2 : 3;
+                if (precision.getOrDefault(id, -1) < p) { f.put(id, t.getValue()); precision.put(id, p); }
+            }
+            Double share = w.land().get(id);
+            if (share != null) {
+                double now = count.getOrDefault(id, 0) / (double) points;
+                if (now > 0) f.put(id, share / 100 / now);
+                else DivineWorldgen.LOG.warn("divine_worldgen: biome values in {}: land {}: it has no land on the map to scale; left as it is", level.dimension().location(), id);
+            }
+        }
+        DivineWorldgen.LOG.info("divine_worldgen: biome values in {} (BCLib's map, measured at {} points): factors {}", level.dimension().location(), points, f);
+        return f;
+    }
+
     /**
      * One picker: its weighted tree built again as BCLib builds it (BiomePicker.rebuild) where this world's chances
-     * aren't the pack's (a biome that came late weighs 0).
+     * aren't the pack's (a biome that came late weighs 0). With the design's factors (a dimension decided now), each
+     * biome named gets its factor of its share of the draw, and the biomes not named share what is left in their own
+     * proportions, so the draw's total stays the pack's: "twice" is twice the land, never half the others' (the same
+     * meaning as in a climate list).
      */
-    private static void reweigh(Object picker, BiomeValues.Draw draw, ResourceKey<Level> dim) throws ReflectiveOperationException {
+    private static void reweigh(Object picker, BiomeValues.Draw draw, ResourceKey<Level> dim, Map<String, Double> factors) throws ReflectiveOperationException {
         ClassLoader loader = picker.getClass().getClassLoader();
         Class<?> listClass = Class.forName("org.betterx.bclib.util.WeightedList", false, loader), treeClass = Class.forName("org.betterx.bclib.util.WeighTree", false, loader);
         Method add = listClass.getMethod("add", Object.class, float.class);
@@ -167,13 +219,38 @@ public final class BclibCompat {
         int changed = 0, out = 0;
         List<Object> kept = new ArrayList<>();
         List<Float> chances = new ArrayList<>();
+        // the factors this picker's biomes get: named ones their own, the rest what keeps the draw's total
+        Map<String, Double> own = new java.util.HashMap<>();
+        if (factors != null && !factors.isEmpty()) {
+            double total = 0, named = 0, target = 0;
+            for (Object actual : biomes) {
+                if (!(Boolean) field(actual, "isValid").get(actual)) continue;
+                Object bcl = field(actual, "bclBiome").get(actual);
+                String id = String.valueOf(bcl.getClass().getMethod("getID").invoke(bcl));
+                float c = (Float) field(bcl, "settings").get(bcl).getClass().getMethod("getGenChance").invoke(field(bcl, "settings").get(bcl));
+                total += c;
+                Double fct = factors.get(id);
+                if (fct != null) { named += c; target += fct * c; }
+            }
+            if (total > 0 && named > 0) {
+                double scaleNamed = target >= 0.98 * total ? 0.98 * total / target : 1;
+                double rest = total - named > 0 ? (total - target * scaleNamed) / (total - named) : 1;
+                for (Object actual : biomes) {
+                    if (!(Boolean) field(actual, "isValid").get(actual)) continue;
+                    Object bcl = field(actual, "bclBiome").get(actual);
+                    String id = String.valueOf(bcl.getClass().getMethod("getID").invoke(bcl));
+                    Double fct = factors.get(id);
+                    own.put(id, fct != null ? fct * scaleNamed : Math.max(0, rest));
+                }
+            }
+        }
         for (Object actual : biomes) {
             if (!(Boolean) field(actual, "isValid").get(actual)) continue;
             Object bcl = field(actual, "bclBiome").get(actual);
             ResourceLocation id = (ResourceLocation) bcl.getClass().getMethod("getID").invoke(bcl);
             Object settings = field(bcl, "settings").get(bcl);
             float pack = (Float) settings.getClass().getMethod("getGenChance").invoke(settings);
-            float chance = draw == null ? pack : (float) draw.chance(id.toString(), id.getNamespace(), pack);
+            float chance = draw == null ? pack : (float) draw.chance(id.toString(), id.getNamespace(), pack, own.getOrDefault(id.toString(), 1.0));
             if (chance != pack) changed++;
             if (!(chance > 0)) { out++; continue; }
             add.invoke(list, actual, chance);

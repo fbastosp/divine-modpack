@@ -431,7 +431,8 @@ public final class ListValues {
 
     private static int precision(String n) { return n.startsWith("#") ? 1 : !n.contains(":") ? 0 : n.contains("*") ? 2 : 3; }
 
-    static boolean matches(String name, Holder<Biome> h, String id) {
+    /** Whether a design's name (an id, a pattern with *, a #tag, or a whole mod) names this biome. */
+    public static boolean matches(String name, Holder<Biome> h, String id) {
         if (name.startsWith("#")) { ResourceLocation rl = ResourceLocation.tryParse(name.substring(1)); return rl != null && h.is(TagKey.create(Registries.BIOME, rl)); }
         if (!name.contains(":")) return id.startsWith(name + ":");
         if (name.contains("*")) return Pattern.matches(("\\Q" + name + "\\E").replace("*", "\\E.*\\Q"), id);

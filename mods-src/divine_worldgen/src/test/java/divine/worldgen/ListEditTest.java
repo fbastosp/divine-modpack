@@ -200,6 +200,19 @@ class ListEditTest {
     }
 
     @Test
+    void neverHandsLandToItsOwnKindFirst() {
+        List<ListEdit.Entry> e = bands(true);
+        ListEdit.Lists l = one(e, land(e), 5);
+        ListEdit.Facts f = facts(5);
+        f.kinds[2] = 1; f.kinds[4] = 1; // two forests
+        f.kinds[1] = 2; f.kinds[3] = 2; // its neighbours are plains
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        w.never.add(2);
+        ListEdit.Result r = ListEdit.decide(l, f, w);
+        for (int i = 0; i < e.size(); i++) if (e.get(i).biome() == 2) assertEquals(4, r.biome[0][i], "entry " + i + ": a forest's land goes to a forest");
+    }
+
+    @Test
     void neverWithNothingInsideTheFenceStillHandsItsEntriesAndSaysSo() {
         List<ListEdit.Entry> e = bands(true);
         ListEdit.Lists l = one(e, land(e), 5);
@@ -222,6 +235,19 @@ class ListEditTest {
         for (int i = 0; i < e.size(); i++) assertTrue(r.biome[0][i] == 0 || r.biome[0][i] == 4, "entry " + i + " is " + r.biome[0][i]);
         for (int i = 0; i < e.size(); i++) if (e.get(i).biome() == 1) assertEquals(0, r.biome[0][i]);
         for (int i = 0; i < e.size(); i++) if (e.get(i).biome() == 3) assertEquals(4, r.biome[0][i]);
+    }
+
+    @Test
+    void aCaveBiomeLeftOutWithNothingKeptAtItsDepthGoesToTheMostAlikeAtAnotherDepth() {
+        List<ListEdit.Entry> e = bands(true);
+        e.add(entry(-1, 1, -1, 1, 1.1, 5)); // the deep dark: the very bottom, every climate
+        ListEdit.Lists l = one(e, land(e), 6);
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        w.kept = Set.of(1, 2, 3); // no cave biome kept
+        ListEdit.Result r = ListEdit.decide(l, facts(6), w);
+        int at = r.biome[0][e.size() - 1];
+        assertTrue(at == 1 || at == 2 || at == 3, "the deep dark's entry went to a kept biome, not " + at);
+        assertTrue(r.notes.stream().anyMatch(s -> s.contains("another depth")), r.notes.toString());
     }
 
     // ------------------------------------------------------------------ commoner and rarer

@@ -34,6 +34,8 @@ public abstract class BlueprintSliceValuesMixin implements BlueprintSlices {
     @Shadow(remap = false) @Final @Mutable private int totalWeight;
     @Shadow(remap = false) @Final @Mutable private int size;
     @Shadow(remap = false) @Final private BiomeSource originalSource;
+    @Shadow(remap = false) @Final private Registry<Biome> biomes;
+    @Shadow(remap = false) @Final private Biome originalSourceMarker;
 
     @Shadow(remap = false) private long getPositionalRandom(int x, int z) { throw new AssertionError(); }
 
@@ -51,6 +53,26 @@ public abstract class BlueprintSliceValuesMixin implements BlueprintSlices {
 
     @Override
     public BiomeSource divine$original() { return this.originalSource; }
+
+    @Override
+    public Pair<ResourceLocation, ?>[] divine$slices() { return this.slices; }
+
+    /** Server thread, as the dimension loads and before any of its land is made: the draw reads these afterwards. */
+    @Override
+    public void divine$setSlices(Pair<ResourceLocation, ?>[] slices, int total) {
+        this.slices = slices;
+        this.totalWeight = total;
+        this.divine$weights = null;
+    }
+
+    @Override
+    public long divine$random(int quartX, int quartZ) { return this.getPositionalRandom(quartX, quartZ); }
+
+    @Override
+    public Biome divine$marker() { return this.originalSourceMarker; }
+
+    @Override
+    public Registry<Biome> divine$biomes() { return this.biomes; }
 
     @Override
     public String divine$drawnSlice(int quartX, int quartZ) {
