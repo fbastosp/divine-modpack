@@ -1,13 +1,16 @@
-# Test design for biome values (D-058 to D-060), design B: not a design for the pack. Other values than
-# test-design-biomes.yaml: a world made with design A and started again with this one in the pack must keep its map.
-# Regions half as wide and slices twice as wide (the libraries' own sizes still follow the design), another share.
+# Test design for biome values in the lists (D-058, D-061 to D-063), design B: not a design for the pack. Other values than
+# test-design-biomes.yaml: a world made with design A and started again with this one in the pack must keep its map and its
+# record ("kept"); a new world made with it gets another map ("b"). Foolish is not named here: in a set with Foolish its two
+# biomes get their default, the land they have today by luck at ties, now by rule (D-063).
 
 biomes:
   minecraft:overworld:
-    patch_size: { regions: 0.5, slices: 2 }
-    mods:
-      biomeswevegone: 0.6
-    share_cell: 2048
+    never: [minecraft:birch_forest]
+    times:
+      minecraft:jungle: 2
+      terralith:sakura_grove: 0.5
+  divine_worldgen:plain:
+    never: [minecraft:taiga]
 
 stages:
   - id: nothing_yet

@@ -52,15 +52,19 @@
 // last wins); within a section the rule naming a thing most precisely applies. Two stages that can open in either order
 // and set the same thing are noted.
 //
-// Biome values (D-058 to D-060): how common each mod's biomes and single biomes are and how large the patches, at the
-// top of the file only (read when a world is made, kept by that world; refused under a stage), read by divine_worldgen:
+// Biome values (D-058, D-061 to D-063): how common biomes are and how large the patches, at the top of the file only
+// (read when a world is made, kept by that world; refused under a stage), read by divine_worldgen. A name is a biome id,
+// a pattern ("terralith:cave/*"), a #tag, or a whole mod ("biomeswevegone"):
 //   biomes:
 //     minecraft:overworld:                       # a dimension; an overworld copy is divine_worldgen:ID
-//       mods:  { terralith: 0.3 }                # a share, 0 to 1: the mod's biomes keep 3 tenths of their land; 0: none
-//       biome: { "minecraft:desert": 0, "#minecraft:is_jungle": 0.5, "terralith:cave/*": 0 }   # the same for a biome, a pattern or a #tag
-//       only:  [biomesoplenty, "terralith:skylands*"]   # a whitelist: every other biome but vanilla's is left out
-//       share_cell: 1024                         # how wide, in blocks, the areas a share is in or out of (64 to 65536; 1024 unless set)
+//       never: [minecraft:dark_forest]           # no land at all: its entries go to the most alike biomes
+//       times: { terralith:lavender_valley: 2, biomeswevegone: 1.5 }   # a factor on what the pack gives: 2 twice as much, 0.5 half
+//       land:  { foolish:aspen_forest: 0.5 }     # a share of the ground in percent, for one biome (also one with no land today)
+//       only:  [biomeswevegone, "#minecraft:is_jungle"]   # keep these and vanilla's oceans, rivers and shores; every other biome's land goes to the most alike kept one
+//       heirs: { minecraft:dark_forest: minecraft:forest }  # taste: where a biome's land goes, or who gives land to it first
 //       patch_size: 2                            # every kind of patch twice as wide; or { regions: 2, slices: 1, cells: 2, climate: 2 }
+// A biome not named keeps what the pack gives; a biome a mod laid over the list keeps, by default, what it has today.
+// Shares' words (mods, biome, share_cell) are refused: shares are deleted (D-062).
 //
 // Pure ASCII on purpose: Java 17 reads single-file sources as Windows-1252.
 
@@ -340,27 +344,33 @@ public class Progression {
         return out;
     }
 
-    // ------------------------------------------------------------------ biome rates (D-058, D-059)
-    /** dimension -> { patch_size, mods, biome, only, share_cell }, as divine_worldgen reads it */
+    // ------------------------------------------------------------------ biome values (D-058, D-061 to D-063)
+    /** dimension -> { never, times, land, only, heirs, patch_size, measure }, as divine_worldgen reads it */
     static Map<String, Object> biomes = new LinkedHashMap<>();
     /** the kinds of patch a size can be given for by itself: a library's cells, and the climate zones of a map laid out by climate */
     static final Set<String> PATCH_KINDS = Set.of("regions", "slices", "cells", "climate");
+    static final Set<String> BIOME_WORDS = Set.of("never", "times", "land", "only", "heirs", "patch_size", "measure");
 
     /**
-     * The "biomes" part, at the top of the file only: per dimension, a share per mod (mods) and per biome, pattern or
-     * #tag (biome), the only mods and biomes the dimension keeps besides vanilla's (only), how wide the areas a share is
-     * in or out of (share_cell), and how large the patches are (patch_size: one number, or one per kind).
+     * The "biomes" part, at the top of the file only: per dimension, the biomes with no land (never), factors on what the
+     * pack gives (times), shares of the ground in percent (land), the only biomes kept (only), heirs, and how large the
+     * patches are (patch_size: one number, or one per kind). {@code measure} is a test's knob (how the list measure spreads
+     * its places). Contradictions are refused: a biome named never and given land, shares of the ground over 100%.
      */
     static Map<String, Object> readBiomes(Object o) {
         Map<String, Object> out = new LinkedHashMap<>();
         if (o == null) return out;
-        if (!(o instanceof Map<?, ?> dims)) { errors.add("biomes must map dimensions to their values, like  minecraft:overworld: { mods: { biomeswevegone: 0.5 } }"); return out; }
+        if (!(o instanceof Map<?, ?> dims)) { errors.add("biomes must map dimensions to their values, like  minecraft:overworld: { never: [minecraft:dark_forest] }"); return out; }
         for (Map.Entry<?, ?> d : dims.entrySet()) {
             String dim = str(d.getKey()), at = "biomes." + dim;
-            if (dim == null || !dim.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) { errors.add("biomes: not a dimension (like minecraft:overworld, or divine_worldgen:COPY for a copy): " + d.getKey()); continue; }
-            if (!(d.getValue() instanceof Map<?, ?> v)) { errors.add(at + " must hold mods, biome, only, share_cell or patch_size"); continue; }
+            if (dim == null || !dim.matches(ID)) { errors.add("biomes: not a dimension (like minecraft:overworld, or divine_worldgen:COPY for a copy): " + d.getKey()); continue; }
+            if (!(d.getValue() instanceof Map<?, ?> v)) { errors.add(at + " must hold never, times, land, only, heirs or patch_size"); continue; }
             Map<String, Object> one = new LinkedHashMap<>();
-            for (Object k : v.keySet()) if (!Set.of("patch_size", "mods", "biome", "only", "share_cell").contains(String.valueOf(k))) errors.add(at + ": \"" + k + "\" isn't one of mods, biome, only, share_cell, patch_size");
+            for (Object k : v.keySet()) {
+                String w = String.valueOf(k);
+                if (Set.of("mods", "biome", "share_cell").contains(w)) errors.add(at + "." + w + ": a word of biome shares, which are deleted (D-062); write never (no land), times (a factor on what the pack gives: 2 twice as much, 0.5 half) or land (a share of the ground in percent, for one biome)");
+                else if (!BIOME_WORDS.contains(w)) errors.add(at + ": \"" + k + "\" isn't one of never, times, land, only, heirs, patch_size");
+            }
             Object p = v.get("patch_size");
             if (p instanceof Map<?, ?> kinds) {
                 Map<String, Object> sizes = new LinkedHashMap<>();
@@ -374,42 +384,63 @@ public class Progression {
                 Double f = patch(p, at + ".patch_size", null);
                 if (f != null) one.put("patch_size", f);
             }
-            Map<String, Object> mods = new LinkedHashMap<>(), single = new LinkedHashMap<>();
-            if (v.get("mods") instanceof Map<?, ?> mm) for (Map.Entry<?, ?> e : mm.entrySet()) {
-                String mod = str(e.getKey());
-                if (mod == null || !mod.matches("[a-z0-9_.-]+")) { errors.add(at + ".mods: not a mod id: " + e.getKey()); continue; }
-                Double f = share(e.getValue(), at + ".mods." + mod);
-                if (f != null) mods.put(mod, f);
-            } else if (v.get("mods") != null) errors.add(at + ".mods must map mods to a share, like  terralith: 0.3");
-            if (v.get("biome") instanceof Map<?, ?> bm) for (Map.Entry<?, ?> e : bm.entrySet()) {
-                String id = str(e.getKey());
-                if (id == null || !id.contains(":") || !rule(id)) { errors.add(at + ".biome: not a biome (like terralith:volcanic_peaks), a pattern (terralith:cave/*) or a #tag (#minecraft:is_jungle): " + e.getKey() + (id != null && rule(id) ? " (a whole mod goes under mods)" : "")); continue; }
-                Double f = share(e.getValue(), at + ".biome." + id);
-                if (f != null) single.put(id, f);
-            } else if (v.get("biome") != null) errors.add(at + ".biome must map biomes to a share, like  minecraft:desert: 0");
+            List<String> never = new ArrayList<>();
+            if (v.get("never") != null) {
+                never = strings(v.get("never"), at + ".never");
+                for (String n : never) if (!rule(n)) errors.add(at + ".never: not a biome, a pattern, a #tag or a mod: " + n);
+                if (never.isEmpty()) errors.add(at + ".never is empty (leave it out)");
+                else one.put("never", never);
+            }
+            Map<String, Object> times = new LinkedHashMap<>();
+            if (v.get("times") instanceof Map<?, ?> tm) for (Map.Entry<?, ?> e : tm.entrySet()) {
+                String n = str(e.getKey());
+                if (!rule(n)) { errors.add(at + ".times: not a biome, a pattern, a #tag or a mod: " + e.getKey()); continue; }
+                Double f = factor(e.getValue(), at + ".times." + n);
+                if (f == null) continue;
+                if (f == 0) { errors.add(at + ".times." + n + ": 0 takes a biome out; write it under never"); continue; }
+                if (f == 1) warnings.add(at + ".times." + n + ": 1 changes nothing");
+                times.put(n, f);
+            } else if (v.get("times") != null) errors.add(at + ".times must map biomes to a factor, like  terralith:lavender_valley: 2");
+            if (!times.isEmpty()) one.put("times", times);
+            Map<String, Object> land = new LinkedHashMap<>();
+            double total = 0;
+            if (v.get("land") instanceof Map<?, ?> lm) for (Map.Entry<?, ?> e : lm.entrySet()) {
+                String n = str(e.getKey());
+                if (n == null || !n.matches(ID) || n.contains("*")) { errors.add(at + ".land: a share of the ground names one biome by its id (like foolish:aspen_forest): " + e.getKey()); continue; }
+                if (!(e.getValue() instanceof Double p0) || !(p0 > 0) || p0 > 100) { errors.add(at + ".land." + n + ": a share of the ground in percent, above 0 and at most 100 (0.5 = half of one percent), got: " + e.getValue()); continue; }
+                land.put(n, p0);
+                total += p0;
+            } else if (v.get("land") != null) errors.add(at + ".land must map biomes to a share of the ground in percent, like  foolish:aspen_forest: 0.5");
+            if (total > 100) errors.add(at + ".land: the shares of the ground come to " + trimNumber(total) + "%, more than all of it");
+            if (!land.isEmpty()) one.put("land", land);
             if (v.get("only") != null) {
                 List<String> only = strings(v.get("only"), at + ".only");
                 for (String o1 : only) if (!rule(o1)) errors.add(at + ".only: not a mod, a biome, a pattern or a #tag: " + o1);
                 if (only.isEmpty()) errors.add(at + ".only is empty (leave it out to keep every biome)");
                 else one.put("only", only);
             }
-            if (v.get("share_cell") != null) {
-                if (v.get("share_cell") instanceof Double c && c >= 64 && c <= 65536) one.put("share_cell", c);
-                else errors.add(at + ".share_cell: a width in blocks, 64 to 65536 (1024 unless set), got: " + v.get("share_cell"));
+            Map<String, Object> heirs = new LinkedHashMap<>();
+            if (v.get("heirs") instanceof Map<?, ?> hm) for (Map.Entry<?, ?> e : hm.entrySet()) {
+                String a = str(e.getKey()), b = str(e.getValue());
+                if (a == null || b == null || !a.matches(ID) || !b.matches(ID) || a.contains("*") || b.contains("*")) { errors.add(at + ".heirs: a biome to a biome, by their ids (like minecraft:dark_forest: minecraft:forest): " + e.getKey() + ": " + e.getValue()); continue; }
+                if (never.contains(b)) errors.add(at + ".heirs." + a + ": its heir " + b + " is named never");
+                heirs.put(a, b);
+            } else if (v.get("heirs") != null) errors.add(at + ".heirs must map a biome to its heir, like  minecraft:dark_forest: minecraft:forest");
+            if (!heirs.isEmpty()) one.put("heirs", heirs);
+            for (String n : never) {
+                if (land.containsKey(n)) errors.add(at + ": " + n + " is named never and given land");
+                if (times.containsKey(n)) errors.add(at + ": " + n + " is named never and given a factor");
             }
-            if (!mods.isEmpty()) one.put("mods", mods);
-            if (!single.isEmpty()) one.put("biome", single);
-            if (one.containsKey("share_cell") && mods.isEmpty() && single.isEmpty() && !one.containsKey("only")) warnings.add(at + ".share_cell does nothing without a share (mods, biome or only)");
+            for (String n : land.keySet()) if (times.containsKey(n)) errors.add(at + ": " + n + " is given both a factor and a share of the ground");
+            if (v.get("measure") instanceof Map<?, ?> mm) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> e : mm.entrySet()) if (Set.of("step", "half").contains(String.valueOf(e.getKey())) && e.getValue() instanceof Double x && x > 0) m.put(String.valueOf(e.getKey()), x.intValue());
+                    else errors.add(at + ".measure: step and half, in blocks (a test's knob), got: " + e.getKey() + ": " + e.getValue());
+                if (!m.isEmpty()) one.put("measure", m);
+            } else if (v.get("measure") != null) errors.add(at + ".measure: { step: 96, half: 24000 } (a test's knob)");
             if (!one.isEmpty()) out.put(dim, one);
         }
         return out;
-    }
-
-    /** A share: a number from 0 (none of its land) to 1 (all of it, as the pack has it). A biome can be made rarer, not commoner. */
-    static Double share(Object v, String where) {
-        if (v instanceof Double d && d >= 0 && d <= 1) return d;
-        errors.add(where + ": a share is a number from 0 to 1 (0.3 = it keeps 3 tenths of its land, 0 = none; a biome can't be made commoner than the pack makes it), got: " + v);
-        return null;
     }
 
     /** A patch size: a number above 0 (2 = twice as wide). Libraries take sizes in doublings only: what another number comes to is noted. */
@@ -429,12 +460,15 @@ public class Progression {
     /** The biome values in a table for map.md. */
     static String biomesTable() {
         if (biomes.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder("\n## Biome values (fixed when a world is made, D-058)\n\nA share is the part of its land a mod's biomes, or a biome, keep (0.3: three tenths; 0: none), in any dimension and whatever lays its biomes out (D-060). "
-                + "\"Only\" leaves out every biome but vanilla's and those listed. A world keeps the values it was made with.\n\n| Dimension | Mods | Single biomes | Only | Patch size |\n|---|---|---|---|---|\n");
+        StringBuilder sb = new StringBuilder("\n## Biome values (fixed when a world is made, D-058)\n\nThe dimension's lists are edited when a world is made (D-061 to D-063): whole entries handed from one biome to another, by each biome's own climate, its kind and its place in the lists. "
+                + "\"Never\": no land; \"times\": a factor on what the pack gives; \"land\": a share of the ground; \"only\": keep these and vanilla's coasts. A biome not named keeps what the pack gives; a biome a mod laid over the list keeps what it has today. "
+                + "What each number gives in a world is measured when that world is made (`/divineworldgen biomes plan`). A world keeps the values it was made with.\n\n| Dimension | Never | Times | Land (% of the ground) | Only | Heirs | Patch size |\n|---|---|---|---|---|---|---|\n");
         for (Map.Entry<String, Object> d : biomes.entrySet()) {
             Map<?, ?> v = (Map<?, ?>) d.getValue();
-            sb.append("| `").append(d.getKey()).append("` | ").append(v.get("mods") == null ? "" : cell(v.get("mods"))).append(" | ").append(v.get("biome") == null ? "" : cell(v.get("biome")))
-                    .append(" | ").append(v.get("only") == null ? "" : String.join(", ", strings(v.get("only"), "only"))).append(" | ").append(v.get("patch_size") == null ? "as the pack has it" : cell(v.get("patch_size"))).append(" |\n");
+            sb.append("| `").append(d.getKey()).append("` | ").append(v.get("never") == null ? "" : String.join(", ", strings(v.get("never"), "never")))
+                    .append(" | ").append(v.get("times") == null ? "" : cell(v.get("times"))).append(" | ").append(v.get("land") == null ? "" : cell(v.get("land")))
+                    .append(" | ").append(v.get("only") == null ? "" : String.join(", ", strings(v.get("only"), "only")))
+                    .append(" | ").append(v.get("heirs") == null ? "" : v.get("heirs").toString()).append(" | ").append(v.get("patch_size") == null ? "as the pack has it" : cell(v.get("patch_size"))).append(" |\n");
         }
         return sb.toString();
     }

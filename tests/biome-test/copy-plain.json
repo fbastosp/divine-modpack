@@ -1,4 +1,4 @@
 {
-  "_about": "For tools/biome-test.ps1 -CopiesFrom: an overworld copy that allows no mod (a plain vanilla overworld), to test biome shares in a copy.",
+  "_about": "For tools/biome-test.ps1 -CopiesFrom: an overworld copy that allows no mod (a plain vanilla overworld), to test biome values in a copy's own list.",
   "copies": [ { "id": "plain", "allow": [] } ]
 }

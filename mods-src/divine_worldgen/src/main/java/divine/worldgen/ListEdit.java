@@ -1,72 +1,192 @@
 package divine.worldgen;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.function.IntFunction;
 
 /**
- * The arithmetic of the list trial (ListTrial; the owner's idea of 2026-12-13, docs/guides/biome-maps-explained.md,
- * section 5.5): which entries of a dimension's climate list are handed to another biome, and which yield where two
- * overlap, worked out from the entries' ranges and from how much land each entry wins. Nothing of the game in it, so
- * that it can be tested by itself (D-054). A trial, not a design: the brainstorm decides what of it stays.
+ * How common biomes are, in a dimension's climate lists (D-061 to D-063; docs/systems/worldgen.md, section 18): which
+ * entries of the lists are handed from one biome to another, which yield where two overlap and which are taken out,
+ * worked out from the entries' ranges, what each biome is (its own climate, its kind) and how much ground each entry
+ * wins. Pure arithmetic, nothing of the game, so it is unit-tested by itself (ListEditTest, D-054); ListValues measures
+ * a dimension, asks this, and puts the result into the game's lists.
  * <p>
  * An entry holds its ranges as {temperature, humidity, continentalness, erosion, depth, weirdness}, quantized as the
- * game counts them (x 10,000), and an offset (the game adds its square to the entry's distance from every place).
- * <b>No entry is removed and no range changed</b>: an entry only changes biome, or yields where it ties with an
- * earlier one. So the list still covers every climate it covered: removing a biome's entries would open gaps, and in
- * a gap a cave biome's entry (listed for depths 0.2 to 0.9) can be the nearest one at the surface.
- * <ul>
- * <li><b>Ties.</b> Where two entries of different biomes both hold a place, the game's search tree answers whichever
- * it meets first, or the one the same thread answered just before (Climate.RTree.search keeps its last answer while
- * nothing is strictly better): an accident of order. With {@code earlierWinsTies}, a later entry that overlaps an
- * earlier one with the same offset gets an offset one larger than that one's, so the earlier entry wins every tie, as
- * the game's own reference lookup (findValueBruteForce) has it. Mods that add entries add them after the list's own.</li>
- * <li><b>Never.</b> Each entry of the biome goes to the biome of its most alike neighbour: an entry that meets it in
- * every reading at the same depth, the same ground's shape before the same climate (ShareCells.SHAPE).</li>
- * <li><b>Times.</b> Entries of other biomes that meet the biome's own are handed to it, most alike first, while that
- * brings its land nearer the factor asked.</li>
- * <li><b>Land.</b> Entries lying inside the biome's own entries (where its author put it) are handed to it, most
- * inside first, while that brings its land nearer the share asked. A biome with no entry of its own gets nothing.</li>
- * </ul>
- * A biome giving entries keeps at least half its land. An entry handed over takes its twin with it (the same ranges at
- * another depth, of the same biome: vanilla lists a surface biome at depth 0 and again at depth 1), so a column stays
- * one biome down to the caves.
+ * game counts them (x 10,000), an offset (the game adds its square to the entry's distance from every place) and a
+ * biome (an index into the caller's table). A dimension may have several lists (a library's regions, each answering in
+ * its own cells); a biome's land is its entries' land summed over all of them. <b>No range is ever changed and no entry
+ * is removed but a mod's deep copies</b>: an entry changes biome, or yields where it ties. So every list still covers
+ * every climate it covered (a gap would let a cave biome's entry be the nearest one at the surface).
+ * <p>
+ * In this order (the plan, docs/systems/worldgen-biome-lists-plan.md, section 3):
+ * <ol>
+ * <li><b>Entries laid over a list</b> are recognised by what they are: an entry overlapping an earlier entry of another
+ * biome, with the same offset (mods add theirs after the list's own); a biome most of whose entries are such is
+ * <i>laid over</i> (every MCreator biome mod's). <b>Deep copies</b>: a laid-over biome's entries at depth 1, in a list
+ * whose own surface biomes have none there (Terralith's); they claim the deep underground beneath the list's own land,
+ * and are taken out.</li>
+ * <li><b>Defaults</b> (D-063): a laid-over biome the design doesn't name keeps the land it has today by the game's luck
+ * at ties ({@code pack}), now by rule: entries inside its own climate ranges are handed to it.</li>
+ * <li><b>Never and only</b>: each entry of the biome goes to its most alike neighbour (an heir named in the design
+ * first).</li>
+ * <li><b>Land and times</b>: commoner by taking the set of alike entries whose land comes closest to the goal; rarer by
+ * handing away the biome's own entries farthest from the middle of its climate first, so it keeps its heart.</li>
+ * <li><b>Ties settled</b> last, by the final biomes: where two entries of different biomes overlap, the later gets a
+ * hair more distance, so the earlier (the list's own) wins every time, however the game's search is asked.</li>
+ * </ol>
+ * <b>Which entries change hands</b> (D-062): never across the climate fence (a biome's own temperature: snowy with
+ * snowy, hot with hot; and its rainfall: dry with dry), never between land and water or caves where both biomes' tags
+ * say what they are, and at the same depth; then heirs named in the design, entries inside the biome's own ranges, its
+ * own kind (tags), entries touching its own, the same shape of ground, the nearest climate. A giver keeps at least half
+ * its land. Whole entries only, and an entry takes its twins (the same ranges at another depth) with it.
  */
 final class ListEdit {
     private ListEdit() { }
 
     static final int TEMPERATURE = 0, HUMIDITY = 1, CONTINENTALNESS = 2, EROSION = 3, DEPTH = 4, WEIRDNESS = 5;
+    /** The game's quantized 1.0 (Climate.quantizeCoord). */
+    static final long ONE = 10_000;
+    /** How much the ground's shape (continentalness, erosion, weirdness) counts against the climate in likeness: squared, so 100 times linearly. */
+    static final long SHAPE = 10_000;
+    /** An offset with which an entry wins nowhere: its square is larger than any distance between a place and an entry. */
+    static final long NOWHERE = 1_000_000;
+
+    /** An entry's depth: at the surface (its range holds 0), a deep copy (exactly depth 1), or a cave entry (anything else). */
+    static final int SURFACE = 0, DEEP = 1, CAVE = 2;
+    /** A biome's climate band, from its own temperature: snow falls below 0.15 (vanilla's own line), hot above 1. */
+    static final int SNOWY = 0, MILD = 1, HOT = 2;
+    /** What a biome is, by its tags: land, ocean, river, beach, underground; unknown when its tags don't say. */
+    static final int LAND = 0, OCEAN = 1, RIVER = 2, BEACH = 3, UNDERGROUND = 4, UNKNOWN = -1;
 
     /** One entry of a climate list: its ranges (see the class), its offset, its biome (an index into the caller's table). */
     record Entry(long[] lo, long[] hi, long offset, int biome) { }
 
-    /**
-     * What is asked of the list: biomes with no entry left ({@code never}); a biome's land times a factor
-     * ({@code times}); a biome's land set to a share of the surface, 0 to 1 ({@code land}); whether a later entry
-     * yields where it ties with an earlier one ({@code earlierWinsTies}). The maps keep the order the wishes were written in.
-     */
-    record Wishes(Set<Integer> never, Map<Integer, Double> times, Map<Integer, Double> land, boolean earlierWinsTies) { }
+    static int depthKind(Entry e) {
+        long lo = e.lo[DEPTH], hi = e.hi[DEPTH];
+        if (lo <= 0 && 0 <= hi) return SURFACE;
+        if (lo == ONE && hi == ONE) return DEEP;
+        return CAVE;
+    }
 
-    /** One entry handed over: its index, its biome before and after, the share of the surface it wins, and the wish. */
-    record Move(int entry, int from, int to, double land, String wish) { }
+    static int band(float temperature) { return temperature < 0.15f ? SNOWY : temperature > 1.0f ? HOT : MILD; }
+
+    /** What the edit knows of each biome, by index: its band and rainfall (its own definition), its kinds (tags, bits), what it is, and whether it is a library's placeholder that never moves. */
+    static final class Facts {
+        final int n;
+        final int[] band, wet, cls;
+        final long[] kinds;
+        final boolean[] fixed;
+        /** each biome's name, for the notes */
+        final String[] names;
+
+        Facts(int n) {
+            this.n = n;
+            band = new int[n];
+            wet = new int[n];
+            cls = new int[n];
+            kinds = new long[n];
+            fixed = new boolean[n];
+            names = new String[n];
+            Arrays.fill(band, MILD);
+            Arrays.fill(wet, 1);
+            Arrays.fill(cls, UNKNOWN);
+            for (int i = 0; i < n; i++) names[i] = "biome " + i;
+        }
+    }
+
+    /**
+     * The biomes laid over the lists: a surface biome most of whose surface entries overlap an earlier entry of another
+     * biome with the same offset, in their list (mods add theirs after the list's own: every MCreator biome mod's). Its
+     * deep copies don't count (under a list with none of its own, Terralith's, they overlap nothing), and a biome with no
+     * entry at the surface is never one: its land at the ground is none, and vanilla's own lush caves overlaps its
+     * dripstone caves (an overlap settled with the other ties, the earlier entry winning, when the list is edited).
+     * A library's placeholder never counts.
+     */
+    static Set<Integer> laidOver(Entry[][] lists, Facts f) {
+        Map<Integer, int[]> counts = new HashMap<>(); // biome -> {surface entries, of them laid over}
+        for (Entry[] e : lists)
+            for (int j = 0; j < e.length; j++) {
+                if (depthKind(e[j]) != SURFACE) continue;
+                int[] c = counts.computeIfAbsent(e[j].biome, x -> new int[2]);
+                boolean laid = false;
+                for (int i = 0; i < j && !laid; i++) laid = e[i].biome != e[j].biome && e[i].offset == e[j].offset && overlap(e[i], e[j]);
+                c[0]++;
+                if (laid) c[1]++;
+            }
+        Set<Integer> out = new TreeSet<>();
+        counts.forEach((b, c) -> { if (!(b < f.n && f.fixed[b]) && 2 * c[1] > c[0]) out.add(b); });
+        return out;
+    }
+
+    /** What the design asks of a dimension, by biome index. {@code land}: shares of the ground, 0 to 1. {@code kept}: null without "only". */
+    static final class Wishes {
+        final Set<Integer> never = new TreeSet<>();
+        final Map<Integer, Double> times = new LinkedHashMap<>();
+        final Map<Integer, Double> land = new LinkedHashMap<>();
+        final Map<Integer, Integer> heirs = new HashMap<>();
+        Set<Integer> kept;
+
+        boolean isEmpty() { return never.isEmpty() && times.isEmpty() && land.isEmpty() && kept == null; }
+    }
+
+    /**
+     * A dimension's lists and what its measure found: each entry's share of the ground (ties counted for the earlier
+     * entry, as they will be settled), and each biome's land as the pack gives it today (the game's own search at ties).
+     */
+    static final class Lists {
+        final Entry[][] entries;
+        final double[][] land;
+        final double[] pack;
+
+        Lists(Entry[][] entries, double[][] land, double[] pack) { this.entries = entries; this.land = land; this.pack = pack; }
+    }
+
+    /** One entry handed over: its list and index, its biome before and after, the ground it wins, and the wish. */
+    record Move(int list, int entry, int from, int to, double land, String wish) { }
+
+    /** One wish's outcome: what the pack gives the biome, what was asked, what the edited lists give it, and how. */
+    record Target(String wish, int biome, double before, double asked, double expected, int entries, double largest) { }
 
     static final class Result {
-        /** each entry's biome after the edit */
-        final int[] biome;
-        /** each entry's offset after the edit */
-        final long[] offset;
+        final int[][] biome;
+        final long[][] offset;
+        final boolean[][] removed;
         final List<Move> moves = new ArrayList<>();
-        /** per biome asked for: {its land before, the land asked, the land after}, shares of the surface */
-        final Map<Integer, double[]> targets = new LinkedHashMap<>();
-        /** entries given a larger offset so that they yield where they tie with an earlier one */
-        int yielded;
+        final Map<String, Target> targets = new LinkedHashMap<>();
+        final Set<Integer> laidOver = new TreeSet<>();
+        final boolean[] hasOwnDeep;
+        /** each biome's land after the edit, by the measure */
+        double[] landAfter;
+        int yielded, deepCopies;
         final List<String> notes = new ArrayList<>();
 
-        Result(int n) { biome = new int[n]; offset = new long[n]; }
+        Result(Lists l) {
+            int k = l.entries.length;
+            biome = new int[k][];
+            offset = new long[k][];
+            removed = new boolean[k][];
+            hasOwnDeep = new boolean[k];
+            for (int i = 0; i < k; i++) {
+                Entry[] e = l.entries[i];
+                biome[i] = new int[e.length];
+                offset[i] = new long[e.length];
+                removed[i] = new boolean[e.length];
+                for (int j = 0; j < e.length; j++) { biome[i][j] = e[j].biome; offset[i][j] = e[j].offset; }
+            }
+        }
+
+        boolean changesAnything() { return !moves.isEmpty() || yielded > 0 || deepCopies > 0; }
     }
 
     // ------------------------------------------------------------------ geometry
@@ -99,14 +219,23 @@ final class ListEdit {
         return true;
     }
 
-    /** 0 when two entries meet in the five readings (edges included), else how far apart, the ground's shape first (ShareCells.between). */
-    static long apart(Entry a, Entry b) { return ShareCells.between(a.lo, a.hi, b.lo, b.hi); }
+    /** 0 when two entries meet in the five readings (edges included), else how far apart, the ground's shape counting {@link #SHAPE} times the climate. */
+    static long apart(Entry a, Entry b) {
+        return SHAPE * (gap(a.lo[CONTINENTALNESS], a.hi[CONTINENTALNESS], b.lo[CONTINENTALNESS], b.hi[CONTINENTALNESS])
+                + gap(a.lo[EROSION], a.hi[EROSION], b.lo[EROSION], b.hi[EROSION]) + gap(a.lo[WEIRDNESS], a.hi[WEIRDNESS], b.lo[WEIRDNESS], b.hi[WEIRDNESS]))
+                + gap(a.lo[TEMPERATURE], a.hi[TEMPERATURE], b.lo[TEMPERATURE], b.hi[TEMPERATURE]) + gap(a.lo[HUMIDITY], a.hi[HUMIDITY], b.lo[HUMIDITY], b.hi[HUMIDITY]);
+    }
 
-    /** How far apart two entries' middles lie, the ground's shape counting ShareCells.SHAPE times the climate; depth left out. */
+    private static long gap(long loA, long hiA, long loB, long hiB) {
+        long d = loB > hiA ? loB - hiA : loA > hiB ? loA - hiB : 0;
+        return d * d;
+    }
+
+    /** How far apart two entries' middles lie, the ground's shape counting {@link #SHAPE} times the climate; depth left out. */
     static long likeness(Entry a, Entry b) {
         long t = mid(a, TEMPERATURE) - mid(b, TEMPERATURE), h = mid(a, HUMIDITY) - mid(b, HUMIDITY);
         long c = mid(a, CONTINENTALNESS) - mid(b, CONTINENTALNESS), e = mid(a, EROSION) - mid(b, EROSION), w = mid(a, WEIRDNESS) - mid(b, WEIRDNESS);
-        return ShareCells.SHAPE * (c * c + e * e + w * w) + t * t + h * h;
+        return SHAPE * (c * c + e * e + w * w) + t * t + h * h;
     }
 
     private static long mid(Entry a, int k) { return (a.lo[k] + a.hi[k]) / 2; }
@@ -124,20 +253,21 @@ final class ListEdit {
         return f;
     }
 
-    // ------------------------------------------------------------------ the edit
+    // ------------------------------------------------------------------ ties
     /**
      * Each entry's offset after ties are settled: an entry that holds places in common with an earlier entry of
-     * another biome and the same offset gets an offset one larger than that one's (so the game's distance to it is
-     * larger by a hair, and the earlier entry wins exactly where they tie). Offsets that differ were set by the list's
-     * author and are kept.
+     * another biome and the same offset gets an offset one larger than that one's (the game's distance to it is larger
+     * by a hair, and the earlier entry wins exactly where they tie). Offsets that differ were set by the list's author
+     * and are kept. Entries marked in {@code skip} (taken out) play no part.
      */
-    static long[] settleTies(Entry[] e, int[] yieldedCount) {
+    static long[] settleTies(Entry[] e, boolean[] skip, int[] yieldedCount) {
         long[] off = new long[e.length];
         int yielded = 0;
         for (int j = 0; j < e.length; j++) {
             long o = e[j].offset;
-            for (int i = 0; i < j; i++)
-                if (e[i].biome != e[j].biome && e[i].offset == e[j].offset && off[i] >= o && overlap(e[i], e[j])) o = off[i] + 1;
+            if (skip == null || !skip[j])
+                for (int i = 0; i < j; i++)
+                    if ((skip == null || !skip[i]) && e[i].biome != e[j].biome && e[i].offset == e[j].offset && off[i] >= o && overlap(e[i], e[j])) o = off[i] + 1;
             if (o != e[j].offset) yielded++;
             off[j] = o;
         }
@@ -145,134 +275,464 @@ final class ListEdit {
         return off;
     }
 
-    /**
-     * The edit: {@code land[i]} is the share of the surface entry i wins (with ties settled as {@code wishes} says),
-     * from a measure of the dimension's readings.
-     */
-    static Result decide(Entry[] e, double[] land, Wishes wishes, Map<Integer, String> names) {
-        int n = e.length;
-        Result r = new Result(n);
-        for (int i = 0; i < n; i++) { r.biome[i] = e[i].biome; r.offset[i] = e[i].offset; }
-        Map<Integer, Double> before = new TreeMap<>();
-        for (int i = 0; i < n; i++) before.merge(e[i].biome, land[i], Double::sum);
-        Map<Integer, Double> now = new TreeMap<>(before);
-        boolean[] moved = new boolean[n];
-        Set<Integer> asked = new java.util.HashSet<>(wishes.times().keySet());
-        asked.addAll(wishes.land().keySet());
+    // ------------------------------------------------------------------ the edit
+    static Result decide(Lists lists, Facts f, Wishes w) { return new Decision(lists, f, w, null).run(); }
 
-        // never: each entry to its most alike neighbour at the same depth, never to a biome asked for (its land is counted apart) or another never
-        for (int b : new java.util.TreeSet<>(wishes.never())) {
-            int had = 0;
-            for (int i = 0; i < n; i++) {
-                if (e[i].biome != b || moved[i]) continue;
-                had++;
-                int best = -1;
-                long bestApart = Long.MAX_VALUE, bestLike = Long.MAX_VALUE;
-                for (int j = 0; j < n; j++) {
-                    int c = r.biome[j];
-                    if (j == i || c == b || wishes.never().contains(c) || asked.contains(c) || !sameDepth(e[i], e[j])) continue;
-                    long a = apart(e[i], e[j]);
-                    if (a > bestApart) continue;
-                    long l = likeness(e[i], e[j]);
-                    if (a < bestApart || l < bestLike || l == bestLike && now.getOrDefault(c, 0.0) > now.getOrDefault(r.biome[best], 0.0)) { best = j; bestApart = a; bestLike = l; }
+    /** The same, with the biomes laid over the lists already worked out ({@link #laidOver}). */
+    static Result decide(Lists lists, Facts f, Wishes w, Set<Integer> laidOver) { return new Decision(lists, f, w, laidOver).run(); }
+
+    /** One run of the edit: its working state, so that the steps can share it. */
+    private static final class Decision {
+        final Lists l;
+        final Facts f;
+        final Wishes w;
+        final Result r;
+        final int nl, nb;
+        final int[][] cur;
+        final boolean[][] moved, deepCopy;
+        final double[] now, start, pack;
+        /** per list: entries with the same original biome and five ranges (twins), by a key */
+        final List<Map<String, List<Integer>>> twins = new ArrayList<>();
+        final Set<Integer> never = new TreeSet<>(), present = new TreeSet<>(), goals = new HashSet<>();
+        final Set<Integer> known;
+
+        Decision(Lists lists, Facts facts, Wishes wishes, Set<Integer> laidOver) {
+            l = lists;
+            f = facts;
+            w = wishes;
+            known = laidOver;
+            r = new Result(lists);
+            nl = lists.entries.length;
+            int max = Math.max(facts.n, lists.pack.length);
+            for (Entry[] e : lists.entries) for (Entry x : e) max = Math.max(max, x.biome + 1);
+            nb = max;
+            cur = r.biome;
+            moved = new boolean[nl][];
+            deepCopy = new boolean[nl][];
+            for (int k = 0; k < nl; k++) { moved[k] = new boolean[lists.entries[k].length]; deepCopy[k] = new boolean[lists.entries[k].length]; }
+            now = new double[nb];
+            pack = Arrays.copyOf(lists.pack, nb);
+            start = new double[nb];
+        }
+
+        private boolean fixed(int b) { return b < f.n && f.fixed[b]; }
+
+        private boolean fence(int a, int b) {
+            if (fixed(a) || fixed(b)) return false;
+            if (a >= f.n || b >= f.n) return true;
+            if (f.band[a] != f.band[b] && f.band[a] >= 0 && f.band[b] >= 0) return false;
+            if (f.wet[a] != f.wet[b] && f.wet[a] >= 0 && f.wet[b] >= 0) return false;
+            return f.cls[a] == UNKNOWN || f.cls[b] == UNKNOWN || f.cls[a] == f.cls[b];
+        }
+
+        /** 0: both biomes' tags say they are of a kind in common; 2: both say and they share none; 1: one of them says nothing. */
+        private int kind(int a, int b) {
+            if (a >= f.n || b >= f.n || f.kinds[a] == 0 || f.kinds[b] == 0) return 1;
+            return (f.kinds[a] & f.kinds[b]) != 0 ? 0 : 2;
+        }
+
+        private String name(int b) { return b >= 0 && b < f.n && f.names[b] != null ? f.names[b] : "biome " + b; }
+
+        Result run() {
+            findLaidOverAndDeepCopies();
+            for (int k = 0; k < nl; k++) for (int i = 0; i < l.entries[k].length; i++) {
+                if (deepCopy[k][i]) continue;
+                now[cur[k][i]] += l.land[k][i];
+                present.add(cur[k][i]);
+            }
+            System.arraycopy(now, 0, start, 0, nb);
+            for (int b : w.never) if (present.contains(b) && !fixed(b)) never.add(b); else if (!present.contains(b)) r.notes.add("never " + name(b) + ": no entry of it in this dimension's lists; nothing to do");
+            if (w.kept != null) for (int b : present) if (!w.kept.contains(b) && !fixed(b)) never.add(b);
+            for (int b : w.land.keySet()) if (present.contains(b) && !never.contains(b)) goals.add(b);
+            for (int b : w.times.keySet()) if (present.contains(b) && !never.contains(b)) goals.add(b);
+            for (int b : r.laidOver) if (!never.contains(b)) goals.add(b);
+
+            // defaults: a laid-over biome the design doesn't name keeps its land of today, by rule and from inside its own ranges (D-063)
+            for (int b : r.laidOver) {
+                if (never.contains(b) || w.times.containsKey(b) || w.land.containsKey(b)) continue;
+                adjust(b, pack[b], "default", true);
+            }
+            // never and only: every entry to its most alike neighbour
+            for (int b : never) handAway(b);
+            for (Map.Entry<Integer, Double> t : w.land.entrySet()) {
+                int b = t.getKey();
+                if (never.contains(b)) { r.notes.add("land " + name(b) + ": it is also left out (never or only); left out"); continue; }
+                if (!present.contains(b)) { r.notes.add("land " + name(b) + ": no entry of it in this dimension's lists to say where it belongs; given nothing"); r.targets.put("land " + b, new Target("land", b, 0, t.getValue(), 0, 0, 0)); continue; }
+                adjust(b, t.getValue(), "land", false);
+            }
+            for (Map.Entry<Integer, Double> t : w.times.entrySet()) {
+                int b = t.getKey();
+                if (never.contains(b)) { r.notes.add("times " + name(b) + ": it is also left out (never or only); left out"); continue; }
+                if (!present.contains(b)) { r.notes.add("times " + name(b) + ": no entry of it in this dimension's lists; nothing to do"); continue; }
+                // the factor works on what the biome has once never and only are done (a copy's kept biomes have gained what the others
+                // lost), or on what the pack gives it (a biome laid over the list wins today by luck what its entries don't hold)
+                double base = Math.max(now[b], pack[b]);
+                if (!(base > 0)) { r.notes.add("times " + name(b) + ": it has no land here today, so a factor gives it none (\"land\" gives a biome a share of the ground)"); r.targets.put("times " + b, new Target("times", b, 0, 0, now[b], 0, 0)); continue; }
+                adjust(b, base * t.getValue(), "times", false, base);
+            }
+            // deep copies out, then ties settled by the final biomes (a hand-over makes ties of its own: two overlapping entries of one biome, one handed away)
+            for (int k = 0; k < nl; k++) for (int i = 0; i < l.entries[k].length; i++) if (deepCopy[k][i]) { r.removed[k][i] = true; r.deepCopies++; }
+            for (int k = 0; k < nl; k++) {
+                Entry[] e = l.entries[k], fin = new Entry[e.length];
+                for (int i = 0; i < e.length; i++) fin[i] = new Entry(e[i].lo, e[i].hi, e[i].offset, cur[k][i]);
+                int[] y = new int[1];
+                r.offset[k] = settleTies(fin, r.removed[k], y);
+                r.yielded += y[0];
+            }
+            r.landAfter = now.clone();
+            return r;
+        }
+
+        private void findLaidOverAndDeepCopies() {
+            boolean[] surfaceBiome = new boolean[nb];
+            for (int k = 0; k < nl; k++) {
+                Entry[] e = l.entries[k];
+                Map<String, List<Integer>> tw = new HashMap<>();
+                for (int j = 0; j < e.length; j++) {
+                    tw.computeIfAbsent(twinKey(e[j]), x -> new ArrayList<>()).add(j);
+                    if (depthKind(e[j]) == SURFACE) surfaceBiome[e[j].biome] = true;
                 }
-                if (best < 0) { r.notes.add("never " + name(names, b) + ": entry " + i + " has no neighbour at its depth; left as it is"); continue; }
-                hand(e, r, moved, now, land, i, r.biome[best], "never");
+                twins.add(tw);
             }
-            if (had == 0) r.notes.add("never " + name(names, b) + ": the list has no entry of it");
+            r.laidOver.addAll(known != null ? known : laidOver(l.entries, f));
+            for (int k = 0; k < nl; k++) {
+                Entry[] e = l.entries[k];
+                int own = 0, withDeep = 0;
+                for (int i = 0; i < e.length; i++) {
+                    if (r.laidOver.contains(e[i].biome) || fixed(e[i].biome) || depthKind(e[i]) != SURFACE) continue;
+                    own++;
+                    for (int m : twins.get(k).getOrDefault(twinKey(e[i]), List.of())) if (depthKind(e[m]) == DEEP) { withDeep++; break; }
+                }
+                r.hasOwnDeep[k] = own == 0 || withDeep * 10 >= own;
+                if (r.hasOwnDeep[k]) continue;
+                for (int i = 0; i < e.length; i++) deepCopy[k][i] = r.laidOver.contains(e[i].biome) && depthKind(e[i]) == DEEP && surfaceBiome[e[i].biome];
+            }
         }
 
-        // times: entries meeting the biome's own, most alike first
-        for (Map.Entry<Integer, Double> t : wishes.times().entrySet()) {
-            int target = t.getKey();
-            double had = now.getOrDefault(target, 0.0), goal = had * (t.getValue() - 1);
-            if (!(t.getValue() > 1)) { r.notes.add("times " + name(names, target) + " " + t.getValue() + ": only more is tried here"); continue; }
-            if (had <= 0) { r.notes.add("times " + name(names, target) + ": it has no land at the surface, so a factor gives it none"); r.targets.put(target, new double[]{0, 0, 0}); continue; }
-            List<Integer> own = surfaceEntriesOf(e, r, land, target);
-            List<long[]> ranked = new ArrayList<>(); // {entry, meets, likeness}
-            for (int j = 0; j < n; j++) {
-                if (moved[j] || !(land[j] > 0) || r.biome[j] == target || wishes.never().contains(r.biome[j]) || asked.contains(r.biome[j])) continue;
-                long meet = Long.MAX_VALUE, like = Long.MAX_VALUE;
-                for (int o : own) { meet = Math.min(meet, apart(e[o], e[j]) == 0 ? 0 : 1); like = Math.min(like, likeness(e[o], e[j])); }
-                ranked.add(new long[]{j, meet, like});
-            }
-            ranked.sort(Comparator.<long[]>comparingLong(a -> a[1]).thenComparingLong(a -> a[2]).thenComparingLong(a -> a[0]));
-            double gained = greedy(e, r, moved, now, before, land, ranked, target, goal, "times");
-            r.targets.put(target, new double[]{had, had * t.getValue(), had + gained});
+        private static String twinKey(Entry e) {
+            StringBuilder sb = new StringBuilder().append(e.biome);
+            for (int k = 0; k < 6; k++) if (k != DEPTH) sb.append(',').append(e.lo[k]).append(',').append(e.hi[k]);
+            return sb.toString();
         }
 
-        // land: entries inside the biome's own entries, most inside first
-        for (Map.Entry<Integer, Double> t : wishes.land().entrySet()) {
-            int target = t.getKey();
-            double had = now.getOrDefault(target, 0.0), goal = t.getValue() - had;
-            List<Integer> own = new ArrayList<>();
-            for (int i = 0; i < n; i++) if (e[i].biome == target && e[i].lo[DEPTH] <= 0 && 0 <= e[i].hi[DEPTH]) own.add(i);
-            if (own.isEmpty()) { r.notes.add("land " + name(names, target) + ": it has no entry of its own at the surface to say where it belongs; given nothing"); r.targets.put(target, new double[]{had, t.getValue(), had}); continue; }
-            if (goal <= 0) { r.notes.add("land " + name(names, target) + ": it has as much already; only more is tried here"); r.targets.put(target, new double[]{had, t.getValue(), had}); continue; }
-            List<long[]> ranked = new ArrayList<>(); // {entry, -inside x 1e6, likeness}
-            for (int j = 0; j < n; j++) {
-                if (moved[j] || !(land[j] > 0) || r.biome[j] == target || wishes.never().contains(r.biome[j]) || asked.contains(r.biome[j])) continue;
-                double in = 0;
-                long like = Long.MAX_VALUE;
-                for (int o : own) { in = Math.max(in, inside(e[j], e[o])); like = Math.min(like, likeness(e[o], e[j])); }
-                if (in <= 0) continue;
-                ranked.add(new long[]{j, -Math.round(in * 1_000_000), like});
+        private void adjust(int b, double goal, String wish, boolean insideOnly) { adjust(b, goal, wish, insideOnly, pack[b]); }
+
+        /** Commoner or rarer, toward a goal (a share of the ground); its outcome recorded under the wish's name, with what it was measured against. */
+        private void adjust(int b, double goal, String wish, boolean insideOnly, double before) {
+            int moves0 = r.moves.size();
+            if (goal > now[b] + 1e-12) commoner(b, goal, wish, insideOnly);
+            else if (goal < now[b] - 1e-12) rarer(b, goal, wish);
+            int entries = 0;
+            double largest = 0;
+            for (int i = moves0; i < r.moves.size(); i++) {
+                Move m = r.moves.get(i);
+                if (depthKind(l.entries[m.list()][m.entry()]) == SURFACE) entries++; // twins at another depth follow; not counted
+                largest = Math.max(largest, m.land());
             }
-            ranked.sort(Comparator.<long[]>comparingLong(a -> a[1]).thenComparingLong(a -> a[2]).thenComparingLong(a -> a[0]));
-            double gained = greedy(e, r, moved, now, before, land, ranked, target, goal, "land");
-            r.targets.put(target, new double[]{had, t.getValue(), had + gained});
+            r.targets.put(wish + " " + b, new Target(wish, b, before, goal, now[b], entries, largest));
         }
 
-        // ties last, by the biomes the entries end with: a list may hold two overlapping entries of one biome (Terralith
-        // does), harmless until one of them is handed to another biome; then their overlap is a tie the edit made. The
-        // land each entry was credited with above already gave every overlap to the earlier entry, as this settles it.
-        if (wishes.earlierWinsTies()) {
-            Entry[] after = new Entry[n];
-            for (int i = 0; i < n; i++) after[i] = new Entry(e[i].lo, e[i].hi, e[i].offset, r.biome[i]);
-            int[] y = new int[1];
-            long[] off = settleTies(after, y);
-            System.arraycopy(off, 0, r.offset, 0, n);
-            r.yielded = y[0];
+        /** The biome's own surface entries, as the lists have them, to say where it belongs; else those it holds now. */
+        private List<int[]> reference(int b) {
+            List<int[]> ref = new ArrayList<>();
+            for (int k = 0; k < nl; k++) for (int i = 0; i < l.entries[k].length; i++)
+                if (l.entries[k][i].biome == b && depthKind(l.entries[k][i]) == SURFACE) ref.add(new int[]{k, i});
+            if (ref.isEmpty()) for (int k = 0; k < nl; k++) for (int i = 0; i < l.entries[k].length; i++)
+                if (cur[k][i] == b && depthKind(l.entries[k][i]) == SURFACE) ref.add(new int[]{k, i});
+            return ref;
         }
-        return r;
+
+        private void commoner(int b, double goal, String wish, boolean insideOnly) {
+            double need = goal - now[b];
+            List<int[]> ref = reference(b);
+            if (ref.isEmpty()) { r.notes.add(wish + " " + name(b) + ": no entry of its own at the surface to say where it belongs; given nothing"); return; }
+            List<double[]> ranked = new ArrayList<>(); // {list, entry, heir, outside, -inside, kind, touch, likeness}
+            for (int k = 0; k < nl; k++) {
+                Entry[] e = l.entries[k];
+                for (int j = 0; j < e.length; j++) {
+                    if (moved[k][j] || deepCopy[k][j] || !(l.land[k][j] > 0) || depthKind(e[j]) != SURFACE) continue;
+                    int c = cur[k][j];
+                    if (c == b || never.contains(c) || fixed(c) || goals.contains(c) || !fence(b, c)) continue;
+                    double in = 0;
+                    long touch = 1, like = Long.MAX_VALUE;
+                    for (int[] o : ref) {
+                        Entry own = l.entries[o[0]][o[1]];
+                        in = Math.max(in, inside(e[j], own));
+                        if (apart(e[j], own) == 0) touch = 0;
+                        like = Math.min(like, likeness(e[j], own));
+                    }
+                    if (insideOnly && in <= 0) continue;
+                    ranked.add(new double[]{k, j, Integer.valueOf(b).equals(w.heirs.get(c)) ? 0 : 1, in > 0 ? 0 : 1, -in, kind(b, c), touch, like});
+                }
+            }
+            if (ranked.isEmpty()) { r.notes.add(wish + " " + name(b) + ": no entry of a biome alike (its climate, its kind, at the surface) to take; given nothing"); return; }
+            ranked.sort(Comparator.<double[]>comparingDouble(a -> a[2]).thenComparingDouble(a -> a[3]).thenComparingDouble(a -> a[4])
+                    .thenComparingDouble(a -> a[5]).thenComparingDouble(a -> a[6]).thenComparingDouble(a -> a[7]).thenComparingDouble(a -> a[0]).thenComparingDouble(a -> a[1]));
+            // the set closest to the goal: pools of the most alike candidates, from just enough to three times the goal; in each,
+            // the largest entries first, each kept only if it brings the total nearer; the best pool wins, a smaller (more alike)
+            // one when it lands within a tenth of the goal of the best
+            int m0 = 0;
+            double sum = 0;
+            while (m0 < ranked.size() && sum < need) sum += land(ranked.get(m0++));
+            int best = -1;
+            double bestError = Double.MAX_VALUE;
+            List<List<double[]>> picks = new ArrayList<>();
+            List<Double> errors = new ArrayList<>();
+            int m = Math.max(1, m0);
+            while (true) {
+                List<double[]> pick = pick(ranked.subList(0, m), need);
+                double got = 0;
+                for (double[] c : pick) got += land(c);
+                double err = Math.abs(need - got);
+                picks.add(pick);
+                errors.add(err);
+                if (err < bestError) { bestError = err; best = picks.size() - 1; }
+                if (sum >= 3 * need || m >= ranked.size()) break;
+                int next = Math.min(ranked.size(), m + Math.max(1, m / 8)); // pools grow by an eighth: a few dozen tries at most
+                while (m < next) sum += land(ranked.get(m++));
+            }
+            for (int i = 0; i < picks.size(); i++) if (errors.get(i) <= bestError + 0.1 * need) { best = i; break; }
+            if (best < 0) return;
+            for (double[] c : picks.get(best)) hand((int) c[0], (int) c[1], b, wish);
+        }
+
+        private double land(double[] c) { return l.land[(int) c[0]][(int) c[1]]; }
+
+        /** In a pool: the largest entries first, each taken only if it brings the total nearer the need and its giver keeps half its land. Nothing changes. */
+        private List<double[]> pick(List<double[]> pool, double need) {
+            List<double[]> bySize = new ArrayList<>(pool);
+            bySize.sort(Comparator.<double[]>comparingDouble(c -> -land(c))); // stable: equal sizes keep the pool's order
+            Map<Integer, Double> left = new HashMap<>();
+            List<double[]> out = new ArrayList<>();
+            double got = 0;
+            for (double[] c : bySize) {
+                double x = land(c);
+                int giver = cur[(int) c[0]][(int) c[1]];
+                double has = left.getOrDefault(giver, now[giver]);
+                if (has - x < 0.5 * start[giver] - 1e-12) continue;
+                if (Math.abs(need - (got + x)) >= Math.abs(need - got)) continue;
+                out.add(c);
+                left.put(giver, has - x);
+                got += x;
+            }
+            return out;
+        }
+
+        private void rarer(int b, double goal, String wish) {
+            List<int[]> own = new ArrayList<>();
+            double tw = 0, sw = 0, hw = 0;
+            for (int k = 0; k < nl; k++) for (int i = 0; i < l.entries[k].length; i++) {
+                if (cur[k][i] != b || moved[k][i] || deepCopy[k][i] || !(l.land[k][i] > 0) || depthKind(l.entries[k][i]) != SURFACE) continue;
+                own.add(new int[]{k, i});
+                double x = l.land[k][i];
+                sw += x;
+                tw += x * mid(l.entries[k][i], TEMPERATURE);
+                hw += x * mid(l.entries[k][i], HUMIDITY);
+            }
+            if (own.isEmpty() || sw <= 0) { r.notes.add(wish + " " + name(b) + ": none of its land can be handed away"); return; }
+            double ct = tw / sw, ch = hw / sw;
+            own.sort(Comparator.<int[]>comparingDouble(o -> {
+                Entry e = l.entries[o[0]][o[1]];
+                double dt = mid(e, TEMPERATURE) - ct, dh = mid(e, HUMIDITY) - ch;
+                return -(dt * dt + dh * dh);
+            }).thenComparingDouble(o -> l.land[o[0]][o[1]]));
+            int stuck = 0;
+            for (int[] o : own) {
+                double x = l.land[o[0]][o[1]];
+                if (Math.abs(goal - (now[b] - x)) >= Math.abs(goal - now[b])) continue;
+                int to = receiver(o[0], o[1], b, true);
+                if (to < 0) { stuck++; continue; }
+                hand(o[0], o[1], to, wish);
+            }
+            if (stuck > 0) r.notes.add(wish + " " + name(b) + ": " + stuck + " of its entries had no alike neighbour to go to; kept");
+        }
+
+        /** Every entry of a biome left out (never, or not kept by only) to its most alike neighbour; its surface entries first, their twins following. */
+        private void handAway(int b) {
+            List<int[]> own = new ArrayList<>();
+            for (int k = 0; k < nl; k++) for (int i = 0; i < l.entries[k].length; i++) if (cur[k][i] == b && !deepCopy[k][i]) own.add(new int[]{k, i});
+            own.sort(Comparator.comparingInt(o -> depthKind(l.entries[o[0]][o[1]])));
+            int crossed = 0, nowhere = 0;
+            for (int[] o : own) {
+                if (cur[o[0]][o[1]] != b) continue; // gone already, as a twin
+                int to = receiver(o[0], o[1], b, true);
+                if (to < 0) { to = receiver(o[0], o[1], b, false); if (to >= 0) crossed++; }
+                if (to < 0) { nowhere++; continue; }
+                hand(o[0], o[1], to, "never");
+            }
+            double had = start[b];
+            if (crossed > 0) r.notes.add("never " + name(b) + ": " + crossed + " of its entries had no neighbour inside the climate fence (its temperature band and rainfall, what it is); they went to the most alike outside it");
+            if (nowhere > 0) r.notes.add("never " + name(b) + ": " + nowhere + " of its entries had no neighbour at all; kept");
+            r.targets.put("never " + b, new Target("never", b, pack[b] > 0 ? pack[b] : had, 0, now[b], own.size(), 0));
+        }
+
+        /**
+         * Where an entry of biome b goes when b loses it: the design's heir for b, else the biome of the most alike entry
+         * near it (the same list first; at its depth; touching first, then the ground's shape, then the climate; more land
+         * on a tie), not left out, and inside the climate fence unless {@code fenced} is false. Entries that were a
+         * left-out biome's are looked at only when nothing else is near: otherwise a kept biome would sweep across a
+         * whole climate, one handed entry after another ("only" leaving many biomes out).
+         */
+        private int receiver(int k, int i, int b, boolean fenced) {
+            Integer heir = w.heirs.get(b);
+            if (heir != null && heir != b && heir < nb && !never.contains(heir) && !fixed(heir) && present.contains(heir)) return heir;
+            int to = receiver(k, i, b, fenced, true);
+            return to >= 0 ? to : receiver(k, i, b, fenced, false);
+        }
+
+        private int receiver(int k, int i, int b, boolean fenced, boolean stable) {
+            Entry e = l.entries[k][i];
+            int best = -1;
+            long bestKey0 = Long.MAX_VALUE, bestApart = Long.MAX_VALUE, bestLike = Long.MAX_VALUE;
+            for (int kk = 0; kk < nl; kk++) {
+                long key0 = kk == k ? 0 : 1;
+                if (key0 > bestKey0) continue;
+                Entry[] other = l.entries[kk];
+                for (int j = 0; j < other.length; j++) {
+                    if (kk == k && j == i || deepCopy[kk][j]) continue;
+                    int c = cur[kk][j];
+                    if (stable && never.contains(other[j].biome)) continue;
+                    if (c == b || never.contains(c) || fixed(c) || !sameDepth(e, other[j]) || fenced && !fence(b, c)) continue;
+                    long a = apart(e, other[j]);
+                    if (key0 == bestKey0 && a > bestApart) continue;
+                    long lk = likeness(e, other[j]);
+                    if (key0 < bestKey0 || a < bestApart || lk < bestLike || lk == bestLike && now[c] > now[best]) {
+                        best = c;
+                        bestKey0 = key0;
+                        bestApart = a;
+                        bestLike = lk;
+                    }
+                }
+                if (best >= 0 && kk == k) break; // found in its own list: the others aren't looked at
+            }
+            return best;
+        }
+
+        /** Entry i of list k, and its twins there, to another biome. */
+        private void hand(int k, int i, int to, String wish) {
+            int orig = l.entries[k][i].biome;
+            move(k, i, to, wish);
+            for (int m : twins.get(k).getOrDefault(twinKey(l.entries[k][i]), List.of()))
+                if (m != i && !moved[k][m] && !deepCopy[k][m] && cur[k][m] == orig) move(k, m, to, wish);
+        }
+
+        private void move(int k, int i, int to, String wish) {
+            int from = cur[k][i];
+            double x = l.land[k][i];
+            cur[k][i] = to;
+            moved[k][i] = true;
+            now[from] -= x;
+            now[to] += x;
+            present.add(to);
+            r.moves.add(new Move(k, i, from, to, x, wish));
+        }
     }
 
-    private static List<Integer> surfaceEntriesOf(Entry[] e, Result r, double[] land, int biome) {
-        List<Integer> out = new ArrayList<>();
-        for (int i = 0; i < e.length; i++) if (r.biome[i] == biome && land[i] > 0) out.add(i);
+    // ------------------------------------------------------------------ the world's record (D-058)
+    /** An entry's fingerprint: its biome's name, its ranges and its offset (FNV-1a, 64 bits). */
+    static long hash(Entry e, String biomeName) {
+        long h = 0xcbf29ce484222325L;
+        for (byte by : biomeName.getBytes(StandardCharsets.UTF_8)) { h ^= by; h *= 0x100000001b3L; }
+        for (int k = 0; k < 6; k++) { h = mix(h, e.lo[k]); h = mix(h, e.hi[k]); }
+        return mix(h, e.offset);
+    }
+
+    private static long mix(long h, long v) {
+        for (int s = 0; s < 64; s += 8) { h ^= (v >>> s) & 0xff; h *= 0x100000001b3L; }
+        return h;
+    }
+
+    /** Each entry's key in the record: its fingerprint, told apart from an identical entry before it by how many there were. */
+    static long[] keys(Entry[] e, String[] names) {
+        long[] out = new long[e.length];
+        Map<Long, Integer> seen = new HashMap<>();
+        for (int i = 0; i < e.length; i++) {
+            long h = hash(e[i], names[i]);
+            int n = seen.merge(h, 1, Integer::sum) - 1;
+            out[i] = n == 0 ? h : mix(h, 0x9E3779B97F4A7C15L * n);
+        }
         return out;
     }
 
-    /** Takes ranked entries for a biome while each brings its land nearer the goal; a giver keeps half its land at least. Returns the land gained. */
-    private static double greedy(Entry[] e, Result r, boolean[] moved, Map<Integer, Double> now, Map<Integer, Double> before, double[] land,
-                                 List<long[]> ranked, int target, double goal, String wish) {
-        double gained = 0;
-        for (long[] c : ranked) {
-            if (gained >= goal) break;
-            int j = (int) c[0];
-            if (moved[j]) continue;
-            double l = land[j];
-            int giver = r.biome[j];
-            if (now.getOrDefault(giver, 0.0) - l < 0.5 * before.getOrDefault(giver, 0.0)) continue;
-            if (Math.abs(goal - (gained + l)) >= Math.abs(goal - gained)) continue;
-            hand(e, r, moved, now, land, j, target, wish);
-            gained += l;
+    /**
+     * What a world keeps of one list's edit: every entry the list had when the world was made ({@code known}, sorted
+     * keys), and each entry changed: its new biome and offset, or taken out.
+     */
+    record Recorded(long[] known, Map<Long, String> biome, Map<Long, Long> offset, Set<Long> removed) {
+        /** One line per item: "known BASE64", "c KEY BIOME OFFSET", "r KEY". */
+        String write() {
+            StringBuilder sb = new StringBuilder();
+            ByteBuffer buf = ByteBuffer.allocate(known.length * 8);
+            for (long k : known) buf.putLong(k);
+            sb.append("known ").append(Base64.getEncoder().encodeToString(buf.array())).append('\n');
+            for (Map.Entry<Long, String> c : biome.entrySet()) sb.append("c ").append(Long.toHexString(c.getKey())).append(' ').append(c.getValue()).append(' ').append(offset.get(c.getKey())).append('\n');
+            for (long k : removed) sb.append("r ").append(Long.toHexString(k)).append('\n');
+            return sb.toString();
         }
-        return gained;
+
+        static Recorded read(String text) {
+            long[] known = new long[0];
+            Map<Long, String> biome = new LinkedHashMap<>();
+            Map<Long, Long> offset = new HashMap<>();
+            Set<Long> removed = new HashSet<>();
+            for (String line : text.split("\n")) {
+                String[] p = line.trim().split(" ");
+                if (p.length == 2 && p[0].equals("known")) {
+                    ByteBuffer buf = ByteBuffer.wrap(Base64.getDecoder().decode(p[1]));
+                    known = new long[buf.remaining() / 8];
+                    for (int i = 0; i < known.length; i++) known[i] = buf.getLong();
+                } else if (p.length == 4 && p[0].equals("c")) {
+                    long k = Long.parseUnsignedLong(p[1], 16);
+                    biome.put(k, p[2]);
+                    offset.put(k, Long.parseLong(p[3]));
+                } else if (p.length == 2 && p[0].equals("r")) removed.add(Long.parseUnsignedLong(p[1], 16));
+            }
+            Arrays.sort(known);
+            return new Recorded(known, biome, offset, removed);
+        }
     }
 
-    /** Entry i, and its twins, to another biome. */
-    private static void hand(Entry[] e, Result r, boolean[] moved, Map<Integer, Double> now, double[] land, int i, int to, String wish) {
-        for (int k = 0; k < e.length; k++) {
-            if (k != i && !(twin(e[i], e[k]) && r.biome[k] == e[i].biome) || moved[k]) continue;
-            int from = r.biome[k];
-            r.biome[k] = to;
-            moved[k] = true;
-            now.merge(from, -land[k], Double::sum);
-            now.merge(to, land[k], Double::sum);
-            r.moves.add(new Move(k, from, to, land[k], wish));
+    /** The record of one list's edit: the keys of all its entries, and each entry whose biome or offset changed, or that was taken out. */
+    static Recorded record(Entry[] e, long[] keys, String[] names, int[] biome, long[] offset, boolean[] removed, IntFunction<String> biomeName) {
+        long[] known = keys.clone();
+        Arrays.sort(known);
+        Map<Long, String> to = new LinkedHashMap<>();
+        Map<Long, Long> off = new HashMap<>();
+        Set<Long> gone = new HashSet<>();
+        for (int i = 0; i < e.length; i++) {
+            if (removed[i]) { gone.add(keys[i]); continue; }
+            String n = biomeName.apply(biome[i]);
+            if (!n.equals(names[i]) || offset[i] != e[i].offset) { to.put(keys[i], n); off.put(keys[i], offset[i]); }
         }
+        return new Recorded(known, to, off, gone);
     }
 
-    private static String name(Map<Integer, String> names, int b) { return names == null ? String.valueOf(b) : names.getOrDefault(b, String.valueOf(b)); }
+    /** A record applied to a list as the pack has it now: each entry's biome (by name) and offset, or taken out; and what didn't match. */
+    static final class Applied {
+        final String[] biome;
+        final long[] offset;
+        final boolean[] removed;
+        /** entries the record doesn't know (a mod added later: they win nowhere), and entries it knows that are gone (a mod removed) */
+        int unknown, missing, changed;
+
+        Applied(int n) { biome = new String[n]; offset = new long[n]; removed = new boolean[n]; }
+    }
+
+    static Applied apply(Entry[] e, String[] names, Recorded rec) {
+        long[] keys = keys(e, names);
+        Applied a = new Applied(e.length);
+        Set<Long> here = new HashSet<>();
+        for (int i = 0; i < e.length; i++) {
+            long k = keys[i];
+            here.add(k);
+            a.biome[i] = names[i];
+            a.offset[i] = e[i].offset;
+            if (Arrays.binarySearch(rec.known(), k) < 0) { a.offset[i] = NOWHERE; a.unknown++; continue; }
+            if (rec.removed().contains(k)) { a.removed[i] = true; a.changed++; continue; }
+            String to = rec.biome().get(k);
+            if (to != null) { a.biome[i] = to; a.offset[i] = rec.offset().get(k); a.changed++; }
+        }
+        for (long k : rec.known()) if (!here.contains(k)) a.missing++;
+        return a;
+    }
 }

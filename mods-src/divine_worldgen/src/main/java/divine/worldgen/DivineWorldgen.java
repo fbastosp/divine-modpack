@@ -64,15 +64,15 @@ public final class DivineWorldgen {
         divine.stage.Stages.onDatapackReload(server -> {
             Rules.clearCache();
             Rates.recompute("datapack reload"); // a rule on a tag may name other things now
-            BiomeShare.reloaded(server.getAllLevels()); // and a biome share on a #tag
         });
         // the overworld copies' datapack, offered whenever the server builds its datapack list (see Copies)
         FMLJavaModLoadingContext.get().getModEventBus().addListener((AddPackFindersEvent e) -> {
             if (e.getPackType() == PackType.SERVER_DATA) e.addRepositorySource(Copies.packSource());
         });
         EraNetwork.register();
-        // the list trial (2026-12-13, a test's file only): last of every mod's "about to start", after mods have added their entries to the lists
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, ListTrial::onAboutToStart);
+        // biome values in the dimensions' lists (D-061 to D-063): at "about to start", after every mod's usual handlers (mods add their
+        // entries to the lists then) and before TerraBlender's, at the lowest priority, copies a list into its own trees (its folder edits those)
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOW, ListValues::onAboutToStart);
         // the copies' portals (D-023), registered at mod setup on both sides
         FMLJavaModLoadingContext.get().getModEventBus().addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(Portals::register));
     }
@@ -93,7 +93,6 @@ public final class DivineWorldgen {
         Shadows.newRun();
         StructureSpots.newRun();
         LOG.info("divine_worldgen: {}", Rules.load(configFile()));
-        BiomeShare.newRun();
         LOG.info("divine_worldgen: {} indexed", BiomeRebuild.index(e.getServer()));
     }
 
@@ -108,7 +107,6 @@ public final class DivineWorldgen {
         ClimateScale.apply(l); // this world's climate zones, wider or narrower (biome rates, D-058); before any chunk generates
         Copies.patchGenerator(l); // a copy decorates from pristine vanilla plus its allowed mods; before any chunk generates
         Eras.attach(l);
-        BiomeShare.prepare(l); // this world's biome shares for the dimension (D-060): last, once its map is what every mod made it; before any chunk generates
     }
 
     @SubscribeEvent
@@ -117,7 +115,6 @@ public final class DivineWorldgen {
         Dimensions.unregister(l);
         Copies.forgetGenerator(l);
         Eras.detach(l);
-        BiomeShare.forget(l);
     }
 
     /** The F3 era line: the client hears about the era of the chunk its player is in, when that changes. */
@@ -274,12 +271,26 @@ public final class DivineWorldgen {
                                         .then(Commands.literal("settle").then(Commands.argument("seconds", IntegerArgumentType.integer(0, 600))
                                                 .executes(c -> survey(c, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"), false,
                                                         IntegerArgumentType.getInteger(c, "seconds"))))))))))
-                // biome values (D-058 to D-060): the world's record, this dimension's shares, and the measure of a dimension's biome map
+                // biome values (D-058, D-061 to D-063): the world's record, the measure of a dimension's biome map, the land against it,
+                // what the list edit did here (and where), and where entries tie on the map and in the land
                 .then(Commands.literal("biomes")
                         .then(Commands.literal("values").executes(c -> say(c, "Biome values: " + BiomeValues.summary(c.getSource().getServer()),
                                 "biome values: " + BiomeValues.summary(c.getSource().getServer()) + "; " + BiomeValues.describe(c.getSource().getServer()))))
-                        .then(Commands.literal("shares").executes(c -> say(c, "biome shares in " + c.getSource().getLevel().dimension().location() + ": "
-                                + java.util.Objects.requireNonNullElse(BiomeShare.describe(c.getSource().getLevel()), "none"))))
+                        .then(Commands.literal("plan").then(Commands.argument("name", StringArgumentType.word())
+                                .executes(c -> say(c, ListValues.plan(c.getSource().getLevel(), StringArgumentType.getString(c, "name"), msg -> LOG.info("divine_worldgen: {}", msg))))))
+                        // the biome the land holds at a place (its chunk made if it isn't), and at the surface of that column: where /locate pointed
+                        .then(Commands.literal("at").then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos()).executes(c -> {
+                            ServerLevel level = c.getSource().getLevel();
+                            BlockPos p = net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(c, "pos");
+                            var chunk = level.getChunk(p.getX() >> 4, p.getZ() >> 4);
+                            int y = Math.max(level.getMinBuildHeight(), Math.min(level.getMaxBuildHeight() - 1, p.getY()));
+                            int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, p.getX() & 15, p.getZ() & 15);
+                            var qx = net.minecraft.core.QuartPos.fromBlock(p.getX());
+                            var qz = net.minecraft.core.QuartPos.fromBlock(p.getZ());
+                            String here = chunk.getNoiseBiome(qx, net.minecraft.core.QuartPos.fromBlock(y), qz).unwrapKey().map(k -> k.location().toString()).orElse("?");
+                            String ground = chunk.getNoiseBiome(qx, net.minecraft.core.QuartPos.fromBlock(top), qz).unwrapKey().map(k -> k.location().toString()).orElse("?");
+                            return say(c, "the land at " + p.getX() + " " + y + " " + p.getZ() + " in " + level.dimension().location() + ": " + here + "; at its surface (y " + top + "): " + ground);
+                        })))
                         .then(Commands.literal("land").then(Commands.argument("name", StringArgumentType.word())
                                 .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
                                         .then(Commands.argument("radius", IntegerArgumentType.integer(0, 16))
@@ -299,13 +310,10 @@ public final class DivineWorldgen {
                                                         IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"),
                                                         IntegerArgumentType.getInteger(c, "half"), IntegerArgumentType.getInteger(c, "step"),
                                                         msg -> LOG.info("divine_worldgen: {}", msg))))))))))
-                        // the list trial (ListTrial, a test's file only): its report and cost; ties on the map; what the land holds where entries tie
-                        .then(Commands.literal("trial").then(Commands.argument("name", StringArgumentType.word())
-                                .executes(c -> say(c, ListTrial.trial(c.getSource().getLevel(), StringArgumentType.getString(c, "name"), msg -> LOG.info("divine_worldgen: {}", msg))))))
                         .then(Commands.literal("ties").then(Commands.argument("name", StringArgumentType.word())
                                 .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
                                         .then(Commands.argument("half", IntegerArgumentType.integer(64, 200000)).then(Commands.argument("step", IntegerArgumentType.integer(4, 4096))
-                                                .executes(c -> say(c, ListTrial.ties(c.getSource().getLevel(), StringArgumentType.getString(c, "name"),
+                                                .executes(c -> say(c, ListValues.ties(c.getSource().getLevel(), StringArgumentType.getString(c, "name"),
                                                         IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"),
                                                         IntegerArgumentType.getInteger(c, "half"), IntegerArgumentType.getInteger(c, "step"),
                                                         msg -> LOG.info("divine_worldgen: {}", msg))))))))))
@@ -314,7 +322,7 @@ public final class DivineWorldgen {
                                         .then(Commands.argument("radius", IntegerArgumentType.integer(0, 16))
                                                 .executes(c -> {
                                                     try {
-                                                        return say(c, ListTrial.landTies(c.getSource().getLevel(), StringArgumentType.getString(c, "name"), IntegerArgumentType.getInteger(c, "x"),
+                                                        return say(c, ListValues.landTies(c.getSource().getLevel(), StringArgumentType.getString(c, "name"), IntegerArgumentType.getInteger(c, "x"),
                                                                 IntegerArgumentType.getInteger(c, "z"), IntegerArgumentType.getInteger(c, "radius")));
                                                     } catch (Exception ex) {
                                                         LOG.error("divine_worldgen: the land ties check failed", ex);

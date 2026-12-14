@@ -3,7 +3,6 @@ package divine.worldgen.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import divine.worldgen.BiomeShare;
 import divine.worldgen.Copies;
 import divine.worldgen.CopyTags;
 import divine.worldgen.Dimensions;
@@ -207,21 +206,18 @@ public abstract class ChunkGeneratorMixin {
      * /locate, explorer maps, eyes of ender and dolphins all search through here. To answer, Minecraft generates each
      * candidate chunk's structure starts, so a search for a locked structure would decide every spot it looks at as
      * "no structure", for good, and point nowhere. Locked structures are left out of the search instead (History
-     * Stages does the same); after the unlock they're found again, in land not yet decided. A structure the dimension's
-     * biome shares leave no biome to (BiomeShare, D-060) is left out too: it can never start there, and the search
-     * would try every spot out to its limit, each a costly try, holding the server for minutes.
+     * Stages does the same); after the unlock they're found again, in land not yet decided. (A structure with no biome
+     * left in a dimension, by its biome values, is left out by the game itself: it gets no placement there, ListValues.)
      */
     @ModifyVariable(method = "findNearestMapStructure", at = @At("HEAD"), argsOnly = true)
     private HolderSet<Structure> divine$hideLocked(HolderSet<Structure> requested) {
-        boolean rules = Rules.active(), shares = BiomeShare.any();
-        if (requested == null || !rules && !shares) return requested;
+        if (requested == null || !Rules.active()) return requested;
         ResourceKey<Level> dim = Dimensions.of((ChunkGenerator) (Object) this);
         List<Holder<Structure>> allowed = new ArrayList<>();
         boolean removed = false;
         for (Holder<Structure> h : requested) {
             Optional<ResourceKey<Structure>> key = h.unwrapKey();
-            if (shares && BiomeShare.noBiomeLeft(dim, h)) removed = true; // no biome of its left here by the dimension's shares: it can never start (BiomeShare)
-            else if (rules && key.isPresent() && Rules.blocked(Rules.Kind.STRUCTURE, dim, key.get().location(),
+            if (key.isPresent() && Rules.blocked(Rules.Kind.STRUCTURE, dim, key.get().location(),
                     () -> h.tags().map(t -> t.location().toString()).toList(), false)) removed = true;
             else allowed.add(h);
         }

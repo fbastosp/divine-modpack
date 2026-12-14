@@ -20,11 +20,13 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * The land against the map (biome shares, D-060): makes a square of real chunks and compares the biome each chunk
- * holds, column by column and at several heights, with what the dimension's map answers there by its shares
+ * The land against the map (biome values, D-061): makes a square of real chunks and compares the biome each chunk
+ * holds, column by column and at several heights, with what the dimension's map answers there to a single question
  * ({@code /divineworldgen biomes land NAME X Z RADIUS}). The measure (BiomeMap) reads the map without making land; this
- * is the check that the land a player walks on is that map: on 2026-12-13 the two differed (an answer worked out deep
- * in a column was used again at its surface, so cave biomes covered the ground) and only the owner's playtest saw it.
+ * is the check that the land a player walks on is that map (T-31: on 2026-12-13 the two differed and only the owner's
+ * playtest saw it). The game fills a chunk from a reading it keeps for that chunk, a little coarser than the one a
+ * single question gets, so at an edge between two biomes the two can differ by themselves: counted apart. Whether the
+ * land holds what the dimension's lists give is {@code biomes landties} (ListValues).
  * <p>
  * Also counts the biomes at the real surface and just above the bottom, by column: what the land is, not what a
  * reading in the sky says. Test tooling kept in the mod's package, like Survey and BiomeMap. Server thread: it makes
@@ -53,21 +55,18 @@ final class BiomeLand {
                 for (int k = 0; k < ys.length; k++) {
                     int qx = QuartPos.fromBlock(x), qy = QuartPos.fromBlock(ys[k]), qz = QuartPos.fromBlock(z);
                     Holder<Biome> has = chunk.getNoiseBiome(qx, qy, qz);
-                    Holder<Biome> raw = source.getNoiseBiome(qx, qy, qz, sampler);
-                    Holder<Biome> map = BiomeShare.adjust(source, raw, qx, qy, qz, sampler);
+                    Holder<Biome> map = source.getNoiseBiome(qx, qy, qz, sampler);
                     String hasId = id(has);
                     asked++;
                     if (k == 0) surface.merge(hasId, 1L, Long::sum);
                     if (k == 4) deep.merge(hasId, 1L, Long::sum);
-                    // the game fills a chunk from a reading it keeps for that chunk, a little coarser than the one a single question gets: at an
-                    // edge between two biomes the two can differ by themselves. Where the shares changed nothing at the place and would let the
-                    // land's biome in, the difference is the game's own; any other is ours
-                    if (has != map && raw == map && BiomeShare.adjust(source, has, qx, qy, qz, sampler) == has) gameOwn++;
-                    else if (has != map) {
-                        differ++;
+                    // the game fills a chunk from a reading it keeps for that chunk, a little coarser than the one a single question gets:
+                    // at an edge between two biomes the two can differ by themselves (no hook of ours is on either answer any more)
+                    if (has != map) {
+                        gameOwn++;
                         if (k == 0) differAtSurface++;
-                        wrong.merge(hasId + " where the map says " + id(map) + (k == 0 ? " (at the surface)" : k == 4 ? " (at the bottom)" : ""), 1L, Long::sum);
-                        if (examples.size() < 12) examples.add(x + " " + ys[k] + " " + z + ": the land has " + hasId + ", the map says " + id(map));
+                        wrong.merge(hasId + " where a single question gets " + id(map) + (k == 0 ? " (at the surface)" : k == 4 ? " (at the bottom)" : ""), 1L, Long::sum);
+                        if (examples.size() < 12) examples.add(x + " " + ys[k] + " " + z + ": the land has " + hasId + ", a single question gets " + id(map));
                     }
                 }
             }
@@ -90,8 +89,8 @@ final class BiomeLand {
         Path dir = FMLPaths.GAMEDIR.get().resolve(DivineWorldgen.MOD_ID);
         Files.createDirectories(dir);
         Files.writeString(dir.resolve("biomes-land-" + name + ".json"), new GsonBuilder().setPrettyPrinting().create().toJson(o), StandardCharsets.UTF_8);
-        return "biome land " + name + " of " + level.dimension().location() + ": " + o.get("chunks") + " chunks made, " + asked + " places compared with the map: " + differ + " differ by the shares (" + differAtSurface
-                + " at the surface), " + gameOwn + " by the game's own two readings where no share acts; at the surface " + top(surface, columns);
+        return "biome land " + name + " of " + level.dimension().location() + ": " + o.get("chunks") + " chunks made, " + asked + " places compared with the map: " + gameOwn + " differ by the game's own two readings ("
+                + differAtSurface + " at the surface); at the surface " + top(surface, columns);
     }
 
     private static String id(Holder<Biome> b) { return b.unwrapKey().map(k -> k.location().toString()).orElse("?"); }

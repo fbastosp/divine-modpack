@@ -1,13 +1,17 @@
-# The negative control (T-15) for test-design-biomes.yaml: it claims what that design never did. Checked against a
-# run made with test-design-biomes.yaml (tools\biome-test.ps1 -CheckOnly), every claim must fail: the record does not
-# hold these shares, Biomes We've Gone lost far more than a tenth of its land, and plains are still there.
+# The negative control (T-15) for test-design-biomes.yaml: it claims what that design never did. Checked against a run
+# made with test-design-biomes.yaml (tools\biome-test.ps1 -CheckOnly), every claim of its own must fail: the world's record
+# doesn't hold these wishes; plains are still there; cherry groves doubled, not quadrupled; ice spikes hold 1% of the
+# ground, not 3%; the plain copy still has its taigas and its birch forest wasn't left alone.
 
 biomes:
   minecraft:overworld:
-    mods:
-      biomeswevegone: 0.9
-    biome:
-      minecraft:plains: 0
+    never: [minecraft:plains]
+    times:
+      minecraft:cherry_grove: 4
+    land:
+      minecraft:ice_spikes: 3
+  divine_worldgen:plain:
+    only: ["#minecraft:is_forest"]
 
 stages:
   - id: nothing_yet

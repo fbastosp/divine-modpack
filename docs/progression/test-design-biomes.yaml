@@ -1,17 +1,30 @@
-# Test design for biome values (D-058 to D-060): not a design for the pack. Used by tools\biome-test.ps1 as design A,
-# with TerraBlender, Biomes We've Gone, Blueprint and Environmental: in a world made with it, Biomes We've Gone's biomes
-# keep a quarter of their land and Environmental's half, deserts are gone, and taigas (a #tag) keep half of theirs.
-# No patch sizes here, so that the land can be judged against a world with no values on the same seed (design B has them).
-# Biome values sit at the top of the file only: they are read when a world is made and kept by that world.
+# Test design for biome values in the lists (D-058, D-061 to D-063): not a design for the pack. Design A of
+# tools\biome-test.ps1 for the small sets (vanilla; Terralith; Terralith and Foolish; the same with Tectonic) and the plain
+# overworld copy (tests\biome-test\copy-plain.json). A name a set doesn't have is noted by the mod and left unjudged by the
+# checker, so one design serves every set. In a world made with it:
+#   - dark forest has no land (its entries go to the most alike biomes: same climate, same kind first);
+#   - cherry groves are twice as common, flower forests half as common, Terralith's lavender valley twice as common;
+#   - ice spikes hold 1% of the ground (commoner: snowy entries only, inside the climate fence);
+#   - Foolish's two surface biomes (laid over the list by an MCreator mod) hold half a percent each, inside their own ranges;
+#   - the plain copy keeps only forests and taigas (and vanilla's oceans, rivers and shores), with twice the birch forest.
+# No patch sizes here, so that the land can be judged against the same seed without the edit. Biome values sit at the top
+# of the file only: they are read when a world is made and kept by that world.
 
 biomes:
   minecraft:overworld:
-    mods:
-      biomeswevegone: 0.25        # its biomes keep a quarter of their land
-      environmental: 0.5
-    biome:
-      minecraft:desert: 0         # never
-      "#minecraft:is_taiga": 0.5  # every taiga, whichever mod it is from, in half the cells (together)
+    never: [minecraft:dark_forest]
+    times:
+      minecraft:cherry_grove: 2
+      minecraft:flower_forest: 0.5
+      terralith:lavender_valley: 2
+    land:
+      minecraft:ice_spikes: 1
+      foolish:aspen_forest: 0.5
+      foolish:darkened_forest: 0.5
+  divine_worldgen:plain:
+    only: ["#minecraft:is_forest", "#minecraft:is_taiga"]
+    times:
+      minecraft:birch_forest: 2
 
 stages:
   - id: nothing_yet

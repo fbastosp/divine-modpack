@@ -1,6 +1,7 @@
 package divine.worldgen;
 
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -17,101 +18,106 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Biome values (D-058, D-059, D-060): how common each mod's biomes and single biomes are and how large the patches,
- * per dimension, fixed when a world is made and kept by that world.
+ * Biome values (D-058, D-061 to D-063): how common each biome is and how large the patches, per dimension (an overworld
+ * copy by its id), fixed when a world is made and kept by that world.
  * <p>
  * Two things live here. <b>The design</b>: the "biomes" part of config/divine_worldgen.json (written by the generator
- * from the design file, D-041): per dimension, a share per mod and per biome, a list of the only mods and biomes the
- * dimension keeps, and patch sizes. <b>The world's record</b>: a file of ours in the world's folder
- * (data/divine_worldgen_biomes.json) holding, as they were when the world was made, each dimension's shares
- * ({@link Shares}, applied by BiomeShare to the answer of any map), every entry of every weighted draw a biome library
- * makes (a region, a slice, a biome) and every size. A new world's values come from the pack's own numbers and the
- * design; from then on the world's record answers, whatever the pack says later, so a new version of the pack never
- * redraws an existing world.
- * <p>
- * Since D-060 a share never goes through a library's draw: the libraries' weights are recorded as the pack has them
- * (so that a mod added later stays out of an existing world, and their order stays), and only the sizes follow the
- * design.
+ * from the design file, D-041): per dimension, the wishes ({@link Wishes}: never, times, land, only, heirs) and patch
+ * sizes. <b>The world's record</b>: a file of ours in the world's folder (data/divine_worldgen_biomes.json) holding, as
+ * they were when the world was made, each dimension's lists as edited (ListValues: every entry the lists had, and each
+ * entry handed to another biome, made to yield, or taken out), every entry of every weighted draw a biome library makes
+ * (a region, a slice, a biome), and every size. A new world's values come from the pack and the design; from then on the
+ * world's record answers, whatever the pack says later, so a new version of the pack never redraws an existing world.
  * <p>
  * This class names no mod: the folder of each biome library (compat/MOD) asks it, while that library sets a dimension's
- * map up, what weight an entry has and what size its cells are ({@link Draw}). Rules for what the record doesn't hold:
+ * map up, what weight an entry has and what size its cells are ({@link Draw}); ListValues asks it how a dimension's
+ * lists are edited in this start ({@link ListPlan}). Rules for what the record doesn't hold:
  * <ul>
- * <li>a brand-new world: the pack's number, and the design's shares and sizes;</li>
- * <li>a world made before this record existed: the pack's number as it is (its map doesn't change);</li>
+ * <li>a brand-new world: the pack's numbers, and the design's wishes and sizes;</li>
+ * <li>a world made before this record existed: the pack's numbers as they are (its map doesn't change);</li>
  * <li>a dimension the record has never seen (an overworld copy added later): as in a new world (it has no land yet);</li>
- * <li>an entry that turns up later in a dimension the record knows (a biome mod added to the pack): weight 0, so the
- * map made so far stays whole.</li>
+ * <li>an entry that turns up later in a dimension the record knows (a biome mod added to the pack): weight 0 in a
+ * library's draw, and in a list it wins nowhere, so the map made so far stays whole;</li>
+ * <li>a dimension the record knows with no list edit in it (a world made before list values, with or without shares):
+ * its lists as the pack makes them (shares are gone, D-062: such a world's map changes for land not yet made).</li>
  * </ul>
  * Read and written while the server sets its dimensions up (the server thread); everything synchronized, nothing here
  * is asked while land generates.
  */
 public final class BiomeValues {
-    /** The narrowest and widest a share's cells can be, in blocks, and what they are when the design says nothing. */
-    static final int CELL_MIN = 64, CELL_MAX = 65536, CELL_DEFAULT = 1024;
+    /** The measure's default spread (ListValues): one place every 512 blocks over 256 km, at the ground. */
+    static final int MEASURE_STEP = 512, MEASURE_HALF = 128_000;
 
     /**
-     * A dimension's shares (D-060): the fraction of its land each mod's biomes ({@code mods}) and each biome
-     * ({@code biomes}: an id, a pattern or a #tag) keep, between 0 (never) and 1; {@code only}: when not empty, the
-     * mods and biomes the dimension keeps besides vanilla's (everything else is at 0); {@code cell}: the width in
-     * blocks of the areas a share is in or out of.
+     * A dimension's wishes, as the design writes them (names: an id, a pattern with *, a #tag, or a whole mod):
+     * {@code never} (no land at all), {@code times} (a factor on what the pack gives: 2 twice as much, 0.5 half),
+     * {@code land} (a share of the ground, in percent: an id only), {@code only} (keep these, and vanilla's oceans,
+     * rivers and shores unless named out; every other biome's entries go to the most alike kept one), {@code heirs}
+     * (taste: where a biome's land goes, or who gives land to it first).
      */
-    public record Shares(int cell, Map<String, Double> mods, Map<String, Double> biomes, List<String> only) {
-        static final Shares NONE = new Shares(CELL_DEFAULT, Map.of(), Map.of(), List.of());
+    public record Wishes(List<String> never, Map<String, Double> times, Map<String, Double> land, List<String> only, Map<String, String> heirs) {
+        static final Wishes NONE = new Wishes(List.of(), Map.of(), Map.of(), List.of(), Map.of());
 
-        public boolean isEmpty() { return mods.isEmpty() && biomes.isEmpty() && only.isEmpty(); }
+        public boolean isEmpty() { return never.isEmpty() && times.isEmpty() && land.isEmpty() && only.isEmpty(); }
 
         JsonObject json() {
             JsonObject o = new JsonObject();
-            if (isEmpty()) return o;
-            o.addProperty("cell", cell);
-            JsonObject m = new JsonObject(), b = new JsonObject();
-            new java.util.TreeMap<>(mods).forEach(m::addProperty);
-            new java.util.TreeMap<>(biomes).forEach(b::addProperty);
-            com.google.gson.JsonArray a = new com.google.gson.JsonArray();
-            only.forEach(a::add);
-            o.add("mods", m); o.add("biome", b); o.add("only", a);
+            if (!never.isEmpty()) { JsonArray a = new JsonArray(); never.forEach(a::add); o.add("never", a); }
+            if (!times.isEmpty()) { JsonObject t = new JsonObject(); times.forEach(t::addProperty); o.add("times", t); }
+            if (!land.isEmpty()) { JsonObject t = new JsonObject(); land.forEach(t::addProperty); o.add("land", t); }
+            if (!only.isEmpty()) { JsonArray a = new JsonArray(); only.forEach(a::add); o.add("only", a); }
+            if (!heirs.isEmpty()) { JsonObject t = new JsonObject(); heirs.forEach(t::addProperty); o.add("heirs", t); }
             return o;
         }
 
-        /** Read from the settings or the record: what isn't a share (not a number, below 0, above 1) is left out or brought back, and said (C-12). */
-        static Shares read(JsonObject o, String where, List<String> said) {
+        /** Read from the settings or the record: what isn't a wish is left out and said (C-12); shares' old words are refused with what replaced them. */
+        static Wishes read(JsonObject o, String where, List<String> said) {
             if (o == null) return NONE;
-            Map<String, Double> mods = shareMap(o.get("mods"), where + ".mods", said), biomes = shareMap(o.get("biome"), where + ".biome", said);
-            List<String> only = new ArrayList<>();
-            if (o.has("only") && o.get("only").isJsonArray()) for (JsonElement e : o.getAsJsonArray("only"))
-                if (e.isJsonPrimitive() && !e.getAsString().isBlank()) only.add(e.getAsString().trim());
-            int cell = CELL_DEFAULT;
-            JsonElement c = o.has("share_cell") ? o.get("share_cell") : o.get("cell");
-            if (c != null && c.isJsonPrimitive() && c.getAsJsonPrimitive().isNumber()) {
-                cell = (int) Math.max(CELL_MIN, Math.min(CELL_MAX, c.getAsDouble()));
-                if (cell != c.getAsDouble()) said.add(where + ": a share's cells are " + CELL_MIN + " to " + CELL_MAX + " blocks wide; " + c + " taken as " + cell);
+            for (String old : List.of("mods", "biome", "share_cell"))
+                if (o.has(old)) said.add(where + "." + old + ": a word of shares, which are deleted (D-062): write never, times or land instead; left out");
+            List<String> never = names(o.get("never"), where + ".never", said), only = names(o.get("only"), where + ".only", said);
+            Map<String, Double> times = new LinkedHashMap<>(), land = new LinkedHashMap<>();
+            if (o.get("times") instanceof JsonObject t) for (Map.Entry<String, JsonElement> e : t.entrySet()) {
+                Double v = number(e.getValue());
+                if (v == null || !(v > 0)) { said.add(where + ".times." + e.getKey() + " isn't a factor above 0 (\"never\" takes a biome out): left out"); continue; }
+                times.put(e.getKey(), v);
             }
-            Shares s = new Shares(cell, Map.copyOf(mods), Map.copyOf(biomes), List.copyOf(only));
-            return s.isEmpty() ? NONE : s;
+            if (o.get("land") instanceof JsonObject t) for (Map.Entry<String, JsonElement> e : t.entrySet()) {
+                Double v = number(e.getValue());
+                if (v == null || !(v > 0) || v > 100) { said.add(where + ".land." + e.getKey() + " isn't a share of the ground in percent, above 0 and at most 100: left out"); continue; }
+                if (!e.getKey().contains(":") || e.getKey().contains("*") || e.getKey().startsWith("#")) { said.add(where + ".land." + e.getKey() + ": a share of the ground names one biome by its id: left out"); continue; }
+                land.put(e.getKey(), v);
+            }
+            Map<String, String> heirs = new LinkedHashMap<>();
+            if (o.get("heirs") instanceof JsonObject t) for (Map.Entry<String, JsonElement> e : t.entrySet())
+                if (e.getValue().isJsonPrimitive() && e.getValue().getAsString().contains(":")) heirs.put(e.getKey(), e.getValue().getAsString());
+                else said.add(where + ".heirs." + e.getKey() + " doesn't name a biome by its id: left out");
+            Wishes w = new Wishes(List.copyOf(never), Map.copyOf(times), Map.copyOf(land), List.copyOf(only), Map.copyOf(heirs));
+            return w.isEmpty() && heirs.isEmpty() ? NONE : w;
         }
 
-        private static Map<String, Double> shareMap(JsonElement el, String where, List<String> said) {
-            Map<String, Double> out = new HashMap<>();
-            if (el == null || !el.isJsonObject()) return out;
-            for (Map.Entry<String, JsonElement> e : el.getAsJsonObject().entrySet()) {
-                if (!e.getValue().isJsonPrimitive() || !e.getValue().getAsJsonPrimitive().isNumber()) { said.add(where + "." + e.getKey() + " isn't a number: left out"); continue; }
-                double v = e.getValue().getAsDouble();
-                if (!(v >= 0)) { said.add(where + "." + e.getKey() + " is below 0: left out"); continue; }
-                if (v > 1) { said.add(where + "." + e.getKey() + " is " + v + ": a share is 1 at most (a biome can be made rarer, not commoner); taken as 1"); v = 1; }
-                out.put(e.getKey(), v);
-            }
+        private static List<String> names(JsonElement el, String where, List<String> said) {
+            List<String> out = new ArrayList<>();
+            if (el == null) return out;
+            if (!el.isJsonArray()) { said.add(where + " isn't a list: left out"); return out; }
+            for (JsonElement e : el.getAsJsonArray()) if (e.isJsonPrimitive() && !e.getAsString().isBlank()) out.add(e.getAsString().trim());
             return out;
+        }
+
+        private static Double number(JsonElement e) {
+            return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber() ? e.getAsDouble() : null;
         }
     }
 
-    /** One dimension's part of the design. */
-    record Design(Shares shares, Map<String, Double> patch) {
-        static final Design NONE = new Design(Shares.NONE, Map.of());
+    /** One dimension's part of the design: its wishes, its patch sizes, and the measure's spread (a test may set it). */
+    record Design(Wishes wishes, Map<String, Double> patch, int measureStep, int measureHalf) {
+        static final Design NONE = new Design(Wishes.NONE, Map.of(), MEASURE_STEP, MEASURE_HALF);
 
         /** A kind's patch size: its own ("cells_land"), else its family's ("cells"), else the dimension's one number. */
         double patch(String kind) {
@@ -135,6 +141,8 @@ public final class BiomeValues {
     private static final String FILE = "divine_worldgen_biomes.json";
 
     private static volatile Map<String, Design> design = Map.of();
+    /** "biome_lists": "off" in the settings: every list as the pack makes it, in a world made now (a test's yardstick: the world without the edit) */
+    private static volatile boolean listsOff;
 
     // the world's record, read when the first library asks (they ask before our own "about to start" handler may run)
     private static MinecraftServer loadedFor;
@@ -166,13 +174,22 @@ public final class BiomeValues {
                 if (o.has("patch_size")) {
                     JsonElement p = o.get("patch_size");
                     if (p.isJsonObject()) patch.putAll(numbers(p.getAsJsonObject()));
-                    else patch.put("", p.getAsDouble());
+                    else if (p.isJsonPrimitive() && p.getAsJsonPrimitive().isNumber()) patch.put("", p.getAsDouble());
                 }
-                Design d = new Design(Shares.read(o, "biomes." + e.getKey(), said), Map.copyOf(patch));
-                values += d.shares().mods().size() + d.shares().biomes().size() + d.shares().only().size() + d.patch().size();
+                int step = MEASURE_STEP, half = MEASURE_HALF;
+                if (o.get("measure") instanceof JsonObject m) { // a test's knob: how the list measure spreads its places
+                    if (m.has("step")) step = Math.max(16, Math.min(4096, m.get("step").getAsInt()));
+                    if (m.has("half")) half = Math.max(1024, Math.min(1_000_000, m.get("half").getAsInt()));
+                    if ((long) (2 * (half / step) + 1) * (2 * (half / step) + 1) > 4_000_000L) { said.add("biomes." + e.getKey() + ".measure: too many places; the default spread is used"); step = MEASURE_STEP; half = MEASURE_HALF; }
+                }
+                Design d = new Design(Wishes.read(o, "biomes." + e.getKey(), said), Map.copyOf(patch), step, half);
+                Wishes w = d.wishes();
+                values += w.never().size() + w.times().size() + w.land().size() + w.only().size() + w.heirs().size() + d.patch().size();
                 out.put(e.getKey(), d);
             }
         design = Map.copyOf(out);
+        listsOff = root.has("biome_lists") && root.get("biome_lists").isJsonPrimitive() && "off".equals(root.get("biome_lists").getAsString());
+        if (listsOff) said.add("biome_lists is off: a world made now keeps every list as the pack makes it (a test's yardstick)");
         for (String s : said) DivineWorldgen.LOG.warn("divine_worldgen: {}", s); // a value that isn't one never stops the game (C-12)
         return values == 0 ? "no biome values" : values + " biome value(s) for " + out.size() + " dimension(s) (they apply when a world is made)";
     }
@@ -220,7 +237,7 @@ public final class BiomeValues {
         for (ResourceKey<?> k : server.registryAccess().registryOrThrow(Registries.LEVEL_STEM).registryKeySet()) dim(k.location().toString());
         save();
         DivineWorldgen.LOG.info("divine_worldgen: biome values: {}", fileExisted ? "this world keeps the ones it was made with (" + knownDims.size() + " dimension(s) in its record)"
-                : newWorld ? "a new world: the pack's numbers with the design's shares and sizes, recorded in the world" : "a world made before the record existed: the pack's own numbers, recorded now");
+                : newWorld ? "a new world: the pack's numbers with the design's values, recorded in the world" : "a world made before the record existed: the pack's own numbers, recorded now");
         return true;
     }
 
@@ -247,6 +264,78 @@ public final class BiomeValues {
         }
     }
 
+    /** The design for a dimension, for what is decided now (a new world or a dimension the record has never seen). */
+    static Design designFor(String dim) { return design.getOrDefault(dim, Design.NONE); }
+
+    // ------------------------------------------------------------------ a dimension's lists (ListValues)
+    /**
+     * How a dimension's climate lists are edited in this start (D-058): {@code DECIDE} (a new world, or a dimension the
+     * record has never seen: measured and decided now from the design, then recorded), {@code APPLY} (the record's edit
+     * applied to the lists as the pack has them), {@code NONE} (a world made before list values: its lists as the pack
+     * makes them). Server thread, before any level exists.
+     */
+    public static synchronized ListPlan lists(MinecraftServer server, String dim) {
+        if (!ready(server)) return new ListPlan(dim, ListPlan.Mode.NONE, Design.NONE, null, "no world");
+        JsonObject d = dim(dim);
+        int rule = rule(dim);
+        if (rule == 1 && listsOff) return new ListPlan(dim, ListPlan.Mode.NONE, Design.NONE, null, "biome_lists is off in the settings: its lists as the pack makes them (a test's yardstick)");
+        if (rule == 1) return new ListPlan(dim, ListPlan.Mode.DECIDE, designFor(dim), null, "decided now, from the design");
+        if (rule == 0) return new ListPlan(dim, ListPlan.Mode.NONE, Design.NONE, null, broken ? "the world's record can't be read" : "a world made before its biome values were recorded: its lists as the pack makes them");
+        if (d.get("lists") instanceof JsonObject l) return new ListPlan(dim, ListPlan.Mode.APPLY, Design.NONE, l, "the edit this world was made with");
+        String why = "a dimension recorded before list values: its lists as the pack makes them";
+        if (d.has("shares")) why += " (its biome shares are deleted, D-062: its map changes for land not yet made)";
+        return new ListPlan(dim, ListPlan.Mode.NONE, Design.NONE, null, why);
+    }
+
+    /** One dimension's list edit in this start: what to do, and where its record goes. */
+    public static final class ListPlan {
+        public enum Mode { DECIDE, APPLY, NONE }
+
+        public final String dimension;
+        public final Mode mode;
+        public final Design design;
+        private final JsonObject recorded;
+        public final String why;
+
+        private ListPlan(String dimension, Mode mode, Design design, JsonObject recorded, String why) {
+            this.dimension = dimension;
+            this.mode = mode;
+            this.design = design;
+            this.recorded = recorded;
+            this.why = why;
+        }
+
+        /** The record of one list (by its name: "main", or a library's region), or null when the world doesn't hold it. */
+        public ListEdit.Recorded list(String name) {
+            if (recorded == null || !(recorded.get("lists") instanceof JsonObject lists) || !(lists.get(name) instanceof JsonArray a)) return null;
+            StringBuilder sb = new StringBuilder();
+            for (JsonElement line : a) sb.append(line.getAsString()).append('\n');
+            return ListEdit.Recorded.read(sb.toString());
+        }
+
+        /** What the world recorded about its edit, for the reports (the wishes, what each came to). */
+        public JsonObject summary() { return recorded == null || !(recorded.get("plan") instanceof JsonObject p) ? null : p.deepCopy(); }
+
+        /** A decided edit goes into the world's record: each list's record, and a summary for the reports. */
+        public void save(Map<String, ListEdit.Recorded> lists, JsonObject plan) {
+            synchronized (BiomeValues.class) {
+                JsonObject o = new JsonObject();
+                o.add("wishes", design.wishes().json());
+                JsonObject l = new JsonObject();
+                lists.forEach((name, rec) -> {
+                    JsonArray a = new JsonArray();
+                    for (String line : rec.write().split("\n")) if (!line.isEmpty()) a.add(line);
+                    l.add(name, a);
+                });
+                o.add("lists", l);
+                o.add("plan", plan);
+                dim(dimension).add("lists", o);
+                BiomeValues.save();
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ a library's draws
     /**
      * One weighted draw of one biome library in one dimension (a library's regions, slices or biomes), while that
      * library sets the dimension's map up. Null when there is no server to ask about (the library then keeps its own).
@@ -284,6 +373,9 @@ public final class BiomeValues {
 
         private int scale() { return section.has("scale") ? section.get("scale").getAsInt() : 1; }
 
+        /** The design's wishes for this dimension when it is decided now (a new world, a new dimension); none otherwise. */
+        public Wishes wishes() { return design.wishes(); }
+
         /**
          * The whole-number weight of an entry in this draw: the pack's, as this world first saw it. {@code owner}: the mod it belongs to, or null for the
          * library's "everything else" entry (vanilla's own map), which never counts as having come late.
@@ -299,7 +391,7 @@ public final class BiomeValues {
                 e.addProperty("late", true);
                 note(entry + " in " + dim + " (" + library + ") isn't in this world's record: weight 0 here");
             } else {
-                w = scaled(pack, scale(), 1); // the pack's own: a share never goes through a library's draw (D-060)
+                w = scaled(pack, scale(), 1);
             }
             e.addProperty("weight", w);
             entries.add(entry, e);
@@ -307,8 +399,11 @@ public final class BiomeValues {
             return w;
         }
 
-        /** The same for a library that weighs with fractions (a chance): no scale is needed. */
-        public synchronized double chance(String entry, String owner, double pack) {
+        /**
+         * The same for a library that weighs with fractions (a chance): the pack's, times {@code factor} when the
+         * dimension is decided now (a biome's number from the design, worked out by the library's folder; 1 otherwise).
+         */
+        public synchronized double chance(String entry, String owner, double pack, double factor) {
             JsonObject entries = section.getAsJsonObject("entries");
             if (entries.has(entry)) return entries.getAsJsonObject(entry).get("weight").getAsDouble();
             JsonObject e = new JsonObject();
@@ -319,13 +414,16 @@ public final class BiomeValues {
                 e.addProperty("late", true);
                 note(entry + " in " + dim + " (" + library + ") isn't in this world's record: chance 0 here");
             } else {
-                w = pack;
+                w = rule == 1 ? pack * factor : pack;
+                if (rule == 1 && factor != 1) e.addProperty("factor", factor);
             }
             e.addProperty("weight", w);
             entries.add(entry, e);
             changed = true;
             return w;
         }
+
+        public synchronized double chance(String entry, String owner, double pack) { return chance(entry, owner, pack, 1); }
 
         /**
          * A size counted in doublings (a library's "region size", "slice size"): the pack's, moved by as many
@@ -392,31 +490,12 @@ public final class BiomeValues {
         return f;
     }
 
-    /**
-     * A dimension's shares, as this world keeps them: decided the first time the dimension is loaded (a new world, or
-     * a dimension the record has never seen: the design's; a world or a dimension recorded before: none, so its map
-     * stays what it was), then answered from the record. Server thread, as the level loads.
-     */
-    public static synchronized Shares shares(MinecraftServer server, ResourceKey<Level> dimension) {
-        if (!ready(server)) return Shares.NONE;
-        String id = dimension.location().toString();
-        JsonObject d = dim(id);
-        if (!d.has("shares") || !d.get("shares").isJsonObject()) {
-            d.add("shares", (rule(id) == 1 ? design.getOrDefault(id, Design.NONE).shares() : Shares.NONE).json());
-            save();
-        }
-        List<String> said = new ArrayList<>();
-        Shares s = Shares.read(d.getAsJsonObject("shares"), id + " in the world's record", said);
-        said.forEach(BiomeValues::note);
-        return s;
-    }
-
-    private static void note(String s) {
-        NOTES.add(s);
+    static void note(String s) {
+        synchronized (BiomeValues.class) { NOTES.add(s); }
         DivineWorldgen.LOG.warn("divine_worldgen: biome values: {}", s);
     }
 
-    /** The design as read, the world's record, and what was noticed: for the command and the test tool. */
+    /** The design as read, the world's record (each list's lines left out: they are long), and what was noticed: for the command and the test tool. */
     public static synchronized JsonObject describe(MinecraftServer server) {
         JsonObject out = new JsonObject();
         JsonObject des = new JsonObject();
@@ -424,15 +503,22 @@ public final class BiomeValues {
             JsonObject o = new JsonObject();
             JsonObject patch = new JsonObject();
             d.patch().forEach((k, v) -> patch.addProperty(k.isEmpty() ? "all" : k, v));
-            o.add("shares", d.shares().json());
+            o.add("wishes", d.wishes().json());
             o.add("patch_size", patch);
             des.add(dim, o);
         });
         out.add("design", des);
         if (ready(server)) {
             out.addProperty("world", fileExisted ? "recorded before this start" : newWorld ? "new" : "existed before the record");
-            out.add("record", record.deepCopy());
-            com.google.gson.JsonArray notes = new com.google.gson.JsonArray();
+            JsonObject rec = record.deepCopy();
+            for (Map.Entry<String, JsonElement> d : rec.getAsJsonObject("dimensions").entrySet())
+                if (d.getValue() instanceof JsonObject o && o.get("lists") instanceof JsonObject l && l.get("lists") instanceof JsonObject each) {
+                    JsonObject sizes = new JsonObject();
+                    each.entrySet().forEach(x -> sizes.addProperty(x.getKey(), x.getValue().getAsJsonArray().size() - 1 + " change(s)"));
+                    l.add("lists", sizes);
+                }
+            out.add("record", rec);
+            JsonArray notes = new JsonArray();
             NOTES.forEach(notes::add);
             out.add("notes", notes);
         }
@@ -442,11 +528,13 @@ public final class BiomeValues {
     /** A line for the command. */
     public static synchronized String summary(MinecraftServer server) {
         if (!ready(server)) return "no world";
-        int draws = 0, entries = 0;
+        int draws = 0, entries = 0, lists = 0;
         for (Map.Entry<String, JsonElement> d : record.getAsJsonObject("dimensions").entrySet())
-            for (Map.Entry<String, JsonElement> l : d.getValue().getAsJsonObject().entrySet())
+            for (Map.Entry<String, JsonElement> l : d.getValue().getAsJsonObject().entrySet()) {
+                if (l.getKey().equals("lists")) { lists++; continue; }
                 if (l.getValue().isJsonObject() && l.getValue().getAsJsonObject().has("entries")) { draws++; entries += l.getValue().getAsJsonObject().getAsJsonObject("entries").size(); }
-        return "this world " + (fileExisted ? "keeps the values it was made with" : newWorld ? "is new: the pack's numbers, with the design's shares and sizes" : "existed before the record: the pack's own values")
-                + "; " + draws + " draw(s) with " + entries + " entries recorded in " + file.getFileName() + (NOTES.isEmpty() ? "" : "; " + NOTES.size() + " note(s): " + NOTES);
+            }
+        return "this world " + (fileExisted ? "keeps the values it was made with" : newWorld ? "is new: the pack's numbers, with the design's values" : "existed before the record: the pack's own values")
+                + "; " + lists + " dimension(s) with their lists recorded, " + draws + " library draw(s) with " + entries + " entries, in " + file.getFileName() + (NOTES.isEmpty() ? "" : "; " + NOTES.size() + " note(s): " + NOTES);
     }
 }
