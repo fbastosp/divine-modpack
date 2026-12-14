@@ -48,12 +48,20 @@ param(
   [string]$LandAt = '6000 6000',
   [int]$PlacesPerKind = 2,        # real land made at this many places for each kind of change in the plan
   [int]$MaxPlaces = 24,           # and at most this many per dimension, taken a kind at a time ("only" changes dozens of biomes)
-  [int]$PlaceRadius = 3,          # chunks around each place (3: 7 x 7)
+  [int]$PlaceRadius = 2,          # chunks around each place (2: 5 x 5, 80 blocks). A place is a point whose four neighbours 64 blocks away changed the same way, which vouches for the diamond between them: a square of 80 blocks lies inside it but for 8% (its corners); one of 112 (radius 3) for 63% (2026-12-14: a "lost" place held 12.5% of its biome, in the square's corners)
   [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
 $ws = Split-Path -Parent $PSScriptRoot
-if (-not $Instance) { $Instance = Join-Path (Split-Path -Parent $ws) 'Eyes of Divine (Copy)' }
+if (-not $Instance) {
+  # the old instance sits beside the project's own folder: for a second checkout (T-21, inside .cache\wt) that is the
+  # main checkout's, found through git; this checkout's parent otherwise
+  $project = $ws
+  $common = $null
+  try { $common = & git -C $ws rev-parse --path-format=absolute --git-common-dir 2>$null } catch { $common = $null }
+  if ($LASTEXITCODE -eq 0 -and $common) { $project = Split-Path -Parent ("$common".Trim() -replace '/', '\') }
+  $Instance = Join-Path (Split-Path -Parent $project) 'Eyes of Divine (Copy)'
+}
 if (-not $Memory) { $Memory = if ($Jars.Count) { '3G' } else { '6G' } }
 $server = Join-Path $PSScriptRoot 'server.ps1'
 $srvName = "bt-$Name"

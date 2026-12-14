@@ -211,11 +211,18 @@ public class BiomeTest {
                         String.valueOf(recWC).equals(String.valueOf(norm(want))), String.valueOf(recWC));
                 named = map(plan.get("named"));
             } else named = namedOnMaps(p, dim, d, nearC, farC);
+            // the biomes the design's names stand for: the plan's answer for the design the world was made with; for another
+            // design (the negative control) each name matched again here, so that its claims are made and can fail
+            Set<String> biomesHere = new TreeSet<>();
+            if (lists) for (Object o : list(plan.get("listBiomes"))) biomesHere.add(str(o));
+            for (Map<String, Object> mm : java.util.Arrays.asList(nearC, farC)) if (mm != null) for (Object lv : list(mm.get("levels"))) biomesHere.addAll(map(map(lv).get("biomes")).keySet());
             boolean only = !list(d.get("only")).isEmpty();
             // never: none of its land, on both maps
-            for (Object n : list(d.get("never"))) for (Object b : list(named.get("never " + n))) {
-                String bio = str(b);
-                for (String sq : List.of("", "far")) {
+            for (Object n : list(d.get("never"))) {
+                List<String> bs = resolveName("never", str(n), named, biomesHere);
+                if (bs == null) { NOT_JUDGED.add("[" + p + "] " + dim + ": never " + n + ": a tag the world's plan doesn't answer (its members aren't known here)"); continue; }
+                if (bs.isEmpty()) { NOT_JUDGED.add("[" + p + "] " + dim + ": never " + n + ": names no biome here"); continue; }
+                for (String bio : bs) for (String sq : List.of("", "far")) {
                     Map<String, Object> m = sq.isEmpty() ? near : far, mc = sq.isEmpty() ? nearC : farC;
                     double s = share(m, bio), sc = share(mc, bio);
                     String where = sq.isEmpty() ? "around 0 0" : "far away";
@@ -226,13 +233,14 @@ public class BiomeTest {
             // times: the map holds the factor of what the pack gives, within a fifth
             for (Map.Entry<String, Object> t : map(d.get("times")).entrySet()) {
                 double f = num(t.getValue());
-                List<Object> bs = list(named.get("times " + t.getKey()));
+                List<String> bs = resolveName("times", t.getKey(), named, biomesHere);
+                if (bs == null) { NOT_JUDGED.add("[" + p + "] " + dim + ": times " + t.getKey() + ": a tag the world's plan doesn't answer (its members aren't known here)"); continue; }
                 if (bs.isEmpty()) { NOT_JUDGED.add("[" + p + "] " + dim + ": times " + t.getKey() + ": names no biome here"); continue; }
                 if (only) { NOT_JUDGED.add("[" + p + "] " + dim + ": times " + t.getKey() + " against the world without the edit: with \"only\" the factor works on what the biome has once the others are left out; judged against the plan below"); continue; }
                 for (String sq : List.of("", "far")) {
                     Map<String, Object> m = sq.isEmpty() ? near : far, mc = sq.isEmpty() ? nearC : farC;
                     double s = 0, sc = 0;
-                    for (Object b : bs) { s += Math.max(0, share(m, str(b))); sc += Math.max(0, share(mc, str(b))); }
+                    for (String b : bs) { s += Math.max(0, share(m, b)); sc += Math.max(0, share(mc, b)); }
                     String where = sq.isEmpty() ? "around 0 0" : "far away";
                     if (sc * points(mc) < 200) { NOT_JUDGED.add("[" + p + "] " + dim + ": times " + t.getKey() + " " + trim(f) + " on the map " + where + ": " + Math.round(sc * points(mc)) + " points of it without the edit; too few to judge a factor (200 at least)"); continue; }
                     double ratio = s / sc;
@@ -242,7 +250,8 @@ public class BiomeTest {
             // land: a share of the ground, within 30% of it
             for (Map.Entry<String, Object> t : map(d.get("land")).entrySet()) {
                 double want = num(t.getValue()) / 100;
-                if (list(named.get("land " + t.getKey())).isEmpty()) { NOT_JUDGED.add("[" + p + "] " + dim + ": land " + t.getKey() + ": not a biome of this dimension's lists"); continue; }
+                List<String> lb = resolveName("land", t.getKey(), named, biomesHere);
+                if (lb == null || lb.isEmpty()) { NOT_JUDGED.add("[" + p + "] " + dim + ": land " + t.getKey() + ": not a biome of this dimension's lists"); continue; }
                 for (String sq : List.of("", "far")) {
                     Map<String, Object> m = sq.isEmpty() ? near : far, mc = sq.isEmpty() ? nearC : farC;
                     double s = share(m, t.getKey()), sc = share(mc, t.getKey());
@@ -253,14 +262,52 @@ public class BiomeTest {
             }
             // only: no biome on the maps but those kept
             if (!list(d.get("only")).isEmpty()) {
-                Set<String> kept = new TreeSet<>();
-                if (lists) for (Object k : list(plan.get("kept"))) kept.add(str(k));
-                else for (Object k : list(named.get("kept"))) kept.add(str(k));
-                for (String sq : List.of("", "far")) {
+                Set<String> kept = new TreeSet<>(), coasts = new TreeSet<>();
+                boolean known = true;
+                if (lists) {
+                    for (Object k : list(named.get("coasts kept by only"))) coasts.add(str(k));
+                    if (!named.containsKey("coasts kept by only")) for (Object k : list(plan.get("kept"))) coasts.add(str(k)); // a plan without it: its own kept set
+                    kept.addAll(coasts);
+                    for (Object n : list(d.get("only"))) {
+                        List<String> bs = resolveName("only", str(n), named, biomesHere);
+                        if (bs == null) { known = false; NOT_JUDGED.add("[" + p + "] " + dim + ": only " + n + ": a tag the world's plan doesn't answer (its members aren't known here)"); } else kept.addAll(bs);
+                    }
+                    for (Object n : list(d.get("never"))) { List<String> bs = resolveName("never", str(n), named, biomesHere); if (bs != null) kept.removeAll(bs); }
+                } else for (Object k : list(named.get("kept"))) kept.add(str(k));
+                if (known) for (String sq : List.of("", "far")) {
                     Map<String, Object> m = sq.isEmpty() ? near : far, mc = sq.isEmpty() ? nearC : farC;
                     String out = outside(m, kept), outC = outside(mc, kept);
                     edit(p, dim + ": only " + list(d.get("only")) + " (and vanilla's coasts): no other biome on the map " + (sq.isEmpty() ? "around 0 0" : "far away"), out.isEmpty(), out.isEmpty() ? "none other" : out, outC.isEmpty(), outC.isEmpty() ? "none other" : outC);
                 }
+                // the coasts "only" keeps stay as they were: no land biome's land goes to them (plains became stony shore, 2026-12-14)
+                if (lists && !coasts.isEmpty()) for (String sq : List.of("", "far")) {
+                    Map<String, Object> m = sq.isEmpty() ? near : far, mc = sq.isEmpty() ? nearC : farC;
+                    StringBuilder grew = new StringBuilder(), all = new StringBuilder();
+                    for (String c : coasts) {
+                        boolean wished = false;
+                        for (String k : List.of("never", "times", "land")) for (Object n : k.equals("never") ? list(d.get(k)) : new ArrayList<Object>(map(d.get(k)).keySet())) {
+                            List<String> bs = resolveName(k, str(n), named, biomesHere);
+                            if (bs != null && bs.contains(c)) wished = true;
+                        }
+                        if (wished) continue;
+                        double s = Math.max(0, share(m, c)), sc = Math.max(0, share(mc, c));
+                        if (s + sc == 0) continue;
+                        all.append(all.length() == 0 ? "" : ", ").append(c.replace("minecraft:", "")).append(' ').append(pct(sc)).append(" to ").append(pct(s));
+                        if (s > sc + 0.005) grew.append(grew.length() == 0 ? "" : ", ").append(c).append(' ').append(pct(sc)).append(" to ").append(pct(s));
+                    }
+                    check(p, grew.length() == 0, dim + ": the coasts \"only\" keeps hold no more of the map " + (sq.isEmpty() ? "around 0 0" : "far away") + " than without the edit (half a point at most each)" + (grew.length() == 0 ? ": " + all : "; grew: " + grew));
+                }
+            }
+            if (lists && plan.containsKey("acrossClasses")) {
+                // no entry handed between land, water, shores and caves, unless the plan says nothing on its own side could take it
+                List<String> bad = new ArrayList<>();
+                for (Map.Entry<String, Object> x : map(plan.get("acrossClasses")).entrySet()) {
+                    String from = x.getKey().substring(0, x.getKey().indexOf(' '));
+                    boolean said = false;
+                    for (Object n : list(plan.get("notes"))) if (str(n).contains(" " + from + ":") && (str(n).contains("climate fence") || str(n).contains("another depth"))) said = true;
+                    if (!said) bad.add(x.getKey() + " " + pct(num(x.getValue())));
+                }
+                check(p, bad.isEmpty(), dim + ": no entry was handed between land, water, shores and caves (unless the plan notes nothing on its side could take it)" + (bad.isEmpty() ? (map(plan.get("acrossClasses")).isEmpty() ? "" : ": only where the plan notes it: " + map(plan.get("acrossClasses")).keySet()) : ": " + bad));
             }
             if (!lists) continue; // the rest is the lists' own: their plan, ties, the land at the places they changed
             // the plan's own arithmetic: each wish lands within about half its largest entry of what was asked
@@ -317,6 +364,19 @@ public class BiomeTest {
         List<Object> kept = new ArrayList<>();
         for (Object n : list(d.get("only"))) for (String b : seen) if (nameMatches(str(n), b)) kept.add(b);
         out.put("kept", kept);
+        return out;
+    }
+
+    /**
+     * The biomes a design's name stands for in a dimension: the world's plan answers for the design the world was made
+     * with; a name it doesn't answer (another design's: the negative control) is matched here against the dimension's
+     * biomes by id, pattern or whole mod; null for a #tag the plan doesn't answer, whose members aren't known here.
+     */
+    static List<String> resolveName(String kind, String name, Map<String, Object> named, Set<String> biomes) {
+        if (named.containsKey(kind + " " + name)) { List<String> out = new ArrayList<>(); for (Object o : list(named.get(kind + " " + name))) out.add(str(o)); return out; }
+        if (name.startsWith("#")) return null;
+        List<String> out = new ArrayList<>();
+        for (String b : biomes) if (nameMatches(name, b)) out.add(b);
         return out;
     }
 
@@ -513,6 +573,8 @@ public class BiomeTest {
                 String said = brief(s[5]) + " (" + s[4] + " s)", saidC = c == null ? "not asked" : brief(c[5]) + " (" + c[4] + " s)";
                 Map<String, Object> d = map(design.get(dim));
                 boolean never = list(d.get("never")).contains(id), gained = map(d.get("land")).containsKey(id) || map(d.get("times")).containsKey(id) && num(map(d.get("times")).get(id)) > 1;
+                if (s[5].contains("Can't find element") && (c == null || c[5].contains("Can't find element"))) { NOT_JUDGED.add("[" + phase + "] " + dim + ": /locate " + kind + " " + id + ": not in this pack"); continue; }
+                if (kind.equals("structure") && !phase.equals("a")) { NOT_JUDGED.add("[" + phase + "] " + dim + ": /locate structure " + id + ": -LocateStructures names structures whose biomes design A takes out; design B isn't about it"); continue; }
                 if (kind.equals("structure") || never) {
                     if (!foundC) { NOT_JUDGED.add("[" + phase + "] " + dim + ": /locate " + kind + " " + id + ": not found without the edit either, so its absence says nothing"); continue; }
                     edit(phase, dim + ": /locate " + kind + " " + id + " answers at once that there is none", !found && s[5].contains("Could not find") && secs < 10, said, !foundC, saidC);
