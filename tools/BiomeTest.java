@@ -426,7 +426,10 @@ public class BiomeTest {
             } else if (kind.startsWith("lost ")) {
                 String b = kind.substring(5);
                 double s = num(map(l.get("surface")).get(b)) / Math.max(1, n), sc = num(map(lc.get("surface")).get(b)) / Math.max(1, nc);
-                edit(p, dim + ": " + at + ": little of it is left in the ground made there (a tenth at most)", s <= 0.1, pct(s) + " of " + (long) n + " columns", sc <= 0.1, pct(sc));
+                // relative: a biome is several entries, interleaved finely (weirdness bands change within 100 blocks), and only some
+                // may change hands, so a remnant of it beside the changed patch is the map's, not a fault (the land against the
+                // edited lists, column by column, is the exact check below)
+                edit(p, dim + ": " + at + ": the ground made there lost most of it (three quarters at least of what it held without the edit)", s <= 0.25 * sc, pct(s) + " of " + (long) n + " columns", sc <= 0.25 * sc, pct(sc));
             } else if (kind.equals("tie")) {
                 double t = num(l.get("tieColumns")) / Math.max(1, n), tc = num(lc.get("tieColumns")) / Math.max(1, nc);
                 edit(p, dim + ": " + at + " (where the pack's lists tie): ground columns where entries still tie (0.5% at most)", t <= 0.005, pct(t), tc <= 0.005, pct(tc));
