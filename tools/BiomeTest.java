@@ -92,7 +92,8 @@ public class BiomeTest {
                 long[] d = gridDiff(grid("a", i, ""), grid("b", i, ""));
                 check("b", d[0] > 0, dim + ": a new world made with design B has another map than one made with design A (the designs differ there): " + d[0] + " of " + d[1] + " points differ");
             }
-        for (String ph : List.of("a", "b", "none")) if (phases.containsKey(ph)) checkLibraries(ph, ph.equals("a") ? designA : ph.equals("b") ? designB : null);
+        // design B's world is judged only with design B given (checked against a wrong design alone, it isn't that world's design)
+        for (String ph : List.of("a", "b", "none")) if (phases.containsKey(ph) && !(ph.equals("b") && designB == null)) checkLibraries(ph, ph.equals("a") ? designA : ph.equals("b") ? designB : null);
         checkSearches(designA, designB);
         Path log = run.resolve("server.log");
         if (Files.exists(log)) checkLog(log);
@@ -260,6 +261,7 @@ public class BiomeTest {
                 double want = num(t.getValue()) / 100;
                 List<String> lb = resolveName("land", t.getKey(), named, biomesHere);
                 if (lb == null || lb.isEmpty()) { NOT_JUDGED.add("[" + p + "] " + dim + ": land " + t.getKey() + ": not a biome of this dimension's lists"); continue; }
+                if (!lists && !inLibraryDraw(near, dim, t.getKey())) { NOT_JUDGED.add("[" + p + "] " + dim + ": land " + t.getKey() + ": drawn inside another biome (a sub-biome or an edge), not by its library's own draw: its number can't be set (the log says so)"); continue; }
                 for (String sq : List.of("", "far")) {
                     Map<String, Object> m = sq.isEmpty() ? near : far, mc = sq.isEmpty() ? nearC : farC;
                     double s = share(m, t.getKey()), sc = share(mc, t.getKey());
@@ -388,6 +390,19 @@ public class BiomeTest {
         for (Object n : list(d.get("only"))) for (String b : seen) if (nameMatches(str(n), b)) kept.add(b);
         out.put("kept", kept);
         return out;
+    }
+
+    /** Whether a dimension's library draw (its record: BCLib's chances, Blueprint's slices) holds this biome; true where no draw is recorded. */
+    static boolean inLibraryDraw(Map<String, Object> m, String dim, String biome) {
+        boolean any = false;
+        for (Map.Entry<String, Object> lib : map(path(m, "values", "record", "dimensions", dim)).entrySet()) {
+            if (!(lib.getValue() instanceof Map<?, ?>) || lib.getKey().equals("lists")) continue;
+            Map<String, Object> entries = map(map(lib.getValue()).get("entries"));
+            if (entries.isEmpty()) continue;
+            any = true;
+            if (entries.containsKey(biome)) return true;
+        }
+        return !any;
     }
 
     /** Vanilla's oceans, rivers and shores (stony shore included, which carries no shore tag): a vanilla land biome's land never goes to them. */
