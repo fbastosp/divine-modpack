@@ -764,6 +764,7 @@ public final class ListValues {
             o.addProperty("entriesHandedOver", tg.entries());
             o.addProperty("largestEntry", round(tg.largest(), 6));
             o.addProperty("smallestStepLeft", round(tg.stepLeft(), 6)); // -1: no whole entry left that it could take or hand away
+            o.addProperty("landLeftToTake", round(tg.available(), 6));  // all it could still have taken (each giver keeping half) or handed away
             Map<String, Double> other = new TreeMap<>();
             for (ListEdit.Move mv : r.moves) {
                 if (!mv.wish().equals(tg.wish()) && !(tg.wish().equals("never") && mv.wish().equals("never"))) continue;
