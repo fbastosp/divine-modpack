@@ -304,7 +304,7 @@ public class BiomeTest {
                 for (Map.Entry<String, Object> x : map(plan.get("acrossClasses")).entrySet()) {
                     String from = x.getKey().substring(0, x.getKey().indexOf(' '));
                     boolean said = false;
-                    for (Object n : list(plan.get("notes"))) if (str(n).contains(" " + from + ":") && (str(n).contains("climate fence") || str(n).contains("another depth"))) said = true;
+                    for (Object n : list(plan.get("notes"))) if (str(n).contains(" " + from + ":") && str(n).contains("whole climate fence")) said = true; // nothing of what it is could take it
                     if (!said) bad.add(x.getKey() + " " + pct(num(x.getValue())));
                 }
                 check(p, bad.isEmpty(), dim + ": no entry was handed between land, water, shores and caves (unless the plan notes nothing on its side could take it)" + (bad.isEmpty() ? (map(plan.get("acrossClasses")).isEmpty() ? "" : ": only where the plan notes it: " + map(plan.get("acrossClasses")).keySet()) : ": " + bad));
