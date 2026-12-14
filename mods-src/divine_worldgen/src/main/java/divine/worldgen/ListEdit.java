@@ -29,7 +29,7 @@ import java.util.function.IntFunction;
  * is removed but a mod's deep copies</b>: an entry changes biome, or yields where it ties. So every list still covers
  * every climate it covered (a gap would let a cave biome's entry be the nearest one at the surface).
  * <p>
- * In this order (the plan, docs/systems/worldgen-biome-lists-plan.md, section 3):
+ * In this order (the plan, docs/archive/2026-12-14-biome-lists-plan.md, section 3):
  * <ol>
  * <li><b>Entries laid over a list</b> are recognised by what they are: an entry overlapping an earlier entry of another
  * biome, with the same offset (mods add theirs after the list's own); a biome most of whose entries are such is
@@ -46,10 +46,12 @@ import java.util.function.IntFunction;
  * hair more distance, so the earlier (the list's own) wins every time, however the game's search is asked.</li>
  * </ol>
  * <b>Which entries change hands</b> (D-062): never across the climate fence (a biome's own temperature: snowy with
- * snowy, hot with hot; and its rainfall: dry with dry), never between land and water or caves where both biomes' tags
- * say what they are, and at the same depth; then heirs named in the design, entries inside the biome's own ranges, its
- * own kind (tags), entries touching its own, the same shape of ground, the nearest climate. A giver keeps at least half
- * its land. Whole entries only, and an entry takes its twins (the same ranges at another depth) with it.
+ * snowy, hot with hot; its rainfall: dry with dry; and what it is: land, ocean, river, shore or cave, where a biome is
+ * water, a shore or a cave by its tags and land otherwise), and at the same depth; then heirs named in the design,
+ * entries inside the biome's own ranges, its own kind (tags: a biome of the same kind first; any other, with tags or
+ * without, by the readings alone), entries touching its own, the same shape of ground, the nearest climate. A giver
+ * keeps at least half its land. Whole entries only, and an entry takes its twins (the same ranges at another depth)
+ * with it.
  */
 final class ListEdit {
     private ListEdit() { }
@@ -66,8 +68,17 @@ final class ListEdit {
     static final int SURFACE = 0, DEEP = 1, CAVE = 2;
     /** A biome's climate band, from its own temperature: snow falls below 0.15 (vanilla's own line), hot above 1. */
     static final int SNOWY = 0, MILD = 1, HOT = 2;
-    /** What a biome is, by its tags: land, ocean, river, beach, underground; unknown when its tags don't say. */
+    /** What a biome is: land, ocean, river, shore (beach), underground; unknown only for a biome the caller's table doesn't hold. */
     static final int LAND = 0, OCEAN = 1, RIVER = 2, BEACH = 3, UNDERGROUND = 4, UNKNOWN = -1;
+
+    /**
+     * What a biome is, from what its tags say: a cave, an ocean, a river or a shore; **land otherwise**. A biome that
+     * carries no tag at all (vanilla's ice spikes, most MCreator biomes) is land: its land never goes to water or a shore,
+     * nor theirs to it (taking it for "unknown" let ice spikes become frozen river and plains become stony shore).
+     */
+    static int classOf(boolean underground, boolean ocean, boolean river, boolean shore) {
+        return underground ? UNDERGROUND : ocean ? OCEAN : river ? RIVER : shore ? BEACH : LAND;
+    }
 
     /** One entry of a climate list: its ranges (see the class), its offset, its biome (an index into the caller's table). */
     record Entry(long[] lo, long[] hi, long offset, int biome) { }
@@ -100,7 +111,7 @@ final class ListEdit {
             names = new String[n];
             Arrays.fill(band, MILD);
             Arrays.fill(wet, 1);
-            Arrays.fill(cls, UNKNOWN);
+            Arrays.fill(cls, LAND);
             for (int i = 0; i < n; i++) names[i] = "biome " + i;
         }
     }
@@ -325,10 +336,14 @@ final class ListEdit {
             return f.cls[a] == UNKNOWN || f.cls[b] == UNKNOWN || f.cls[a] == f.cls[b];
         }
 
-        /** 0: both biomes' tags say they are of a kind in common; 2: both say and they share none; 1: one of them says nothing. */
+        /**
+         * 0: both biomes' tags say they are of a kind in common; 1 otherwise. A biome of another kind and a biome whose
+         * tags say nothing are alike here: the readings decide between them (ranking "says nothing" above "another kind"
+         * sent plains to stony shore, which carries no kind tag, rather than to the forest beside it).
+         */
         private int kind(int a, int b) {
             if (a >= f.n || b >= f.n || f.kinds[a] == 0 || f.kinds[b] == 0) return 1;
-            return (f.kinds[a] & f.kinds[b]) != 0 ? 0 : 2;
+            return (f.kinds[a] & f.kinds[b]) != 0 ? 0 : 1;
         }
 
         private String name(int b) { return b >= 0 && b < f.n && f.names[b] != null ? f.names[b] : "biome " + b; }

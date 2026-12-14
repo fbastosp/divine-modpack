@@ -212,6 +212,58 @@ class ListEditTest {
         for (int i = 0; i < e.size(); i++) if (e.get(i).biome() == 2) assertEquals(4, r.biome[0][i], "entry " + i + ": a forest's land goes to a forest");
     }
 
+    /** An entry over temperature, humidity and continentalness ranges, erosion and weirdness full, at the surface. */
+    private static ListEdit.Entry ground(double h0, double h1, double c0, double c1, int biome) {
+        long[] lo = {-ONE, q(h0), q(c0), -ONE, 0, -ONE}, hi = {ONE, q(h1), q(c1), ONE, 0, ONE};
+        return new ListEdit.Entry(lo, hi, 0, biome);
+    }
+
+    @Test
+    void aBiomeWhoseTagsSayNothingIsNotPreferredOverAnotherKindTheReadingsDecide() {
+        // plains (0) inland and dry; a forest (1) beside it in rainfall, on the same ground; a stony shore (2) beside it
+        // towards the sea, carrying no kind tag, with the most land. Found in vanilla's plain copy (2026-12-14): ranking
+        // "says nothing" above "another kind" sent every plains entry to stony shore.
+        List<ListEdit.Entry> e = List.of(ground(-1, -0.1, -0.11, 0.3, 0), ground(-0.1, 1, -0.11, 0.3, 1), ground(-1, 1, -0.19, -0.11, 2));
+        ListEdit.Lists l = one(e, new double[]{0.3, 0.3, 0.4}, 3);
+        ListEdit.Facts f = facts(3);
+        f.kinds[0] = 1; f.kinds[1] = 2; // plains, a forest; the shore says nothing
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        w.never.add(0);
+        ListEdit.Result r = ListEdit.decide(l, f, w);
+        assertEquals(1, r.biome[0][0], "plains' land goes to the forest on the same ground, not to the shore");
+    }
+
+    @Test
+    void aLandBiomeNeverGivesItsLandToWaterOrAShoreNorTakesTheirs() {
+        // biome 2 (land, no tag of its own: ice spikes) between a river (1) and a shore (3), both touching it; the land
+        // biomes 0 and 4 don't touch it. Found in vanilla's plain copy: ice spikes became frozen river and frozen ocean.
+        List<ListEdit.Entry> e = bands(true);
+        ListEdit.Lists l = one(e, land(e), 5);
+        ListEdit.Facts f = facts(5);
+        f.cls[1] = ListEdit.RIVER;
+        f.cls[3] = ListEdit.BEACH;
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        w.never.add(2);
+        ListEdit.Result r = ListEdit.decide(l, f, w);
+        for (int i = 0; i < e.size(); i++) if (e.get(i).biome() == 2) assertTrue(r.biome[0][i] == 0 || r.biome[0][i] == 4, "entry " + i + " went to " + r.biome[0][i]);
+        assertTrue(r.notes.stream().noneMatch(s -> s.contains("fence")), "land was found inside the fence: " + r.notes);
+        ListEdit.Wishes t = new ListEdit.Wishes();
+        t.times.put(2, 2.0); // and made commoner, it takes no water or shore entry
+        ListEdit.Result rt = ListEdit.decide(l, f, t);
+        assertFalse(rt.moves.isEmpty(), "it was made commoner from land");
+        for (ListEdit.Move m : rt.moves) assertTrue(m.from() == 0 || m.from() == 4, "taken from land only: " + m);
+    }
+
+    @Test
+    void aBiomeIsWaterAShoreOrACaveByItsTagsAndLandOtherwise() {
+        assertEquals(ListEdit.LAND, ListEdit.classOf(false, false, false, false)); // no tag at all: land
+        assertEquals(ListEdit.UNDERGROUND, ListEdit.classOf(true, false, false, false));
+        assertEquals(ListEdit.OCEAN, ListEdit.classOf(false, true, false, false));
+        assertEquals(ListEdit.RIVER, ListEdit.classOf(false, false, true, false));
+        assertEquals(ListEdit.BEACH, ListEdit.classOf(false, false, false, true));
+        assertEquals(ListEdit.LAND, facts(1).cls[0], "a made-up biome is land unless a test says otherwise");
+    }
+
     @Test
     void neverWithNothingInsideTheFenceStillHandsItsEntriesAndSaysSo() {
         List<ListEdit.Entry> e = bands(true);

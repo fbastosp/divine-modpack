@@ -61,7 +61,7 @@ import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Biome values in a dimension's climate lists (D-061 to D-063; the plan, docs/systems/worldgen-biome-lists-plan.md):
+ * Biome values in a dimension's climate lists (D-061 to D-063; the plan, docs/archive/2026-12-14-biome-lists-plan.md):
  * how common each biome is, set by handing whole entries of the lists from one biome to another, settling ties and
  * taking out a mod's deep copies, when a world is made, and kept by the world (D-058).
  * <p>
@@ -342,7 +342,7 @@ public final class ListValues {
                     out.set(k, List.copyOf(v));
                     after[k] = new Flat(out.get(k), table);
                 }
-                report(rep, table, r, m, pack, laid, wishes, design, measureNanos, decideNanos);
+                report(rep, table, facts, r, m, pack, laid, wishes, design, measureNanos, decideNanos);
                 r.notes.forEach(notes::add);
                 rep.addProperty("millis", (System.nanoTime() - t0) / 1_000_000);
                 plan.save(recs, rep);
@@ -405,12 +405,18 @@ public final class ListValues {
         }
         if (!in.only().isEmpty()) {
             Set<Integer> kept = new TreeSet<>();
+            JsonArray coasts = new JsonArray();
+            Map<String, JsonArray> byName = new LinkedHashMap<>();
+            for (String n : in.only()) byName.put(n, new JsonArray());
             for (int b : present) {
                 Holder<Biome> h = t.holder(b);
                 boolean listed = false;
-                for (String n : in.only()) if (matches(n, h, t.name(b))) { listed = true; break; }
+                for (String n : in.only()) if (matches(n, h, t.name(b))) { listed = true; byName.get(n).add(t.name(b)); }
                 if (listed || coast(h)) kept.add(b);
+                if (coast(h)) coasts.add(t.name(b));
             }
+            byName.forEach((n, a) -> named.add("only " + n, a)); // what each name keeps, for the checks
+            named.add("coasts kept by only", coasts);
             kept.removeAll(w.never);
             w.kept = kept;
             int listedCount = 0;
@@ -487,22 +493,33 @@ public final class ListValues {
                 long kinds = 0;
                 for (int k = 0; k < KINDS.size(); k++) if (h.is(KINDS.get(k))) kinds |= 1L << k;
                 f.kinds[b] = kinds;
-                int cls = ListEdit.UNKNOWN;
-                for (TagKey<Biome> u : UNDERGROUND) if (h.is(u)) cls = ListEdit.UNDERGROUND;
-                if (cls == ListEdit.UNKNOWN && (h.is(COASTS.get(0)) || h.is(COASTS.get(1)))) cls = ListEdit.OCEAN;
-                if (cls == ListEdit.UNKNOWN && h.is(COASTS.get(2))) cls = ListEdit.RIVER;
-                if (cls == ListEdit.UNKNOWN && h.is(COASTS.get(3))) cls = ListEdit.BEACH;
-                if (cls == ListEdit.UNKNOWN && kinds != 0) cls = ListEdit.LAND;
-                f.cls[b] = cls;
+                f.cls[b] = classOf(h);
             }
             return f;
         }
 
-        /** The dimension's biomes that carry no tag saying what they are: their climate alone picks who takes their land (for the owner to name, if it picks badly). */
+        /** What a biome is (ListEdit.classOf): water, a shore or a cave by its tags (vanilla's stony shore, which carries no shore tag, by its id), land otherwise. */
+        static int classOf(Holder<Biome> h) {
+            boolean underground = false;
+            for (TagKey<Biome> u : UNDERGROUND) if (h.is(u)) underground = true;
+            return ListEdit.classOf(underground, h.is(COASTS.get(0)) || h.is(COASTS.get(1)), h.is(COASTS.get(2)), h.is(COASTS.get(3)) || h.is(STONY_SHORE));
+        }
+
+        /** Whether a biome's tags say what it is: a kind, water, a shore or a cave. */
+        static boolean tagged(Holder<Biome> h) {
+            for (TagKey<Biome> k : KINDS) if (h.is(k)) return true;
+            for (TagKey<Biome> u : UNDERGROUND) if (h.is(u)) return true;
+            for (TagKey<Biome> c : COASTS) if (h.is(c)) return true;
+            return h.is(STONY_SHORE);
+        }
+
+        /**
+         * The dimension's biomes that carry no tag saying what they are: taken for land, their climate and their entries'
+         * readings alone pick who takes their land (for the owner to name in heirs, if it picks badly).
+         */
         JsonArray noKindTag(Set<Integer> present, boolean[] pass) {
-            ListEdit.Facts f = facts(pass);
             JsonArray a = new JsonArray();
-            for (int b : present) if (!pass[b] && f.kinds[b] == 0 && f.cls[b] == ListEdit.UNKNOWN) a.add(name(b));
+            for (int b : present) if (!pass[b] && !tagged(holders.get(b))) a.add(name(b));
             return a;
         }
     }
@@ -700,7 +717,20 @@ public final class ListValues {
     }
 
     // ------------------------------------------------------------------ the report
-    private static void report(JsonObject rep, Table t, ListEdit.Result r, Measured m, double[] pack, Set<Integer> laid, ListEdit.Wishes w, BiomeValues.Design design, long measureNanos, long decideNanos) {
+    private static final String[] CLASS_NAMES = {"land", "ocean", "river", "shore", "cave"};
+
+    private static String className(ListEdit.Facts f, int b) { return b < f.n && f.cls[b] >= 0 && f.cls[b] < CLASS_NAMES.length ? CLASS_NAMES[f.cls[b]] : "unknown"; }
+
+    private static void report(JsonObject rep, Table t, ListEdit.Facts facts, ListEdit.Result r, Measured m, double[] pack, Set<Integer> laid, ListEdit.Wishes w, BiomeValues.Design design, long measureNanos, long decideNanos) {
+        // entries handed between land, water, shores and caves (none unless nothing on its own side could take them: the notes say so)
+        JsonObject across = new JsonObject();
+        for (ListEdit.Move mv : r.moves) {
+            String a = className(facts, mv.from()), b = className(facts, mv.to());
+            if (a.equals(b)) continue;
+            String key = t.name(mv.from()) + " (" + a + ") to " + t.name(mv.to()) + " (" + b + ")";
+            across.addProperty(key, round((across.has(key) ? across.get(key).getAsDouble() : 0) + mv.land(), 6));
+        }
+        rep.add("acrossClasses", across);
         JsonObject mo = new JsonObject();
         mo.addProperty("points", m.points());
         mo.addProperty("step", design.measureStep());
