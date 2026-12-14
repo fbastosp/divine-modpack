@@ -89,6 +89,7 @@ public final class BlueprintCompat {
         if (map == null) return;
         var dim = level.dimension();
         divine.worldgen.BiomeValues.Draw draw = divine.worldgen.BiomeValues.draw(level.getServer(), dim, MOD);
+        prune(map, dim); // slices at weight 0 from the world's record (one that came later): their biomes leave the possible ones
         if (draw == null || draw.recorded() || draw.wishes().isEmpty()) return;
         try {
             var w = draw.wishes();
@@ -201,11 +202,49 @@ public final class BlueprintCompat {
             if (said.length() > 0) {
                 map.divine$setSlices(newSlices, total);
                 DESIGN.count(dim, 1);
+                prune(map, dim);
             }
             draw.done();
             DivineWorldgen.LOG.info("divine_worldgen: biome values in {} (Blueprint's slices): {}", dim.location(), said.length() == 0 ? "no weight changes" : said);
         } catch (ReflectiveOperationException | RuntimeException ex) {
             DivineWorldgen.LOG.warn("divine_worldgen: could not set Blueprint's slice weights in {} from the design; its map is left with the pack's weights", dim.location(), ex);
+        }
+    }
+
+    /**
+     * A biome only slices at weight 0 hold (taken out by the design, or a slice that came after the world was made), and the
+     * original map doesn't, leaves the map's possible biomes, so a search for it answers at once (Atmospheric's rainforest,
+     * taken out, took 46.5 s to be "not found", 2026-12-14). Blueprint works them out from every slice, whatever its weight.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void prune(BlueprintSlices map, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim) {
+        try {
+            com.mojang.datafixers.util.Pair<ResourceLocation, ?>[] slices = map.divine$slices();
+            var biomes = map.divine$biomes();
+            var marker = map.divine$marker();
+            Set<String> live = new java.util.HashSet<>(), dead = new java.util.HashSet<>();
+            for (var h : map.divine$original().possibleBiomes()) h.unwrapKey().ifPresent(k -> live.add(k.location().toString()));
+            for (var s : slices) {
+                Object slice = s.getSecond();
+                int weight = (Integer) slice.getClass().getMethod("weight").invoke(slice);
+                Object provider = slice.getClass().getMethod("provider").invoke(slice);
+                java.lang.reflect.Method possible = null;
+                for (java.lang.reflect.Method m : provider.getClass().getMethods()) if (m.getName().equals("getAdditionalPossibleBiomes") && m.getParameterCount() == 1) possible = m;
+                if (possible == null) continue;
+                for (var h : (Set<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>>) possible.invoke(provider, biomes)) {
+                    if (h.value() == marker) continue;
+                    h.unwrapKey().ifPresent(k -> (weight > 0 ? live : dead).add(k.location().toString()));
+                }
+            }
+            dead.removeAll(live);
+            if (dead.isEmpty()) return;
+            net.minecraft.world.level.biome.BiomeSource source = (net.minecraft.world.level.biome.BiomeSource) map;
+            Set<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>> keep = new java.util.LinkedHashSet<>();
+            for (var h : source.possibleBiomes()) if (!dead.contains(h.unwrapKey().map(k -> k.location().toString()).orElse(""))) keep.add(h);
+            String said = divine.worldgen.ListValues.keepPossible(source, keep);
+            DivineWorldgen.LOG.info("divine_worldgen: biome values in {} (Blueprint's slices): {} only in slices at weight 0, out of the map's possible biomes; {}", dim.location(), dead, said);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            DivineWorldgen.LOG.warn("divine_worldgen: could not take Blueprint's unused biomes out of {}'s possible biomes; a search for one runs to its limit", dim.location(), ex);
         }
     }
 
