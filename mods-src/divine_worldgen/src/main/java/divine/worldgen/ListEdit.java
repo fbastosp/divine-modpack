@@ -70,6 +70,8 @@ final class ListEdit {
     static final int SNOWY = 0, MILD = 1, HOT = 2;
     /** What a biome is: land, ocean, river, shore (beach), underground; unknown only for a biome the caller's table doesn't hold. */
     static final int LAND = 0, OCEAN = 1, RIVER = 2, BEACH = 3, UNDERGROUND = 4, UNKNOWN = -1;
+    /** How much of the climate fence a receiver must pass: all of it, what it is only (the climate given up first), or none. */
+    static final int FENCE_ALL = 2, FENCE_CLASS = 1, FENCE_NONE = 0;
 
     /**
      * What a biome is, from what its tags say: a cave, an ocean, a river or a shore; **land otherwise**. A biome that
@@ -180,6 +182,8 @@ final class ListEdit {
         /** each biome's land after the edit, by the measure */
         double[] landAfter;
         int yielded, deepCopies;
+        /** entries of a cave biome left out with nothing kept at their depth: taken out, so the land above reaches down */
+        int takenOut;
         final List<String> notes = new ArrayList<>();
 
         Result(Lists l) {
@@ -300,7 +304,7 @@ final class ListEdit {
         final Result r;
         final int nl, nb;
         final int[][] cur;
-        final boolean[][] moved, deepCopy;
+        final boolean[][] moved, deepCopy, takenOut;
         final double[] now, start, pack;
         /** per list: entries with the same original biome and five ranges (twins), by a key */
         final List<Map<String, List<Integer>>> twins = new ArrayList<>();
@@ -320,7 +324,8 @@ final class ListEdit {
             cur = r.biome;
             moved = new boolean[nl][];
             deepCopy = new boolean[nl][];
-            for (int k = 0; k < nl; k++) { moved[k] = new boolean[lists.entries[k].length]; deepCopy[k] = new boolean[lists.entries[k].length]; }
+            takenOut = new boolean[nl][];
+            for (int k = 0; k < nl; k++) { moved[k] = new boolean[lists.entries[k].length]; deepCopy[k] = new boolean[lists.entries[k].length]; takenOut[k] = new boolean[lists.entries[k].length]; }
             now = new double[nb];
             pack = Arrays.copyOf(lists.pack, nb);
             start = new double[nb];
@@ -328,11 +333,19 @@ final class ListEdit {
 
         private boolean fixed(int b) { return b < f.n && f.fixed[b]; }
 
+        /** The whole climate fence: the same temperature band, dry with dry, and the same class (what it is). */
         private boolean fence(int a, int b) {
             if (fixed(a) || fixed(b)) return false;
             if (a >= f.n || b >= f.n) return true;
             if (f.band[a] != f.band[b] && f.band[a] >= 0 && f.band[b] >= 0) return false;
             if (f.wet[a] != f.wet[b] && f.wet[a] >= 0 && f.wet[b] >= 0) return false;
+            return sameClass(a, b);
+        }
+
+        /** The same class: land with land, water with the same water, shore with shore, cave with cave. */
+        private boolean sameClass(int a, int b) {
+            if (fixed(a) || fixed(b)) return false;
+            if (a >= f.n || b >= f.n) return true;
             return f.cls[a] == UNKNOWN || f.cls[b] == UNKNOWN || f.cls[a] == f.cls[b];
         }
 
@@ -386,7 +399,10 @@ final class ListEdit {
                 adjust(b, base * t.getValue(), "times", false, base);
             }
             // deep copies out, then ties settled by the final biomes (a hand-over makes ties of its own: two overlapping entries of one biome, one handed away)
-            for (int k = 0; k < nl; k++) for (int i = 0; i < l.entries[k].length; i++) if (deepCopy[k][i]) { r.removed[k][i] = true; r.deepCopies++; }
+            for (int k = 0; k < nl; k++) for (int i = 0; i < l.entries[k].length; i++) {
+                if (deepCopy[k][i]) { r.removed[k][i] = true; r.deepCopies++; }
+                else if (takenOut[k][i]) { r.removed[k][i] = true; r.takenOut++; }
+            }
             for (int k = 0; k < nl; k++) {
                 Entry[] e = l.entries[k], fin = new Entry[e.length];
                 for (int i = 0; i < e.length; i++) fin[i] = new Entry(e[i].lo, e[i].hi, e[i].offset, cur[k][i]);
@@ -555,51 +571,73 @@ final class ListEdit {
             for (int[] o : own) {
                 double x = l.land[o[0]][o[1]];
                 if (Math.abs(goal - (now[b] - x)) >= Math.abs(goal - now[b])) continue;
-                int to = receiver(o[0], o[1], b, true);
+                int to = receiver(o[0], o[1], b, FENCE_ALL);
                 if (to < 0) { stuck++; continue; }
                 hand(o[0], o[1], to, wish);
             }
             if (stuck > 0) r.notes.add(wish + " " + name(b) + ": " + stuck + " of its entries had no alike neighbour to go to; kept");
         }
 
-        /** Every entry of a biome left out (never, or not kept by only) to its most alike neighbour; its surface entries first, their twins following. */
+        /**
+         * Every entry of a biome left out (never, or not kept by only) to its most alike neighbour; its surface entries
+         * first, their twins following. With nothing inside the climate fence, the fence gives way a step at a time: first
+         * the climate (a hot desert in a copy that keeps no hot land goes to the most alike land), only then what it is
+         * (land, water, shore, cave). A cave biome's entry with nothing kept at its depth (the deep dark under "only") is
+         * taken out: the land above it reaches down, as in vanilla wherever no cave biome fits.
+         */
         private void handAway(int b) {
             List<int[]> own = new ArrayList<>();
             for (int k = 0; k < nl; k++) for (int i = 0; i < l.entries[k].length; i++) if (cur[k][i] == b && !deepCopy[k][i]) own.add(new int[]{k, i});
             own.sort(Comparator.comparingInt(o -> depthKind(l.entries[o[0]][o[1]])));
-            int crossed = 0, deeper = 0, nowhere = 0;
+            int climate = 0, crossed = 0, out = 0, nowhere = 0;
             for (int[] o : own) {
                 if (cur[o[0]][o[1]] != b) continue; // gone already, as a twin
-                int to = receiver(o[0], o[1], b, true);
-                if (to < 0) { to = receiver(o[0], o[1], b, false); if (to >= 0) crossed++; }
-                // a cave biome whose depth no biome left in keeps (the deep dark under "only"): the most alike at another depth
-                if (to < 0) { to = receiverAtAnyDepth(o[0], o[1], b); if (to >= 0) deeper++; }
+                int to = receiver(o[0], o[1], b, FENCE_ALL);
+                if (to < 0) { to = receiver(o[0], o[1], b, FENCE_CLASS); if (to >= 0) climate++; }
+                if (to < 0 && depthKind(l.entries[o[0]][o[1]]) == CAVE) { takeOut(o[0], o[1]); out++; continue; }
+                if (to < 0) { to = receiver(o[0], o[1], b, FENCE_NONE); if (to >= 0) crossed++; }
                 if (to < 0) { nowhere++; continue; }
                 hand(o[0], o[1], to, "never");
             }
             double had = start[b];
-            if (crossed > 0) r.notes.add("never " + name(b) + ": " + crossed + " of its entries had no neighbour inside the climate fence (its temperature band and rainfall, what it is); they went to the most alike outside it");
-            if (deeper > 0) r.notes.add("never " + name(b) + ": " + deeper + " of its entries had no neighbour at their depth; they went to the most alike biome at another depth (its land there now reaches down)");
+            if (climate > 0) r.notes.add("never " + name(b) + ": " + climate + " of its entries had no neighbour of its climate (temperature band, rainfall); they went to the most alike of what it is (land, water, shore, cave) outside that climate fence");
+            if (crossed > 0) r.notes.add("never " + name(b) + ": " + crossed + " of its entries had no neighbour of what it is (land, water, shore, cave) either; they went to the most alike outside the whole climate fence");
+            if (out > 0) r.notes.add("never " + name(b) + ": " + out + " of its cave entries had nothing kept at their depth; taken out, so the land above reaches down (as in vanilla wherever no cave biome fits)");
             if (nowhere > 0) r.notes.add("never " + name(b) + ": " + nowhere + " of its entries had no neighbour at all; kept");
             r.targets.put("never " + b, new Target("never", b, pack[b] > 0 ? pack[b] : had, 0, now[b], own.size(), 0));
+        }
+
+        /** An entry of a left-out biome taken out of the list (and its twins with it). */
+        private void takeOut(int k, int i) {
+            int orig = l.entries[k][i].biome;
+            takenOut[k][i] = true;
+            moved[k][i] = true;
+            now[cur[k][i]] -= l.land[k][i];
+            for (int m : twins.get(k).getOrDefault(twinKey(l.entries[k][i]), List.of()))
+                if (m != i && !moved[k][m] && !deepCopy[k][m] && cur[k][m] == orig) { takenOut[k][m] = true; moved[k][m] = true; now[cur[k][m]] -= l.land[k][m]; }
         }
 
         /**
          * Where an entry of biome b goes when b loses it: the design's heir for b, else the biome of the most alike entry
          * near it (the same list first; at its depth; of b's own kind first where both biomes' tags say what they are, D-062;
-         * then touching, the ground's shape, the climate; more land on a tie), not left out, and inside the climate fence
-         * unless {@code fenced} is false. Entries that were a
-         * left-out biome's are looked at only when nothing else is near: otherwise a kept biome would sweep across a
-         * whole climate, one handed entry after another ("only" leaving many biomes out).
+         * then touching, the ground's shape, the climate; more land on a tie), not left out, and inside the fence asked for:
+         * {@link #FENCE_ALL} the whole climate fence, {@link #FENCE_CLASS} what it is only (land, water, shore, cave),
+         * {@link #FENCE_NONE} none. Entries that were a left-out biome's are looked at only when nothing else is near:
+         * otherwise a kept biome would sweep across a whole climate, one handed entry after another ("only" leaving many
+         * biomes out).
          */
-        private int receiver(int k, int i, int b, boolean fenced) {
+        private int receiver(int k, int i, int b, int fence) {
             Integer heir = w.heirs.get(b);
             if (heir != null && heir != b && heir < nb && !never.contains(heir) && !fixed(heir) && present.contains(heir)) return heir;
-            int to = receiver(k, i, b, fenced, true);
-            return to >= 0 ? to : receiver(k, i, b, fenced, false);
+            int to = receiver(k, i, b, fence, true);
+            return to >= 0 ? to : receiver(k, i, b, fence, false);
         }
 
-        private int receiver(int k, int i, int b, boolean fenced, boolean stable) {
+        private boolean passes(int fenceKind, int b, int c) {
+            return fenceKind == FENCE_NONE || (fenceKind == FENCE_CLASS ? sameClass(b, c) : fence(b, c));
+        }
+
+        private int receiver(int k, int i, int b, int fenceKind, boolean stable) {
             Entry e = l.entries[k][i];
             int best = -1;
             long[] bestKey = null; // {other list, kind, apart, likeness}: the least wins, then more land
@@ -611,7 +649,7 @@ final class ListEdit {
                     if (kk == k && j == i || deepCopy[kk][j]) continue;
                     int c = cur[kk][j];
                     if (stable && never.contains(other[j].biome)) continue;
-                    if (c == b || never.contains(c) || fixed(c) || !sameDepth(e, other[j]) || fenced && !fence(b, c)) continue;
+                    if (c == b || never.contains(c) || fixed(c) || !sameDepth(e, other[j]) || !passes(fenceKind, b, c)) continue;
                     long[] key = {key0, kind(b, c), apart(e, other[j]), 0};
                     if (bestKey != null && (key[0] > bestKey[0] || key[0] == bestKey[0] && (key[1] > bestKey[1] || key[1] == bestKey[1] && key[2] > bestKey[2]))) continue;
                     key[3] = likeness(e, other[j]);
@@ -619,26 +657,6 @@ final class ListEdit {
                     if (cmp < 0 || cmp == 0 && now[c] > now[best]) { best = c; bestKey = key; }
                 }
                 if (best >= 0 && kk == k) break; // found in its own list: the others aren't looked at
-            }
-            return best;
-        }
-
-        /** The biome of the most alike entry at any depth (the same list first; its own kind, touching, the ground's shape, the climate), not left out. */
-        private int receiverAtAnyDepth(int k, int i, int b) {
-            Entry e = l.entries[k][i];
-            int best = -1;
-            long[] bestKey = null;
-            for (int kk = 0; kk < nl; kk++) {
-                Entry[] other = l.entries[kk];
-                for (int j = 0; j < other.length; j++) {
-                    if (kk == k && j == i || deepCopy[kk][j]) continue;
-                    int c = cur[kk][j];
-                    if (c == b || never.contains(c) || fixed(c)) continue;
-                    long d = Math.max(0, Math.max(e.lo[DEPTH] - other[j].hi[DEPTH], other[j].lo[DEPTH] - e.hi[DEPTH]));
-                    long[] key = {kk == k ? 0 : 1, kind(b, c), d, apart(e, other[j]), likeness(e, other[j])};
-                    int cmp = bestKey == null ? -1 : java.util.Arrays.compare(key, bestKey);
-                    if (cmp < 0 || cmp == 0 && now[c] > now[best]) { best = c; bestKey = key; }
-                }
             }
             return best;
         }

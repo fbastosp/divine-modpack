@@ -290,16 +290,38 @@ class ListEditTest {
     }
 
     @Test
-    void aCaveBiomeLeftOutWithNothingKeptAtItsDepthGoesToTheMostAlikeAtAnotherDepth() {
+    void aCaveBiomeLeftOutWithNothingKeptAtItsDepthIsTakenOutSoTheLandAboveReachesDown() {
+        // the first vanilla run (2026-12-14) handed the deep dark to the most alike kept biome at another depth: a river
         List<ListEdit.Entry> e = bands(true);
         e.add(entry(-1, 1, -1, 1, 1.1, 5)); // the deep dark: the very bottom, every climate
         ListEdit.Lists l = one(e, land(e), 6);
+        ListEdit.Facts f = facts(6);
+        f.cls[5] = ListEdit.UNDERGROUND;
+        f.cls[2] = ListEdit.RIVER; // a kept river: never the deep dark's heir
         ListEdit.Wishes w = new ListEdit.Wishes();
         w.kept = Set.of(1, 2, 3); // no cave biome kept
-        ListEdit.Result r = ListEdit.decide(l, facts(6), w);
-        int at = r.biome[0][e.size() - 1];
-        assertTrue(at == 1 || at == 2 || at == 3, "the deep dark's entry went to a kept biome, not " + at);
-        assertTrue(r.notes.stream().anyMatch(s -> s.contains("another depth")), r.notes.toString());
+        ListEdit.Result r = ListEdit.decide(l, f, w);
+        assertTrue(r.removed[0][e.size() - 1], "the deep dark's entry is taken out, not handed to " + r.biome[0][e.size() - 1]);
+        assertEquals(1, r.takenOut);
+        assertTrue(r.notes.stream().anyMatch(s -> s.contains("taken out")), r.notes.toString());
+    }
+
+    @Test
+    void aBiomeWithNothingOfItsClimateKeptGoesToLandOfAnotherClimateNeverToWaterOrAShore() {
+        // the first vanilla run: under "only forests and taigas" a hot desert had nothing of its climate kept, gave up the
+        // whole fence at once and went to the beach beside it
+        List<ListEdit.Entry> e = bands(true);
+        ListEdit.Lists l = one(e, land(e), 5);
+        ListEdit.Facts f = facts(5);
+        f.band[2] = ListEdit.HOT; f.wet[2] = 0; // a desert
+        f.cls[1] = ListEdit.BEACH;              // touching it: a beach and a river, both kept
+        f.cls[3] = ListEdit.RIVER;
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        w.kept = Set.of(0, 1, 3, 4);            // land of another climate (0, 4), the beach, the river
+        ListEdit.Result r = ListEdit.decide(l, f, w);
+        for (int i = 0; i < e.size(); i++) if (e.get(i).biome() == 2) assertTrue(r.biome[0][i] == 0 || r.biome[0][i] == 4, "entry " + i + " went to " + r.biome[0][i]);
+        assertTrue(r.notes.stream().anyMatch(s -> s.contains("of its climate")), r.notes.toString());
+        assertTrue(r.notes.stream().noneMatch(s -> s.contains("whole climate fence")), r.notes.toString());
     }
 
     // ------------------------------------------------------------------ commoner and rarer

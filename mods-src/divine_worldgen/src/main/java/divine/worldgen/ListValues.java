@@ -347,7 +347,7 @@ public final class ListValues {
                 rep.addProperty("millis", (System.nanoTime() - t0) / 1_000_000);
                 plan.save(recs, rep);
                 EDITS.put(dimId, new Edit(dimId, rep, table, flats, after, chooser, pass, packMain));
-                said = r.moves.size() + " entries handed over, " + r.yielded + " made to yield their ties, " + r.deepCopies + " deep copies taken out; measured "
+                said = r.moves.size() + " entries handed over, " + r.yielded + " made to yield their ties, " + r.deepCopies + " deep copies and " + r.takenOut + " cave entries taken out; measured "
                         + m.points + " places in " + measureNanos / 1_000_000 + " ms";
                 for (var n : notes) DivineWorldgen.LOG.info("divine_worldgen: biome values in {}: {}", dimId, n.getAsString());
                 return new Outcome(out, biomes, said);
@@ -742,6 +742,7 @@ public final class ListValues {
         for (int b : laid) lo.add(t.name(b));
         rep.add("laidOver", lo);
         rep.addProperty("deepCopiesRemoved", r.deepCopies);
+        rep.addProperty("caveEntriesTakenOut", r.takenOut);
         rep.addProperty("yielded", r.yielded);
         JsonObject ties = new JsonObject();
         ties.addProperty("points", m.tiePoints());
