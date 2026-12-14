@@ -1,0 +1,39 @@
+# The owner's example (the plan's step 2; D-061: "a copy with tectonic and several more common bwg biomes"): not a design
+# for the pack. Mods: TerraBlender, Biomes We've Gone (with Oh The Trees You'll Grow, CorgiLib, GeckoLib), Tectonic (with
+# Lithostitched), Custom Portal API Reforged. Copies and the main overworld's blacklist: tests\biome-test\copy-tropics.json.
+#   - the main overworld (vanilla's terrain: Tectonic is left out there) has Biomes We've Gone's biomes at half their land;
+#   - the copy "tropics" (Tectonic's terrain, Biomes We've Gone allowed) keeps only jungles, the mangrove swamp, two cave
+#     biomes and the eleven Biomes We've Gone biomes of the owner's playtest of 2026-12-13, with vanilla's oceans, rivers
+#     and shores; every other biome's land goes to the most alike kept one. Five of the eleven are made commoner.
+
+biomes:
+  minecraft:overworld:
+    times:
+      biomeswevegone: 0.5
+  divine_worldgen:tropics:
+    only:
+      - "#minecraft:is_jungle"
+      - minecraft:mangrove_swamp
+      - minecraft:lush_caves
+      - minecraft:dripstone_caves
+      - biomeswevegone:dead_sea
+      - biomeswevegone:forgotten_forest
+      - biomeswevegone:fragment_jungle
+      - biomeswevegone:jacaranda_jungle
+      - biomeswevegone:lush_stacks
+      - biomeswevegone:red_rock_valley
+      - biomeswevegone:white_mangrove_marshes
+      - biomeswevegone:atacama_outback
+      - biomeswevegone:crag_gardens
+      - biomeswevegone:cypress_wetlands
+      - biomeswevegone:ironwood_gour
+    times:
+      biomeswevegone:jacaranda_jungle: 3
+      biomeswevegone:fragment_jungle: 3
+      biomeswevegone:white_mangrove_marshes: 3
+      biomeswevegone:cypress_wetlands: 2
+      biomeswevegone:crag_gardens: 2
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

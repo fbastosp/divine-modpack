@@ -1,17 +1,17 @@
-# Design B for the old instance's mods: other values than test-design-biomes-old.yaml (a world made with that one must
-# keep its map when the pack holds this one).
+# Test design for biome values on the old instance's mods (D-061), design B: not a design for the pack. Other numbers than
+# test-design-biomes-old.yaml: a world made with design A and started again with this one in the pack must keep its map
+# and its record ("kept"); regions half as wide.
 
 biomes:
   minecraft:overworld:
     patch_size: { regions: 0.5 }
-    mods:
-      biomeswevegone: 0.6
+    times:
+      biomeswevegone: 2
   minecraft:the_nether:
-    mods:
-      betternether: 0.6
+    times:
+      betternether: 0.5
   minecraft:the_end:
-    biome:
-      betterend:chorus_forest: 0
+    never: [betterend:chorus_forest]
 
 stages:
   - id: nothing_yet

@@ -1,0 +1,18 @@
+# Test design for biome values in Blueprint's slices (Atmospheric, Environmental over vanilla's overworld; D-061, the
+# plan's step 3): not a design for the pack. Design A of tools\biome-test.ps1. A slice is a small list with a weight;
+# a biome's number becomes its slice's weight, found by replaying Blueprint's own draw at sampled places with weights
+# tried until the slice's biomes land nearest the goal. A slice holding several biomes moves them together. In a world
+# made with it: Atmospheric's rainforest has none (its slice weighs 0), Environmental's blossom woods are twice as common,
+# Atmospheric's dunes hold 1% of the ground; vanilla's dark forest has no land (the dimension's own list, step 1, beneath).
+
+biomes:
+  minecraft:overworld:
+    never: [atmospheric:rainforest, minecraft:dark_forest]
+    times:
+      environmental:blossom_woods: 2
+    land:
+      atmospheric:dunes: 1
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

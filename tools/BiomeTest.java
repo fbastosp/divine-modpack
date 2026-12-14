@@ -195,20 +195,23 @@ public class BiomeTest {
             String dim = dims.get(i);
             int j = noneDims.indexOf(dim);
             Map<String, Object> d = map(design.get(dim));
-            Map<String, Object> plan = plan(p, i), planC = j < 0 ? null : plan(p.equals("a") ? "none" : "none", j);
-            if (d.isEmpty() && plan == null) continue;
-            if (plan == null) { check(p, false, dim + ": the list edit wrote no plan (its map isn't a climate list, or the command failed)"); continue; }
+            Map<String, Object> plan = plan(p, i), planC = j < 0 ? null : plan("none", j);
+            if (d.isEmpty()) continue;
             if (j < 0) { NOT_JUDGED.add("[" + p + "] " + dim + ": no world without the edit to compare with"); continue; }
             Map<String, Object> near = map(p, i, ""), far = map(p, i, "far"), nearC = map("none", j, ""), farC = map("none", j, "far");
-            String mode = str(plan.get("mode")), modeC = planC == null ? "missing" : str(planC.get("mode"));
-            edit(p, dim + ": the lists were decided from the design when the world was made", mode.startsWith("decided now"), mode, modeC.startsWith("decided now"), modeC);
-            Map<String, Object> want = new TreeMap<>();
-            for (String k : List.of("never", "times", "land", "only", "heirs")) if (d.get(k) != null) want.put(k, d.get(k));
-            Object recW = norm(map(path(near, "values", "record", "dimensions", dim, "lists", "wishes"))), recWC = norm(map(path(nearC, "values", "record", "dimensions", dim, "lists", "wishes")));
-            edit(p, dim + ": the world's record holds the design's wishes " + norm(want), String.valueOf(recW).equals(String.valueOf(norm(want))), String.valueOf(recW),
-                    String.valueOf(recWC).equals(String.valueOf(norm(want))), String.valueOf(recWC));
+            boolean lists = plan != null; // a climate list (ListValues' plan); otherwise a library's own draw (BCLib's cells), judged on the maps alone
+            Map<String, Object> named;
+            if (lists) {
+                String mode = str(plan.get("mode")), modeC = planC == null ? "missing" : str(planC.get("mode"));
+                edit(p, dim + ": the lists were decided from the design when the world was made", mode.startsWith("decided now"), mode, modeC.startsWith("decided now"), modeC);
+                Map<String, Object> want = new TreeMap<>();
+                for (String k : List.of("never", "times", "land", "only", "heirs")) if (d.get(k) != null) want.put(k, d.get(k));
+                Object recW = norm(map(path(near, "values", "record", "dimensions", dim, "lists", "wishes"))), recWC = norm(map(path(nearC, "values", "record", "dimensions", dim, "lists", "wishes")));
+                edit(p, dim + ": the world's record holds the design's wishes " + norm(want), String.valueOf(recW).equals(String.valueOf(norm(want))), String.valueOf(recW),
+                        String.valueOf(recWC).equals(String.valueOf(norm(want))), String.valueOf(recWC));
+                named = map(plan.get("named"));
+            } else named = namedOnMaps(p, dim, d, nearC, farC);
             boolean only = !list(d.get("only")).isEmpty();
-            Map<String, Object> named = map(plan.get("named"));
             // never: none of its land, on both maps
             for (Object n : list(d.get("never"))) for (Object b : list(named.get("never " + n))) {
                 String bio = str(b);
@@ -251,13 +254,15 @@ public class BiomeTest {
             // only: no biome on the maps but those kept
             if (!list(d.get("only")).isEmpty()) {
                 Set<String> kept = new TreeSet<>();
-                for (Object k : list(plan.get("kept"))) kept.add(str(k));
+                if (lists) for (Object k : list(plan.get("kept"))) kept.add(str(k));
+                else for (Object k : list(named.get("kept"))) kept.add(str(k));
                 for (String sq : List.of("", "far")) {
                     Map<String, Object> m = sq.isEmpty() ? near : far, mc = sq.isEmpty() ? nearC : farC;
                     String out = outside(m, kept), outC = outside(mc, kept);
                     edit(p, dim + ": only " + list(d.get("only")) + " (and vanilla's coasts): no other biome on the map " + (sq.isEmpty() ? "around 0 0" : "far away"), out.isEmpty(), out.isEmpty() ? "none other" : out, outC.isEmpty(), outC.isEmpty() ? "none other" : outC);
                 }
             }
+            if (!lists) continue; // the rest is the lists' own: their plan, ties, the land at the places they changed
             // the plan's own arithmetic: each wish lands within about half its largest entry of what was asked
             for (Map.Entry<String, Object> w : map(plan.get("wishes")).entrySet()) {
                 Map<String, Object> v = map(w.getValue());
@@ -289,6 +294,36 @@ public class BiomeTest {
             // real land at the places the design changed, in both worlds
             land(p, i, j, dim, plan);
         }
+    }
+
+    /**
+     * For a dimension that isn't a climate list (a library's own draw): the design's names as the biomes they name on
+     * the maps without the edit (an id, a pattern, a whole mod; a #tag's members aren't known here and are listed as not
+     * judged), in the shape of the plan's "named"; "kept" for only.
+     */
+    static Map<String, Object> namedOnMaps(String p, String dim, Map<String, Object> d, Map<String, Object> nearC, Map<String, Object> farC) {
+        Set<String> seen = new TreeSet<>();
+        for (Map<String, Object> m : java.util.Arrays.asList(nearC, farC)) if (m != null) for (Object l : list(m.get("levels"))) seen.addAll(map(map(l).get("biomes")).keySet());
+        Map<String, Object> out = new LinkedHashMap<>();
+        java.util.function.BiConsumer<String, String> add = (kind, name) -> {
+            List<Object> a = new ArrayList<>();
+            if (name.startsWith("#")) { NOT_JUDGED.add("[" + p + "] " + dim + ": " + kind + " " + name + ": a tag's members aren't known on a library's own map"); }
+            else for (String b : seen) if (nameMatches(name, b)) a.add(b);
+            out.put(kind + " " + name, a);
+        };
+        for (Object n : list(d.get("never"))) add.accept("never", str(n));
+        for (String n : map(d.get("times")).keySet()) add.accept("times", n);
+        for (String n : map(d.get("land")).keySet()) add.accept("land", n);
+        List<Object> kept = new ArrayList<>();
+        for (Object n : list(d.get("only"))) for (String b : seen) if (nameMatches(str(n), b)) kept.add(b);
+        out.put("kept", kept);
+        return out;
+    }
+
+    static boolean nameMatches(String name, String id) {
+        if (!name.contains(":")) return id.startsWith(name + ":");
+        if (name.contains("*")) return id.matches(java.util.regex.Pattern.quote(name).replace("*", "\\E.*\\Q"));
+        return name.equals(id);
     }
 
     /** The biomes of a map that the kept set doesn't hold, with their shares. */

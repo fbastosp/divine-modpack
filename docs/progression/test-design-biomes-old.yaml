@@ -1,24 +1,29 @@
-# Test design for biome values on the old instance's mods (D-058 to D-060): not a design for the pack. Design A for
-# tools\biome-test.ps1 with no -Jars. The overworld there is Terralith's list with TerraBlender's regions and Blueprint's
-# slices over it; the Nether and the End are BCLib's maps.
+# Test design for biome values on the old instance's mods (D-061, the plan's step 4): not a design for the pack. Every
+# kind of map at once: the overworld is Terralith's list with Biomes We've Gone's and Quark's regions over it (TerraBlender)
+# and Atmospheric's and Environmental's slices over those (Blueprint), on Tectonic's terrain; the Nether and the End are
+# BCLib's maps (BetterNether, BetterEnd), the End's under Blueprint's slices. In a world made with it:
+#   - the overworld: dark forest has no land (every list holding it); lavender valley twice as common (Terralith's list);
+#     Biomes We've Gone's biomes at half their land (their entries, in their regions and beyond); Atmospheric's dunes hold
+#     1% of the ground (its slice's weight);
+#   - the Nether: gravel desert has no land, magma land twice as common (BCLib's chances);
+#   - the End: dust wastelands has no land, umbrella jungle twice as common.
 
 biomes:
   minecraft:overworld:
-    mods:
-      terralith: 0.3
-      biomeswevegone: 0.25
-    biome:
-      minecraft:desert: 0
+    never: [minecraft:dark_forest]
+    times:
+      terralith:lavender_valley: 2
+      biomeswevegone: 0.5
+    land:
+      atmospheric:dunes: 1
   minecraft:the_nether:
-    mods:
-      betternether: 0.3
-    biome:
-      betternether:gravel_desert: 0
+    never: [betternether:gravel_desert]
+    times:
+      betternether:magma_land: 2
   minecraft:the_end:
-    mods:
-      betterend: 0.3
-    biome:
-      betterend:dust_wastelands: 0
+    never: [betterend:dust_wastelands]
+    times:
+      betterend:umbrella_jungle: 2
 
 stages:
   - id: nothing_yet

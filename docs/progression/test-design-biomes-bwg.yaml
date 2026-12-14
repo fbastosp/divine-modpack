@@ -1,0 +1,21 @@
+# Test design for biome values in TerraBlender's lists (D-061, the plan's step 2): not a design for the pack. Design A of
+# tools\biome-test.ps1 with TerraBlender and Biomes We've Gone alone (its three regions over vanilla's list). In a world
+# made with it:
+#   - prairie (a Biomes We've Gone biome of its regions) has no land;
+#   - allium shrubland is half as common (inside its regions), plains half as common (in vanilla's list and every region);
+#   - jacaranda jungle is three times as common: entries of the dimension's own list and of the regions, inside its ranges;
+#   - crimson tundra holds 2% of the ground.
+
+biomes:
+  minecraft:overworld:
+    never: [biomeswevegone:prairie]
+    times:
+      biomeswevegone:allium_shrubland: 0.5
+      biomeswevegone:jacaranda_jungle: 3
+      minecraft:plains: 0.5
+    land:
+      biomeswevegone:crimson_tundra: 2
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

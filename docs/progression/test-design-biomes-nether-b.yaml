@@ -1,14 +1,15 @@
-# Design B for the Nether and the End on BCLib's maps: other values than test-design-biomes-nether.yaml (a world made
-# with that one must keep its map when the pack holds this one), and BCLib's cells twice as wide in the Nether.
+# Test design for biome values on BCLib's maps (D-061), design B: not a design for the pack. Other numbers than
+# test-design-biomes-nether.yaml: a world made with design A and started again with this one in the pack must keep its
+# record (its End map; the Nether's changes between starts by BCLib's own fault, 18.6, and is reported, not judged).
+# Cells twice as wide in the Nether (its own patch size).
 
 biomes:
   minecraft:the_nether:
     patch_size: { cells: 2 }
-    mods:
-      betternether: 0.6
+    times:
+      betternether: 0.5
   minecraft:the_end:
-    biome:
-      betterend:chorus_forest: 0
+    never: [betterend:chorus_forest]
 
 stages:
   - id: nothing_yet

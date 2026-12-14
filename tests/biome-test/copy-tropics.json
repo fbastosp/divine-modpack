@@ -1,0 +1,5 @@
+{
+  "_about": "For tools/biome-test.ps1 -CopiesFrom (and the owner's playtest): the overworld copy 'tropics' allowing Tectonic and Biomes We've Gone (Tectonic's terrain, Biomes We've Gone's regions), reached by a mossy cobblestone portal lit with flint and steel; the main overworld leaves Tectonic out (its terrain is vanilla's). The biome values are in docs/progression/test-design-biomes-tropics.yaml.",
+  "dimensions": { "minecraft:overworld": { "mode": "blacklist", "match": ["tectonic"] } },
+  "copies": [ { "id": "tropics", "allow": ["tectonic", "biomeswevegone"], "portal": { "frame": "minecraft:mossy_cobblestone", "igniter": "minecraft:flint_and_steel", "color": "#3FA34D" } } ]
+}

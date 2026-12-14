@@ -1,18 +1,22 @@
-# Test design for biome values in the Nether and the End on BCLib's maps (BetterNether, BetterEnd; D-058 to D-060):
-# not a design for the pack. Design A for tools\biome-test.ps1. A share is set on the map's answer here as everywhere;
-# a refused place takes another biome of the pool its own was drawn from (BCLib's pickers).
+# Test design for biome values on BCLib's maps (BetterNether, BetterEnd; D-061, the plan's step 3): not a design for the
+# pack. Design A of tools\biome-test.ps1. BCLib has no list: each cell draws a biome by its chance, and a design's number
+# becomes that chance (never 0; times its factor of the biome's share of the draw, the others keeping their proportions;
+# land a factor found by measuring the map first). In a world made with it:
+#   - the Nether: gravel desert has no land; magma land twice as common; soul plain holds 6% of the ground;
+#   - the End: dust wastelands has no land; crystal mountains half as common, umbrella jungle twice as common.
 
 biomes:
   minecraft:the_nether:
-    mods:
-      betternether: 0.3
-    biome:
-      betternether:gravel_desert: 0
+    never: [betternether:gravel_desert]
+    times:
+      betternether:magma_land: 2
+    land:
+      betternether:soul_plain: 6
   minecraft:the_end:
-    mods:
-      betterend: 0.3
-    biome:
-      betterend:dust_wastelands: 0
+    never: [betterend:dust_wastelands]
+    times:
+      betterend:crystal_mountains: 0.5
+      betterend:umbrella_jungle: 2
 
 stages:
   - id: nothing_yet

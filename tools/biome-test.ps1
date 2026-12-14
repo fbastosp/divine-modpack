@@ -47,6 +47,7 @@ param(
   [int]$Land = 6,                 # whole chunks of new land timed in a and none: a square of 2 x Land + 1 chunks (0: none)
   [string]$LandAt = '6000 6000',
   [int]$PlacesPerKind = 2,        # real land made at this many places for each kind of change in the plan
+  [int]$MaxPlaces = 24,           # and at most this many per dimension, taken a kind at a time ("only" changes dozens of biomes)
   [int]$PlaceRadius = 3,          # chunks around each place (3: 7 x 7)
   [switch]$CheckOnly
 )
@@ -197,9 +198,15 @@ function PlacesOf([string]$planFile) {
   if (-not (Test-Path -LiteralPath $planFile)) { return $out }
   $p = Get-Content -LiteralPath $planFile -Raw -Encoding UTF8 | ConvertFrom-Json
   if (-not $p.places) { return $out }
-  foreach ($k in $p.places.byKind.PSObject.Properties) {
-    $i = 0
-    foreach ($pl in $k.Value.places) { if ($i -ge $PlacesPerKind) { break }; $i++; $out.Add([pscustomobject]@{ Kind = $k.Name; X = [int]$pl.x; Z = [int]$pl.z; Before = $pl.before; After = $pl.after }) }
+  # ties first, then the biomes the design names (its wishes), then the rest
+  $wished = @(); if ($p.wishes) { $wished = @($p.wishes.PSObject.Properties | ForEach-Object { ($_.Name -split ' ')[1] }) }
+  $kinds = @($p.places.byKind.PSObject.Properties | Where-Object { @($_.Value.places).Count -gt 0 } | Sort-Object { if ($_.Name -eq 'tie') { 0 } elseif ($wished -contains (($_.Name -split ' ')[1])) { 1 } else { 2 } })
+  for ($round = 0; $round -lt $PlacesPerKind; $round++) {
+    foreach ($k in $kinds) {
+      if ($out.Count -ge $MaxPlaces) { break }
+      $pl = @($k.Value.places)
+      if ($round -lt $pl.Count) { $out.Add([pscustomobject]@{ Kind = $k.Name; X = [int]$pl[$round].x; Z = [int]$pl[$round].z; Before = $pl[$round].before; After = $pl[$round].after }) }
+    }
   }
   $out
 }

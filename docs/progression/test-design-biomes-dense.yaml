@@ -1,0 +1,21 @@
+# Test design: the same overworld wishes as test-design-biomes.yaml, with the list measure spread dense around the spawn
+# (a place every 96 blocks over 48 km, as the list trial measured) instead of wide and sparse (every 512 blocks over
+# 256 km, the default). The plan's step 1 asks for both spreads to be compared on the first sets before one is kept:
+# which one's expectations land nearer the maps around the spawn and far away. Not a design for the pack.
+
+biomes:
+  minecraft:overworld:
+    measure: { step: 96, half: 24000 }
+    never: [minecraft:dark_forest]
+    times:
+      minecraft:cherry_grove: 2
+      minecraft:flower_forest: 0.5
+      terralith:lavender_valley: 2
+    land:
+      minecraft:ice_spikes: 1
+      foolish:aspen_forest: 0.5
+      foolish:darkened_forest: 0.5
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

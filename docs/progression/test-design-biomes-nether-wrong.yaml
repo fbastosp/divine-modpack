@@ -1,15 +1,14 @@
-# The negative control (T-15) for test-design-biomes-nether.yaml: claims that design never made; each must fail when a
-# run made with it is checked against this file (tools\biome-test.ps1 -CheckOnly).
+# The negative control (T-15) for test-design-biomes-nether.yaml: it claims what that design never did. Checked against a
+# run made with test-design-biomes-nether.yaml (tools\biome-test.ps1 -CheckOnly), every claim of its own must fail:
+# nether wastes are still there, magma land doubled (not five times), umbrella jungle doubled (it isn't gone).
 
 biomes:
   minecraft:the_nether:
-    mods:
-      betternether: 0.9
-    biome:
-      minecraft:nether_wastes: 0
+    never: [minecraft:nether_wastes]
+    times:
+      betternether:magma_land: 5
   minecraft:the_end:
-    mods:
-      betterend: 0.95
+    never: [betterend:umbrella_jungle]
 
 stages:
   - id: nothing_yet

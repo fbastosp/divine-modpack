@@ -1,0 +1,12 @@
+# Test design for biome values in TerraBlender's lists (D-061), design B: not a design for the pack. A number for a whole
+# mod: every Biomes We've Gone biome at half its land (set in its biomes' entries; the regions' weights stay the pack's).
+# A world made with design A and started again with this one in the pack must keep its map ("kept").
+
+biomes:
+  minecraft:overworld:
+    times:
+      biomeswevegone: 0.5
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"

@@ -1,0 +1,13 @@
+# The owner's example, design B (for the "kept" phase: a world made with the example, started again with this in the
+# pack, must keep its map): not a design for the pack. Other numbers, the same copy.
+
+biomes:
+  minecraft:overworld:
+    times:
+      biomeswevegone: 2
+  divine_worldgen:tropics:
+    only: ["#minecraft:is_jungle"]
+
+stages:
+  - id: nothing_yet
+    name: "A stage the test never opens"
