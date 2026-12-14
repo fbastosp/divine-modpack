@@ -5,7 +5,7 @@
  *
  *   java tools/BiomeGridPng.java <first.grid> <second.grid> <out.png> [title] [--labels "first|second"] [--focus id,id,...]
  *
- * --labels: what the two maps are (default: before, the pack as it is; after, with the shares). --focus: biomes drawn
+ * --labels: what the two maps are (default: before, the pack as it is; after, with the design). --focus: biomes drawn
  * in bright colours of their own, every other biome dimmed, and listed first under the maps (to see a few biomes move).
  *
  * Pure ASCII (Java 17 reads single-file sources as Windows-1252).
@@ -87,7 +87,7 @@ public class BiomeGridPng {
 
     public static void main(String[] args) throws Exception {
         List<String> a = new ArrayList<>();
-        String[] labels = {"Before (the pack as it is)", "After (with the shares)"};
+        String[] labels = {"Before (the pack as it is)", "After (with the design)"};
         for (int i = 0; i < args.length; i++) {
             if (args[i].equals("--labels") && i + 1 < args.length) { String[] l = args[++i].split("\\|", 2); if (l.length == 2) labels = l; }
             else if (args[i].equals("--focus") && i + 1 < args.length) { for (String b : args[++i].split(",")) if (!b.isBlank()) FOCUSED.put(b.trim(), FOCUS[FOCUSED.size() % FOCUS.length]); }
