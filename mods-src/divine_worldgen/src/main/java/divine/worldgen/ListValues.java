@@ -82,7 +82,8 @@ import java.util.zip.GZIPOutputStream;
  * the map's possible biomes are worked out again (so /locate answers at once for a biome that is gone, and a structure
  * with no biome left gets no placement: rule T-28); and the edit is written in the world's record. <b>In a world made
  * with it</b>, the record's edit is applied to the lists as the pack has them now: an entry the record doesn't know (a
- * mod added later) wins nowhere. Nothing happens while the game runs: the game's own lookup, on a list of the same size.
+ * mod added later) is taken out, so the lists are the ones the world was made with. Nothing happens while the game runs:
+ * the game's own lookup, on a list of the same size.
  * <p>
  * <b>Threads</b> (C-03, C-04): the edit runs on the server thread before the levels exist, so no world-generation
  * thread reads a list while it changes; the measure spreads its rows over a few threads of its own that only read.
@@ -262,7 +263,7 @@ public final class ListValues {
                     out.set(k, List.copyOf(v));
                     after[k] = new Flat(out.get(k), table);
                     changed += a.changed;
-                    if (a.unknown > 0) notes.add(lists.get(k).name() + ": " + a.unknown + " entries the world's record doesn't know (a mod added later): they win nowhere, so the map made so far stays whole");
+                    if (a.unknown > 0) notes.add(lists.get(k).name() + ": " + a.unknown + " entries the world's record doesn't know (a mod added later): taken out, so the lists are the ones the world was made with and the map made so far stays whole");
                     if (a.missing > 0) notes.add(lists.get(k).name() + ": " + a.missing + " entries the world's record knows are gone (a mod removed): skipped");
                 }
                 rep.addProperty("changed", changed);

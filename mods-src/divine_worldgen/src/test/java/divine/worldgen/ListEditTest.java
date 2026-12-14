@@ -485,7 +485,7 @@ class ListEditTest {
 
     // ------------------------------------------------------------------ the world's record
     @Test
-    void theRecordAppliedToAChangedListLeavesNewEntriesNowhereAndNamesTheGoneOnes() {
+    void theRecordAppliedToAChangedListTakesNewEntriesOutAndNamesTheGoneOnes() {
         List<ListEdit.Entry> e = bands(true);
         String[] names = new String[e.size()];
         for (int i = 0; i < names.length; i++) names[i] = "m:b" + e.get(i).biome();
@@ -512,7 +512,9 @@ class ListEditTest {
         ListEdit.Applied a = ListEdit.apply(later.toArray(new ListEdit.Entry[0]), laterNames, rec);
         assertEquals(1, a.unknown);
         assertEquals(1, a.missing);
-        assertEquals(ListEdit.NOWHERE, a.offset[later.size() - 1], "the new entry wins nowhere");
+        assertTrue(a.removed[later.size() - 1], "the new entry is taken out: the list is the one the world was made with");
+        long[] laterKeys = ListEdit.keys(later.toArray(new ListEdit.Entry[0]), laterNames);
+        for (int i = 0; i < later.size() - 1; i++) assertFalse(a.removed[i] && !rec.removed().contains(laterKeys[i]), "only the new entry and the record's own removals are taken out");
         assertEquals("m:b" + r.biome[0][1], a.biome[0], "the others keep what the world recorded");
         // the record survives being written as text
         ListEdit.Recorded back = ListEdit.Recorded.read(rec.write());

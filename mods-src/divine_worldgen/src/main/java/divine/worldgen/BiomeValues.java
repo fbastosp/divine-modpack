@@ -43,7 +43,7 @@ import java.util.Set;
  * <li>a world made before this record existed: the pack's numbers as they are (its map doesn't change);</li>
  * <li>a dimension the record has never seen (an overworld copy added later): as in a new world (it has no land yet);</li>
  * <li>an entry that turns up later in a dimension the record knows (a biome mod added to the pack): weight 0 in a
- * library's draw, and in a list it wins nowhere, so the map made so far stays whole;</li>
+ * library's draw, and in a list it is taken out, so the map made so far stays whole;</li>
  * <li>a dimension the record knows with no list edit in it (a world made before list values, with or without shares):
  * its lists as the pack makes them (shares are gone, D-062: such a world's map changes for land not yet made).</li>
  * </ul>

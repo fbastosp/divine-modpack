@@ -61,8 +61,6 @@ final class ListEdit {
     static final long ONE = 10_000;
     /** How much the ground's shape (continentalness, erosion, weirdness) counts against the climate in likeness: squared, so 100 times linearly. */
     static final long SHAPE = 10_000;
-    /** An offset with which an entry wins nowhere: its square is larger than any distance between a place and an entry. */
-    static final long NOWHERE = 1_000_000;
 
     /** An entry's depth: at the surface (its range holds 0), a deep copy (exactly depth 1), or a cave entry (anything else). */
     static final int SURFACE = 0, DEEP = 1, CAVE = 2;
@@ -765,7 +763,7 @@ final class ListEdit {
         final String[] biome;
         final long[] offset;
         final boolean[] removed;
-        /** entries the record doesn't know (a mod added later: they win nowhere), and entries it knows that are gone (a mod removed) */
+        /** entries the record doesn't know (a mod added later: taken out), and entries it knows that are gone (a mod removed) */
         int unknown, missing, changed;
 
         Applied(int n) { biome = new String[n]; offset = new long[n]; removed = new boolean[n]; }
@@ -780,7 +778,10 @@ final class ListEdit {
             here.add(k);
             a.biome[i] = names[i];
             a.offset[i] = e[i].offset;
-            if (Arrays.binarySearch(rec.known(), k) < 0) { a.offset[i] = NOWHERE; a.unknown++; continue; }
+            // an entry the world was made without (a mod added later) is taken out: the list is the one the world was made
+            // with, so the game's search tree is built from the same entries and settles every border point as it did (kept
+            // in at an offset that wins nowhere, it still changed the tree's shape: 8 of 251,001 border points flipped)
+            if (Arrays.binarySearch(rec.known(), k) < 0) { a.removed[i] = true; a.unknown++; continue; }
             if (rec.removed().contains(k)) { a.removed[i] = true; a.changed++; continue; }
             String to = rec.biome().get(k);
             if (to != null) { a.biome[i] = to; a.offset[i] = rec.offset().get(k); a.changed++; }
