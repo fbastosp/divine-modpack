@@ -290,24 +290,19 @@ public class BiomeTest {
                     String out = outside(m, kept), outC = outside(mc, kept);
                     edit(p, dim + ": only " + list(d.get("only")) + " (and vanilla's coasts): no other biome on the map " + (sq.isEmpty() ? "around 0 0" : "far away"), out.isEmpty(), out.isEmpty() ? "none other" : out, outC.isEmpty(), outC.isEmpty() ? "none other" : outC);
                 }
-                // the coasts "only" keeps stay as they were: no land biome's land goes to them (plains became stony shore, 2026-12-14)
-                if (lists && !coasts.isEmpty()) for (String sq : List.of("", "far")) {
-                    Map<String, Object> m = sq.isEmpty() ? near : far, mc = sq.isEmpty() ? nearC : farC;
-                    StringBuilder grew = new StringBuilder(), all = new StringBuilder();
-                    for (String c : coasts) {
-                        boolean wished = false;
-                        for (String k : List.of("never", "times", "land")) for (Object n : k.equals("never") ? list(d.get(k)) : new ArrayList<Object>(map(d.get(k)).keySet())) {
-                            List<String> bs = resolveName(k, str(n), named, biomesHere);
-                            if (bs != null && bs.contains(c)) wished = true;
-                        }
-                        if (wished) continue;
-                        double s = Math.max(0, share(m, c)), sc = Math.max(0, share(mc, c));
-                        if (s + sc == 0) continue;
-                        all.append(all.length() == 0 ? "" : ", ").append(c.replace("minecraft:", "")).append(' ').append(pct(sc)).append(" to ").append(pct(s));
-                        if (s > sc + 0.005) grew.append(grew.length() == 0 ? "" : ", ").append(c).append(' ').append(pct(sc)).append(" to ").append(pct(s));
-                    }
-                    check(p, grew.length() == 0, dim + ": the coasts \"only\" keeps hold no more of the map " + (sq.isEmpty() ? "around 0 0" : "far away") + " than without the edit (half a point at most each)" + (grew.length() == 0 ? ": " + all : "; grew: " + grew));
+            }
+            // no land of vanilla's land biomes went to vanilla's oceans, rivers and shores (plains became stony shore, desert beach, on
+            // 2026-12-14): judged by vanilla's own lists here, not by the mod's reading of tags (the next claim covers modded biomes;
+            // a modded sea biome left out rightly gives to the oceans kept: Biomes We've Gone's lush stacks did)
+            if (lists) {
+                List<String> bad = new ArrayList<>();
+                for (Map.Entry<String, Object> w : map(plan.get("wishes")).entrySet()) {
+                    String[] k = w.getKey().split(" ");
+                    if (k.length < 2 || !k[0].equals("never") || !k[1].startsWith("minecraft:") || VANILLA_COASTS.contains(k[1])) continue;
+                    for (Map.Entry<String, Object> h : map(map(w.getValue()).get("handed")).entrySet())
+                        if (h.getKey().startsWith("to ") && VANILLA_COASTS.contains(h.getKey().substring(3)) && num(h.getValue()) > 0) bad.add(k[1] + " " + h.getKey() + " " + pct(num(h.getValue())));
                 }
+                check(p, bad.isEmpty(), dim + ": no vanilla land biome's land went to vanilla's oceans, rivers or shores" + (bad.isEmpty() ? "" : ": " + bad));
             }
             if (lists && plan.containsKey("acrossClasses")) {
                 // no entry handed between land, water, shores and caves, unless the plan says nothing on its own side could take it
@@ -333,10 +328,18 @@ public class BiomeTest {
                 boolean commoner = asked >= before, over = exp > asked;
                 boolean byLargest = commoner == over || !told;
                 double unit = byLargest ? largest : step; // the entry whose taking (or handing back) would have to be undone, or the smallest left
-                boolean none = !byLargest && step < 0;
+                // short of the goal after taking all it could (each giver keeps half its land: a whole mod doubled can't be), or after
+                // taking some with nothing left; a wish that took nothing at all fails (in the owner's example three commoner biomes got
+                // nothing and passed as "nothing left")
+                double avail = v.containsKey("landLeftToTake") ? num(v.get("landLeftToTake")) : -1;
+                boolean took = num(v.get("entriesHandedOver")) > 0;
+                boolean ranOut = !byLargest && took && (step < 0 || avail >= 0 && commoner && exp + avail < asked - 0.1 * asked);
                 double tol = 0.5 * Math.max(unit, 0) + 0.1 * asked + 1e-6;
-                check(p, none || Math.abs(exp - asked) <= tol, dim + ": the plan: " + w.getKey() + ": " + pct(exp) + " expected for " + pct(asked) + " asked, as near as whole entries allow ("
-                        + (none ? "no entry left that it could take" : "half " + (byLargest ? "the largest entry taken" : "the smallest entry left") + ", " + pct(0.5 * Math.max(unit, 0)) + ", and a tenth of the goal") + ")");
+                boolean close = Math.abs(exp - asked) <= tol;
+                check(p, close || ranOut, dim + ": the plan: " + w.getKey() + ": " + pct(exp) + " expected for " + pct(asked) + " asked, as near as whole entries allow ("
+                        + (close || !ranOut ? "half " + (byLargest ? "the largest entry taken" : "the smallest entry left") + ", " + pct(0.5 * Math.max(unit, 0)) + ", and a tenth of the goal"
+                        : step < 0 ? "no entry left that it could take" : "the givers ran out: " + pct(Math.max(avail, 0)) + " left that they could give, each keeping half its land")
+                        + (!close && !ranOut && !took ? (commoner ? "; it took nothing" : "; it handed nothing away") : "") + ")");
             }
             // the map lands near what the plan expected (the plan measures the ground over 256 km; the maps read the sky over two squares)
             for (Map.Entry<String, Object> w : map(plan.get("wishes")).entrySet()) {
@@ -386,6 +389,11 @@ public class BiomeTest {
         out.put("kept", kept);
         return out;
     }
+
+    /** Vanilla's oceans, rivers and shores (stony shore included, which carries no shore tag): a vanilla land biome's land never goes to them. */
+    static final Set<String> VANILLA_COASTS = Set.of("minecraft:ocean", "minecraft:deep_ocean", "minecraft:cold_ocean", "minecraft:deep_cold_ocean",
+            "minecraft:lukewarm_ocean", "minecraft:deep_lukewarm_ocean", "minecraft:warm_ocean", "minecraft:frozen_ocean", "minecraft:deep_frozen_ocean",
+            "minecraft:river", "minecraft:frozen_river", "minecraft:beach", "minecraft:snowy_beach", "minecraft:stony_shore");
 
     /**
      * What the plan says of a kind of wish for these biomes, with this number (a factor, or a share of the ground in
