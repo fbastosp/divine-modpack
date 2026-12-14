@@ -413,6 +413,36 @@ class ListEditTest {
     }
 
     @Test
+    void afterOnlyAKeptBiomeMadeCommonerTakesTheLandTheOthersGotFromTheLeftOut() {
+        // the owner's example (2026-12-14): under "only", most of a copy's land is entries handed from the left-out biomes, and a
+        // kept biome made three times commoner could take none of them (an entry once moved was never moved again)
+        List<ListEdit.Entry> e = bands(true);
+        ListEdit.Lists l = one(e, land(e), 5);
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        w.kept = Set.of(1, 2, 3);  // 0's land goes to 1, 4's to 3
+        w.times.put(2, 3.0);       // then three times what 2 has: it takes from 1 and 3, each keeping half its land after "only"
+        ListEdit.Result r = ListEdit.decide(l, facts(5), w);
+        assertEquals(3 * 4 * 0.049, landOf(r, l, 2), 0.051 + 1e-9, "three times its land, from the entries 1 and 3 hold after only");
+        assertTrue(landOf(r, l, 1) >= 0.5 * 8 * 0.049 - 1e-9 && landOf(r, l, 3) >= 0.5 * (4 * 0.051 + 4 * 0.049) - 1e-9, "each giver keeps half its land after only");
+    }
+
+    @Test
+    void aCommonerBiomeWithNothingOfItsClimateTakesFromLandOfAnotherClimateNeverWater() {
+        // jacaranda jungle and crag gardens in the owner's copy: nothing of their climate kept beside them, given nothing at all
+        List<ListEdit.Entry> e = bands(true);
+        ListEdit.Lists l = one(e, land(e), 5);
+        ListEdit.Facts f = facts(5);
+        f.band[2] = ListEdit.HOT;  // the only hot biome
+        f.cls[1] = ListEdit.RIVER; // its neighbour on one side is a river: never taken
+        ListEdit.Wishes w = new ListEdit.Wishes();
+        w.times.put(2, 2.0);
+        ListEdit.Result r = ListEdit.decide(l, f, w);
+        assertEquals(2 * 4 * 0.049, landOf(r, l, 2), 0.051 + 1e-9, "twice its land, from land of another climate");
+        for (ListEdit.Move m : r.moves) assertTrue(m.from() != 1, "never from the river: " + m);
+        assertTrue(r.notes.stream().anyMatch(s -> s.contains("another climate")), r.notes.toString());
+    }
+
+    @Test
     void timesWorksOnWhatABiomeHasOnceOnlyIsDone() {
         List<ListEdit.Entry> e = bands(true);
         ListEdit.Lists l = one(e, land(e), 5);

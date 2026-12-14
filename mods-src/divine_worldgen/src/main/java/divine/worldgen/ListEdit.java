@@ -308,6 +308,10 @@ final class ListEdit {
         final int nl, nb;
         final int[][] cur;
         final boolean[][] moved, deepCopy, takenOut;
+        /** entries moved by a wish of land or times (or a default): never moved again; those handed by never or only may be */
+        final boolean[][] wished;
+        /** each biome's land once never and only are done: a giver keeps at least half of it */
+        private double[] base0;
         /** the last commoner or rarer: the smallest whole entry it could still have taken or handed away (-1: none) */
         private double stepLeft = -1;
         /** biomes whose number is decided (defaults, land, times done): they take no more land unless nothing else can */
@@ -334,7 +338,11 @@ final class ListEdit {
             moved = new boolean[nl][];
             deepCopy = new boolean[nl][];
             takenOut = new boolean[nl][];
-            for (int k = 0; k < nl; k++) { moved[k] = new boolean[lists.entries[k].length]; deepCopy[k] = new boolean[lists.entries[k].length]; takenOut[k] = new boolean[lists.entries[k].length]; }
+            wished = new boolean[nl][];
+            for (int k = 0; k < nl; k++) {
+                int n = lists.entries[k].length;
+                moved[k] = new boolean[n]; deepCopy[k] = new boolean[n]; takenOut[k] = new boolean[n]; wished[k] = new boolean[n];
+            }
             now = new double[nb];
             pack = Arrays.copyOf(lists.pack, nb);
             start = new double[nb];
@@ -378,6 +386,7 @@ final class ListEdit {
                 present.add(cur[k][i]);
             }
             System.arraycopy(now, 0, start, 0, nb);
+            base0 = start.clone();
             for (int b : w.never) if (present.contains(b) && !fixed(b)) never.add(b); else if (!present.contains(b)) r.notes.add("never " + name(b) + ": no entry of it in this dimension's lists; nothing to do");
             if (w.kept != null) for (int b : present) if (!w.kept.contains(b) && !fixed(b)) never.add(b);
             for (int b : w.land.keySet()) if (present.contains(b) && !never.contains(b)) goals.add(b);
@@ -391,6 +400,7 @@ final class ListEdit {
             }
             // never and only: every entry to its most alike neighbour
             for (int b : never) handAway(b);
+            base0 = now.clone(); // what each biome has once the others are left out: a giver keeps at least half of that
             for (Map.Entry<Integer, Double> t : w.land.entrySet()) {
                 int b = t.getKey();
                 if (never.contains(b)) { r.notes.add("land " + name(b) + ": it is also left out (never or only); left out"); continue; }
@@ -495,25 +505,34 @@ final class ListEdit {
             List<int[]> ref = reference(b);
             if (ref.isEmpty()) { r.notes.add(wish + " " + name(b) + ": no entry of its own at the surface to say where it belongs; given nothing"); return; }
             List<double[]> ranked = new ArrayList<>(); // {list, entry, heir, outside, -inside, kind, touch, likeness}
-            for (int k = 0; k < nl; k++) {
-                Entry[] e = l.entries[k];
-                for (int j = 0; j < e.length; j++) {
-                    if (moved[k][j] || deepCopy[k][j] || !(l.land[k][j] > 0) || depthKind(e[j]) != SURFACE) continue;
-                    int c = cur[k][j];
-                    if (c == b || never.contains(c) || fixed(c) || goals.contains(c) || !fence(b, c)) continue;
-                    double in = 0;
-                    long touch = 1, like = Long.MAX_VALUE;
-                    for (int[] o : ref) {
-                        Entry own = l.entries[o[0]][o[1]];
-                        in = Math.max(in, inside(e[j], own));
-                        if (apart(e[j], own) == 0) touch = 0;
-                        like = Math.min(like, likeness(e[j], own));
+            // inside the whole climate fence; with nothing there, the climate gives way (land still with land): a biome a copy keeps
+            // with nothing of its climate beside it (jacaranda jungle, crag gardens under "only") got nothing at all
+            for (int fenceKind : new int[]{FENCE_ALL, FENCE_CLASS}) {
+                for (int k = 0; k < nl; k++) {
+                    Entry[] e = l.entries[k];
+                    for (int j = 0; j < e.length; j++) {
+                        // an entry handed by never or only is its new biome's land and may be taken; one moved by another wish may not
+                        if (wished[k][j] || deepCopy[k][j] || takenOut[k][j] || !(l.land[k][j] > 0) || depthKind(e[j]) != SURFACE) continue;
+                        int c = cur[k][j];
+                        if (c == b || never.contains(c) || fixed(c) || goals.contains(c) || !passes(fenceKind, b, c)) continue;
+                        double in = 0;
+                        long touch = 1, like = Long.MAX_VALUE;
+                        for (int[] o : ref) {
+                            Entry own = l.entries[o[0]][o[1]];
+                            in = Math.max(in, inside(e[j], own));
+                            if (apart(e[j], own) == 0) touch = 0;
+                            like = Math.min(like, likeness(e[j], own));
+                        }
+                        if (insideOnly && in <= 0) continue;
+                        ranked.add(new double[]{k, j, Integer.valueOf(b).equals(w.heirs.get(c)) ? 0 : 1, in > 0 ? 0 : 1, -in, kind(b, c), touch, like});
                     }
-                    if (insideOnly && in <= 0) continue;
-                    ranked.add(new double[]{k, j, Integer.valueOf(b).equals(w.heirs.get(c)) ? 0 : 1, in > 0 ? 0 : 1, -in, kind(b, c), touch, like});
+                }
+                if (!ranked.isEmpty()) {
+                    if (fenceKind == FENCE_CLASS) r.notes.add(wish + " " + name(b) + ": nothing of its climate (temperature band, rainfall) to take; it took from the most alike land of another climate");
+                    break;
                 }
             }
-            if (ranked.isEmpty()) { r.notes.add(wish + " " + name(b) + ": no entry of a biome alike (its climate, its kind, at the surface) to take; given nothing"); return; }
+            if (ranked.isEmpty()) { r.notes.add(wish + " " + name(b) + ": no entry of a biome alike (what it is, at the surface) to take; given nothing"); return; }
             ranked.sort(Comparator.<double[]>comparingDouble(a -> a[2]).thenComparingDouble(a -> a[3]).thenComparingDouble(a -> a[4])
                     .thenComparingDouble(a -> a[5]).thenComparingDouble(a -> a[6]).thenComparingDouble(a -> a[7]).thenComparingDouble(a -> a[0]).thenComparingDouble(a -> a[1]));
             // the set closest to the goal: pools of the most alike candidates, from just enough to three times the goal; in each,
@@ -551,7 +570,7 @@ final class ListEdit {
                 if (chosen.contains(c)) continue;
                 int k = (int) c[0], j = (int) c[1], giver = cur[k][j];
                 double x = l.land[k][j];
-                if (giver == b || now[giver] - x < 0.5 * start[giver] - 1e-12) continue;
+                if (giver == b || now[giver] - x < 0.5 * base0[giver] - 1e-12) continue;
                 if (least < 0 || x < least) least = x;
             }
             stepLeft = least;
@@ -593,7 +612,7 @@ final class ListEdit {
                 double x = land(c);
                 int giver = cur[(int) c[0]][(int) c[1]];
                 double has = left.getOrDefault(giver, now[giver]);
-                if (has - x < 0.5 * start[giver] - 1e-12) continue;
+                if (has - x < 0.5 * base0[giver] - 1e-12) continue;
                 if (under ? got + x > need + 1e-12 : Math.abs(need - (got + x)) >= Math.abs(need - got)) continue;
                 out.add(c);
                 taken[i] = true;
@@ -608,7 +627,7 @@ final class ListEdit {
                     double[] c = bySize.get(i);
                     double x = land(c);
                     int giver = cur[(int) c[0]][(int) c[1]];
-                    if (left.getOrDefault(giver, now[giver]) - x < 0.5 * start[giver] - 1e-12) continue;
+                    if (left.getOrDefault(giver, now[giver]) - x < 0.5 * base0[giver] - 1e-12) continue;
                     if (Math.abs(need - (got + x)) < err - 1e-12) { err = Math.abs(need - (got + x)); at = i; }
                 }
                 if (at >= 0) out.add(bySize.get(at));
@@ -620,7 +639,7 @@ final class ListEdit {
             List<int[]> own = new ArrayList<>();
             double tw = 0, sw = 0, hw = 0;
             for (int k = 0; k < nl; k++) for (int i = 0; i < l.entries[k].length; i++) {
-                if (cur[k][i] != b || moved[k][i] || deepCopy[k][i] || !(l.land[k][i] > 0) || depthKind(l.entries[k][i]) != SURFACE) continue;
+                if (cur[k][i] != b || wished[k][i] || deepCopy[k][i] || takenOut[k][i] || !(l.land[k][i] > 0) || depthKind(l.entries[k][i]) != SURFACE) continue;
                 own.add(new int[]{k, i});
                 double x = l.land[k][i];
                 sw += x;
@@ -743,12 +762,12 @@ final class ListEdit {
             return best;
         }
 
-        /** Entry i of list k, and its twins there, to another biome. */
+        /** Entry i of list k, and its twins there (the same ranges at another depth, with the same biome now), to another biome. */
         private void hand(int k, int i, int to, String wish) {
-            int orig = l.entries[k][i].biome;
+            int from = cur[k][i];
             move(k, i, to, wish);
             for (int m : twins.get(k).getOrDefault(twinKey(l.entries[k][i]), List.of()))
-                if (m != i && !moved[k][m] && !deepCopy[k][m] && cur[k][m] == orig) move(k, m, to, wish);
+                if (m != i && !wished[k][m] && !deepCopy[k][m] && !takenOut[k][m] && cur[k][m] == from) move(k, m, to, wish);
         }
 
         private void move(int k, int i, int to, String wish) {
@@ -756,6 +775,7 @@ final class ListEdit {
             double x = l.land[k][i];
             cur[k][i] = to;
             moved[k][i] = true;
+            if (!wish.equals("never")) wished[k][i] = true; // handed by never or only, it is its new biome's land, which a later wish may take
             now[from] -= x;
             now[to] += x;
             present.add(to);
