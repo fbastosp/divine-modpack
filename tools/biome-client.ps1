@@ -20,7 +20,7 @@ param(
   [string]$RunsFrom,              # the folder holding biome-test runs (default: this checkout's .cache\biome-test; a second checkout's when the run was made there, T-21)
   [ValidateSet('a', 'none')][string]$Phase = 'a',
   [int]$PerKind = 1,              # places per kind of change
-  [int]$MaxPlaces = 10,
+  [int]$MaxPlaces = 10,           # per dimension (a copy's places aren't crowded out by the overworld's: 2026-12-15)
   [int]$Load = 500,               # ticks to let a new place load
   [string]$Portal,                # an overworld copy whose portal is walked through, both ways
   [string]$Memory = '4G',
@@ -46,12 +46,13 @@ for ($i = 0; $i -lt $dims.Count; $i++) {
   if (-not (Test-Path -LiteralPath $planFile)) { continue }
   $plan = Get-Content -LiteralPath $planFile -Raw -Encoding UTF8 | ConvertFrom-Json
   $short = ($dim -replace '^[a-z_]+:', '') -replace '[^a-z0-9]+', '-'
+  $nDim = 0
   foreach ($k in $plan.places.byKind.PSObject.Properties) {
     if ($k.Name -eq 'tie') { continue }
     $j = 0
     foreach ($p in $k.Value.places) {
-      if ($j -ge $PerKind -or $n -ge $MaxPlaces) { break }
-      $j++; $n++
+      if ($j -ge $PerKind -or $nDim -ge $MaxPlaces) { break }
+      $j++; $n++; $nDim++
       $label = "$Phase-$short-" + (($k.Name -replace '[^a-z0-9]+', '-').Trim('-')) + "-$j"
       $expect = if ($Phase -eq 'a') { $p.after } else { $p.before }
       $x = [int]$p.x; $z = [int]$p.z
