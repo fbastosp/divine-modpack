@@ -493,6 +493,30 @@ class ListEditTest {
         assertTrue(landOf(r, l, 2) >= 0.5 * 4 * 0.4 - 1e-9 && landOf(r, l, 4) >= 0.5 * 4 * 0.049 - 1e-9, "every giver keeps half");
     }
 
+    /**
+     * Wishes that ask the same land are decided in the order given (the design's, kept by BiomeValues): the first takes
+     * what the giver can spare, the next gets what is left. 1 and 3 both made half as common again; 0 and 4 have numbers
+     * of their own (so they give nothing), and biome 2 between them can spare two entries.
+     */
+    @Test
+    void wishesAskingTheSameLandAreDecidedInTheOrderGiven() {
+        List<ListEdit.Entry> e = bands(true);
+        double[] land = new double[e.size()];
+        for (int i = 0; i < land.length; i++) if (e.get(i).lo()[ListEdit.DEPTH] == 0) land[i] = 0.049;
+        ListEdit.Lists l = one(e, land, 5);
+        for (int[] order : new int[][]{{1, 3}, {3, 1}}) {
+            ListEdit.Wishes w = new ListEdit.Wishes();
+            w.times.put(0, 1.0);
+            w.times.put(4, 1.0);
+            for (int b : order) w.times.put(b, 1.5);
+            ListEdit.Result r = ListEdit.decide(l, facts(5), w);
+            int first = order[0], second = order[1];
+            assertEquals(1.5 * 4 * 0.049, landOf(r, l, first), 1e-9, "decided first: " + first);
+            assertEquals(4 * 0.049, landOf(r, l, second), 1e-9, "decided second, the giver spent: " + second);
+            for (ListEdit.Move m : r.moves) assertTrue(m.from() == 2 && m.to() == first, m.toString());
+        }
+    }
+
     @Test
     void timesWorksOnWhatABiomeHasOnceOnlyIsDone() {
         List<ListEdit.Entry> e = bands(true);

@@ -60,6 +60,32 @@ class BiomeValuesTest {
         assertFalse(w.isEmpty());
     }
 
+    /**
+     * The wishes keep the design's order, which decides who goes first where wishes ask the same land: kept in a map whose
+     * order Java draws afresh in every process (Map.copyOf), the owner's example decided its five commoner biomes in
+     * another order at every start, and two worlds made the same way came out different (2026-12-15: cypress wetlands
+     * took 13 entries in one and none in the other). Twenty names, so that a drawn order can't match by chance.
+     */
+    @Test
+    void wishesKeepTheDesignsOrder() {
+        List<String> names = new ArrayList<>();
+        StringBuilder times = new StringBuilder(), land = new StringBuilder(), heirs = new StringBuilder();
+        for (int i = 0; i < 20; i++) {
+            String n = "mod:biome_" + (char) ('t' - i % 7) + i;
+            names.add(n);
+            String sep = i == 0 ? "" : ", ";
+            times.append(sep).append('"').append(n).append("\": ").append(1 + i);
+            land.append(sep).append('"').append(n).append("\": 0.").append(1 + i);
+            heirs.append(sep).append('"').append(n).append("\": \"mod:heir").append(i).append('"');
+        }
+        List<String> said = new ArrayList<>();
+        var w = BiomeValues.Wishes.read(json("{\"times\": {" + times + "}, \"land\": {" + land + "}, \"heirs\": {" + heirs + "}}"), "here", said);
+        assertTrue(said.isEmpty(), said.toString());
+        assertEquals(names, new ArrayList<>(w.times().keySet()));
+        assertEquals(names, new ArrayList<>(w.land().keySet()));
+        assertEquals(names, new ArrayList<>(w.heirs().keySet()));
+    }
+
     @Test
     void whatIsNotAWishIsLeftOutAndSaidAndSharesWordsAreRefused() {
         List<String> said = new ArrayList<>();

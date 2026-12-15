@@ -170,7 +170,7 @@ public final class BclibCompat {
                 @SuppressWarnings("unchecked") Set<Holder<Biome>> had = (Set<Holder<Biome>>) possible.get(source);
                 Set<Holder<Biome>> kept = new LinkedHashSet<>();
                 for (Holder<Biome> h : had) if (!zero.contains(h.unwrapKey().map(k -> k.location().toString()).orElse(""))) kept.add(h);
-                if (kept.size() < had.size()) possible.set(source, Set.copyOf(kept));
+                if (kept.size() < had.size()) possible.set(source, Collections.unmodifiableSet(kept)); // in BCLib's own order (Set.copyOf draws one afresh in every process)
             }
             if (draw != null) draw.done();
         } catch (ReflectiveOperationException | RuntimeException ex) {

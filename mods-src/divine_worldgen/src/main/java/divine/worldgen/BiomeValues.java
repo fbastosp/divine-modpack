@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -98,7 +99,9 @@ public final class BiomeValues {
             if (o.get("heirs") instanceof JsonObject t) for (Map.Entry<String, JsonElement> e : t.entrySet())
                 if (e.getValue().isJsonPrimitive() && e.getValue().getAsString().contains(":")) heirs.put(e.getKey(), e.getValue().getAsString());
                 else said.add(where + ".heirs." + e.getKey() + " doesn't name a biome by its id: left out");
-            Wishes w = new Wishes(List.copyOf(never), Map.copyOf(times), Map.copyOf(land), List.copyOf(only), Map.copyOf(heirs));
+            // in the design's order, which decides who goes first where wishes ask the same land: Map.copyOf draws its order
+            // afresh in every process, and two worlds made the same way came out different (the owner's example, 2026-12-15)
+            Wishes w = new Wishes(List.copyOf(never), Collections.unmodifiableMap(times), Collections.unmodifiableMap(land), List.copyOf(only), Collections.unmodifiableMap(heirs));
             return w.isEmpty() && heirs.isEmpty() ? NONE : w;
         }
 
