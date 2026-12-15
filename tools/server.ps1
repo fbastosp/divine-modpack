@@ -46,6 +46,10 @@ param(
   [ValidateSet('peaceful', 'easy', 'normal', 'hard')][string]$Difficulty = 'normal'
 )
 $ErrorActionPreference = 'Stop'
+# The PC is kept awake while this runs, and while the PowerShell that started it goes on (a chain of runs): a sleep froze
+# a run for ten hours on 2026-12-14 (T-35). ES_CONTINUOUS | ES_SYSTEM_REQUIRED; the screen may still turn off.
+try { Add-Type -Namespace DivineTools -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);' -ErrorAction Stop } catch { }
+try { [void][DivineTools.Power]::SetThreadExecutionState([uint32]2147483649) } catch { }
 $ForgeVersion = '1.20.1-47.4.28'
 $ws   = Split-Path -Parent $PSScriptRoot
 $tc   = Join-Path $ws '.cache\toolchain'

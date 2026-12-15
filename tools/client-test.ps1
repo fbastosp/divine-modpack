@@ -36,6 +36,10 @@ param(
   [switch]$NoClouds              # clouds off in a fresh game folder: screenshots of land seen from high up (the clouds sit at y 192)
 )
 $ErrorActionPreference = 'Stop'
+# The PC is kept awake while this runs, and while the PowerShell that started it goes on (a chain of runs): a sleep froze
+# a run for ten hours on 2026-12-14 (T-35). ES_CONTINUOUS | ES_SYSTEM_REQUIRED; the screen may still turn off.
+try { Add-Type -Namespace DivineTools -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);' -ErrorAction Stop } catch { }
+try { [void][DivineTools.Power]::SetThreadExecutionState([uint32]2147483649) } catch { }
 $ws = Split-Path -Parent $PSScriptRoot
 $mc = Join-Path $env:APPDATA '.minecraft'
 $versionId = '1.20.1-forge-47.4.28'
