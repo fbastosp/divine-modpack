@@ -167,14 +167,15 @@ public final class TerraBlenderCompat {
             java.util.Arrays.fill(listOf, -1);
             listOf[0] = 0;
             int[] regionOf = new int[count + 1];
+            Method regionName = regionMethod("getName"), regionBiomes = regionMethod("addBiomes", net.minecraft.core.Registry.class, java.util.function.Consumer.class);
             for (Object region : (List<?>) regionsClass.getMethod("get", regionTypeClass).invoke(null, regionType)) {
-                ResourceLocation name = (ResourceLocation) region.getClass().getMethod("getName").invoke(region);
+                ResourceLocation name = (ResourceLocation) regionName.invoke(region);
                 int idx = (Integer) regionsClass.getMethod("getIndex", regionTypeClass, ResourceLocation.class).invoke(null, regionType, name);
                 if (idx <= 0 || idx >= count) continue;
                 List<com.mojang.datafixers.util.Pair<net.minecraft.world.level.biome.Climate.ParameterPoint, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>>> values = new ArrayList<>();
                 java.util.function.Consumer<com.mojang.datafixers.util.Pair<net.minecraft.world.level.biome.Climate.ParameterPoint, ResourceKey<net.minecraft.world.level.biome.Biome>>> into = pair ->
                         biomes.getHolder(pair.getSecond()).ifPresent(h -> values.add(com.mojang.datafixers.util.Pair.of(pair.getFirst(), h)));
-                region.getClass().getMethod("addBiomes", net.minecraft.core.Registry.class, java.util.function.Consumer.class).invoke(region, biomes, into);
+                regionBiomes.invoke(region, biomes, into);
                 Object tree = java.lang.reflect.Array.get(trees, idx);
                 if (values.isEmpty() || tree == null) continue; // TerraBlender built no tree for it: its cells never come up
                 String mismatch = sameEntries(tree, values);
@@ -349,10 +350,20 @@ public final class TerraBlenderCompat {
         return s;
     }
 
+    /**
+     * A method of TerraBlender's own {@code Region} class, to be called on any region: a region's own class may not be
+     * public (Quark's is an anonymous one in its module), and Java refuses a call made through a class it can't reach.
+     * The call still goes to the region's own code. (2026-12-15, the old instance: asked through Quark's region's class,
+     * every overworld list was left unedited.)
+     */
+    private static Method regionMethod(String name, Class<?>... types) throws ReflectiveOperationException {
+        return Class.forName("terrablender.api.Region").getMethod(name, types);
+    }
+
     private static ResourceLocation name(Object region) {
         try {
             Method m = getName;
-            if (m == null) getName = m = region.getClass().getMethod("getName");
+            if (m == null) getName = m = regionMethod("getName");
             return (ResourceLocation) m.invoke(region);
         } catch (ReflectiveOperationException | RuntimeException ex) {
             return null;
@@ -397,8 +408,9 @@ public final class TerraBlenderCompat {
             if (type == null) return new String[0];
             List<?> all = (List<?>) regions.getMethod("get", regionType).invoke(null, type);
             String[] out = new String[all.size() + 8];
+            Method regionName = regionMethod("getName");
             for (Object region : all) {
-                ResourceLocation name = (ResourceLocation) region.getClass().getMethod("getName").invoke(region);
+                ResourceLocation name = (ResourceLocation) regionName.invoke(region);
                 int i = (Integer) regions.getMethod("getIndex", regionType, ResourceLocation.class).invoke(null, type, name);
                 if (i >= 0 && i < out.length) out[i] = name.toString();
             }
@@ -409,7 +421,7 @@ public final class TerraBlenderCompat {
     private static String namespace(Object region) {
         try {
             Method m = getName;
-            if (m == null) getName = m = region.getClass().getMethod("getName");
+            if (m == null) getName = m = regionMethod("getName");
             return ((ResourceLocation) m.invoke(region)).getNamespace();
         } catch (ReflectiveOperationException | RuntimeException ex) {
             return null; // unknown shape: keep the region rather than guess
@@ -441,8 +453,9 @@ public final class TerraBlenderCompat {
             Class<? extends Enum> regionType = (Class<? extends Enum>) Class.forName("terrablender.api.RegionType");
             Object overworld = Enum.valueOf(regionType, "OVERWORLD");
             Set<String> out = new TreeSet<>();
+            Method regionName = regionMethod("getName");
             for (Object region : (Iterable<?>) regions.getMethod("get", regionType).invoke(null, overworld)) {
-                ResourceLocation name = (ResourceLocation) region.getClass().getMethod("getName").invoke(region);
+                ResourceLocation name = (ResourceLocation) regionName.invoke(region);
                 if (!"minecraft".equals(name.getNamespace())) out.add(name.getNamespace()); // not TerraBlender's vanilla region
             }
             return Set.copyOf(out);
