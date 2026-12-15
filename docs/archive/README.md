@@ -1,6 +1,6 @@
 # Archive: not current
 
-> **Status:** archive · **Updated:** 2026-12-13
+> **Status:** archive · **Updated:** 2026-12-15
 > Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
 > Read the archive for the reason behind a decision, or to check whether something was already tried.
 > Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
@@ -45,11 +45,13 @@
 | `2026-12-12-biome-share-trial.md` | the trial of one general mechanism for how common biomes are (shares on the map's answer), before it was built |
 | `2026-12-12-biome-shares-built.md` | shares built in place of the libraries' factors (D-060), and the owner's two playtests of 2026-12-13 with what each found |
 | `2026-12-13-list-trial.md` | the list trial: the overworld's own biome list edited when the world is made (Terralith, Foolish, once with Tectonic): who wins a tie, whether never, twice and a little land land near what is asked, how it looks, the cost |
+| `2026-12-14-biome-lists.md` | biome values built in each kind of map's own mechanism (D-061 to D-065), without the owner's input (D-064): what was built in four steps, every fault the runs found and its fix, the runs with their numbers, the owner's playtest steps |
 
 ## Plans carried out
 | File | What | Replaced by |
 |---|---|---|
 | `worldgen-biome-rates-plan.md` | the plan for biome rates (D-058, D-059), built 2026-12-11 but for part C | `docs/systems/worldgen.md`, section 18 |
+| `2026-12-14-biome-lists-plan.md` | the plan for biome values in each kind of map's own mechanism (approved D-064), built 2026-12-14 and 15 | `docs/systems/worldgen.md`, section 18 |
 
 ## Writing a worklog, when a round of work ends
 One file, `YYYY-MM-DD-<topic>.md` (the day it ended):

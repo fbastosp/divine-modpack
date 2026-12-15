@@ -25,7 +25,7 @@
 One server at a time, stopped after, a watch on each (T-27): `biomes-mix` twice; Foolish three sets; the trial's three small sets five times over as the versions changed; two short boots generating land around spawn (shares at 0 against none); the old pack twice (without and with shares). Overlap scan on 173 jars and names check after the last code change.
 
 ## The trial as it was written up (moved from `docs/systems/worldgen.md`, section 18.10, when the real version was built: D-060)
-The pictures it names were drawn by `tools\share-trial.ps1` from the share files in `testsiome-share\`; both were removed when `toolsiome-test.ps1` took the job over (git history keeps them).
+The pictures it names were drawn by `tools\share-trial.ps1` from the share files in `tests\biome-share\`; both were removed when `tools\biome-test.ps1` took the job over (git history keeps them).
 
 **Why.** What is built (18.1 to 18.7) turns each library's own dials, so it reaches a biome only where one of three libraries is behind it, and each behaves differently. The owner, 2026-12-12: the old pack is test material only, the mods of the real pack aren't chosen, and our mods must work with mods we haven't met; one system, not one per kind of mod (`vision.md`). Terralith (straight into the game's list) and Foolish (an MCreator mod: swaps the list at server start) are reached by none of the three. **This is a trial, not the built system:** it is in the mod, off unless a test's file is there, and nothing of 18.1 to 18.7 was changed.
 

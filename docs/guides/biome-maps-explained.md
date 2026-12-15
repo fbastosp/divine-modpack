@@ -1,8 +1,8 @@
 # Biome maps explained: how the game places biomes, how mods add theirs, and what our options do with that
 
-> **Status:** current · **Written:** 2026-12-13, for the owner, in plain words · **Scope:** an explanation, not a specification.
+> **Status:** current · **Written:** 2026-12-13, for the owner, in plain words · **Updated:** 2026-12-14 (the lists built: section 3) · **Scope:** an explanation, not a specification.
 > **Read when:** deciding how the pack controls how common biomes are. The technical record (what is built, measured and limited) is `docs/systems/worldgen.md`, section 18; open work is `docs/backlog.md`.
-> **How sure each part is:** vanilla, TerraBlender, Blueprint, BCLib and Foolish were read in their code and measured on test servers (section 18.1, 18.7 of `worldgen.md`). "Option 2" is a proposal: nothing of it is built or tested.
+> **How sure each part is:** vanilla, TerraBlender, Blueprint, BCLib and Foolish were read in their code and measured on test servers (section 18.1, 18.7 of `worldgen.md`). What is built since 2026-12-14 (section 3) is tested by `tools\biome-test.ps1` (`worldgen.md`, section 18). "Option 2" stays a proposal: nothing of it is built.
 
 ## 1. How vanilla decides the biome of a place
 
@@ -174,22 +174,32 @@ Tectonic adds **no biome and changes no list** (its jar holds no biome and no bi
 
 What follows: **changing Tectonic moves every biome without touching any of them.** A biome's land is "how often its entries' readings occur", and Tectonic decides how often each reading occurs. That is why Foolish had surface land under Terralith's list with Tectonic and none without (section 2.3): the entries were the same, the numbers weren't. It also means a measurement of "how much land does this entry give" holds only for the terrain it was measured with: a copy with Tectonic and an overworld without it need measuring apart.
 
-## 3. What we have built: a filter on the answer
+## 3. What we have built: the numbers go into each kind of map's own mechanism (2026-12-14)
 
-Our mod does not touch any list, region or map. It stands at the very end, where the game has already got its answer, and may change that answer.
+Since 2026-12-14 (D-061 to D-065) our mod works **inside** each kind of map, not on its answer. When a world is made, it reads your numbers for each dimension and turns them into what that kind of map is made of:
 
-- You write a **share** from 0 to 1 for a mod or a biome.
-- The world is cut into large areas (about 1 km). A share of 0.3 means the biome is **allowed** in 3 areas of 10.
-- Where the answer is a biome that is not allowed there, a similar allowed biome is put in its place.
-
-Because it works on the answer, it works whichever of the four ways a biome came by. Its limits are the ones you found by playing:
-
-| Limit | Why |
+| Kind of map | What a number becomes |
 |---|---|
-| It can only make a biome rarer | It says yes or no to an answer; it has no way to give an answer the map didn't |
-| A biome the map never places gets nothing (Foolish at 0.02) | 2% of no land is no land |
-| Patches are cut | The yes or no is per area, and an area's edge can cross a patch |
-| What a number gives depends on the mods around it | It multiplies whatever the map happened to produce |
+| The dimension's own list (vanilla, Terralith, MCreator mods, Galosphere) | whole entries handed from one biome to another; no entry removed, no range changed |
+| TerraBlender (Biomes We've Gone, Biomes O' Plenty ...) | the same, in the dimension's list and in each region's list, all measured together |
+| BCLib (BetterNether, BetterEnd) | each biome's chance in its cells' draw |
+| Blueprint (Atmospheric, Environmental ...) | each slice's weight |
+
+The words you write (in the design file's `biomes:` part, per dimension or overworld copy):
+
+- **`never`**: no land at all. Its entries go to the most alike biomes: the same climate (snowy with snowy, hot with hot, dry with dry), land with land (a land biome's place never becomes a river, an ocean or a shore, even when its tags say nothing: such a biome counts as land), the same kind first (a forest's land to a forest), then the nearest in the list by the ground's shape and the climate.
+- **`times`**: a factor on what the pack gives: 2 is twice as much, 0.5 half. Commoner takes alike entries next to it; rarer hands away its entries farthest from its own middle, so it keeps its heart.
+- **`land`**: a share of the ground in percent, for one biome; also one that has none today (it takes entries inside its own climate ranges, where its author put it).
+- **`only`**: keep these (and vanilla's oceans, rivers and shores unless you name them out); every other biome's land goes to the most alike kept one, land to land (a desert in a copy of forests becomes forest, not beach). A cave biome with no kept cave biome at its depth is taken out: the land above reaches down, as in vanilla wherever no cave biome fits.
+- **`heirs`**: your taste: where a biome's land goes, or who gives land to it first.
+
+What it does by itself, with no number set, in a pack with a mod like Foolish (every MCreator biome mod): where such a mod's entries tie with the list's own, the list's own entry wins every time (so `/locate` and the land always agree), and the mod's biomes get back the land they had by luck, now by rule and in whole patches inside their own climate ranges; their deep copies leave a list that has none of its own (the caves under Terralith's land stop being Foolish's). In vanilla alone, with no number set, nothing changes.
+
+What a number gives is measured when the world is made, with that world's own mods and terrain (Tectonic included), and kept by the world: a later version of the pack never redraws land not yet made of an existing world. `/divineworldgen biomes plan` shows, per number, what the pack gave, what you asked and what the world got, and where the land changed.
+
+**How far a number goes** (the final runs, 2026-12-15). A biome made commoner grows only by what alike biomes can give, each keeping at least half its land, and only in whole entries. So a very large ask stops short: the whole of Biomes We've Gone made twice as common reached 1.37 times; its biomes decided first got their double and the last got nothing. And a biome whose land is one big entry can't give at all: with Biomes We've Gone installed each vanilla ocean is one entry, so a modded ocean can't grow from them. The plan says how far each number got. What to do about both is your choice (`docs/systems/worldgen.md`, 18.8, items 6 and 7). Your example asks for less than that, and every number in it landed, or came as near as the land allows (fragment jungle: 11.6% of the copy for 15.1% asked, all its alike biomes could give).
+
+**The filter on the answer** (shares, built 2026-12-12) is deleted (D-062). Its limits were the ones you found by playing: it could only make a biome rarer, a biome the map never placed got nothing, patches were cut at the edges of its areas, and a number meant different things in different packs.
 
 ## 4. Option 2: a weighted draw per patch (proposed, not built)
 
@@ -267,7 +277,7 @@ A biome's kind can also be **set by you against its tags**, the same way, where 
 | No cost while the game runs (the dials are set once) | A factor was a factor on a *draw of cells*, not on land: "a quarter" gave 17% where 9% was meant, and how far off depended on the mod |
 | | A mod using a way we hadn't written code for was not reached: against "must work with mods we haven't met" |
 
-### 5.2 A filter on the answer: shares (built 2026-12-12, what is in the mod now)
+### 5.2 A filter on the answer: shares (built 2026-12-12, deleted 2026-12-14: D-062)
 **How it works.** Section 3: at the end, after any of the four ways has answered, a biome that isn't allowed in an area is swapped for a similar allowed one. A share from 0 to 1 per mod, per biome, per tag, or a whitelist.
 
 | For | Against |
@@ -295,7 +305,7 @@ A biome's kind can also be **set by you against its tags**, the same way, where 
 ### 5.4 The three in one table
 | | Library dials | Filter (shares) | Weighted draw (Option 2) |
 |---|---|---|---|
-| State | retired | built, in the mod | proposed |
+| State | retired | deleted (2026-12-14); the lists (5.5 to 5.8) built in their place | proposed, not built |
 | Reaches | 3 libraries | everything | everything |
 | Rarer | yes | yes | yes |
 | More common | yes | no | yes |
@@ -392,8 +402,8 @@ That is Terralith and Foolish; all 23 claims held with the edit and failed witho
 - **The world as the pack makes it already has cave biomes at the ground in places:** lush caves on 4.5% of the ground at one dark forest place, dripstone caves on 3% to 16% at highlands places, with no value of ours set.
 - **Terralith lets woodland mansions stand in sakura groves,** so with dark forest gone a mansion was still found, in a sakura grove that took dark forest's land.
 
-### 5.7 Still to decide: how the mix would work (with what the trial answered)
-Each point ends with Claude's recommendation. **The owner's answers of 2026-12-13 (D-062):** point 1, whole entries only, no entry split ("the whole point of tectonic is for biomes to be bigger so i dont want patches for now"); point 2, the best candidate for gameplay ("look at the noisemaps and filtering the best one, if tags help so be it"), the biome's own climate covering biomes with no tags; point 5, shares deleted ("this will be entirely replaced"); point 6, "locate should always work", Foolish's tie land doesn't matter; still open on point 6: settling ties in every world means a mod living only in ties has surface land only where the design gives it some. **Proposed with it, the same day:** a mod's deep copies (its surface biomes listed again at depth 1, as MCreator does) are taken out of a list that has no deep copies of its own (Terralith's): they never hold the surface, so no gap opens there, and the underground becomes what the list gives without the mod (the surface biome reaching down, or a cave biome); in a list with deep copies (vanilla's) they tie with the list's own and are settled as every tie. Where the design gives such a mod surface land, the caves beneath follow it, since the entries handed to it reach down. **The owner, the same day: left open**, "we would probably make a fix in divine patches to make sure foolish get right on its list with no ties". Neither the ties nor the deep copies are Foolish's alone (every MCreator biome mod adds its entries this way), so the fix would be general, by what the entries are, with the choice of who wins a tie inside it. Not left open: the list piece in `divine_worldgen` settles ties in every list it edits, Foolish or not, because its own hand-over makes ties.
+### 5.7 How the mix works (decided: D-062, D-063, D-065; built 2026-12-14)
+What follows is how each point was worked out with the owner on 2026-12-13; the answers are D-062 and D-063, and the choices left open by the plan were taken in D-065 (section 3 says what is built). Each point ended with Claude's recommendation. **The owner's answers of 2026-12-13 (D-062):** point 1, whole entries only, no entry split ("the whole point of tectonic is for biomes to be bigger so i dont want patches for now"); point 2, the best candidate for gameplay ("look at the noisemaps and filtering the best one, if tags help so be it"), the biome's own climate covering biomes with no tags; point 5, shares deleted ("this will be entirely replaced"); point 6, "locate should always work", Foolish's tie land doesn't matter; still open on point 6: settling ties in every world means a mod living only in ties has surface land only where the design gives it some. **Proposed with it, the same day:** a mod's deep copies (its surface biomes listed again at depth 1, as MCreator does) are taken out of a list that has no deep copies of its own (Terralith's): they never hold the surface, so no gap opens there, and the underground becomes what the list gives without the mod (the surface biome reaching down, or a cave biome); in a list with deep copies (vanilla's) they tie with the list's own and are settled as every tie. Where the design gives such a mod surface land, the caves beneath follow it, since the entries handed to it reach down. **The owner, the same day: left open**, "we would probably make a fix in divine patches to make sure foolish get right on its list with no ties". Neither the ties nor the deep copies are Foolish's alone (every MCreator biome mod adds its entries this way), so the fix would be general, by what the entries are, with the choice of who wins a tie inside it. Not left open: the list piece in `divine_worldgen` settles ties in every list it edits, Foolish or not, because its own hand-over makes ties.
 
 **The complete solution for a mod like Foolish** (proposed 2026-12-13, after the owner asked why ties are settled at all and how such a mod keeps its land). Why ties are settled: in a tie the game decides by luck, and luck can't follow a number (which places end up Foolish's can't be known in advance), can make `/locate` point where the land holds something else, and our own hand-over makes ties too. Settling means every place has one answer, decided by a rule. Then, in four steps: (1) ties settled, the list's own entry winning: Foolish's luck land goes, to be given back on purpose; (2) entries inside Foolish's own climate ranges, where its author put it, handed to its biomes until they reach its number: whole patches, its own surface blocks, `/locate` exact (what the trial did); (3) the number: the design's when it names one; **when it names none, by default what the biome has today by luck**, measured when the world is made (about 0.8% of the ground under Terralith), now by rule and in whole patches, so a biome never disappears for not being named (other defaults: nothing, so it disappears unless named; or its whole climate range, about 6.4% of the ground under Terralith); (4) its deep copies taken out where the list has none of its own, so the caves beneath its patches are its and the rest aren't. Where it lives is the open item: all four steps are one mechanism with the list piece in `divine_worldgen`; part of it (`/locate` truthful in every world) is a fix we'd want without our progression, hence `divine_patches` was named. **Claude's recommendation, corrected the same day: all four steps in `divine_worldgen`.** They can't be separated: settling a tie decides who loses that land, giving it back needs the measure and the hand-over (the list piece), and the default has to be measured before the ties are settled; a `divine_patches` fix would need its own copy of that machinery. Nothing in it is per mod: an entry laid over the list is recognised by what it is (its ranges overlap the list's own entries of another biome), so every MCreator mod, and any datapack or mod adding entries the same way, is covered with no name in the code. Step 4 is general too ("a mod's deep copy in a list without deep copies of its own") but acts only on lists built like Terralith's: in vanilla's list a mod's deep copy overlaps vanilla's own, which makes it a tie, settled in step 1.
 
@@ -409,7 +419,7 @@ Each point ends with Claude's recommendation. **The owner's answers of 2026-12-1
 
 **6. Ties (a new question from the trial).** A list we edit has to have its ties settled, but settling them changes the land of mods that live in ties: Foolish under Terralith holds about 1% of the ground only through ties, and loses it (unless given land on purpose). The options: (a) settle ties only in a list we edit, the earlier entry winning; (b) settle them in every world, values or not, as a fix we'd want even without our progression (`/locate` and structures would always agree with the land); (c) let the later entry win, so a mod that adds entries gets its whole range (Foolish would take all 6.4% of the ground its entries tie on). *Recommendation:* (a) for now; (b) is your call, since it changes how much of such a mod a world has.
 
-### 5.8 The proposal for the libraries (2026-12-13; its shape decided: D-061)
+### 5.8 The proposal for the libraries (2026-12-13; its shape decided: D-061; built 2026-12-14, section 3)
 **The owner's answer, the same day:** "this shape works as long as it produces the intended results, we would need to follow these tests"; commoner biomes are wanted ("a copy with tectonic and several more common bwg biomes"); every library met is to be supported "except those mods that apply in their own dimensions like twilight forest, blue skies etc". What is still open: section 5.7 (which entries change hands, ties, shares, cutting big entries).
 
 **One config, the same words everywhere** (a factor, a share of the ground, never, only; for one biome or for a whole mod), and **one piece of code per kind of map**, each turning those words into that map's own mechanism. Every kind is measured the same way when a world is made: sample places, work out what the map gives at each, count.
@@ -432,6 +442,8 @@ Each point ends with Claude's recommendation. **The owner's answers of 2026-12-1
 
 **Order of building, each on the owner's go:** the dimension's own list made real; BCLib's chances (small: the hook exists); Blueprint's slice weights (small: the hook exists); TerraBlender (large: code to read, measuring per region); shares reduced to the fallback. Factors can be written before the mod list is settled (they follow the pack); shares of the ground need the settled list (5.7, point 1).
 
+**As built (2026-12-14, section 3), where it differs from this proposal:** shares were deleted rather than kept as a fallback (D-062), and a mod's own map is out of scope (D-061), so a number for a biome on such a map does nothing and the plan says so; a number for a whole TerraBlender mod goes into its biomes' entries in every list, its regions' weights staying the pack's (D-065); the order was the plan's (the lists, TerraBlender, then BCLib and Blueprint).
+
 ## 6. The other options, in one line each
 
 | Option | Idea | Why not the first choice |
@@ -449,7 +461,11 @@ Each point ends with Claude's recommendation. **The owner's answers of 2026-12-1
 | List | a dimension's entries "these readings: this biome" |
 | Entry | one line of that list |
 | Patch | neighbouring places with the same biome |
-| Share | the filter's number, 0 to 1: the part of the areas where a biome is allowed |
+| Share | the filter's number, 0 to 1: the part of the areas where a biome is allowed (deleted 2026-12-14: D-062) |
+| never, times, land, only, heirs | the design's words for biome values (section 3): no land at all; a factor on what the pack gives; a share of the ground in percent; keep only these; who takes a biome's land, or gives land to it, first |
+| Laid over | entries a mod adds on top of a list's own, covering the same readings (every MCreator biome mod): they win their places only at ties, by luck, until the edit gives them their land by rule (D-063) |
+| Deep copy | a mod's second entry for a surface biome, at cave depth, in a list whose own surface biomes have none: it puts that biome in the caves under others; the edit takes it out |
+| Climate fence | who may take a biome's land: the same temperature band (snowy, mild, hot), dry with dry, land with land and water with water (section 3) |
 | Weight | Option 2's number: how often a biome is drawn against others of its kind |
 | Kind | what sort of biome one is (forest, ocean, cave ...), read from its tags |
 | Tag | a label a mod or the game puts on a biome, such as "is a forest" |

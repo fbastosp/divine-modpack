@@ -1,6 +1,8 @@
+> **ARCHIVED 2026-12-14: built.** How it works now, what was measured, its limits and what is open: `docs/systems/worldgen.md`, section 18. The choices this plan left open, as taken: D-065. How the build went: `docs/archive/2026-12-14-biome-lists.md`. Kept for why things are as they are; where it differs from section 18, section 18 is right.
+
 # Plan: how common biomes are, through each kind of map's own mechanism
 
-> **Status:** approved by the owner 2026-12-13 (D-064), to be built without his input · **Written:** 2026-12-13
+> **Status:** approved by the owner 2026-12-13 (D-064), built 2026-12-14 · **Written:** 2026-12-13
 > **Scope:** what will be built for biome values (how common each biome is, per dimension and per overworld copy), in what order, how each step is tested, and what the owner gets to playtest. Once built, its content moves into `docs/systems/worldgen.md`, section 18, and this plan to `docs/archive/`.
 > **Read with:** `docs/guides/biome-maps-explained.md` (sections 2.4, 5.6 to 5.8: how lists, ties and the libraries work, and the trial), the trial's worklog `docs/archive/2026-12-13-list-trial.md`.
 > **Decisions:** D-058 (fixed when a world is made, kept by it), D-061 (the mix), D-062 (best candidate, whole entries, shares deleted, `/locate` always right), D-063 (mods laying entries over a list); D-060 (shares) superseded.

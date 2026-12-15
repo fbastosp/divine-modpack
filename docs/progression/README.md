@@ -24,8 +24,9 @@ board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the desig
 | `test-design-chaos-knobs.yaml` | Chaos Persists' own generator by its six kinds (D-049): every way a kind's rate can be written (the mod-wide rule, a share, none, twice, a dimension, biomes), two stages | used by `tools\rates-test.ps1 -ExtraMods <Chaos Persists> -Settle 30` |
 | `test-design-chaos-knobs-wrong.yaml` | the negative control: claims what `test-design-chaos-knobs.yaml` never did; each claim must fail | `tools\rates-test.ps1 -CheckOnly` |
 | `test-design-rates-wrong.yaml` | the negative control: claims what `test-design-rates.yaml` never did; each claim must fail | `tools\rates-test.ps1 -CheckOnly` |
-| `test-design-biomes.yaml`, `test-design-biomes-b.yaml` | biome rates (D-058, D-059): two sets of values for the overworld (mods' shares, patch sizes); a world made with the first must keep its map when the pack holds the second | `toolsiome-test.ps1 -Design ... -DesignB ...` |
-| `test-design-biomes-wrong.yaml` | the negative control: claims what `test-design-biomes.yaml` never did; each claim must fail | `toolsiome-test.ps1 -CheckOnly -Design ...` |
+| `test-design-biomes.yaml`, `test-design-biomes-b.yaml` | biome values in the lists (D-061 to D-065): never, times, land in the overworld (vanilla, Terralith, Foolish, Tectonic) and `only` with `times` in the plain copy; a world made with the first must keep its map when the pack holds the second | `tools\biome-test.ps1 -Design ... -DesignB ...` |
+| `test-design-biomes-wrong.yaml` | the negative control: claims what `test-design-biomes.yaml` never did; each claim must fail | `tools\biome-test.ps1 -CheckOnly -Design ...` |
+| `test-design-biomes-bwg.yaml` (and `-b`), `-tropics.yaml` (and `-b`), `-nether.yaml` (`-b`, `-wrong`), `-blueprint.yaml`, `-old.yaml` (and `-b`), `-dense.yaml`, `-climate.yaml` (and `-b`) | TerraBlender's regions (Biomes We've Gone); the owner's example (a copy with Tectonic and commoner Biomes We've Gone biomes); BCLib's chances; Blueprint's slices; the old instance; the measure's dense spread; climate zones' width | `tools\biome-test.ps1` (`docs/guides/test-tools.md`) |
 | `test-design-sides.yaml` | single player, the client and the built-in server kept apart (C-02): two stages in a chain (the second opens in the same call as the first) and one vanilla potion locked by its id until the first | used by `tests/client/sides.json` |
 
 ## How it is used (D-041)
@@ -94,33 +95,34 @@ stages:
   - **Structures:** the share of its spots a structure takes, chosen evenly over its set's grid (0.5: every other spot, never two side by side; any share to the nearest 1/4096, and never none above 0), never more than the pack places it (above 1 stays at 1; the generator warns). A spot it gives up goes to the rest of its set. New land only.
   - **Features:** a feature as listed in a biome's decorations (`/divineworldgen decorations <biome>`), by its placed id or by what it places (its configured id). New land only. **Buildings a mod places as features** (MCreator mods: Stalwart Dungeons' dungeons, Unearthed Journey's ruined portals) are written here, not under `structures`. **The kinds of a mod's own generator** (D-049: a mod that decorates chunks from code of its own, which a folder of `divine_worldgen` splits into kinds) are written here too, by their names: Chaos Persists' `chaospersists:generator/ores`, `egg_ores`, `crops`, `plants`, `hills`, `rocks` (`docs/systems/worldgen.md`, section 15). A kind runs in a share of the chunks, chosen evenly (0.5 every other chunk), or more than once a chunk (2: twice); the mod's whole rule (`chaospersists: 0.01`) covers every kind at once, and a rule for one kind wins over it within a section.
   - A test design can have a `test:` section, read by the test tools only (`tools\rates-test.ps1`): `blocks` (what each feature rule shows in; an id, a pattern with `*`, or one with `!` to leave out), `ground` (what those blocks are counted against, by biome, instead of rock: grass for what grows on it) and `entities` (the creatures a kind places).
-- **`biomes`** (D-058 to D-060): how common each mod's biomes and single biomes are, which biomes a dimension keeps, and how large the patches, per dimension (`divine_worldgen`; how it works: `docs/systems/worldgen.md`, section 18). **At the top of the file only:** the values are read when a world is made and that world keeps them; the generator refuses `biomes` under a stage.
+- **`biomes`** (D-058, D-061 to D-065): how common each biome is, which biomes a dimension keeps, and how large the patches, per dimension (`divine_worldgen`; how it works: `docs/systems/worldgen.md`, section 18; in plain words: `docs/guides/biome-maps-explained.md`, section 3). **At the top of the file only:** the values are read when a world is made and that world keeps them; the generator refuses `biomes` under a stage.
 
 ```yaml
 biomes:
   minecraft:overworld:                 # a dimension; an overworld copy is divine_worldgen:<id>
-    mods:
-      terralith: 0.3                   # a share: its biomes keep 3 tenths of their land
-      biomesoplenty: 0                 # none of its biomes here
-    biome:
-      minecraft:desert: 0              # one biome: never
-      "#minecraft:is_jungle": 0.5      # a #tag: every jungle, in half the areas
-      "terralith:cave/*": 0            # a pattern
+    never: [minecraft:dark_forest]     # no land at all (an id, a pattern, a #tag or a whole mod)
+    times:
+      terralith:lavender_valley: 2     # twice what the pack gives
+      biomeswevegone: 0.5              # a whole mod: each of its biomes at half
+    land:
+      foolish:aspen_forest: 0.5        # half a percent of the ground: one biome by its id, also one with no land today
+    heirs:
+      minecraft:dark_forest: minecraft:forest   # taste: where a biome's land goes, or who gives land to it first
     patch_size: 2                      # every kind of patch twice as wide (1 = as the pack has it, 0.5 = half)
-  divine_worldgen:dragon_lands:
-    only: [iceandfire, "#minecraft:is_forest"]   # a whitelist: every other biome but vanilla's is left out
-    share_cell: 2048                   # how wide the areas a share is in or out of, in blocks (1024 unless set)
+  divine_worldgen:tropics:
+    only: ["#minecraft:is_jungle", biomeswevegone]   # keep these (and vanilla's oceans, rivers and shores); the rest's land goes to the most alike kept one
+    times: { biomeswevegone:jacaranda_jungle: 3 }    # after "only": three times what it has once the others are left out
   minecraft:the_nether:
-    mods: { betternether: 0.5 }
+    times: { betternether:magma_land: 2 }            # BCLib's map: the biome's chance in its draw
     patch_size: { cells: 2 }           # one kind only: regions, slices, cells, climate
 ```
 
-  - **A share** is a number from 0 to 1: the part of its land a mod's biomes (`mods`) or a biome (`biome`) keep. 1 is the pack as it is, 0.3 is three tenths, 0 is never. It works in every dimension and whatever lays the biomes out (vanilla's list, a datapack's, TerraBlender, Blueprint, BCLib, a mod with no library): it is set on the map's answer, not through a library's dials (D-060). **A biome can be made rarer or taken out, never commoner:** it only gains what others lose. The generator refuses a number above 1.
-  - **How a share is laid out:** the dimension is cut into large areas (`share_cell` blocks wide, 1,024 unless set) from the world's seed; a share of 0.3 lets the biome into 3 areas of 10. A mod's share lets all its biomes into the same areas. Where a biome is refused, the next best fitting biome that the area allows takes its place.
-  - **`biome`** takes a biome id, a pattern with `*`, or a `#tag` (in quotes: `#` starts a comment in YAML); the entry naming a biome most precisely applies (an id, then a pattern, then a tag). A biome with a share of its own in a mod with one gets both (0.5 in a mod at 0.5: a quarter).
-  - **`only`** is a whitelist, like a dimension's: mods, biomes, patterns or `#tags`. Every biome not listed is left out; **vanilla's always stay**, as in a whitelisted dimension. A blacklist is a share of 0.
-  - **`biome`:** a factor on one biome's chance, where the dimension's map draws biomes by a chance each (BCLib's: the Nether and the End with BetterNether and BetterEnd); 0 takes the biome out. A single biome under a map laid out by climate (the overworld) is not built yet.
+  - **What a number becomes**, by the kind of map (D-061): in a dimension's own list (vanilla's, a datapack's like Terralith's, entries a mod lays over it) and in TerraBlender's region lists, whole entries handed from one biome to another; in BCLib's map (the Nether and the End with BetterNether and BetterEnd), each biome's chance; in Blueprint's slices, each slice's weight (a slice holding several biomes moves them together). What each number gives is measured when a world is made, with that world's mods and terrain: `/divineworldgen biomes plan` shows what the pack gave, what was asked and what the world got. Numbers are reached in steps of one entry's land (whole entries only, D-062).
+  - **Who gives and who takes** (D-062, D-065): never across the climate fence (the biome's own temperature: snowy with snowy, hot with hot; its rainfall: dry with dry; and what it is: land never with water, shores or caves, where a biome is water, a shore or a cave by its tags and land otherwise); heirs first, then the biome's own kind, then entries touching its own, the ground's shape, the climate. Where nothing inside the fence can take a biome's land, the climate gives way first and what it is last; a cave biome with nothing kept at its depth is taken out (the land above reaches down). A giver keeps at least half its land. A biome with no kind tag is placed by its climate and its entries' readings alone (the plan lists such biomes).
+  - **`never`, `times`, `only`** take a biome id, a pattern with `*`, a `#tag` (in quotes: `#` starts a comment in YAML) or a whole mod; where several of `times` name a biome, the most precise wins (an id, a pattern, a tag, a mod). **`land`** names one biome by its id, in percent of the ground (0.5 = half of one percent); the shares of a dimension add up to 100 at most. A name a dimension doesn't have is noted, not an error (one design serves several packs).
+  - **A biome not named** keeps what the pack gives; **a biome a mod laid over the list** (every MCreator biome mod's) keeps, by default, the land it has today by luck at ties, now by rule and in whole patches (D-063).
   - **`patch_size`:** one number for every kind of patch, or one per kind: `regions` (TerraBlender's cells), `slices` (Blueprint's), `cells` (BCLib's; the End's four kinds also apart: `cells_land`, `cells_void`, `cells_center`, `cells_barrens`), `climate` (how wide the warm, cold, dry and wet zones are, for any map laid out by climate; the ground's shape, and so oceans and mountains, keeps its size). Regions and slices take sizes in doublings only: 1.5 comes to 2, and the generator says so.
+  - The generator refuses shares' old words (`mods`, `biome`, `share_cell`: shares are deleted, D-062), a factor of 0 (write `never`), a biome named never and given land or a factor, shares of the ground over 100%. `measure: { step, half }` is a test's knob (how the measure spreads its places).
   - The generator's map (`map.md`) lists the values; the world's own record is `data/divine_worldgen_biomes.json` in its folder (`/divineworldgen biomes values`).
 - Planned, not in the format yet (D-041): the other values under a stage (mob stats, the player's power) and the settings that don't change with stages (overworld copies and their portals, item stats, starting items to take away).
 
