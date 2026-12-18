@@ -1,0 +1,68 @@
+- Searching in general. Research should be deep in general, it should imply more than just a few keyowrds. When looking for mods and information on the internet take your time and do the best search you can.
+Most mods are more to unkown and information lives in forums, discord servers, curseforge, modritnh etc. i also realized that you use too specific keywords, for instance lets say i wnt a mod that involves better horses, there might be a mod called betterhorses that you catch, however there might be a better alternative with a completely different name that doesn include better or horses. the stages mod research we did is also a good example. either this was just a fbricated example.
+
+- Optimization is the most important part of this project. I have lot of friends with low end pcs that will play, everything will need to extremelty optmized since this will be a content heavy pack.
+Plenty of mods will probably have poor potimizations (especially content mods) so they all need to be researched, reviewed, analyzed and decomplied completetly beforehand, the fixes would go to divine patches. 
+
+- For performance mods and even other mods, tests are important but we also need a deep understanding of what the mod is doing beforehand. Many variables sometimes can be at stake so instead of making infinite number of tests for each we should read/check its code and rationalize how it all behaves in a deeper level before the essential tests.
+
+- There is plenty of criteria we should ocnsider when choosing a mod. Usually when i see a mod that i like i will do everything for it to become compatible and to stay.
+However first we need to check if a mod doesnt have malware, even in curseforge and modrinth there are mods that are not safe, so we need to confirm them first in https://modgrade.com/malware?type=mod
+When looking at a candidate, performance is key! search everything about the mod, what people ususally say, check/decompile its code. look for bug, memory leaks,etc. and make sure it fits and follows our progession philosphy. also, in case of content mods, describe to me every system and changes it introduces, especially if there are changes being made into vanilla system and behaviours!
+
+- im thinking of focusing in progression/system mods like our divine ones and other candidates, basically the owrk we have been doing. then focus on performance mods, then utility mods, then visual/enhancing mods and then content mods that would define the progression. but im still unusure since some can depend on others
+i will also search some mods myself, im still wondering voice proximity chat and other things.
+
+- during gameplay clients should not have access to coordinates. and since its a heavy adventure based modpack, we need to look into 3 big issues that normal vanilla has that can be solved through utility mods: transportation (waystones, better horses), inventory management (simply sotrage netowrk?), and less punishing death (gravestones mod, soulbound enchantement mod).
+
+- still dont know if i will be using sparce strucures mod to make sure all the strucures are overall rarer or if we use divine worldgen forthis (the ystem is a bit different)
+
+- im thinikng of using a mod like questlog to give hints based on our progression (instead of ftb), we need to look into it and how it can interact with our own mods (there is a lot of documentation on it i think). what im envisioning is the quests serving only as hints and shouldnt be too obvious. i dont want to force the progression upon the player, i dont want the player to have knowledge of the stage system we have though it shouldrealize sometimes and its unlocking things (we will need to brainstorm this better).
+my take in quests in general is that by having a ocmplete different ui like ftb, it takes away from the immersion and its almost like we are making a new game inside minecraft which is not the point. it also makes players hypre focused on progression instead of the normal minecraft experience
+our pack is essentially a disguised boss hunt, i still wat player to fight every boss every mod offers (yes we will need to list them all), but in a natural and disguised manner
+
+- regarding our portal system that we have in the divineworldgen, i want you to add as an open point the fact that i want the ability to make portals of different sizes just like we can in vanilla with the nether portal
+
+- the pack should speak for itself. players should not have to rely on wikies and information outside the pack or in the internet. the pack should inform. questlog or some other system should help with this.
+we already have jei nd addons, we can also usepatchoulli book offered by mods. we need to check them and maybe edit them to fit the pack. we might also have to build books ourselves through a custom mod. 
+and maybe have questlog to hint to craft them as optional or something (need brainstorming). player should not be completely lost though sometimes the sense of mystery and adventure is nice (getting lost from time to time is ok)
+regarding this infomration problem, we may want a bestiary index mod, there are plenty out there, or maybe we can do our own, e will need to look into this
+
+- regarding progression in itself im still brainstorming so everything is open (you also give suggestions). im thinking of having plenty of stages, as well as plenty of themed questlines that flow through stages.
+though we need to reach acertain point in all of the questlines in order to unlock a next stage. so they might have to be dependent between eachother from time to time.
+all of this in a natural mannerwithout the players aknowledge. for instance in the "snow" questline one would need to kill the snow queen but for that it needs a key from the jungle questlinethat a seprpent boss has, when the snow queen finally dies a new stge unlocks (this is a totally fabricated example for you to get the point)
+some questlines can end and new ones can start it really dpeends on the content we have, some can remain the whole time, their only purpose is to give cohession to the pack and to also organize better progression for us
+they should be thematic for cohesion (frost theme, prehistoric theme, aquatic, cloudy, fiery etc) hence looking at the content of the mods is important.
+do not always seperate progression by mods this kills cohesion and immersion. we will have mods with huge amount of content that can be split under the various stages and questlines. 
+however, sometime the progression inside the same mod makes snese and should also be taken into account, so its a very loose criteria right now, we should reach a sweet spot where we dont completetly break the intented prgression of mods and dont rely entirly on them to not kill cohesion and immesrion so that the pack remains interconected, got it?
+Note that we will also have plenty of differetn iterations and content mods will constatly be removed and added, progression will always be up to change. 
+
+- for poregression there might a ton of differnt mechanics that content mods offer that can integrates quests,steps, and mods together. recipes, summoning, finding mechanics, or like the mechanic behind end remastered etc. we need to list them and have a whole range of different mechanics to make progression more interesting and diverse
+
+- we are still missing some systems for progression such as editing crafting recipes (kubjs, craftweaker, our own?) and making sure all the other mods (books, jei, etc) take these changes in mind and the whole pack becomes consistent
+
+- since this is heavy exploration modpack and due to the random/procedural wordlgen of minecraft, we need to make sure that every prgression step/quest required encounter (strucures, biomes, mobs, bosses etc) have a mechanic to be found without the player having to always being mindlessly exploring and looking for things and relying on generation luck to find them, that would be frustating for the players
+for instance, structures and biomes that dont have craftable maps or systems to be found will be added to natures and explorers compass. we can also create systems like the eyes of ender (stronghold mechanic) for missing stuff though we need to look into it.
+nature and explorer compass would need to have notification for whe a stage unlock because new structures/biomes will apeear on their list
+
+- im still brainstorming this, and it will depend on our content mods. but im thinking of having different copies of divineworlgen. the overworld would be filled with vanilla plus mods and it would be focuson on early/mid game, though it can have some endgame content if vanilla friendly.
+a dark fanatsy one (mid to late game), a chaotic one with huge leviathans and mosnters (late to end game), maybe a pre history/exotic one (mid game im not sure if i mix this one with the chaotic though), also maybe a terror one (mid game), a parasistic one (invasion mods late game), a custom one (instead of copy this one would be a world map built by someaonne, handcrafted with boss arenas and custom mobs/bosses - this is a very ealry concept lot to brainstorm here)
+
+- make sure our tools are compatible with our vision. not the other way around, where the tools shape the vision. our vision will always shape our tools.
+
+- regarding the balacing of progression. we maybe will need to downloads and fetch information from successfull modpack s and take into account reviews and comments on them regarding balacing, basically a very complete research that implies downloading and inspecting the progression of each pack
+pack like lcraft, dawncraft, beyond depth, beyond acesnsion, even though they have completely different philosphies they can be usefull to check on balacing since they have mods in common with us.
+not only the balacing but also some systems rhey hhave may be interesting, this would be a whole research work in its entriety.
+also some mods are known to have very broken or overpwoered items that are ususally gated, remofed or nerfed in modpacks, this needs to be oncsidered in our search
+
+- these progression setting migh have to change after already creating a world. (lets say i want to tune down the spawn or strucutre generating aget alredy creating the world) is this currently possible? it needs to be.
+
+- we need to be making checks that there arent exploits in certain systems because of other mods. for instance a player teleporting to a dimension that forbids items but got through with items because it used other system and didnt have to go through the dimensions portal (fabricated example but there are plenty of cases)
+that is also a standard check because mods might add similar items/entities so we can make them compatible and not overlap them, we need a check for overlapping content bascilly. 
+there can also be exploits and esge cases for divine unlock so we need to pay attention to that, for instance the uncraft table from twilight forest and things like that
+this would be a polising step probably idk
+
+- even though we have a lot of thing documented im afraid agents/new conversations might not pick up on it when development, the documentation should be availabe for agents and they should be reading it frequently while developing bit idk.
+
+
+
