@@ -1,6 +1,6 @@
 # Mod list
 
-> **Status:** current (no mod in `pack/` yet: the foundation list is to be reconciled, see `docs/backlog.md`, M1; one library is bundled inside our own mods) · **Updated:** 2026-12-10
+> **Status:** current (no mod in `pack/` yet: the foundation list is to be reconciled, see `docs/backlog.md`, M1; one library is bundled inside our own mods; testing-only tools have their own list) · **Updated:** 2026-12-18
 > **Scope:** every mod in `pack/`, with why it earns its place. Evaluations of mods under consideration: `docs/mods/`; of rejected ones: `docs/archive/mods/`.
 
 Every mod in `pack/` has a row here. If a mod can't justify itself against `docs/vision.md`, it doesn't ship.
@@ -24,6 +24,13 @@ Every mod in `pack/` has a row here. If a mod can't justify itself against `docs
 ### Dev tooling (progression & scripting)
 | Mod | Side | Why it earns its place | Status | Notes |
 |---|---|---|---|---|
+
+### Testing only: never in `pack/` (D-076)
+Used on our test servers, test clients and the dev client, never shipped: profilers, pre-generators, crash helpers, world editors (MP-24: a profiler can itself crash a game; such tools in a pack cost players loading time for nothing). A scripting mod (KubeJS, CraftTweaker) ships only if the pack has scripts for it. Each one still passes the safety check (S-03) before it runs.
+
+| Tool | Used for | Status | Notes |
+|---|---|---|---|
+| `divine_tools` (ours) | the test player, the client test's driver, the balance probe | in use | built in `mods-src/divine_tools`; never in `pack/` (`CLAUDE.md`) |
 
 ## Content (M3+)
 Empty until the progression design is imported from Miro.

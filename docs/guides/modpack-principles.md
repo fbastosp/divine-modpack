@@ -3,7 +3,7 @@
 > **Status:** current, a reference always taken into account and weighed below the code principles (D-071) · **Updated:** 2026-12-18
 > **Scope:** the principles a professional modpack builder works by, drawn from every video and short of Lucas Willuweit's YouTube channel "Modpack Engineer" (28 videos and 3 shorts, read in full on 2026-12-18), organized for our pack: performance and memory, crashes and diagnosis, choosing mods, settings, world generation, balance and progression, servers and players, measuring, and keeping a pack healthy through updates. Each principle has the rule, why (his video and the moment, linked), how to check it on our pack, and how it meets what we already have. Then the tools he uses, the mods he praises or warns against, and where his advice agrees with, adds to or conflicts with ours.
 > **Read when:** choosing or evaluating a mod (with `mod-intake.md`), planning or measuring performance (roadmap P2 to P4), designing the progression (P5), preparing a release or an update (P6).
-> **Decisions:** D-071 (how this guide is used), D-072 to D-074 (the owner's answers to its questions; section 16). **Related:** `vision.md` (what the pack must be), `workflow.md` part 2 (the S-, E-, T-, R- rules), `code-principles.md` (C-##: how our own code is written), `mod-intake.md`; the notes video by video, with every timestamp: `docs/archive/2026-12-18-modpack-principles.md`.
+> **Decisions:** D-071 (how this guide is used), D-072 to D-075 (the owner's answers to its questions), D-076 (its proposals approved, in the backlog); section 16. **Related:** `vision.md` (what the pack must be), `workflow.md` part 2 (the S-, E-, T-, R- rules), `code-principles.md` (C-##: how our own code is written), `mod-intake.md`; the notes video by video, with every timestamp: `docs/archive/2026-12-18-modpack-principles.md`.
 
 ## 1. In short
 In everyday words, what the principles below say:
@@ -16,14 +16,14 @@ In everyday words, what the principles below say:
 6. **Don't stop at the main menu.** Test what a player does: a new world, the inventory, the recipe viewer, the other dimensions, leaving and joining again.
 7. **Choose mods by what they do for the player, against what they cost.** Big mods with their own add-ons are safer than many small unknown ones; community add-ons of big mods are the usual trouble; one mod per job.
 8. **World generation is usually the slowest part.** More processor threads don't fix it; doing less work does, as long as the world that comes out is the same.
-9. **Progression:** every stage should change what the player can do; nothing should force a detour into a system the player doesn't care about; what was built early should stay useful; no early power spike; one source for each key material. A progression is proven only by playing it.
+9. **Progression:** every stage should change what the player can do; nothing should force a detour into a system the player doesn't care about; what was built early should stay useful; no early power spike; where mods repeat the same material, decide which belongs (for us case by case, D-075). A progression is proven only by playing it.
 10. **Heavy packs belong on a dedicated server,** and the hardware that matters is the players', not the developer's.
 11. **Updates are risky:** newer isn't always compatible, libraries hide inside other mods' files, and a world remembers what was in it.
 12. **Say honestly what works and what doesn't,** with the conditions of every number.
 
 ## 2. How to use this guide
 - **How it is used (D-071):** always taken into account, weighed below the code principles, since it comes from one person's experience and is more subjective. Consult it whenever its topics come up (a mod's intake, a performance pass, the progression design, a release or an update), and say in the report which principles were used; where it disagrees with a decision, a rule of `workflow.md` or the code principles, those win (section 15); nothing is blocked by it.
-- Each principle has a stable number (`MP-01`...), so intake reports, plans and reviews can name it, and four parts: **Rule** (one or two lines), **Why** (his video and the moment: `v15 6:47` is video 15 at 6:47, linked; the list of videos is in section 3), **Check** (how to check it on our pack; a check that needs a tool or a step we don't have yet is marked *(proposed)*, and the proposals are listed in the worklog), **Meets ours** (agrees, adds or conflicts, naming our rule or decision).
+- Each principle has a stable number (`MP-01`...), so intake reports, plans and reviews can name it, and four parts: **Rule** (one or two lines), **Why** (his video and the moment: `v15 6:47` is video 15 at 6:47, linked; the list of videos is in section 3), **Check** (how to check it on our pack; a check that needs a tool or a step we don't have yet is marked *(to build)*: all were approved by the owner and are in the backlog with their phase, D-076), **Meets ours** (agrees, adds or conflicts, naming our rule or decision).
 - **The source's limits.** This is one practitioner's experience of commissioned repairs and builds. His numbers are observations in one pack on his own laptop, often while recording, and he says so ("not a controlled benchmark", "no magic percentage"); his later videos are scripted and edited with an AI's help; he sells modpack services and hosting, which some advice touches. Where he gives an opinion without a measurement, the guide says so. His mod verdicts are leads for our intake, never verdicts (S-04: we read a mod's code ourselves).
 - His packs are mostly large kitchen-sink and tech packs on Forge, NeoForge and Fabric, built for clients who play together on servers. Ours is an adventure pack on Forge 1.20.1 whose gating is done by our own mods: what he says about gating and progression is adapted, not copied.
 
@@ -80,7 +80,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Why.** His "kitchen": even single player is two programs; the server must finish each tick in 50 ms or the world slows while the frame rate stays high [v28 1:36](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=96s); everything registered is built before play and kept in memory [v28 2:20](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=140s); garbage collection pauses are the stutter [v28 2:35](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=155s); every mod costs one of the three [v28 2:43](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=163s).
 
-**Check.** *(proposed)* The intake report gets a cost line in three parts, with numbers: registrations from the atlas and a startup report; server time from a profiler or a flight recording on the test server; client time from the client test's frame times.
+**Check.** Every intake report has a cost line in three parts (`mod-intake.md`, since D-076). *(to build)* Its numbers: registrations from the atlas and a startup report; server time from a profiler or a flight recording on the test server; client time from the client test's frame times.
 
 **Meets ours.** Adds to S-04 ("performance first: what it does every tick, per chunk, per spawn"), which doesn't yet name what a mod registers as a cost of its own; agrees with C-23.
 
@@ -89,7 +89,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Why.** Every Compat in one pack: 19,089 blocks, 36% of a 300-mod pack, each modelled and its recipes built at every start; its own page advises against packs over 300 mods; ModernFix's dynamic resources don't help [v28 2:57](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=177s), [v28 4:14](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=254s); hundreds of thousands of recipes and 2 to 4 GB more [v3 13:25](https://www.youtube.com/watch?v=CTmzTckhjzU&t=805s). Handcrafted on top of the model report in three paid cases; DecoCraft's page asks 4 GB for it alone; Chipped adds 11,000 blocks [v28 5:07](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=307s), [v28 6:04](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=364s). 551,908 models down to about 122,000 by removing three mods of 380 [v27 5:54](https://www.youtube.com/watch?v=uWNbYfi9RLU&t=354s); 15 GB down to 5 [v12 3:54](https://www.youtube.com/watch?v=5-bQBEHs3bU&t=234s). Check the version before blaming: Handcrafted 3.0 rebuilt its furniture as ordinary block models [v28 6:46](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=406s).
 
-**Check.** *(proposed)* The atlas (`tools\scan.ps1`) extended to count each jar's block states, models and recipes; the Loading Profiler (dev-only, section 13) on the large pack names the jars that fill the model stage.
+**Check.** *(to build)* The atlas (`tools\scan.ps1`) extended to count each jar's block states, models and recipes; the Loading Profiler (dev-only, section 13) on the large pack names the jars that fill the model stage.
 
 **Meets ours.** Agrees with "No bloat" (`vision.md`, part 1: "excessive blocks, biomes, items" that add "noise without adding substance"); adds a number to judge it by.
 
@@ -116,7 +116,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Why.** A good frame rate "doesn't prove that the world is actually running" [v15 5:04](https://www.youtube.com/watch?v=RuAO7OPamgs&t=304s); generation at 120 chunks a second while the server ran 14 ticks a second [v19 9:20](https://www.youtube.com/watch?v=qlguvaeWhTU&t=560s); frame generation showed 100 frames that felt like 20 [v13 5:41](https://www.youtube.com/watch?v=SulHpRsi5LE&t=341s), [v13 7:26](https://www.youtube.com/watch?v=SulHpRsi5LE&t=446s), [S2 0:17](https://www.youtube.com/watch?v=NkQX1Trkf6I&t=17s); 445 frames because the shader had switched itself off [v27 9:03](https://www.youtube.com/watch?v=uWNbYfi9RLU&t=543s); "this says 80 FPS, but it's like 40" [v27 15:26](https://www.youtube.com/watch?v=uWNbYfi9RLU&t=926s); the counter rises while the game still pauses when you move [v18 3:39](https://www.youtube.com/watch?v=azy9LeFO25k&t=219s). His own frame tool reports percentiles and the worst frame [v23 23:49](https://www.youtube.com/watch?v=895B8wAP_Ls&t=1429s).
 
-**Check.** *(proposed)* Our client tests already set a limit on the longest frame (T-05); they would add the 95th and 99th percentiles; server tests report ticks a second and milliseconds per tick under a set load.
+**Check.** *(to build)* Our client tests already set a limit on the longest frame (T-05); they would add the 95th and 99th percentiles; server tests report ticks a second and milliseconds per tick under a set load.
 
 **Meets ours.** Agrees with T-04 and T-05; adds the percentiles and the server's tick. The owner's floor is 60 frames a second (D-073).
 
@@ -125,7 +125,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Why.** "An optimization mod is still a mod": when two rewrite the same line of the game, one wins or neither does [v28 8:27](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=507s); Smooth Chunk Save cut trees in half in pack after pack [v12 11:45](https://www.youtube.com/watch?v=5-bQBEHs3bU&t=705s), [v28 7:22](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=442s); a Create "FPS optimizer" broke item registration [v10 4:20](https://www.youtube.com/watch?v=JsM5KG_oWSc&t=260s); two performance mods changing the same renderer crashed [v18 4:24](https://www.youtube.com/watch?v=azy9LeFO25k&t=264s); ImmediatelyFast and a chunk-saving mod "usually" cause issues in his experience [v23 5:14](https://www.youtube.com/watch?v=895B8wAP_Ls&t=314s); extra rendering mods made little difference [v3 16:24](https://www.youtube.com/watch?v=CTmzTckhjzU&t=984s); "optimization mods don't do miracles" [v19 3:10](https://www.youtube.com/watch?v=qlguvaeWhTU&t=190s); "removing the optimization is the optimization" [v12 12:40](https://www.youtube.com/watch?v=5-bQBEHs3bU&t=760s).
 
-**Check.** *(proposed)* P2: an intake report for each performance mod; the overlap scan (`tools\hook-scan.ps1`) run over the performance mods together, not only against ours; each one's benefit measured with and without it on the large pack.
+**Check.** *(to build)* P2: an intake report for each performance mod; the overlap scan (`tools\hook-scan.ps1`) run over the performance mods together, not only against ours; each one's benefit measured with and without it on the large pack.
 
 **Meets ours.** Agrees with S-04, C-17 and C-19 (hooks that clash), and C-26's "a cache that doesn't save time is removed", applied to a whole mod; adds the scan among the performance mods themselves.
 
@@ -181,7 +181,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Why.** A fresh world first, so what remains is the world's own [v2 11:09](https://www.youtube.com/watch?v=7aOufA2zwcs&t=669s), [v10 0:41](https://www.youtube.com/watch?v=JsM5KG_oWSc&t=41s); client and server apart, not "the same soup of problems" [v19 3:43](https://www.youtube.com/watch?v=qlguvaeWhTU&t=223s); the server work moved off his laptop: 140 frames instead of a saturated CPU [v8 3:02](https://www.youtube.com/watch?v=E3dwhLoxcuU&t=182s); a server that starts proves nothing about the client, and the reverse [v12 7:49](https://www.youtube.com/watch?v=5-bQBEHs3bU&t=469s); a crash with nothing in the logs isolated on a separate server [v20 5:55](https://www.youtube.com/watch?v=ug1GW4BbkRQ&t=355s).
 
-**Check.** *(proposed)* P2 measures the same pack in single player and as a dedicated server with a client joining; our server and client test tools already run apart.
+**Check.** *(to build)* P2 measures the same pack in single player and as a dedicated server with a client joining; our server and client test tools already run apart.
 
 **Meets ours.** Agrees with T-07 and T-29 (controls); adds the client and server split as a standard step.
 
@@ -190,7 +190,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Why.** "This is why I don't stop at the main menu" [v18 1:46](https://www.youtube.com/watch?v=azy9LeFO25k&t=106s); a launch is not a test: open the menus, travel between dimensions, leave, come back, relog [v13 1:15](https://www.youtube.com/watch?v=SulHpRsi5LE&t=75s); leaving and joining again crashed every time [v13 4:48](https://www.youtube.com/watch?v=SulHpRsi5LE&t=288s); he always visits the Nether and the End [v4 17:30](https://www.youtube.com/watch?v=-3uwU8YgLKk&t=1050s); the recipe viewer opened to check it doesn't crash [v4 15:45](https://www.youtube.com/watch?v=-3uwU8YgLKk&t=945s).
 
-**Check.** *(proposed)* Our client tests already script such steps; rejoining and each dimension become part of the standard client test at intake (step 7).
+**Check.** *(to build)* Our client tests already script such steps; rejoining and each dimension become part of the standard client test at intake (step 7).
 
 **Meets ours.** Agrees with T-04 and T-31 (the game itself, not only the plan).
 
@@ -228,7 +228,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Why.** A dinosaur mod that never worked on a server [v1 1:28](https://www.youtube.com/watch?v=2msGw-1vVZE&t=88s); a client-side mod crashed the server [v3 7:30](https://www.youtube.com/watch?v=CTmzTckhjzU&t=450s); many mods crash on a server, "even mods that were supposed to work" [v5 3:36](https://www.youtube.com/watch?v=t-gsWJu4Qek&t=216s); a particles and sounds mod loaded on the server and crashed Create [v26 3:01](https://www.youtube.com/watch?v=eFW660YkvfA&t=181s); a raw-mouse mod broke the mouse on a server [v18 6:26](https://www.youtube.com/watch?v=azy9LeFO25k&t=386s); add-ons that work only on the client stop a server booting [v26 2:49](https://www.youtube.com/watch?v=eFW660YkvfA&t=169s).
 
-**Check.** Already in our intake: `java tools/Sides.java` and the server boot test (step 5); *(proposed)* step 7 adds a client joining a dedicated server.
+**Check.** Already in our intake: `java tools/Sides.java` and the server boot test (step 5); *(to build)* step 7 adds a client joining a dedicated server.
 
 **Meets ours.** Agrees (intake steps 5 and 7; C-01 for our own code).
 
@@ -237,7 +237,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Why.** "Official and unofficial are not the same mod"; "check who actually made it" [v28 11:07](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=667s); an unofficial Alex's Caves port made 68,921 biome queries per call [v15 19:30](https://www.youtube.com/watch?v=RuAO7OPamgs&t=1170s); whether a dead mod comes back depends on its licence and its author, not on its quality [v21 10:49](https://www.youtube.com/watch?v=Nj-cYmEVZig&t=649s); a public pack can't easily carry private patches (they need CurseForge's review) [v23 7:48](https://www.youtube.com/watch?v=895B8wAP_Ls&t=468s); optimized versions of popular packs can't be published, for licence reasons (his reply under v26).
 
-**Check.** Intake, part 1 (upkeep and source): the author, official or port, the licence and what it permits.
+**Check.** Intake, part 1 (upkeep and source): the author, official or port, whose add-on it is, the licence and what it permits (since D-076).
 
 **Meets ours.** Agrees with intake part 1, D-046 (a licence that forbids patches stops our fixes), `CLAUDE.md` rule 10.
 
@@ -284,7 +284,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Why.** CraftTweaker and KubeJS removed from a pack with no scripts, since they slow loading by registering everything [v23 11:57](https://www.youtube.com/watch?v=895B8wAP_Ls&t=717s), [v23 13:13](https://www.youtube.com/watch?v=895B8wAP_Ls&t=793s); WorldEdit has no place in a modpack [v23 13:29](https://www.youtube.com/watch?v=895B8wAP_Ls&t=809s); Crash Assistant slows his work and he removes it [v3 4:03](https://www.youtube.com/watch?v=CTmzTckhjzU&t=243s), [v28 8:53](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=533s) (a viewer keeps it while building and removes it at release: comments under v28); his loading profiler crashed games [v23 20:19](https://www.youtube.com/watch?v=895B8wAP_Ls&t=1219s), [v26 6:16](https://www.youtube.com/watch?v=eFW660YkvfA&t=376s).
 
-**Check.** *(proposed)* `modlist.md` keeps a list of dev-only mods, never in `pack/` (beside its "dev tooling" section); KubeJS's start cost is measured in P2 once scripts exist.
+**Check.** `modlist.md` keeps a list of testing-only tools, never in `pack/` (since D-076); KubeJS's start cost is measured in P2 once scripts exist.
 
 **Meets ours.** Agrees with `divine_tools` (dev-only, never shipped); KubeJS stays our script tool by convention, with its cost measured.
 
@@ -295,7 +295,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Why.** In packs with terrain mods, "world generation is usually the slow part" [v28 11:15](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=675s); Chunky as a benchmark: 26 to 30 chunks a second is "terrible", 60 his floor with C2ME on that hardware [v1 11:06](https://www.youtube.com/watch?v=2msGw-1vVZE&t=666s); typical packs make 25 to 40, and 58 is fast enough to fly [v3 11:59](https://www.youtube.com/watch?v=CTmzTckhjzU&t=719s); flying in spectator shows whether something is well optimized [v9 3:05](https://www.youtube.com/watch?v=quT-AtaoKTE&t=185s); a flight recording with feature-placement events named the two worst mods [v3 10:59](https://www.youtube.com/watch?v=CTmzTckhjzU&t=659s).
 
-**Check.** *(proposed)* P2's baseline: chunks a second on the large pack (the overworld, the Nether, the End and each copy), and a feature profile (section 13).
+**Check.** *(to build)* P2's baseline: chunks a second on the large pack (the overworld, the Nether, the End and each copy), and a feature profile (section 13).
 
 **Meets ours.** Adds a benchmark to P2 (the backlog: "world generation speed: still unmeasured"); agrees with our world-generation tests, which time our own checks.
 
@@ -381,7 +381,7 @@ From his two design videos (v11, v16) and his quest work (v7, v8, v20). His own 
 
 **Check.** P5, and P6's exploits and overlaps (prompt 19).
 
-**Meets ours.** Agrees with D-033 (prevent, before the pick) for locks, and prompt 19; adds a design rule for the owner (section 15).
+**Meets ours.** Agrees with D-033 (prevent, before the pick) for locks, and prompt 19 for shortcuts. **Not adopted as a rule (D-075):** his case is mostly tech packs; in ours, materials of the same name can belong to different tiers and rarities, so each repeat is judged case by case in the overlap check (prompt 19) and at intake, and making duplicates interchangeable is decided case by case.
 
 ### MP-35 · Hints give a place to start and one choice at a time
 **Rule.** Guidance shows where to begin, presents the next step with its options and what each is good for, teaches the mods, and never demands that everything be finished; grouped by interest, not one bloated list.
@@ -437,7 +437,7 @@ From his two design videos (v11, v16) and his quest work (v7, v8, v20). His own 
 
 **Why.** "Same laptop, same CPU" [v10 2:22](https://www.youtube.com/watch?v=JsM5KG_oWSc&t=142s), [S1 0:05](https://www.youtube.com/watch?v=UFYqk_w261I&t=5s); the same chunk, seed and mods, the worst case and not an average [v19 12:07](https://www.youtube.com/watch?v=qlguvaeWhTU&t=727s); benchmarks on a reliable machine [v2 12:52](https://www.youtube.com/watch?v=7aOufA2zwcs&t=772s); different worlds are "not exactly a lab test" [v24 1:38](https://www.youtube.com/watch?v=_lxOsT-h7Mo&t=98s); OBS halved his frames [v1 14:16](https://www.youtube.com/watch?v=2msGw-1vVZE&t=856s), [v25 0:40](https://www.youtube.com/watch?v=UyFHIdPa9Ls&t=40s); wait for EMI's cache before sampling [v20 7:21](https://www.youtube.com/watch?v=ug1GW4BbkRQ&t=441s); the game started on the integrated GPU [v12 13:11](https://www.youtube.com/watch?v=5-bQBEHs3bU&t=791s), [v17 4:49](https://www.youtube.com/watch?v=XhYR6RcGAko&t=289s); a 60 Hz screen [v3 16:16](https://www.youtube.com/watch?v=CTmzTckhjzU&t=976s); his own loading profiler caused a crash [v23 20:19](https://www.youtube.com/watch?v=895B8wAP_Ls&t=1219s).
 
-**Check.** Our tools already fix the place (T-14), use controls (T-29) and keep the test's own work out of the measure (T-06); *(proposed)* P2 adds the GPU check and waits for the recipe viewer.
+**Check.** Our tools already fix the place (T-14), use controls (T-29) and keep the test's own work out of the measure (T-06); *(to build)* P2 adds the GPU check and waits for the recipe viewer.
 
 **Meets ours.** Agrees with T-06, T-14, T-29.
 
@@ -466,7 +466,7 @@ From his two design videos (v11, v16) and his quest work (v7, v8, v20). His own 
 
 **Why.** A removed mod kept appearing in crash reports: another mod carried it inside its jar [v20 2:09](https://www.youtube.com/watch?v=ug1GW4BbkRQ&t=129s); an old bundled copy of an API broke the network packets, and a newer standalone copy fixed it [v15 4:09](https://www.youtube.com/watch?v=RuAO7OPamgs&t=249s), [v23 9:17](https://www.youtube.com/watch?v=895B8wAP_Ls&t=557s).
 
-**Check.** *(proposed)* Intake lists the jar's bundled jars and their versions; a pack-wide list shows every bundled copy of each library.
+**Check.** The intake report lists the libraries packed in the jar, with their versions (`mod-intake.md`, part 1, since D-076); *(to build)* a pack-wide list shows every packed copy of each library.
 
 **Meets ours.** Adds (D-052: our own mods bundle MixinExtras the same way).
 
@@ -575,7 +575,9 @@ The owner's answers of 2026-12-18 to the guide's questions; the full wording is 
 - **D-072. Pre-generation:** only a small area around spawn (MP-29); its size set in P2.
 - **D-073. Where the pack runs and what it must reach:** the owner hosts a dedicated server for his friends (a machine with 32 GB and a powerful CPU, to be bought); single player on his current PC (i7-8750H, 16 GB) must run well, as the proof of optimization; there, about 8 GB of memory and 60 frames a second at the least (MP-04, MP-06, MP-37, MP-38).
 - **D-074. Connector and little-known mods:** judged mod by mod; given a choice of similar value, the Forge-native and the better-kept mod (MP-15, MP-17).
-- **Not decided:** Distant Horizons and shaders, probably not used, to be tried in P4 (MP-08); one source per key material (MP-34), asked again in plain words; the fourteen proposals (worklog), explained to the owner one by one.
+- **D-075. One source per material (MP-34):** not adopted as a rule; repeats across mods are judged case by case, since materials of the same name can belong to different tiers and rarities.
+- **D-076. The fourteen proposals:** all approved; the form changes of mod intake and the testing-only list done the same day, the rest in the backlog with its phase (the checks marked *(to build)* above).
+- **Not decided:** Distant Horizons and shaders, probably not used, to be tried in P4 (MP-08); how the budget is read, asked (is 8 GB the memory given to the game; is 60 fps the average, or a floor for the dips too).
 
 ## 17. Review checklists
 **A mod at intake** (with `mod-intake.md`):
