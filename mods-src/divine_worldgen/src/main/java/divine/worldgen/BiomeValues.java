@@ -219,7 +219,9 @@ public final class BiomeValues {
 
     /**
      * Whether biome values are on in this start (D-066). The settings are read here for each new server, since a biome
-     * library may set its dimensions up before this mod's own handlers have read them.
+     * library may set its dimensions up before this mod's own handlers have read them. Any thread (synchronized; the
+     * switch itself is volatile): the server's while it starts and its levels load, and BCLib's rebuild on whichever
+     * thread rebuilds.
      */
     public static synchronized boolean isOn(MinecraftServer server) {
         if (server != null && settingsFor != server) {
@@ -235,6 +237,7 @@ public final class BiomeValues {
     /**
      * When the server stops (C-08): the server, its world's record and this start's switch are let go, so nothing of the
      * world is held in memory, or answers, until the next server reads its own (in single player one game opens many worlds).
+     * The server's thread, once it has stopped.
      */
     public static synchronized void forget() {
         settingsFor = null;
