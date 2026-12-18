@@ -1,6 +1,6 @@
 # Archive: not current
 
-> **Status:** archive · **Updated:** 2026-12-15
+> **Status:** archive · **Updated:** 2026-12-18
 > Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
 > Read the archive for the reason behind a decision, or to check whether something was already tried.
 > Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
@@ -46,6 +46,8 @@
 | `2026-12-12-biome-shares-built.md` | shares built in place of the libraries' factors (D-060), and the owner's two playtests of 2026-12-13 with what each found |
 | `2026-12-13-list-trial.md` | the list trial: the overworld's own biome list edited when the world is made (Terralith, Foolish, once with Tectonic): who wins a tie, whether never, twice and a little land land near what is asked, how it looks, the cost |
 | `2026-12-14-biome-lists.md` | biome values built in each kind of map's own mechanism (D-061 to D-065), without the owner's input (D-064): what was built in four steps, every fault the runs found and its fix, the runs with their numbers, the owner's playtest steps |
+
+| `2026-12-18-roadmap.md` | the owner's notes of 2026-12-18 organized into the roadmap (D-069, D-070): the reading, the 45 notes with where each went, the duplicates and contradictions found, the questions and his answers |
 
 ## Plans carried out
 | File | What | Replaced by |

@@ -25,11 +25,7 @@
 9. **Record.** At the end of a step or round: the system's document (`docs/systems/<name>.md`) updated in place, a worklog in `docs/archive/`, new decisions, principles and rules (`docs/README.md`, "Rules for keeping the docs").
 
 ## Milestones
-- **M0: Workspace and toolchain** (in progress).
-- **M1: Foundation.** Performance, fixes, utility, libraries and dev tooling, with no content mods. Stable on server and client, with a measured FPS/RAM baseline. Tagged `v0.1.0-foundation`.
-- **M2: Progression framework.** Import the Miro design; build the gating primitives (stages; dimension, structure, spawn and item gates; quest skeleton) and test them with placeholder content.
-- **M3: Act I content.** The first content batch, integrated.
-- **M4 onward:** Acts II and III, custom mods (structure progression, alternate dimension), ports, balancing, polish, release.
+The order of the work is the roadmap (`docs/roadmap.md`, D-070): **P0** ground rules, **P1** systems (ours, and other people's mods they work through), **P2** performance, **P3** utility, **P4** visual and feel, **P5** content and progression, **P6** polish and release; each backlog item carries its phase. The milestones of 2026-11-28 fit into it: M0 (workspace and toolchain) is done; M2 (the progression framework: the stages and the gates, tested with placeholder content) came first and is most of P1; M1 (the foundation: performance, fixes, utility, libraries and dev tooling, no content mods, stable on server and client with a measured FPS/RAM baseline) is P2 and P3, tagged `v0.1.0-foundation` at the end of P3; M3 onward (content by acts, custom mods, ports, balancing) is P5; polish and release are P6.
 
 ## Rules of thumb
 - Foundation first; content only goes on a stable base.
@@ -41,7 +37,7 @@
 ## Sessions
 - Start Claude Code **inside this folder** so it loads `CLAUDE.md` automatically:
   `cd "$HOME\Documents\Minecraft Project\Divine"` then `claude`.
-- Say "continue" and I pick up from `docs/backlog.md`, or give the goal for the session.
+- Say "continue" and I pick up from `docs/roadmap.md` (the phase we are in) and `docs/backlog.md` (its items), or give the goal for the session.
 - At the end I report what changed, how it was verified, and what to playtest.
 
 ## Access map (what Claude can reach)

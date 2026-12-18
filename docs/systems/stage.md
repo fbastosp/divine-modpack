@@ -1,6 +1,6 @@
 # `divine_stage`: the stages
 
-> **Status:** current, the one document for this system · **Updated:** 2026-12-11
+> **Status:** current, the one document for this system · **Updated:** 2026-12-18
 > **Scope:** what `divine_stage` is, how it works as built, how the other mods follow it, its settings, commands, limits and what is next.
 > **Read when:** working on stages, what opens them, what belongs to them, or on any mod that follows the stages.
 > **Code:** `mods-src/divine_stage` · **Decisions:** D-015, D-031, D-033, D-040, D-051 to D-054 (how its code is written, hooked and tested) · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
@@ -118,7 +118,7 @@ No code patches (mixins) of its own: those live in the mods that follow it. Its 
 ## 10. Limits, and what is next
 - Single player is what is tested; a dedicated server with several players is not.
 - A stage's trigger change needs `/reload` (the advancements are a datapack).
-- **Next:** the stage rules can be read by quest and guidance mods (FTB Quests, a quest log) through a small link here, when guidance is designed (postponed by the owner). The checker (step 7) lives with the generator and `divine_tools`.
+- **Next:** the stage rules can be read by a hint mod (Questlog is the candidate, in place of FTB Quests: D-069) through a small link here, once that mod is picked (`docs/roadmap.md`, phase 1). The checker (step 7) lives with the generator and `divine_tools`.
 
 ## 11. Superseded material (in `docs/archive/`, not current)
 | File | What it was |
