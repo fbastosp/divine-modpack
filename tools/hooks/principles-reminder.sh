@@ -1,8 +1,8 @@
 #!/bin/sh
-# Claude Code hook (PostToolUse on Edit|Write, set in .claude/settings.json), D-067: the first time a session changes
-# our mods' code (mods-src/), the code principles are put in front of Claude, so they are applied while the code is
-# written, not only checked at the end. The commit is checked too: tools/git-hooks/commit-msg refuses a commit that
-# changes mods-src/ without a "Principles:" line. Reads the hook's JSON on stdin; prints the context to add, or nothing.
+# Claude Code hook (PostToolUse on Edit|Write, set in .claude/settings.json), D-067, D-068: the first time a session
+# changes our mods' code (mods-src/), the code principles are put in front of Claude, so they are kept in mind while
+# the code is written, not only thought of at the end. A reminder, never a block (tools/git-hooks/commit-msg reminds
+# again at a commit that doesn't name them). Reads the hook's JSON on stdin; prints the context to add, or nothing.
 input=$(cat)
 case "$input" in
   *mods-src*) ;;
@@ -18,5 +18,5 @@ mark="$dir/principles-${sid:-unknown}"
 : > "$mark"
 find "$dir" -name 'principles-*' -mtime +7 -delete 2>/dev/null
 cat <<'EOF'
-{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "This session is changing our mods' code (mods-src/). The code principles bind it (D-051, D-067). Before writing more: read the review card (docs/guides/code-principles.md, section 2.1), find the rows that match this change, and keep their Must principles while writing, not only at the end. Every commit that changes mods-src/ needs a line 'Principles: C-## (how it holds), ...' naming each principle the change touches (tools/git-hooks/commit-msg refuses it otherwise), and the report goes through the checklist (docs/workflow.md, part 2) and names them."}}
+{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "This session is changing our mods' code (mods-src/), so the code principles apply (D-051, D-067). Before writing more: read the review card (docs/guides/code-principles.md, section 2.1), find the rows that match this change, and keep those principles in mind while writing, not only at the end. The habit: a commit that changes mods-src/ names the principles it touches in a line 'Principles: C-## (how it holds), ...', and the report goes through the checklist (docs/workflow.md, part 2) and names them. A reminder, nothing is blocked (D-068)."}}
 EOF
