@@ -123,4 +123,8 @@ if ($WithPackwiz) {
   try { & (Join-Path $tc 'go\bin\go.exe') build -o (Join-Path $tc 'packwiz.exe') . } finally { Pop-Location }
   Write-Host "ok  packwiz.exe"
 }
+
+# ---- this repo's git hooks (D-067: a commit changing mods-src\ names the code principles it was checked against) ---
+Push-Location $ws
+try { git config core.hooksPath tools/git-hooks; Write-Host "ok  git hooks: tools\git-hooks" } finally { Pop-Location }
 Write-Host "toolchain ready in $tc"

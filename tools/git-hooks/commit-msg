@@ -1,0 +1,21 @@
+#!/bin/sh
+# git hook (commit-msg), D-067: a commit that changes our mods (mods-src/) names, in a line
+# "Principles: C-## (how it holds), ...", the code principles it was checked against (docs/guides/code-principles.md,
+# the review card in section 2.1). Active once per clone: git config core.hooksPath tools/git-hooks (tools\setup.ps1
+# sets it). Not to be skipped with --no-verify. Pure ASCII, POSIX sh (Git for Windows runs it with its own sh).
+msg="$1"
+gitdir=$(git rev-parse --git-dir) || exit 0
+[ -f "$gitdir/MERGE_HEAD" ] && exit 0                  # a merge: each side was checked when it was committed
+head -n 1 "$msg" | grep -q '^Revert "' && exit 0        # a revert brings back code that was checked
+changed=$(git diff --cached --name-only -- mods-src)
+[ -z "$changed" ] && exit 0
+grep -Eq '^Principles:.*C-[0-9][0-9]' "$msg" && exit 0
+{
+  echo "commit refused (D-067): it changes our mods' code, and its message has no line 'Principles:' naming a C-##."
+  echo "Changed:"
+  printf '%s\n' "$changed" | head -n 10 | sed 's/^/  /'
+  echo "Go through the review card (docs/guides/code-principles.md, section 2.1): for each principle this change"
+  echo "touches, its check. Then add a line naming them and how each holds, for example:"
+  echo "  Principles: C-08 (cleared when the server stops), C-34 (a test seen failing first)"
+} >&2
+exit 1
