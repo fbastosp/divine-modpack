@@ -46,8 +46,8 @@
 | `2026-12-12-biome-shares-built.md` | shares built in place of the libraries' factors (D-060), and the owner's two playtests of 2026-12-13 with what each found |
 | `2026-12-13-list-trial.md` | the list trial: the overworld's own biome list edited when the world is made (Terralith, Foolish, once with Tectonic): who wins a tie, whether never, twice and a little land land near what is asked, how it looks, the cost |
 | `2026-12-14-biome-lists.md` | biome values built in each kind of map's own mechanism (D-061 to D-065), without the owner's input (D-064): what was built in four steps, every fault the runs found and its fix, the runs with their numbers, the owner's playtest steps |
-
 | `2026-12-18-roadmap.md` | the owner's notes of 2026-12-18 organized into the roadmap (D-069, D-070): the reading, the 45 notes with where each went, the duplicates and contradictions found, the questions and his answers |
+| `2026-12-18-modpack-principles.md` | the 28 videos and 3 shorts of the "Modpack Engineer" YouTube channel read in full, notes video by video with every timestamp, his pinned comments and replies, the tools he shows identified; what came out (`docs/guides/modpack-principles.md`, a draft), the conflicts with ours, the proposals and the questions for the owner |
 
 ## Plans carried out
 | File | What | Replaced by |
