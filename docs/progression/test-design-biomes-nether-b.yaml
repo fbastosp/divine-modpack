@@ -3,6 +3,7 @@
 # record (its End map; the Nether's changes between starts by BCLib's own fault, 18.6, and is reported, not judged).
 # Cells twice as wide in the Nether (its own patch size).
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:the_nether:
     patch_size: { cells: 2 }

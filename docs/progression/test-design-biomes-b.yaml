@@ -3,6 +3,7 @@
 # record ("kept"); a new world made with it gets another map ("b"). Foolish is not named here: in a set with Foolish its two
 # biomes get their default, the land they have today by luck at ties, now by rule (D-063).
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:overworld:
     never: [minecraft:birch_forest]

@@ -3,6 +3,7 @@
 # doesn't hold these wishes; plains are still there; cherry groves doubled, not quadrupled; ice spikes hold 1% of the
 # ground, not 3%; the plain copy still has its taigas and its birch forest wasn't left alone.
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:overworld:
     never: [minecraft:plains]

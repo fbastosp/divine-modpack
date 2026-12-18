@@ -132,7 +132,8 @@ public final class TerraBlenderCompat {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void afterSetUp(net.minecraft.core.RegistryAccess access, net.minecraft.core.Holder<net.minecraft.world.level.dimension.DimensionType> type,
                                   ResourceKey<LevelStem> stem, net.minecraft.world.level.chunk.ChunkGenerator generator) {
-        if (!CLAIMED.contains(stem)) return;
+        // claimed in this start only: with biome values off nothing is claimed, and a claim left from an earlier world of the same game isn't acted on
+        if (!CLAIMED.contains(stem) || !divine.worldgen.BiomeValues.isOn(net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer())) return;
         ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, stem.location());
         LISTS.count(dim, 0);
         try {

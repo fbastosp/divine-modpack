@@ -53,8 +53,10 @@
 // and set the same thing are noted.
 //
 // Biome values (D-058, D-061 to D-063): how common biomes are and how large the patches, at the top of the file only
-// (read when a world is made, kept by that world; refused under a stage), read by divine_worldgen. A name is a biome id,
-// a pattern ("terralith:cave/*"), a #tag, or a whole mod ("biomeswevegone"):
+// (read when a world is made, kept by that world; refused under a stage), read by divine_worldgen. Parked (D-066): off
+// unless the design says "biome_values: on"; off, nothing of them runs and every biome map is as the pack makes it.
+// A name is a biome id, a pattern ("terralith:cave/*"), a #tag, or a whole mod ("biomeswevegone"):
+//   biome_values: on                             # the switch (off when absent)
 //   biomes:
 //     minecraft:overworld:                       # a dimension; an overworld copy is divine_worldgen:ID
 //       never: [minecraft:dark_forest]           # no land at all: its entries go to the most alike biomes
@@ -120,6 +122,8 @@ public class Progression {
             always.addAll(strings(m.get("always"), "always"));
             startRates = readRates(m, "(start)");
             biomes = readBiomes(m.get("biomes"));
+            biomeValues = biomeValuesSwitch(m.get("biome_values"));
+            if (!biomes.isEmpty() && !biomeValues) warnings.add("the design has \"biomes:\" but biome_values isn't on: those values aren't used (D-066)");
             testSection = m.get("test");
         }
         if (stages.isEmpty()) errors.add("the design has no stages (expected \"stages:\" or \"acts:\")");
@@ -210,7 +214,9 @@ public class Progression {
                 "  from the world's start and from each stage on, from the design file (docs/progression/README.md).",
                 "Settings not written here keep their defaults (no dimension filters, no overworld copies). Reload in game: /divine reload"));
         worldgen.put("rates", rates);
-        // biome rates (D-058, D-059): read when a world is made and kept by that world; left out when the design has none
+        // biome values (D-058, D-061 to D-063): read when a world is made and kept by that world; left out when the design has
+        // none; used only with the switch on (D-066)
+        if (biomeValues) worldgen.put("biome_values", "on");
         if (!biomes.isEmpty()) worldgen.put("biomes", biomes);
         Path worldgenFile = out.resolve("config").resolve("divine_worldgen.json");
         StringBuilder wb = new StringBuilder();
@@ -347,6 +353,16 @@ public class Progression {
     // ------------------------------------------------------------------ biome values (D-058, D-061 to D-063)
     /** dimension -> { never, times, land, only, heirs, patch_size, measure }, as divine_worldgen reads it */
     static Map<String, Object> biomes = new LinkedHashMap<>();
+    /** biome_values: on (D-066: biome values are parked, off unless the design turns them on) */
+    static boolean biomeValues;
+
+    static boolean biomeValuesSwitch(Object o) {
+        if (o == null) return false;
+        String s = String.valueOf(o).trim().toLowerCase(java.util.Locale.ROOT);
+        if (s.equals("on") || s.equals("true")) return true;
+        if (!s.equals("off") && !s.equals("false")) errors.add("biome_values must be on or off, not \"" + o + "\"");
+        return false;
+    }
     /** the kinds of patch a size can be given for by itself: a library's cells, and the climate zones of a map laid out by climate */
     static final Set<String> PATCH_KINDS = Set.of("regions", "slices", "cells", "climate");
     static final Set<String> BIOME_WORDS = Set.of("never", "times", "land", "only", "heirs", "patch_size", "measure");
@@ -460,7 +476,9 @@ public class Progression {
     /** The biome values in a table for map.md. */
     static String biomesTable() {
         if (biomes.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder("\n## Biome values (fixed when a world is made, D-058)\n\nThe dimension's lists are edited when a world is made (D-061 to D-063): whole entries handed from one biome to another, by each biome's own climate, its kind and its place in the lists. "
+        StringBuilder sb = new StringBuilder("\n## Biome values (fixed when a world is made, D-058)\n\n"
+                + (biomeValues ? "" : "**Off** (`biome_values` isn't `on`, D-066): these values aren't used; every biome map is as the pack makes it.\n\n")
+                + "The dimension's lists are edited when a world is made (D-061 to D-063): whole entries handed from one biome to another, by each biome's own climate, its kind and its place in the lists. "
                 + "\"Never\": no land; \"times\": a factor on what the pack gives; \"land\": a share of the ground; \"only\": keep these and vanilla's coasts. A biome not named keeps what the pack gives; a biome a mod laid over the list keeps what it has today. "
                 + "What each number gives in a world is measured when that world is made (`/divineworldgen biomes plan`). A world keeps the values it was made with.\n\n| Dimension | Never | Times | Land (% of the ground) | Only | Heirs | Patch size |\n|---|---|---|---|---|---|---|\n");
         for (Map.Entry<String, Object> d : biomes.entrySet()) {

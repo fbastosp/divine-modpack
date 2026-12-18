@@ -2,6 +2,7 @@
 # run made with test-design-biomes-nether.yaml (tools\biome-test.ps1 -CheckOnly), every claim of its own must fail:
 # nether wastes are still there, magma land doubled (not five times), umbrella jungle doubled (it isn't gone).
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:the_nether:
     never: [minecraft:nether_wastes]

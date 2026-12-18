@@ -60,6 +60,27 @@ class BiomeValuesTest {
         assertFalse(w.isEmpty());
     }
 
+    /** Biome values are parked (D-066): off unless the settings say "biome_values": "on"; any other value is off, and said. */
+    @Test
+    void biomeValuesAreOffUnlessTheSettingsSayOn() {
+        List<String> said = new ArrayList<>();
+        assertFalse(BiomeValues.switchOn(json("{}"), said));
+        assertFalse(BiomeValues.switchOn(json("{\"biome_values\": \"off\", \"biomes\": {\"minecraft:overworld\": {\"never\": [\"minecraft:dark_forest\"]}}}"), said));
+        assertTrue(said.isEmpty(), said.toString());
+        assertTrue(BiomeValues.switchOn(json("{\"biome_values\": \"on\"}"), said));
+        assertFalse(BiomeValues.switchOn(json("{\"biome_values\": \"yes\"}"), said));
+        assertFalse(BiomeValues.switchOn(json("{\"biome_values\": true}"), said));
+        assertEquals(2, said.size(), said.toString());
+    }
+
+    @Test
+    void whenTheServerStopsItsSwitchIsNotKept() {
+        BiomeValues.load(json("{\"biome_values\": \"on\"}"));
+        assertTrue(BiomeValues.isOn(null), "the switch as the settings last read say");
+        BiomeValues.forget();
+        assertFalse(BiomeValues.isOn(null), "after a server stops, biome values aren't on until the next server reads its own settings (C-08)");
+    }
+
     /**
      * The wishes keep the design's order, which decides who goes first where wishes ask the same land: kept in a map whose
      * order Java draws afresh in every process (Map.copyOf), the owner's example decided its five commoner biomes in
@@ -116,10 +137,14 @@ class BiomeValuesTest {
 
     @Test
     void theDesignIsReadFromTheSettings() {
-        String said = BiomeValues.load(json(
-                "{\"biomes\": {\"minecraft:overworld\": {\"patch_size\": 2, \"never\": [\"a:b\"], \"times\": {\"a\": 0.5}}, \"minecraft:the_nether\": {\"patch_size\": {\"cells\": 0.5}, \"land\": {\"a:b\": 1, \"a:c\": -1}, \"only\": [\"a\"]}}}"));
+        String design = "\"biomes\": {\"minecraft:overworld\": {\"patch_size\": 2, \"never\": [\"a:b\"], \"times\": {\"a\": 0.5}}, \"minecraft:the_nether\": {\"patch_size\": {\"cells\": 0.5}, \"land\": {\"a:b\": 1, \"a:c\": -1}, \"only\": [\"a\"]}}";
+        String said = BiomeValues.load(json("{\"biome_values\": \"on\", " + design + "}"));
         assertTrue(said.startsWith("6 biome value(s) for 2 dimension(s)"), said); // a share of the ground below 0 isn't one
-        assertEquals("no biome values", BiomeValues.load(json("{}")));
+        assertEquals("biome values on, none set", BiomeValues.load(json("{\"biome_values\": \"on\"}")));
+        // without the switch the design is still read (the commands show it) but not used (D-066)
+        said = BiomeValues.load(json("{" + design + "}"));
+        assertTrue(said.startsWith("biome values off (6 value(s) in the settings, not used"), said);
+        assertEquals("biome values off", BiomeValues.load(json("{}")));
         assertEquals(BiomeValues.MEASURE_STEP, BiomeValues.designFor("minecraft:overworld").measureStep());
         BiomeValues.load(json("{\"biomes\": {\"minecraft:overworld\": {\"measure\": {\"step\": 96, \"half\": 24000}}}}"));
         assertEquals(96, BiomeValues.designFor("minecraft:overworld").measureStep());

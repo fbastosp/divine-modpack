@@ -1,0 +1,14 @@
+{
+  "_about": "Biome values parked (D-066, 2026-12-18): the owner's example (its mods and its divine_* settings: values set and the copy 'tropics', but no \"biome_values\": \"on\") in a new single-player world, our mods built from the current code. Biome values must be off in the player's game: the command says so and the world keeps no record of them. The copy, a separate feature, must still be there: a jungle is found in it. Screenshot: the land at spawn from above. Mods: the playtest's client test (.cache/wt/.cache/client/bl-lists-tropics-a/mods) without our old jars; settings: its config/divine_*.json.",
+  "world": {"seed": "divine", "mode": "creative"},
+  "timeoutTicks": 6000,
+  "steps": [
+    {"wait": 100},
+    {"command": "divineworldgen biomes values", "expect": "biome values are off", "expectNot": "keeps the values"},
+    {"command": "execute in divine_worldgen:tropics run locate biome minecraft:jungle", "expect": "is at"},
+    {"command": "gamemode spectator"},
+    {"command": "tp @s ~ 200 ~ 0 90"},
+    {"wait": 400},
+    {"screenshot": "spawn-from-above-values-off"}
+  ]
+}

@@ -2,6 +2,7 @@
 # test-design-biomes-old.yaml: a world made with design A and started again with this one in the pack must keep its map
 # and its record ("kept"); regions half as wide.
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:overworld:
     patch_size: { regions: 0.5 }

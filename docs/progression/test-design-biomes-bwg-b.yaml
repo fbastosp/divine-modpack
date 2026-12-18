@@ -2,6 +2,7 @@
 # mod: every Biomes We've Gone biome at half its land (set in its biomes' entries; the regions' weights stay the pack's).
 # A world made with design A and started again with this one in the pack must keep its map ("kept").
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:overworld:
     times:

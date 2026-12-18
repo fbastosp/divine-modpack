@@ -145,6 +145,7 @@ public final class BclibCompat {
     /** BCLib has just rebuilt a map's pickers: each biome's chance is this world's (called from mixin/BclibPickersMixin). */
     public static void rebuilt(Object source, Map<?, ?> pickers) {
         if (broken || pickers == null) return;
+        if (!BiomeValues.isOn(ServerLifecycleHooks.getCurrentServer())) return; // biome values off (D-066): BCLib's map exactly as it makes it, nothing read
         ResourceKey<Level> dim = DIMENSION.get(source); // null before its dimension is loaded: its chances as BCLib makes them; done again at load
         try {
             BiomeValues.Draw draw = dim == null ? null : BiomeValues.draw(ServerLifecycleHooks.getCurrentServer(), dim, MOD);

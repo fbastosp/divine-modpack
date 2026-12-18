@@ -6,6 +6,7 @@
 #     biomes and the eleven Biomes We've Gone biomes of the owner's playtest of 2026-12-13, with vanilla's oceans, rivers
 #     and shores; every other biome's land goes to the most alike kept one. Five of the eleven are made commoner.
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:overworld:
     times:

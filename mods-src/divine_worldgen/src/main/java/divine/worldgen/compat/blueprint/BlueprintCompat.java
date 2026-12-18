@@ -89,8 +89,9 @@ public final class BlueprintCompat {
         if (map == null) return;
         var dim = level.dimension();
         divine.worldgen.BiomeValues.Draw draw = divine.worldgen.BiomeValues.draw(level.getServer(), dim, MOD);
+        if (draw == null) return; // biome values off (D-066), or no server: the map as Blueprint makes it
         prune(map, dim); // slices at weight 0 from the world's record (one that came later): their biomes leave the possible ones
-        if (draw == null || draw.recorded() || draw.wishes().isEmpty()) return;
+        if (draw.recorded() || draw.wishes().isEmpty()) return;
         try {
             var w = draw.wishes();
             com.mojang.datafixers.util.Pair<ResourceLocation, ?>[] slices = map.divine$slices();

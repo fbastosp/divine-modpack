@@ -6,6 +6,7 @@
 #   - jacaranda jungle is three times as common: entries of the dimension's own list and of the regions, inside its ranges;
 #   - crimson tundra holds 2% of the ground.
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:overworld:
     never: [biomeswevegone:prairie]

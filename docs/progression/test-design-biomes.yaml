@@ -10,6 +10,7 @@
 # No patch sizes here, so that the land can be judged against the same seed without the edit. Biome values sit at the top
 # of the file only: they are read when a world is made and kept by that world.
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:overworld:
     never: [minecraft:dark_forest]

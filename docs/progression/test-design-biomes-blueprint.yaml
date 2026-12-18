@@ -5,6 +5,7 @@
 # made with it: Atmospheric's rainforest has none (its slice weighs 0), Environmental's blossom woods are twice as common,
 # Atmospheric's dunes hold 1% of the ground; vanilla's dark forest has no land (the dimension's own list, step 1, beneath).
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:overworld:
     never: [atmospheric:rainforest, minecraft:dark_forest]

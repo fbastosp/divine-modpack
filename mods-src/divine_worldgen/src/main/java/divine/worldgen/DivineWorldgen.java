@@ -27,6 +27,7 @@ import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -84,6 +85,11 @@ public final class DivineWorldgen {
      * "starting". So the rules load at "about to start" (Forge has just applied the biome modifiers), and the saved
      * stages when the overworld loads, which is also before the spawn search and the spawn area.
      */
+    @SubscribeEvent
+    public void onServerStopped(ServerStoppedEvent e) {
+        BiomeValues.forget(); // C-08: the stopped server and its world's record of biome values aren't held until the next world
+    }
+
     @SubscribeEvent
     public void onServerAboutToStart(ServerAboutToStartEvent e) {
         BiomeValues.summary(e.getServer()); // the world's record of its biome values is read (or begun) before any dimension's map is set up

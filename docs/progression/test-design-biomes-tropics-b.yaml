@@ -1,6 +1,7 @@
 # The owner's example, design B (for the "kept" phase: a world made with the example, started again with this in the
 # pack, must keep its map): not a design for the pack. Other numbers, the same copy.
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:overworld:
     times:

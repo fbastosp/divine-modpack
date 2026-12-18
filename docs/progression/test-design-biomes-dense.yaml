@@ -3,6 +3,7 @@
 # 256 km, the default). The plan's step 1 asks for both spreads to be compared on the first sets before one is kept:
 # which one's expectations land nearer the maps around the spawn and far away. Not a design for the pack.
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:overworld:
     measure: { step: 96, half: 24000 }

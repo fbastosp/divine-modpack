@@ -162,6 +162,7 @@ public final class ListValues {
         EDITS.clear();
         synchronized (EDITED) { EDITED.clear(); }
         MinecraftServer server = e.getServer();
+        if (!BiomeValues.isOn(server)) return; // biome values off (D-066): every list as the pack makes it, nothing measured
         for (Map.Entry<ResourceKey<LevelStem>, LevelStem> s : server.registryAccess().registryOrThrow(Registries.LEVEL_STEM).entrySet()) {
             try {
                 boolean later = false;

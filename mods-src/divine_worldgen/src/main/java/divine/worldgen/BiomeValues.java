@@ -144,6 +144,15 @@ public final class BiomeValues {
     private static final String FILE = "divine_worldgen_biomes.json";
 
     private static volatile Map<String, Design> design = Map.of();
+    /**
+     * Biome values are parked (D-066, 2026-12-18): off unless the settings say "biome_values": "on". Off, nothing of them
+     * runs: no list is measured or edited (mods that lay entries over a list keep their luck at ties, D-063 included), no
+     * library's weights, chances or sizes are touched, the climate isn't scaled, no record is read or written: every
+     * biome map as the pack makes it. A world made while they were on keeps its record file, unread while they are off.
+     */
+    private static volatile boolean on;
+    /** the server the settings were last read for (a library may ask before this mod's own handlers run) */
+    private static Object settingsFor;
     /** "biome_lists": "off" in the settings: every list as the pack makes it, in a world made now (a test's yardstick: the world without the edit) */
     private static volatile boolean listsOff;
 
@@ -191,10 +200,51 @@ public final class BiomeValues {
                 out.put(e.getKey(), d);
             }
         design = Map.copyOf(out);
+        on = switchOn(root, said);
         listsOff = root.has("biome_lists") && root.get("biome_lists").isJsonPrimitive() && "off".equals(root.get("biome_lists").getAsString());
-        if (listsOff) said.add("biome_lists is off: a world made now keeps every list as the pack makes it (a test's yardstick)");
+        if (listsOff && on) said.add("biome_lists is off: a world made now keeps every list as the pack makes it (a test's yardstick)");
         for (String s : said) DivineWorldgen.LOG.warn("divine_worldgen: {}", s); // a value that isn't one never stops the game (C-12)
-        return values == 0 ? "no biome values" : values + " biome value(s) for " + out.size() + " dimension(s) (they apply when a world is made)";
+        if (!on) return "biome values off" + (values == 0 ? "" : " (" + values + " value(s) in the settings, not used: \"biome_values\" isn't \"on\")");
+        return values == 0 ? "biome values on, none set" : values + " biome value(s) for " + out.size() + " dimension(s) (they apply when a world is made)";
+    }
+
+    /** Whether the settings turn biome values on: "biome_values": "on". Absent or "off": off; anything else is off, and said. */
+    static boolean switchOn(JsonObject root, List<String> said) {
+        JsonElement s = root.get("biome_values");
+        if (s == null) return false;
+        if (s.isJsonPrimitive() && "on".equals(s.getAsString())) return true;
+        if (!(s.isJsonPrimitive() && "off".equals(s.getAsString()))) said.add("biome_values is " + s + ": \"on\" or \"off\" only; biome values stay off");
+        return false;
+    }
+
+    /**
+     * Whether biome values are on in this start (D-066). The settings are read here for each new server, since a biome
+     * library may set its dimensions up before this mod's own handlers have read them.
+     */
+    public static synchronized boolean isOn(MinecraftServer server) {
+        if (server != null && settingsFor != server) {
+            settingsFor = server;
+            try (Reader r = Files.newBufferedReader(DivineWorldgen.configFile(), StandardCharsets.UTF_8)) {
+                load(JsonParser.parseReader(r).getAsJsonObject());
+            } catch (Exception ex) { /* no settings file yet, or unreadable: Rules.load says so; the design stays as it was */ }
+            if (!on) DivineWorldgen.LOG.info("divine_worldgen: biome values are off (\"biome_values\" isn't \"on\" in the settings): every biome map as the pack makes it, no record kept");
+        }
+        return on;
+    }
+
+    /**
+     * When the server stops (C-08): the server, its world's record and this start's switch are let go, so nothing of the
+     * world is held in memory, or answers, until the next server reads its own (in single player one game opens many worlds).
+     */
+    public static synchronized void forget() {
+        settingsFor = null;
+        loadedFor = null;
+        on = false;
+        record = null;
+        file = null;
+        knownDims = Set.of();
+        NOTES.clear();
+        BEGUN.clear();
     }
 
     private static Map<String, Double> numbers(JsonObject o) {
@@ -206,15 +256,11 @@ public final class BiomeValues {
 
     // ------------------------------------------------------------------ the world's record
     private static boolean ready(MinecraftServer server) {
-        if (server == null) return false;
+        if (server == null || !isOn(server)) return false; // off: no record is read or written (isOn also reads the settings for this start)
         if (loadedFor == server) return true;
         loadedFor = server;
         NOTES.clear();
         BEGUN.clear();
-        // a biome library may set its dimensions up before this mod has read its settings for this start: the design is read here too
-        try (Reader r = Files.newBufferedReader(DivineWorldgen.configFile(), StandardCharsets.UTF_8)) {
-            load(JsonParser.parseReader(r).getAsJsonObject());
-        } catch (Exception ex) { /* no settings file yet, or unreadable: Rules.load says so; the design stays as it was */ }
         file = server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(FILE);
         record = null;
         broken = false;
@@ -278,7 +324,7 @@ public final class BiomeValues {
      * makes them). Server thread, before any level exists.
      */
     public static synchronized ListPlan lists(MinecraftServer server, String dim) {
-        if (!ready(server)) return new ListPlan(dim, ListPlan.Mode.NONE, Design.NONE, null, "no world");
+        if (!ready(server)) return new ListPlan(dim, ListPlan.Mode.NONE, Design.NONE, null, server != null && !on ? "biome values are off" : "no world");
         JsonObject d = dim(dim);
         int rule = rule(dim);
         if (rule == 1 && listsOff) return new ListPlan(dim, ListPlan.Mode.NONE, Design.NONE, null, "biome_lists is off in the settings: its lists as the pack makes them (a test's yardstick)");
@@ -516,6 +562,7 @@ public final class BiomeValues {
     /** The design as read, the world's record (each list's lines left out: they are long), and what was noticed: for the command and the test tool. */
     public static synchronized JsonObject describe(MinecraftServer server) {
         JsonObject out = new JsonObject();
+        out.addProperty("on", isOn(server));
         JsonObject des = new JsonObject();
         design.forEach((dim, d) -> {
             JsonObject o = new JsonObject();
@@ -545,7 +592,7 @@ public final class BiomeValues {
 
     /** A line for the command. */
     public static synchronized String summary(MinecraftServer server) {
-        if (!ready(server)) return "no world";
+        if (!ready(server)) return server != null && !on ? "biome values are off (\"biome_values\" isn't \"on\" in the settings): every biome map as the pack makes it, no record kept" : "no world";
         int draws = 0, entries = 0, lists = 0;
         for (Map.Entry<String, JsonElement> d : record.getAsJsonObject("dimensions").entrySet())
             for (Map.Entry<String, JsonElement> l : d.getValue().getAsJsonObject().entrySet()) {

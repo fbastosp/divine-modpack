@@ -2,6 +2,7 @@
 # tools\biome-test.ps1 on vanilla's own map (TerraBlender alone, which has only vanilla's region then): the overworld's
 # warm, cold, dry and wet zones twice as wide, and the Nether's biomes (laid out by the same two readings) too.
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:overworld:
     patch_size: { climate: 2 }

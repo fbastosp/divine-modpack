@@ -5,6 +5,7 @@
 #   - the Nether: gravel desert has no land; magma land twice as common; soul plain holds 6% of the ground;
 #   - the End: dust wastelands has no land; crystal mountains half as common, umbrella jungle twice as common.
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:the_nether:
     never: [betternether:gravel_desert]

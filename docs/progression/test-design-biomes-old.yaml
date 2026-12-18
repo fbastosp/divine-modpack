@@ -8,6 +8,7 @@
 #   - the Nether: gravel desert has no land, magma land twice as common (BCLib's chances);
 #   - the End: dust wastelands has no land, umbrella jungle twice as common.
 
+biome_values: on   # biome values are off unless a design turns them on (D-066)
 biomes:
   minecraft:overworld:
     never: [minecraft:dark_forest]
