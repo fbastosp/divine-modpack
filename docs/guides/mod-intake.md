@@ -2,7 +2,7 @@
 
 > **Status:** current · **Updated:** 2026-12-18 · **Scope:** how a new mod is evaluated with `tools\intake.ps1`, the checklist for judging its code, and the report template.
 > **Read when:** the owner proposes a mod. Reports go in `docs/mods/`; a rejected mod's report moves to `docs/archive/mods/`.
-> **Related:** the research rules every step follows (`workflow.md`, S-01 to S-04), `guides/code-principles.md` (the principles the code checklist below applies, `C-##`), D-032 (what a mod changes in vanilla).
+> **Related:** the research rules every step follows (`workflow.md`, S-01 to S-04), `guides/code-principles.md` (the principles the code checklist below applies, `C-##`), `guides/modpack-principles.md` (a professional pack builder's lessons on choosing mods and what they cost, `MP-##`, taken into account at every intake: D-071; Connector and little-known mods judged one by one: D-074), D-032 (what a mod changes in vanilla).
 
 You name a mod (a CurseForge or Modrinth link, or just its name). I run it through this pipeline and come back with a report and a proposal for where it fits. Nothing enters `pack/` until you approve it. Safety comes first (step 0), and a mod is known completely before it enters (S-04): its code read in full, what players say about it, and, for a content mod, every system it adds.
 

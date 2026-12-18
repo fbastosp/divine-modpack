@@ -1,6 +1,6 @@
 # `divine_worldgen`: progressive generation and overworld copies
 
-> **Status:** current, the one document for this system · **Updated:** 2026-12-14
+> **Status:** current, the one document for this system · **Updated:** 2026-12-18
 > **Scope:** what `divine_worldgen` is, how it works as built, what is measured, its limits, what is open; biome values: how common each biome is, set in each kind of map's own mechanism, and patch sizes (section 18).
 > **Read when:** working on what generates or spawns, per stage or per dimension; overworld copies; worldgen mods.
 > **Code:** `mods-src/divine_worldgen` (needs `divine_stage`: build that first) · **Decisions:** D-022 to D-030, D-035, D-040, D-043, D-044, D-045 (proposed), D-047, D-049, D-050, D-052, D-053, D-058, D-059, D-061 to D-065 (D-060 superseded) · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
@@ -37,7 +37,7 @@ The stages, and what belongs to each, are `divine_stage`'s (D-040): this mod ask
 ## 3. How generation works, and the hooks
 - **The seed decides where; first exploration decides when.** Positions come from the seed, but blocks are placed the first time a chunk generates. A gate at that moment keeps locked content out of that chunk for good; land generated after the unlock gets it.
 - **Not possible:** adding structures to land already generated. Ores could be, but the owner chose new land only.
-- **Pre-generating the world defeats progressive generation;** the performance phase must account for that.
+- **Pre-generating the world defeats progressive generation,** so a world is pre-generated only in a small area around spawn (D-072), early land anyway; its size is set with the performance phase's measurements.
 - **Most mods use Minecraft's shared systems,** so a few places cover them all:
 
 | Where | What passes through it |

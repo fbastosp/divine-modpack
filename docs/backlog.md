@@ -26,7 +26,7 @@ The roadmap's order (D-070): P0 now, then P1.
 - `P1` Mod-list decisions that the stage work depends on: EMI or JEI (the owner leans to JEI, 2026-12-08); which JEI version (the quiet viewer's patch is tied to JEI 15.20; Just Enough Breeding 3.1.2 needs a newer JEI).
 - `P1` **The tool for editing recipes** (open, 2026-12-18): KubeJS, CraftTweaker or our own, and whether recipe edits are written in the design file (D-041); Claude's options first (`docs/roadmap.md`, prompt 13).
 - `P1` **A notice when a stage adds structures to the compasses** (open, 2026-12-18): none, a sign without words, or a message; the last two bend D-031 (`docs/roadmap.md`, prompt 14).
-- `P2` **The weakest PC the pack targets** (2026-12-18: "i will ask in the future"): the owner asks his friends; every cost is then measured against it (D-069).
+- `P2` **The weakest PC the pack targets** (2026-12-18: "i will ask in the future"): the owner asks his friends; it counts for their frames, since they will play on the server he hosts. The yardstick is set (D-073): single player on his own PC (i7-8750H, 16 GB), within about 8 GB of memory and at 60 frames a second at the least.
 - `P3` **Coordinates** (open, 2026-12-18): hidden from every player, shown only by an item, or as in vanilla; and whether the compasses may show them (`docs/roadmap.md`, prompt 6).
 - `P3` **Which conveniences** (open, 2026-12-18): travel (Waystones, horses), inventory (a storage network, or backpacks), death (a gravestone, Soulbound); whether a waystone may reach another dimension (it would skip a copy's portal). The marks in the owner's older lists aren't guidance (2026-12-18: "its old and much has changed").
 - `P1` Check in the dev client, when convenient: the chunk-era line on F3 (D-024); a portal to an overworld copy (D-023); rain and snow on high hills where Tectonic is left out (D-025; checked by the client test `tests/client/tectonic-snowline.json` since 2026-12-08: snow at y 184 in windswept hills; a look in a real game when Tectonic is in the pack).
@@ -34,7 +34,7 @@ The roadmap's order (D-070): P0 now, then P1.
 ## `divine_stage` (the stages, D-015, D-040)
 How it works and where it stands: `docs/systems/stage.md`.
 - [ ] `P1` A small link through which a hint mod reads our stages (Questlog is the candidate, in place of FTB Quests: D-069), once it is picked (`docs/roadmap.md`, prompt 8a).
-- [ ] `P6` Single player is what is tested; a dedicated server with several players is not.
+- [ ] `P6` Single player is what is tested; a dedicated server with several players is not (the owner will host one, on a machine to be bought: D-073).
 
 ## `divine_unlocks` (what a player can make, find, trade and look up, D-040)
 How it works and where it stands: `docs/systems/unlocks.md`.
@@ -119,7 +119,7 @@ All eleven steps were built on 2026-12-10 and 11 (worklog `docs/archive/2026-12-
 - [ ] `P3` Tag `v0.1.0-foundation`
 
 ## Visual and feel (P4, D-070)
-- [ ] `P4` Visual and feel mods (animations, particles, sound, interface; many are in the owner's Fantasia list): candidates through the intake, each measured on the target PC against P2's baseline.
+- [ ] `P4` Visual and feel mods (animations, particles, sound, interface; many are in the owner's Fantasia list): candidates through the intake, each measured on the target PC against P2's baseline. Distant Horizons and shaders: probably not used, the owner may try whether they are worth it (2026-12-18: "we probavbly wont use those mods but i can try to see if they are worth it"); the modpack principles' MP-08 says how they are priced.
 
 ## Content and progression (P5, D-070)
 - [ ] `P5` Content mods in batches of at most ten, each through the full intake (`docs/workflow.md`, S-01 to S-04) with its performance measured again; for the design, its bosses (`docs/roadmap.md`, prompt 8f), its progression mechanics (prompt 12), its overpowered items (prompt 17) and its overlaps with what is already in.

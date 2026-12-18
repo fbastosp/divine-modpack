@@ -1,9 +1,9 @@
 # Modpack principles: how a professional modpack engineer works, for our pack
 
-> **Status:** draft, waiting on the owner: nothing here binds until he decides what does, as D-051 did for the code principles · **Updated:** 2026-12-18
+> **Status:** current, a reference always taken into account and weighed below the code principles (D-071) · **Updated:** 2026-12-18
 > **Scope:** the principles a professional modpack builder works by, drawn from every video and short of Lucas Willuweit's YouTube channel "Modpack Engineer" (28 videos and 3 shorts, read in full on 2026-12-18), organized for our pack: performance and memory, crashes and diagnosis, choosing mods, settings, world generation, balance and progression, servers and players, measuring, and keeping a pack healthy through updates. Each principle has the rule, why (his video and the moment, linked), how to check it on our pack, and how it meets what we already have. Then the tools he uses, the mods he praises or warns against, and where his advice agrees with, adds to or conflicts with ours.
 > **Read when:** choosing or evaluating a mod (with `mod-intake.md`), planning or measuring performance (roadmap P2 to P4), designing the progression (P5), preparing a release or an update (P6).
-> **Decisions:** none yet (section 16). **Related:** `vision.md` (what the pack must be), `workflow.md` part 2 (the S-, E-, T-, R- rules), `code-principles.md` (C-##: how our own code is written), `mod-intake.md`; the notes video by video, with every timestamp: `docs/archive/2026-12-18-modpack-principles.md`.
+> **Decisions:** D-071 (how this guide is used), D-072 to D-074 (the owner's answers to its questions; section 16). **Related:** `vision.md` (what the pack must be), `workflow.md` part 2 (the S-, E-, T-, R- rules), `code-principles.md` (C-##: how our own code is written), `mod-intake.md`; the notes video by video, with every timestamp: `docs/archive/2026-12-18-modpack-principles.md`.
 
 ## 1. In short
 In everyday words, what the principles below say:
@@ -22,7 +22,7 @@ In everyday words, what the principles below say:
 12. **Say honestly what works and what doesn't,** with the conditions of every number.
 
 ## 2. How to use this guide
-- It is a **draft**. The owner decides what binds and how (section 16); until then it is advice to weigh, and where it conflicts with a decision or rule of ours, ours stands (section 15).
+- **How it is used (D-071):** always taken into account, weighed below the code principles, since it comes from one person's experience and is more subjective. Consult it whenever its topics come up (a mod's intake, a performance pass, the progression design, a release or an update), and say in the report which principles were used; where it disagrees with a decision, a rule of `workflow.md` or the code principles, those win (section 15); nothing is blocked by it.
 - Each principle has a stable number (`MP-01`...), so intake reports, plans and reviews can name it, and four parts: **Rule** (one or two lines), **Why** (his video and the moment: `v15 6:47` is video 15 at 6:47, linked; the list of videos is in section 3), **Check** (how to check it on our pack; a check that needs a tool or a step we don't have yet is marked *(proposed)*, and the proposals are listed in the worklog), **Meets ours** (agrees, adds or conflicts, naming our rule or decision).
 - **The source's limits.** This is one practitioner's experience of commissioned repairs and builds. His numbers are observations in one pack on his own laptop, often while recording, and he says so ("not a controlled benchmark", "no magic percentage"); his later videos are scripted and edited with an AI's help; he sells modpack services and hosting, which some advice touches. Where he gives an opinion without a measurement, the guide says so. His mod verdicts are leads for our intake, never verdicts (S-04: we read a mod's code ourselves).
 - His packs are mostly large kitchen-sink and tech packs on Forge, NeoForge and Fabric, built for clients who play together on servers. Ours is an adventure pack on Forge 1.20.1 whose gating is done by our own mods: what he says about gating and progression is adapted, not copied.
@@ -100,7 +100,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Check.** P2 measures the heap after collection at start, after joining and after an hour of play on the large pack, on the owner's PC (16 GB in all).
 
-**Meets ours.** Adds: no memory budget exists yet; it depends on the weakest PC the pack targets (backlog, P2) and is the owner's to set (section 15).
+**Meets ours.** Adds a budget, set by the owner (D-073): single player on his own PC within about 8 GB of memory, at 60 frames a second at the least.
 
 ### MP-05 · The garbage collector and Java's options are rarely where the gain is
 **Rule.** Keep Java's default collector and options unless a measured stutter is traced to collection; reduce the garbage instead (what mods allocate and register).
@@ -118,7 +118,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Check.** *(proposed)* Our client tests already set a limit on the longest frame (T-05); they would add the 95th and 99th percentiles; server tests report ticks a second and milliseconds per tick under a set load.
 
-**Meets ours.** Agrees with T-04 and T-05; adds the percentiles and the server's tick.
+**Meets ours.** Agrees with T-04 and T-05; adds the percentiles and the server's tick. The owner's floor is 60 frames a second (D-073).
 
 ### MP-07 · An optimization mod is still a mod: through the full intake, with a measured benefit
 **Rule.** Every performance mod goes through the same intake as content, is checked against the other performance mods for changing the same code, and stays only if a measurement shows it pays.
@@ -136,7 +136,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Check.** P4: each visual mod measured against P2's baseline on the target PC (frame percentiles, CPU), its light preset recorded in the pack.
 
-**Meets ours.** Agrees with the roadmap's P4 ("on a weak PC these cost the most") and D-069 (optimization first, on low-end PCs).
+**Meets ours.** Agrees with the roadmap's P4 ("on a weak PC these cost the most") and D-069 (optimization first, on low-end PCs). Distant Horizons and shaders probably won't be used; the owner may try whether they're worth it (backlog, P4).
 
 ## 5. Crashes and diagnosis
 
@@ -201,7 +201,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Check.** Intake's code checklist: exceptions caught and dropped without a word are a red flag, as C-32 is for our code.
 
-**Meets ours.** Agrees with C-32 applied to other mods' code; a tension with "Every kind of mod is covered" (Fabric mods through Sinytra Connector, `vision.md` part 2): section 15.
+**Meets ours.** Agrees with C-32 applied to other mods' code. Fabric mods through Sinytra Connector stay part of the pack ("Every kind of mod is covered", `vision.md` part 2) and are judged one by one; given a choice of similar value, the Forge-native mod is preferred (D-074).
 
 ## 6. Choosing mods
 
@@ -221,7 +221,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Check.** Intake: whether the mod is an add-on, of what, by whom, and how well the base is kept up.
 
-**Meets ours.** A tension with S-01 (most mods are little known; search them out) and "A mod the owner likes is made to fit": not a rule against small mods, a weight in the risk (section 15).
+**Meets ours.** Not a rule against small mods: S-01 still searches them out and "A mod the owner likes is made to fit" stands; each mod is judged on its own, and given a choice of similar value the better-kept one is preferred (D-074).
 
 ### MP-18 · Check the side, and boot a dedicated server
 **Rule.** For every mod: which side it belongs on, and whether a dedicated server boots and a client joins it with the mod installed; a client-only mod on a server, or a server mod loading client code, is removed or fixed.
@@ -331,9 +331,9 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Why.** [v2 21:56](https://www.youtube.com/watch?v=7aOufA2zwcs&t=1316s), [v2 25:02](https://www.youtube.com/watch?v=7aOufA2zwcs&t=1502s); 15 players with an untargeted far view: "a recipe for disaster" [v23 17:50](https://www.youtube.com/watch?v=895B8wAP_Ls&t=1070s).
 
-**Check.** Only once the owner decides how it meets our progressive world generation (section 15).
+**Check.** Only a small area around spawn (D-072); its size set with P2's measurements.
 
-**Meets ours.** **Conflicts** with "Things appear in new land" (`vision.md`, part 2) and the chunk eras (D-024): land generated in advance carries the stages open when it was made, so structures and ores of later stages would appear only beyond it.
+**Meets ours.** It conflicted with "Things appear in new land" (`vision.md`, part 2) and the chunk eras (D-024): land generated in advance carries the stages open when it was made, so structures and ores of later stages would appear only beyond it. **Decided (D-072):** only a small area around spawn is pre-generated, early land anyway.
 
 ## 9. Balance and progression
 From his two design videos (v11, v16) and his quest work (v7, v8, v20). His own taste is tech packs; the reasoning is general.
@@ -408,16 +408,16 @@ From his two design videos (v11, v16) and his quest work (v7, v8, v20). His own 
 
 **Why.** Big packs are "not meant to be played on single player" [v5 3:06](https://www.youtube.com/watch?v=t-gsWJu4Qek&t=186s); single player runs its server in the same Java process as the game [v23 2:11](https://www.youtube.com/watch?v=895B8wAP_Ls&t=131s); fine for vanilla or a light pack, not past 200 mods [v28 18:07](https://www.youtube.com/watch?v=AJjKnv0rbtY&t=1087s).
 
-**Check.** Depends on how the owner's friends will play (section 15); P6 already lists a dedicated server with several players.
+**Check.** Both are measured (MP-13): the dedicated server the friends will play on, and single player on the owner's PC; P6 already lists a server with several players.
 
-**Meets ours.** **A tension:** our tests and the owner's own playing are single player (backlog, P6) (section 15).
+**Meets ours.** **Decided (D-073):** the friends play on a dedicated server the owner hosts (a machine with 32 GB and a powerful CPU, to be bought); single player on his current PC must still run well, as the proof that the pack is optimized.
 
 ### MP-38 · The hardware that counts is the players': cores and single-thread speed
 **Rule.** Test on the target hardware's class; a developer's fast machine proves nothing for an old laptop; a laptop GPU is slower than the desktop one of the same name; world generation and a far view need cores and fast single-thread speed.
 
 **Why.** "If it runs great on my machine, that means nothing for him"; single-thread speed matters most [v23 22:29](https://www.youtube.com/watch?v=895B8wAP_Ls&t=1349s); he optimized until it ran much better on his own machine, to leave room on the client's [v23 22:53](https://www.youtube.com/watch?v=895B8wAP_Ls&t=1373s); laptop GPUs about 30% slower [v23 24:48](https://www.youtube.com/watch?v=895B8wAP_Ls&t=1488s); hosts cap cores [v2 2:36](https://www.youtube.com/watch?v=7aOufA2zwcs&t=156s); six cores or more and a recent CPU for world-generation mods with a far view (his reply under v26).
 
-**Check.** P2: the weakest PC, named by the owner; until then, measurements on the owner's i7-8750H, the same class as the client's laptop in v23.
+**Check.** P2: single player on the owner's i7-8750H, the yardstick (D-073; the same class as the client's laptop in v23); the weakest PC among his friends for their own frames.
 
 **Meets ours.** Agrees with D-069 (measured against the weakest PC the pack targets).
 
@@ -559,18 +559,23 @@ From his two design videos (v11, v16) and his quest work (v7, v8, v20). His own 
 
 **Adds** (new for us; the proposals in the worklog follow from these): what a mod registers as a cost of its own, counted at intake (MP-02, MP-03); a memory budget (MP-04); frame-time percentiles and the server's tick in our tests (MP-06); performance mods scanned against each other and kept only if they pay (MP-07); client and server measured apart (MP-13); a world-generation benchmark and feature profile (MP-25); two more causes of the slow structure search (MP-28); tests for the progression design (MP-30 to MP-36); a release in steps (MP-39); updates, bundled libraries and played worlds (MP-42 to MP-44).
 
-**Conflicts and tensions** (ours stands until the owner decides):
-1. **Pre-generation (MP-29) against "Things appear in new land"** (`vision.md`, part 2) and the chunk eras (D-024). Pre-generated land is made with the stages open at that moment, so the content of later stages would appear only beyond it. He pre-generates as a matter of course; we can't without deciding how.
+**Conflicts and tensions** (ours stands; the owner's answers of 2026-12-18 noted):
+1. **Pre-generation (MP-29) against "Things appear in new land"** (`vision.md`, part 2) and the chunk eras (D-024). Pre-generated land is made with the stages open at that moment, so the content of later stages would appear only beyond it. He pre-generates as a matter of course. **Decided (D-072):** only a small area around spawn.
 2. **The form of hints (MP-35):** he builds FTB Quests books, a separate quest screen; the owner rejects one ("Hints, not quests", D-069). His advice on content (a place to start, one choice at a time, nothing that must all be finished) carries over to our hint mod.
-3. **Dedicated server or single player (MP-37):** he says heavy packs aren't for single player; the owner plays single player and our tests run single player (backlog, P6). How the friends will play decides which of the two we optimize first.
-4. **Fabric mods through Connector, and little-known mods (MP-15, MP-17):** he treats both as risks (errors that name nothing; small mods that don't work together); ours says every kind of mod is covered, Connector included (`vision.md`, part 2), and S-01 seeks out little-known mods. Not opposites: a weight in the risk, unless the owner wants it to be more.
+3. **Dedicated server or single player (MP-37):** he says heavy packs aren't for single player; the owner plays single player and our tests run single player (backlog, P6). **Decided (D-073):** both: the friends play on a dedicated server the owner hosts; single player on his current PC must run well, as the proof of optimization.
+4. **Fabric mods through Connector, and little-known mods (MP-15, MP-17):** he treats both as risks (errors that name nothing; small mods that don't work together); ours says every kind of mod is covered, Connector included (`vision.md`, part 2), and S-01 seeks out little-known mods. **Decided (D-074):** judged mod by mod ("some mods work well through connector"); given a choice of similar value, the Forge-native and the better-kept mod.
 5. **Linked questlines (MP-31):** the owner wants questlines that depend on each other (a key from one theme for a boss of another); his warning is against detours into systems the player doesn't care about, or a visit made once for one item. Compatible when the linked place keeps its meaning; a caution for the design.
 6. **Changes in a played world (MP-44):** "Progression is always open to change", settings changed in a world being played (D-069); his experience is that removing or renaming content breaks a world. Our tools handle mods coming and going; worlds need a migration step.
 7. **Patches as upkeep (MP-22):** he avoids keeping private versions of other mods; we keep every fix in `divine_patches` (D-046). Not a conflict: a reason to count what each fix costs to keep alive across versions.
 8. **Java options (MP-05):** his own videos disagree with each other (v5 against his reply under v12); our default stands.
 
 ## 16. Decided with the owner
-Nothing yet: the guide is a draft until the owner says what binds and how (as D-051 did for the code principles). The questions for him are in the report and in the worklog.
+The owner's answers of 2026-12-18 to the guide's questions; the full wording is in `decisions.md`.
+- **D-071. How the guide is used:** always taken into account, weighed below the code principles, since it comes from one person's experience and is more subjective; consulted from time to time (section 2).
+- **D-072. Pre-generation:** only a small area around spawn (MP-29); its size set in P2.
+- **D-073. Where the pack runs and what it must reach:** the owner hosts a dedicated server for his friends (a machine with 32 GB and a powerful CPU, to be bought); single player on his current PC (i7-8750H, 16 GB) must run well, as the proof of optimization; there, about 8 GB of memory and 60 frames a second at the least (MP-04, MP-06, MP-37, MP-38).
+- **D-074. Connector and little-known mods:** judged mod by mod; given a choice of similar value, the Forge-native and the better-kept mod (MP-15, MP-17).
+- **Not decided:** Distant Horizons and shaders, probably not used, to be tried in P4 (MP-08); one source per key material (MP-34), asked again in plain words; the fourteen proposals (worklog), explained to the owner one by one.
 
 ## 17. Review checklists
 **A mod at intake** (with `mod-intake.md`):
