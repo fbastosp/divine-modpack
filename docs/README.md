@@ -1,6 +1,6 @@
 # The docs: start here
 
-> **Status:** current · **Updated:** 2026-12-11
+> **Status:** current · **Updated:** 2026-12-18
 > **Scope:** the index of every document, which ones are current, and where a new piece of information goes.
 > **For an agent or tool picking this project up:** read the "Current documents" table top to bottom as far as your
 > task needs. Everything current is listed there. `archive/` and `reference/` are **not current**: don't read them
@@ -12,7 +12,7 @@ Each topic has exactly one current document.
 | Read | Document | What it holds |
 |---|---|---|
 | always | `CLAUDE.md` (repo root) | hard rules, platform, repo layout, every tool and its options, definition of done |
-| always | [`workflow.md`](workflow.md) | part 1: roles, the loop, milestones, sessions, access. Part 2: the rules for building, testing and reporting (`E-`, `T-`, `R-` numbers), each with what taught it |
+| always | [`workflow.md`](workflow.md) | part 1: roles, the loop, milestones, sessions, access. Part 2: the rules for research, building, testing and reporting (`S-`, `E-`, `T-`, `R-` numbers), each with what taught it |
 | always | [`backlog.md`](backlog.md) | open work only, by system and milestone; the owner's items marked **(you)** |
 | for design | [`vision.md`](vision.md) | part 1: the owner's pitch and core principles, verbatim. Part 2: every principle he has stated while building (the player never notices a lock, prevent don't block, vanilla stays vanilla, general mechanisms, ...), each with its source. Only the owner decides what goes here |
 | for a decision's reason | [`decisions.md`](decisions.md) | the decision log (`D-###`), append-only, with an index by topic |
@@ -43,7 +43,7 @@ Outside `docs/`: `analysis/` holds generated reports (regenerable; `analysis/REA
 | Our own mods | `mods-src/` |
 | Something the owner says the pack must be or must never do | a decision in `decisions.md`, and a line in `vision.md`, part 2 |
 | A choice between options, made by the owner | `decisions.md` (new id; add it to the topic index) |
-| A rule about how we work, test or report | `workflow.md`, part 2 (new `E-`, `T-` or `R-` number, with what taught it) |
+| A rule about how we research, work, test or report | `workflow.md`, part 2 (new `S-`, `E-`, `T-` or `R-` number, with what taught it) |
 | Work to do | `backlog.md` |
 | Which of our mods owns a feature, and the settings each offers | `systems/README.md` (ask the owner when it isn't obvious: E-11) |
 | How a system works, its state, measurements, limits, next step | `systems/<name>.md`: one file per system, updated in place |

@@ -1,8 +1,8 @@
 # How we work
 
-> **Status:** current · **Updated:** 2026-12-13
+> **Status:** current · **Updated:** 2026-12-18
 > **Scope:** roles, the loop every piece of work follows, milestones, sessions, what Claude can reach, and the
-> rules for building, testing and reporting, each with what taught it.
+> rules for research, building, testing and reporting, each with what taught it.
 > **Read when:** starting any work. The rules in part 2 are binding; Claude adds one whenever a mistake or a
 > playtest teaches it, and none is silently dropped.
 > **Related:** `docs/README.md` (where each kind of information lives), `docs/vision.md` (what the pack must be), `CLAUDE.md` (hard rules, tools).
@@ -15,7 +15,7 @@
 
 ## The loop (every piece of work)
 1. **Brief.** You say what you want, in chat, on Miro, or as a backlog line. Vague is fine.
-2. **Research.** I read the relevant mods' code, data and configs and come back with what's possible and the options.
+2. **Research.** I search wide and read the relevant mods' code, data and configs (the research rules, part 2: S-01 to S-04), and come back with what's possible and the options.
 3. **Decide.** You pick. I log it in `decisions.md`.
 4. **Build.** I change `pack/` or `mods-src/` in small steps.
 5. **Verify.** Automated server boot test, the test player and the automated client test (`docs/guides/test-tools.md`), on the large pack where cost matters (`docs/workflow.md`), plus targeted checks (`/locate`, spawning the boss, data dumps).
@@ -62,7 +62,7 @@
 # Part 2: the rules for building, testing and reporting
 
 `vision.md` says what the pack must be; these rules say how the work is done so that it gets there without the
-owner finding the problems himself. Numbers are stable: `E-` design, `T-` testing, `R-` reporting.
+owner finding the problems himself. Numbers are stable: `S-` research, `E-` design, `T-` testing, `R-` reporting.
 
 ## Before building: the checklist
 Go through it before writing code for a feature or a fix (the owner, 2026-12-07), and say in the report how each point was met. Each line points to where its rule lives; nothing here replaces them.
@@ -75,7 +75,7 @@ Go through it before writing code for a feature or a fix (the owner, 2026-12-07)
 6. **The player notices nothing, and vanilla stays vanilla:** no lock icons, messages or barriers (D-031); say what it changes in vanilla (D-032).
 7. **Cost:** what it adds where the game spends its time (each new chunk, each spawn, each tick), how it will be measured, and on the large pack (`vision.md`, "Everything optimized"; E-04, E-07). The report gives the numbers.
 8. **Another mod's code:** reaching into its internals is a last resort, with a fallback, tied to its version (E-08). A hook that may not apply (an optional one) fails silently: a test must show that it applied.
-9. **Tests:** with our tools (`guides/test-tools.md`): checks that can fail (T-15), nothing left out unsaid (T-18), one test server at a time (T-19), an instance's structure-spacing mods left out (T-20); on vanilla, then on the old instance before calling it finished.
+9. **Tests:** after reading the code and working out how it behaves (S-02), with our tools (`guides/test-tools.md`): checks that can fail (T-15), nothing left out unsaid (T-18), one test server at a time (T-19), an instance's structure-spacing mods left out (T-20); on vanilla, then on the old instance before calling it finished.
 10. **Docs, decisions, report:** the definition of done (below); a decision in `decisions.md`, a principle in `vision.md` part 2, a lesson as a rule here.
 11. **The code itself:** written by `guides/code-principles.md` (D-051): its **Must** principles hold (client and server kept apart, snapshots for what other threads read, hooks that chain and prove they are in place, hot paths kept to a lookup, failures isolated); a departure from a **Should** is explained in the code; the report names the principles the change touches (`C-##`). **During development, not only at the end** (D-067): the review card (`guides/code-principles.md`, section 2.1) before writing, while writing and before each commit; a commit that changes `mods-src/` names the principles it touches in a line `Principles: C-## (how it holds), ...`. Kept in mind, not enforced (D-068): a commit without the line gets a reminder and goes ahead.
 
@@ -86,6 +86,16 @@ Go through it before writing code for a feature or a fix (the owner, 2026-12-07)
 - What a player does on the server (kills, pickups, travel, advancements) is verified with the test player (`/testkit`).
 - Docs are updated (`docs/README.md`, "Rules for keeping the docs").
 - The report says what changed, how it was verified, and what the owner should playtest.
+
+## Research rules
+How a mod, or a fact about one, is looked for and judged before anything is built or tested with it (the owner, 2026-12-18). Mod intake carries them out step by step (`guides/mod-intake.md`).
+
+| # | Rule | Learned from |
+|---|---|---|
+| S-01 | **Search by what a thing does, wide and deep.** Look for a mod by the job it does, in several wordings, not by the words its name probably holds: the best mod for better horses may have neither word in its name. Go past the first results: CurseForge and Modrinth (their search, the mods' pages and comments), the authors' repositories and issue trackers, Reddit and forums, wikis. Most mods are little known, and what is known about them lives there. Discord servers are closed to Claude: name what to look for there, and the owner looks. The report says what was searched and where, so that a gap shows. | The owner, 2026-12-18: "Research should be deep in general, it should imply more than just a few keyowrds"; "i also realized that you use too specific keywords". The survey of stage mods (2026-12-02, `archive/core-stage-mods-survey.md`) found seven mods, every one named "... Stages": his real example of a search too narrow. |
+| S-02 | **Understand a mod before testing it.** Read its code (its source, or decompiled: `tools\decompile.ps1`) and work out how it behaves in the cases that matter to us; then run the few tests that settle what reading can't. Runs never stand in for understanding. The testing rules below hold for the tests that are run. | The owner, 2026-12-18: "Many variables sometimes can be at stake so instead of making infinite number of tests for each we should read/check its code and rationalize how it all behaves in a deeper level before the essential tests." |
+| S-03 | **Safety first: a mod is checked for malware before anything runs it,** even one from CurseForge or Modrinth, at the owner's source, modgrade.com (`https://modgrade.com/malware?type=mod`): mod intake, step 0. A mod that fails goes no further. | The owner, 2026-12-18: "even in curseforge and modrinth there are mods that are not safe, so we need to confirm them first". |
+| S-04 | **A mod is known completely before it enters the pack:** its code read in full, not only searched for red flags (performance first: what it does every tick, per chunk, per spawn; memory leaks; bugs); what players say about it; and for a content mod, every system it adds and every change it makes to vanilla, described for the owner (D-032). Its problems are fixed where they can be, in `divine_patches` (D-046). | The owner, 2026-12-18: "they all need to be researched, reviewed, analyzed and decomplied completetly beforehand, the fixes would go to divine patches"; "describe to me every system and changes it introduces, especially if there are changes being made into vanilla system and behaviours!" |
 
 ## Design rules
 | # | Rule | Learned from |

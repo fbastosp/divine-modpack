@@ -1,21 +1,22 @@
 # Mod intake: how a new mod gets evaluated
 
-> **Status:** current · **Updated:** 2026-12-09 · **Scope:** how a new mod is evaluated with `tools\intake.ps1`, the checklist for judging its code, and the report template.
+> **Status:** current · **Updated:** 2026-12-18 · **Scope:** how a new mod is evaluated with `tools\intake.ps1`, the checklist for judging its code, and the report template.
 > **Read when:** the owner proposes a mod. Reports go in `docs/mods/`; a rejected mod's report moves to `docs/archive/mods/`.
-> **Related:** `guides/code-principles.md` (the principles the code checklist below applies, `C-##`), D-032 (what a mod changes in vanilla).
+> **Related:** the research rules every step follows (`workflow.md`, S-01 to S-04), `guides/code-principles.md` (the principles the code checklist below applies, `C-##`), D-032 (what a mod changes in vanilla).
 
-You name a mod (a CurseForge or Modrinth link, or just its name). I run it through this pipeline and come back with a report and a proposal for where it fits. Nothing enters `pack/` until you approve it.
+You name a mod (a CurseForge or Modrinth link, or just its name). I run it through this pipeline and come back with a report and a proposal for where it fits. Nothing enters `pack/` until you approve it. Safety comes first (step 0), and a mod is known completely before it enters (S-04): its code read in full, what players say about it, and, for a content mod, every system it adds.
 
-**One command runs steps 1 to 6 and writes the report skeleton:** `tools\intake.ps1 <link | cf:slug | mr:slug> ... [-Batch <name>] [-Commands '<console command>', ...]`.
+**One command runs steps 1 to 6 and writes the report skeleton:** `tools\intake.ps1 <link | cf:slug | mr:slug> ... [-Batch <name>] [-Commands '<console command>', ...]`. Step 0 isn't in the tool yet: it is done first, by hand, since the tool fetches and boots the mod in one go.
 The first run, on 2026-11-28, was History Stages plus its dependency Lootr: fetch, atlas, decompile and a passing boot test in 67 s.
 
 ## Pipeline
 | Step | What happens | Tool | Status |
 |---|---|---|---|
+| 0. Safety | Before anything runs the mod: check it for malware at modgrade.com (`https://modgrade.com/malware?type=mod`), the owner's source (S-03), even when it comes from CurseForge or Modrinth. A mod that fails stops here. How the site is used (by name, link or file; if it needs the file, the check comes right after step 1) is written here the first time it is done | modgrade.com | to set up |
 | 1. Fetch | Resolve the 1.20.1 Forge file and its required dependencies from CurseForge or Modrinth into a scratch copy of the pack | packwiz (`tools\pw.ps1`) | ready |
 | 2. Inspect | Content atlas: bosses, mobs, dimensions, structures and their spacing, gear, advancements, license, dependencies | `tools\scan.ps1` | ready |
-| 3. Read the code | The source repo if public, otherwise decompiled with official names. Go through the checklist "Judging a mod's code" below: its mixins, **what it changes in vanilla** (mechanics, recipes, loot, mobs, files it rewrites), for the owner to judge (D-032), the configs, and risky patterns. For worldgen mods, note how they hook in (data, TerraBlender, Blueprint, code) and any code-side change that reaches every dimension, since `divine_worldgen` keeps each dimension to its own mods only for the ways it knows (D-025) | `tools\decompile.ps1` | ready |
-| 4. Known bugs | The mod's issue tracker: open crashes, compatibility reports, maintenance activity | GitHub / Modrinth APIs | ready |
+| 3. Read the code | The source repo if public, otherwise decompiled with official names, **read in full** and reasoned through before any test (S-02, S-04). Go through the checklist "Judging a mod's code" below: its mixins, **what it changes in vanilla** (mechanics, recipes, loot, mobs, files it rewrites), for the owner to judge (D-032), the configs, and risky patterns. For worldgen mods, note how they hook in (data, TerraBlender, Blueprint, code) and any code-side change that reaches every dimension, since `divine_worldgen` keeps each dimension to its own mods only for the ways it knows (D-025) | `tools\decompile.ps1` | ready |
+| 4. Known bugs, and what players say | The mod's issue tracker (open crashes, compatibility reports, maintenance activity); the comments on its CurseForge and Modrinth pages; Reddit and forums, searched by the mod's name and by what it does (S-01); its Discord through the owner | GitHub / Modrinth APIs, web search | ready |
 | 5. Boot test | Foundation plus the mod on the headless server with a fresh world: crashes, missing dependencies, errors | `tools\server.ps1` | ready |
 | 5b. Hooked-mods boot | Only when the mod is one our code hooks into (a folder of ours is written for it: `docs/systems/README.md`, section 6), or an update of such a mod: vanilla, our mods and just the mods our hooks go into, booted under Mixin's injection count, where a hook of ours that no longer applies stops the boot (D-053, D-057). The whole pack can't prove this: one mod with a failing hook of its own switches the count off for the set (`docs/guides/test-tools.md`, "The hook check") | `tools\hooked-boot.ps1 -Mods <the pack's or instance's jars> [-Also <a mod that makes a hooked class load>]` | ready |
 | 6. Targeted checks | `/locate` its structures, summon its bosses, dump stats | `tools\server.ps1 -Commands` | ready |
@@ -60,9 +61,9 @@ Step 3 goes through these eight parts, on the mod's source or its decompiled cod
 
 ## Report template: `docs/mods/<slug>.md`
 - **Verdict:** recommend / maybe / reject, in one line
-- **Facts:** version, license, last update, downloads, dependencies, side (client / server / both)
-- **What it adds:** bosses, mobs, dimensions, structures, gear, mechanics (from the atlas)
-- **Quality:** boot test result, errors, open issues, maintenance, and the checklist "Judging a mod's code": each of its eight parts answered in a line or two, with the red flags found and what each would cost us (nothing, a setting, a fix in `divine_patches`, a folder in one of our mods, or a reason to reject)
+- **Facts:** version, license, last update, downloads, dependencies, side (client / server / both); the safety check (step 0)
+- **What it adds:** every system it adds, explained for the owner (S-04), and its bosses, mobs, dimensions, structures and gear (from the atlas); the **progression mechanics** it offers (summoning, keys, finders, recipes that need a boss's drop: they feed the progression design); the items known to be **overpowered** (what packs often gate, remove or weaken)
+- **Quality:** boot test result, errors, open issues, maintenance, what players say (step 4), and the checklist "Judging a mod's code": each of its eight parts answered in a line or two, with the red flags found and what each would cost us (nothing, a setting, a fix in `divine_patches`, a folder in one of our mods, or a reason to reject)
 - **Worldgen, per dimension** (worldgen mods only): how it adds or changes generation, and what `divine_worldgen` can keep out of dimensions that don't allow it (D-025)
 - **Overlaps and conflicts** with mods already in the pack
 - **Fit in the progression:** which act and stage, what gates it, what it unlocks, config changes needed for rarity and scarcity, integration hooks (recipes, loot, quests)
