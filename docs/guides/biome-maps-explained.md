@@ -176,6 +176,8 @@ What follows: **changing Tectonic moves every biome without touching any of them
 
 ## 3. What we have built: the numbers go into each kind of map's own mechanism (2026-12-14)
 
+> **Parked on 2026-12-18 (D-066): off unless a design says `biome_values: on`.** Off, our mod changes nothing about biomes: every map is as the pack makes it, as if the feature didn't exist (proved cell by cell: with it off, our mods leave every biome where a pack without them has it, except Blueprint's slices, which a separate fix of ours keeps in the same order at every start). What follows is how it works when it is on.
+
 Since 2026-12-14 (D-061 to D-065) our mod works **inside** each kind of map, not on its answer. When a world is made, it reads your numbers for each dimension and turns them into what that kind of map is made of:
 
 | Kind of map | What a number becomes |

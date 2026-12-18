@@ -159,6 +159,7 @@ Severity: **high** (a player could meet it, or a lock could fail), **medium** (c
 | X-3 | done: 30 unit tests in three mods | 10 |
 | X-4 | done for the classes several threads share and every hook rewritten; the others when next touched | 9 |
 | **X-5** (new) | Mixin's injection count is global and the old instance's ModernFix fails it: the tools fall back and say so; options in section 5.3, answered with D-057 (the hooked-mods boot) | 4 |
+| **W-7** (new, 2026-12-18) | C-08: `BiomeValues`, built after the audit (biome values, 2026-12-14), held the last server and its world's record until the next world started (in single player, a closed world's server kept in memory on the title screen). Found while adding the switch of D-066; fixed: `BiomeValues.forget()` when the server stops, with a unit test seen failing first. `divine_worldgen`'s other state is still replaced when the next world starts, as audited | |
 
 ## 5. Proposed refactors, in order, with cost
 Costs are estimates (R-01): XS under an hour, S about half a session, M about a session, L more. Each step is tested with our tools on vanilla and on the old instance (T-02), and starts on the owner's go (E-14); the principles behind steps 3, 4, 7 and 10 are decided (D-052 to D-054).

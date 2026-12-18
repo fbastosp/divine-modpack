@@ -95,6 +95,7 @@ its decision (`decisions.md`).
 | **Everything optimized, on an old PC** | i7-8750H, 16 GB. Cost is measured, and measured on a large pack. | owner, 2026-11-29 (`backlog.md`, performance phase) |
 | **Every mod earns its place** | No mod enters `pack/` without a row in `modlist.md`. | part 1 ("No bloat"), `CLAUDE.md` rule 5 |
 | **Least code first** | config → datapack → KubeJS → custom mod, unless performance or capability demands otherwise. | `CLAUDE.md` rule 8 |
+| **Simple rules that intervene as little as possible** | A system of ours should be a simple heuristic: the less it changes in the game, the better. When a mechanism needs more and more rules to handle its own side effects, or costs the player time (a world taking minutes longer to create), that is a reason to stop and reconsider it, not to add another rule. | owner, 2026-12-18 (biome values parked, D-066) |
 | **Design belongs to the owner** | Claude proposes with trade-offs; nothing about progression, theme or mod choice is settled silently. | D-013, `CLAUDE.md` rule 4 |
 
 ## Open, to brainstorm with the owner
