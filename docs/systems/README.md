@@ -1,6 +1,6 @@
 # Our mods: who owns what
 
-> **Status:** current · **Updated:** 2026-12-11
+> **Status:** current · **Updated:** 2026-12-18
 > **Scope:** our six mods, what each owns and never contains, where code for another mod goes (D-050), how they connect, the settings each offers, the values that change with the stage and who owns them, the requirements each answers, and the index of the code we have for other mods.
 > **Read when:** deciding where a feature belongs (ask the owner unless it's obvious: E-11), or before working on any of our mods. Each mod's own document says how it works.
 > **Decisions:** D-015, D-026, D-039, D-040, D-046, D-050.
@@ -78,7 +78,7 @@ Every value below must be tweakable per stage when the progression is traced; sc
 | Mob attributes, fixed | AttributeSetter | defaults from datapack files; not by stage | covered by the first row |
 | Mob spawning | In Control! | allows or denies after the game picked the mob, which wastes the pick (the "empty world" problem). No spawn weights | already better: lists rebuilt before the pick |
 | Structure spacing | Structurify (**not used**, D-048) | mature, with special handling for many mods. Pack-wide and fixed: not by dimension or stage. Doesn't reach buildings mods place as features (what the owner saw with MCreator mods). In the old instance it makes the game's structure-spot answer 16 times as slow as vanilla's | built (step 6): the share of its spots a structure takes, by stage and dimension, for every kind of placement; spots never move |
-| Structure spacing | Sparse Structures | one spread factor, set by set, edited into the data as it loads; pack-wide and fixed | read 2026-12-06 (`docs/mods/sparsestructures.md`) |
+| Structure spacing | Sparse Structures | one spread factor, set by set, edited into the data as it loads; pack-wide and fixed | intake 2026-12-18: advised against, our rates do its job (`docs/mods/sparsestructures.md`); the owner decides |
 | Features and ores | Featurify | early development: on and off, no amounts | built (step 6): amounts by stage, biome and dimension |
 | Loot | KubeJS with LootJS | scripts; can check a condition at each roll | one filter plus rules by stage |
 
