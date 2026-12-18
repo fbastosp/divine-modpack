@@ -1,6 +1,6 @@
 # Code principles: how we write our mods, and how we judge a mod's code
 
-> **Status:** current · **Updated:** 2026-12-11
+> **Status:** current · **Updated:** 2026-12-18
 > **Scope:** the principles the code of our mods follows (Minecraft 1.20.1, Forge 47.4.28, Java 17), each with the rule, why it matters (with its source), a short good and bad example, and how to check it in a review; the sources they come from; where they meet the rules we already have. Used three ways: writing our mods; deciding whether built code needs refactoring (the audit: `docs/systems/code-audit-plan.md`); judging a mod's code before it joins the pack (`mod-intake.md`, "Judging a mod's code").
 > **Read when:** before writing or reviewing code in `mods-src/`, and when reading a mod's code at intake.
 > **Decisions:** D-051 (this guide binds our code), D-052 (MixinExtras in our mods), D-053 (every hook proves it is in place), D-054 (unit tests for pure logic); D-040, D-046, D-050 (who owns what, fixes, code for other mods).
@@ -29,6 +29,30 @@ In everyday words, what the principles below say:
 - When a practice found outside conflicts with a rule we already have, the rule we have stands until the owner decides otherwise: section 15 lists where they meet, section 16 what he decided.
 - At intake, the same principles become the checklist in `mod-intake.md`.
 - **To have another agent (or a later session) review code:** give it the files and this guide, and ask for findings as the audit gives them (`docs/systems/code-audit-plan.md`, section 4): principle number, severity, `file:line`, and whether the finding was seen running or only read. It works through section 17 and, when a finding needs proof, reads the source the principle cites (section 3, "Where to look things up").
+
+### 2.1 The review card: every code change (D-067)
+Applied on every change to `mods-src/`, during development and not only at the end (the owner, 2026-12-18): **before writing**, find the rows below that match what the change will do and read those principles; **while writing**, keep them; **before each commit**, run each matching row's checks on the diff; **in the commit message**, a line naming each principle the change touches and how it holds; **in the report**, the checklist (`workflow.md`, part 2) and the same principles. Two hooks make sure of it: the first edit of `mods-src/` in a Claude session brings up this card (`tools/hooks/principles-reminder.sh`, set in `.claude/settings.json`), and git refuses a commit that changes `mods-src/` without the line (`tools/git-hooks/commit-msg`, turned on by `tools\setup.ps1`).
+
+```
+Principles: C-08 (cleared when the server stops), C-12 (a bad value is off and said), C-34 (a test seen failing first)
+```
+
+| If the change... | Must | Check on the diff |
+|---|---|---|
+| runs on the client or touches client classes | C-01, C-02, C-13 | client-only classes reached only from the client's door; nothing on the client writes what the server keeps; a setting both sides need comes from the server |
+| runs on more than one thread (generation, events from several threads, a library's callback) | C-03, C-04, C-06 | each method says its thread; what other threads read is a finished snapshot swapped in one write; whatever a thread enters is undone on every way out (`try`/`finally`) |
+| adds a static field, a cache or a map, or holds a server, a level or a world | C-08, C-26 | cleared when the server stops (or weak keys); every cache has an owner, an end and a limit |
+| adds an event handler or a step at load or start | C-07 | the right moment and the right bus; `setCanceled` only on cancelable events |
+| adds content, tags or recipes | C-09, C-11 | the game's data systems before lists in code; registered the way Forge registers |
+| reads settings | C-12, C-13 | checked when read; a bad file keeps the last good settings and says why; never breaks the game |
+| adds or changes a message between server and client | C-14, C-15 | a versioned channel that refuses another version; one way, bounded, handled on the game's thread |
+| adds or changes a hook (mixin) | C-16, C-17, C-18, C-19, C-21, C-22 | the last tool, changing the least; never overwrites, chains with others' hooks; at a sturdy spot; proves it applied (`require`/`expect`, the hook check); what it adds is unique and marked as ours; the mixin settings complete |
+| concerns another mod | C-20, C-27, C-28, C-30 | in that mod's folder, optional, tied to its version; our general code names no mod (`tools\names-check.ps1`); reaching into its internals has a fallback that is logged; dependencies declared as they really are |
+| runs per block, chunk, spawn, loot roll or tick | C-23, C-24 | a lookup, the work done earlier; measured, on the large pack |
+| can fail (files, reflection, another mod, a library) | C-31, C-32, C-33 | one part failing never takes the others down and the log says the fallback; no exception swallowed without a word; crash or carry on, chosen on purpose |
+| any change | C-34, C-37, C-40 | a test that can fail (seen failing first); built with `tools\build-mod.ps1`; every class and every new method says what it is for and why |
+
+The **Should** principles (C-05, C-10, C-25, C-29, C-35, C-36, C-38, C-39) are followed where they apply, or the code says why not.
 
 ## 3. Sources
 Read 2026-12-09. Repositories cloned read-only into `.cache\src\repos\` (never committed: D-010); nothing copied.
