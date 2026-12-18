@@ -3,7 +3,7 @@
 > **Status:** current, a reference always taken into account and weighed below the code principles (D-071) · **Updated:** 2026-12-18
 > **Scope:** the principles a professional modpack builder works by, drawn from every video and short of Lucas Willuweit's YouTube channel "Modpack Engineer" (28 videos and 3 shorts, read in full on 2026-12-18), organized for our pack: performance and memory, crashes and diagnosis, choosing mods, settings, world generation, balance and progression, servers and players, measuring, and keeping a pack healthy through updates. Each principle has the rule, why (his video and the moment, linked), how to check it on our pack, and how it meets what we already have. Then the tools he uses, the mods he praises or warns against, and where his advice agrees with, adds to or conflicts with ours.
 > **Read when:** choosing or evaluating a mod (with `mod-intake.md`), planning or measuring performance (roadmap P2 to P4), designing the progression (P5), preparing a release or an update (P6).
-> **Decisions:** D-071 (how this guide is used), D-072 to D-075 (the owner's answers to its questions), D-076 (its proposals approved, in the backlog); section 16. **Related:** `vision.md` (what the pack must be), `workflow.md` part 2 (the S-, E-, T-, R- rules), `code-principles.md` (C-##: how our own code is written), `mod-intake.md`; the notes video by video, with every timestamp: `docs/archive/2026-12-18-modpack-principles.md`.
+> **Decisions:** D-071 (how this guide is used), D-072 to D-075 and D-077 (the owner's answers to its questions), D-076 (its proposals approved, in the backlog); section 16. **Related:** `vision.md` (what the pack must be), `workflow.md` part 2 (the S-, E-, T-, R- rules), `code-principles.md` (C-##: how our own code is written), `mod-intake.md`; the notes video by video, with every timestamp: `docs/archive/2026-12-18-modpack-principles.md`.
 
 ## 1. In short
 In everyday words, what the principles below say:
@@ -100,7 +100,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Check.** P2 measures the heap after collection at start, after joining and after an hour of play on the large pack, on the owner's PC (16 GB in all).
 
-**Meets ours.** Adds a budget, set by the owner (D-073): single player on his own PC within about 8 GB of memory, at 60 frames a second at the least.
+**Meets ours.** Adds a budget, set by the owner (D-073, D-077): single player on his own PC, given about 8 GB of memory and running comfortably within it.
 
 ### MP-05 · The garbage collector and Java's options are rarely where the gain is
 **Rule.** Keep Java's default collector and options unless a measured stutter is traced to collection; reduce the garbage instead (what mods allocate and register).
@@ -118,7 +118,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Check.** *(to build)* Our client tests already set a limit on the longest frame (T-05); they would add the 95th and 99th percentiles; server tests report ticks a second and milliseconds per tick under a set load.
 
-**Meets ours.** Agrees with T-04 and T-05; adds the percentiles and the server's tick. The owner's floor is 60 frames a second (D-073).
+**Meets ours.** Agrees with T-04 and T-05; adds the percentiles and the server's tick. The owner's target is an average of 60 frames a second at the least, with the dips measured and reported beside it (D-073, D-077).
 
 ### MP-07 · An optimization mod is still a mod: through the full intake, with a measured benefit
 **Rule.** Every performance mod goes through the same intake as content, is checked against the other performance mods for changing the same code, and stays only if a measurement shows it pays.
@@ -577,7 +577,8 @@ The owner's answers of 2026-12-18 to the guide's questions; the full wording is 
 - **D-074. Connector and little-known mods:** judged mod by mod; given a choice of similar value, the Forge-native and the better-kept mod (MP-15, MP-17).
 - **D-075. One source per material (MP-34):** not adopted as a rule; repeats across mods are judged case by case, since materials of the same name can belong to different tiers and rarities.
 - **D-076. The fourteen proposals:** all approved; the form changes of mod intake and the testing-only list done the same day, the rest in the backlog with its phase (the checks marked *(to build)* above).
-- **Not decided:** Distant Horizons and shaders, probably not used, to be tried in P4 (MP-08); how the budget is read, asked (is 8 GB the memory given to the game; is 60 fps the average, or a floor for the dips too).
+- **D-077. How the budget is read:** 8 GB is the memory given to the game, which runs comfortably within it; 60 frames a second is the average in normal play, the dips measured and reported beside it (MP-04, MP-06).
+- **Not decided:** Distant Horizons and shaders, probably not used, to be tried in P4 (MP-08).
 
 ## 17. Review checklists
 **A mod at intake** (with `mod-intake.md`):
