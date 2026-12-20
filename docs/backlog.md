@@ -17,8 +17,21 @@ The roadmap's order (D-070): P0 now, then P1.
 
 ## Waiting on the owner **(you)**
 - `P0` Approve the proposal for keeping agents reading the docs ("Next session first", item 2), made 2026-12-20.
-- `P1` **A structure at rate 0 is still searched for minutes** (found 2026-12-20 by the search fix's own test, D-080): with the fix, the game's disk read at each of the 100 rings' spots is what remains (111 s for the mansion, 181 s for the plains village, on vanilla; about 320 s each before), and it leaves an empty region file at every spot (vanilla bug MC-179688). Three options in `docs/mods/search-mods.md` ("What our own code could still do"): (a) a structure at rate 0 left out of searches, as a locked one is; (b) at a spot given up, the disk read only where the land has a region file; (c) the same for every search, as a `divine_patches` fix of the vanilla bug, with a switch. Claude's pick: (c). Built only on the owner's answer (E-14).
-- `P2` **Mods that make searches faster** (the owner, 2026-12-20; survey `docs/mods/search-mods.md`): Structure Layout Optimizer and Async Locator proposed for mod intake, BiomeSpy not for now (it would rule out spots in copies, by its code, and does nothing with Blueprint). Intake downloads them and checks them for malware first (S-03), on the owner's yes.
+- `P1` **A structure that can't exist in a dimension is still searched for, for minutes** (found 2026-12-20 by the search fix's own test, D-080). The owner, on it: "i remeber when locating biomes it would instantly say not found instead of searching when biomes werent present, doesnt this happens for structures? why is it searching for things that dotn exist?"
+  - **How the game decides:** it answers "not found" at once only for a structure none of whose biomes the dimension can have. It decides that once, when the world loads, from biomes alone.
+  - **Why ours are searched:** a structure at rate 0 keeps its biomes and its grid, so the game walks all 100 rings (111 s for the mansion, 181 s for the plains village, on vanilla) and leaves an empty region file at each spot (vanilla bug MC-179688). So does a vanilla structure a mod switches off in code (Better Mineshafts' vanilla mineshafts).
+  - **Proposed** (Claude, 2026-12-20; it replaces options a to c of `docs/mods/search-mods.md`): left out of every search, as a locked structure is,
+    1. a structure whose rate in the dimension is 0, while none of it has ever been placed there. This needs a record per world and dimension of the structures placed there, kept from the world's start; a world made before the record had none, so it doesn't count;
+    2. a vanilla structure an installed mod switches off in code in that dimension, which the mod's folder already declares.
+  - Both are exact: what is left out can't stand there. The vanilla bug's empty region files remain possible on their own (option c).
+  - Built only on the owner's yes (E-14).
+- `P2` **Mods that make searches faster** (the owner, 2026-12-20; survey `docs/mods/search-mods.md`): Structure Layout Optimizer and Async Locator proposed for mod intake, BiomeSpy not for now (it would rule out spots in copies, by its code, and does nothing with Blueprint). Intake downloads them and checks them for malware first (S-03), on the owner's yes. The owner then (2026-12-20): "i will probably use modernfix, check if it actually works with our stuff" (next item).
+- `P2` **ModernFix 5.28.14 with our mods** (the owner, 2026-12-20). Read in its code, nothing found that clashes: `docs/mods/modernfix.md`. The runs with 5.28.14 wait for the owner's OK to download it (`modernfix-forge-5.28.14+mc1.20.1.jar`, 1.06 MB, Modrinth; malware check first, S-03):
+  1. a boot under the injection count (the 5.25.1 hook that broke it is gone);
+  2. the rates test with a copy;
+  3. the paired-hooks test;
+  4. the twelve searches;
+  5. the client test of the recipe viewer.
 - `P1` D-038 (villagers whose trades no player has seen pick again after a stage opens) may be revisited: the owner, 2026-12-06. Treat it as open to change.
 - `parked` Vanilla's local difficulty (mobs' gear and enchantments rising with world age and time spent in a chunk): tied to the stages, as D-039's "stages only" suggests, or left as vanilla has it. Decided with step 5 (`divine_scaling`), when the owner brings it back.
 - `P1` Brainstorm: the guidance system (minimalist; postponed by the owner 2026-12-02). It would probably come from a quest-log mod reading our stages (the owner, 2026-12-06); since 2026-12-18, hints, not quests (D-069), with Questlog the candidate in place of FTB Quests; Claude's research first (`docs/roadmap.md`, prompt 8a); not designed yet.
@@ -35,7 +48,7 @@ The roadmap's order (D-070): P0 now, then P1.
 ## `divine_stage` (the stages, D-015, D-040)
 How it works and where it stands: `docs/systems/stage.md`.
 - [ ] `P1` A small link through which a hint mod reads our stages (Questlog is the candidate, in place of FTB Quests: D-069), once it is picked (`docs/roadmap.md`, prompt 8a).
-- [ ] `P6` Single player is what is tested; a dedicated server with several players is not (the owner will host one, on a machine to be bought: D-073).
+- [ ] `P6` Single player is what is tested; a dedicated server with several players is not (the owner will host one, on a machine to be bought: D-073). With ModernFix there, its recipe sync changes the order of the tag and recipe events at joining, and our recipe viewer's start at joining is to be tested then (`docs/mods/modernfix.md`).
 
 ## `divine_unlocks` (what a player can make, find, trade and look up, D-040)
 How it works and where it stands: `docs/systems/unlocks.md`.

@@ -75,7 +75,13 @@ It has had no update since 2023; a maintained fork exists only for 1.21+, Fabric
 **Worth remembering:** Maps of the Unknown (Fabric) waits to run an explorer map's search until a player first holds the map, not when the loot is rolled or the trade is offered. Together with MP-28's "maps start blank", that is a possible `divine_patches` fix for map freezes, proposed before it is built (E-14).
 
 ## What our own code could still do (proposed, not built)
-After our fix, a search for a structure at rate 0 still walks all 100 rings, and the disk check at each spot is the remaining cost: 111 s for the mansion and 181 s for the plains village on vanilla (before the fix: about 320 s each, 2026-12-18). Three options, for the owner (`docs/backlog.md`):
+After our fix, a search for a structure at rate 0 still walks all 100 rings, and the disk check at each spot is the remaining cost: 111 s for the mansion and 181 s for the plains village on vanilla (before the fix: about 320 s each, 2026-12-18).
+
+**The proposal since the owner's question** ("why is it searching for things that dotn exist?", 2026-12-20; `docs/backlog.md`):
+- **How the game decides:** it already answers "not found" at once for a structure none of whose biomes the dimension can have. It decides that once, when the world loads, from biomes alone.
+- **The proposal:** do the same for what can't stand there either. A structure at rate 0 of which none has ever been placed in the dimension (a record per world kept from its start), and a vanilla structure an installed mod switches off in code there, are left out of every search, as a locked structure is. Both are exact.
+
+The three earlier options, kept for the record:
 - **(a) A structure at rate 0 is left out of searches,** as a locked one is. "Not found" at once. A structure placed before a stage set it to 0 is then not found either, though it stands in the world.
 - **(b) At a spot a structure gives up, the disk is read only where the land has a region file.** No empty files there, and structures placed earlier are still found. It needs a new hook before the game's disk read, and the region folder found through the game's internals.
 - **(c) The same for every search, as a fix of the vanilla bug** (MC-179688: a search makes an empty region file at every spot it checks). It belongs in `divine_patches` with a switch, since we'd want it without our progression too. It would cover (b) and speed up every far search, maps included.
@@ -84,4 +90,5 @@ After our fix, a search for a structure at rate 0 still walks all 100 rings, and
 1. **Structure Layout Optimizer to mod intake:** general worldgen speed, searches for jigsaw structures included.
 2. **Async Locator to mod intake**, after our own fixes are measured: it takes the freeze away without making the search shorter, and its open bugs are about maps.
 3. **BiomeSpy not now,** for the reasons above.
-4. **(c) for the empty region files,** which also covers the rate-0 case; or (a) if the owner prefers a simple rule.
+4. **For what can't exist, the proposal above** (exact, at once); (c) only if the empty region files themselves become a problem.
+5. **ModernFix,** which the owner will probably use, is checked against our mods on its own: `docs/mods/modernfix.md`.
