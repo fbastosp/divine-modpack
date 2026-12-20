@@ -1,6 +1,6 @@
 # Worklog: rates by stage, step 6 (2026-12-06)
 
-> **Archive, not current.** How rates by stage work today: `docs/systems/worldgen.md`, section 15; how a design writes them: `docs/progression/README.md`; the test: `docs/guides/test-tools.md`; the mods read for it: `docs/mods/sparsestructures.md`, `featurify.md` and Structurify (not used, D-048: `docs/archive/mods/structurify.md`).
+> **Archive, not current.** How rates by stage work today: `docs/systems/worldgen.md`, section 15; how a design writes them: `docs/progression/README.md`; the test: `docs/guides/test-tools.md`; the mods read for it: `docs/mods/featurify.md`, Sparse Structures (not used, D-078: `docs/archive/mods/sparsestructures.md`) and Structurify (not used, D-048: `docs/archive/mods/structurify.md`).
 > **System:** `divine_worldgen`, the generator, the test tools · **Decisions:** D-043; D-044 (decided 2026-12-07: override, the stage opened last wins); D-045 proposed (waiting on the owner); D-028 extended and D-046 (2026-12-07, Chaos Persists); D-047 (other code asking for spots, 2026-12-07); D-048 (Structurify not used, 2026-12-08) · **Rules:** T-16 (compare land part by part), T-17 (a yardstick read with the same facts), T-18 (a check that can't judge says so), T-19 (one test server at a time), T-20 (an instance's structure-spacing mods left out of tests), E-14 (ask before a sizeable fix), two build traps
 
 ## What the owner asked for

@@ -1,9 +1,11 @@
+> **ARCHIVED 2026-12-20. Not current.** The owner: "yes i do agree to skip spare structures" (D-078). Structures are made rarer, where a design wants it, by our own rates (`docs/systems/worldgen.md`, section 15; how a design writes them, and what to watch for with `"*:*"`: `docs/progression/README.md`). Kept for the measurements and for why. Tests on an instance leave it out (T-20).
+
 # Sparse Structures
 
 > **Intake, 2026-12-18.** The owner: "about the sparse structures i want you verdict on it. analyse the mod well. check if tis worth adding it". His open question (`docs/backlog.md`, P1): Sparse Structures "to make sure all the strucures are overall rarer", or `divine_worldgen` for this. Replaces the reference study of 2026-12-06 (read for step 6), whose findings are kept here; one of them was wrong (YUNG's strongholds, below).
 > **Read:** the public repo (`MaxenceDC/sparsestructures`, MIT), branch `1.20.1` at its last commit (`a57c7b0`, 2025-04-25), in full (15 classes), cloned in `.cache\src\repos\sparsestructures`; its classes are the released jar's. All 71 issues on GitHub (the ones that bear on us in full), the 140 comments on CurseForge, the mod page's notes, and other mods doing the same job, searched by what they do (S-01). Nothing copied.
 > **Tested** (vanilla with our four shipping mods, Forge 47.4.28, seed `divine`, new worlds): the boot under Mixin's injection count; the overlap scan; the structure starts of the same 66,049 chunks with neither, with it as it ships, with our one-rule equivalent and with both; twelve ordinary searches, timed, with neither, it and ours; searches for structures switched off, its way and ours; a flight recording of our run. Throwaway scripts; the results are below.
-> **Not decided:** nothing is in `pack/`; the decision is the owner's.
+> **Decided 2026-12-20 (D-078):** not added.
 
 ## Verdict
 **Reject: don't add it. Make structures rarer with our own rates (`divine_worldgen`, D-045), after one small fix of ours.**
