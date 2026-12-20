@@ -9,8 +9,10 @@ import divine.worldgen.Dimensions;
 import divine.worldgen.Eras;
 import divine.worldgen.ModScope;
 import divine.worldgen.Pairs;
+import divine.worldgen.Placed;
 import divine.worldgen.Rates;
 import divine.worldgen.Rules;
+import divine.worldgen.Searches;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.WorldGenLevel;
 import divine.worldgen.SpawnFilter;
@@ -100,12 +102,19 @@ public abstract class ChunkGeneratorMixin {
         }
     }
 
-    /** Counted for /divineworldgen rates and the test: a structure the game's own code placed here. */
+    /**
+     * A structure the game's own code placed here: noted in the world's record of what was ever placed in this
+     * dimension (Placed, read by searches, D-081), and counted for /divineworldgen rates and the test. World generation
+     * threads.
+     */
     @Inject(method = "tryGenerateStructure", at = @At("RETURN"))
     private void divine$structurePlaced(StructureSet.StructureSelectionEntry entry, StructureManager structureManager, RegistryAccess registryAccess,
                                         RandomState randomState, StructureTemplateManager templateManager, long seed, ChunkAccess chunk,
                                         ChunkPos chunkPos, SectionPos sectionPos, CallbackInfoReturnable<Boolean> cir) {
-        if (cir.getReturnValueZ() && Rates.hasStructureRules()) Rates.placedHere(Dimensions.of((ChunkGenerator) (Object) this), entry.structure().value());
+        if (!cir.getReturnValueZ()) return;
+        ResourceKey<Level> dim = Dimensions.of((ChunkGenerator) (Object) this);
+        Placed.note(dim, entry.structure());
+        if (Rates.hasStructureRules()) Rates.placedHere(dim, entry.structure().value());
     }
 
     /**
@@ -180,25 +189,26 @@ public abstract class ChunkGeneratorMixin {
     }
 
     /**
-     * /locate, explorer maps, eyes of ender and dolphins all search through here. To answer, Minecraft generates each
-     * candidate chunk's structure starts, so a search for a locked structure would decide every spot it looks at as
-     * "no structure", for good, and point nowhere. Locked structures are left out of the search instead (History
-     * Stages does the same); after the unlock they're found again, in land not yet decided. (A structure with no biome
-     * left in a dimension, by its biome values, is left out by the game itself: it gets no placement there, ListValues.)
+     * /locate, explorer maps, eyes of ender, dolphins and compass mods all search through here. A structure that can't
+     * exist in this dimension right now is left out of the search (Searches, D-081), so the search answers "not found"
+     * at once, as the game does for a structure none of whose biomes the dimension can have, instead of walking every
+     * spot of its grid. A locked one, too: to answer, Minecraft generates each candidate chunk's structure starts, so a
+     * search for it would decide every spot it looks at as "no structure", for good (History Stages leaves locked
+     * structures out the same way). Asked afresh at every search: the search after a stage opens finds what it brings, in
+     * land not yet decided. (A structure with no biome left in a dimension, by its biome values, is left out by the game
+     * itself: it gets no placement there, ListValues.) The server thread for the game's searches, a search mod's own.
      */
     @ModifyVariable(method = "findNearestMapStructure", at = @At("HEAD"), argsOnly = true)
-    private HolderSet<Structure> divine$hideLocked(HolderSet<Structure> requested) {
-        if (requested == null || !Rules.active()) return requested;
+    private HolderSet<Structure> divine$leaveOutWhatCantExist(HolderSet<Structure> requested) {
+        if (requested == null) return null;
         ResourceKey<Level> dim = Dimensions.of((ChunkGenerator) (Object) this);
-        List<Holder<Structure>> allowed = new ArrayList<>();
+        List<Holder<Structure>> kept = new ArrayList<>();
         boolean removed = false;
         for (Holder<Structure> h : requested) {
-            Optional<ResourceKey<Structure>> key = h.unwrapKey();
-            if (key.isPresent() && Rules.blocked(Rules.Kind.STRUCTURE, dim, key.get().location(),
-                    () -> h.tags().map(t -> t.location().toString()).toList(), false)) removed = true;
-            else allowed.add(h);
+            if (Searches.leaveOut(dim, h)) removed = true;
+            else kept.add(h);
         }
-        return removed ? HolderSet.direct(allowed) : requested;
+        return removed ? HolderSet.direct(kept) : requested;
     }
 
     /**

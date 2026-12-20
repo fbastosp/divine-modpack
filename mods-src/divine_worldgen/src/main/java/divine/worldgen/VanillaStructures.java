@@ -30,6 +30,19 @@ public final class VanillaStructures {
                 mod, java.util.Arrays.stream(types).map(t -> String.valueOf(net.minecraft.core.registries.BuiltInRegistries.STRUCTURE_TYPE.getKey(t))).toList(), mod);
     }
 
+    /**
+     * Whether an installed mod switches this vanilla structure off in code in this dimension (the dimension doesn't
+     * leave that mod out): it never generates here, so a search leaves it out (Searches, D-081). Threads: searches (the
+     * server thread, a search mod's own); the map is filled once, at mod construction.
+     */
+    public static boolean switchedOffHere(ResourceKey<Level> dim, Structure structure) {
+        if (dim == null || SWITCHED_OFF.isEmpty()) return false;
+        StructureType<?> type = structure.type();
+        for (Map.Entry<String, List<StructureType<?>>> e : SWITCHED_OFF.entrySet())
+            if (e.getValue().contains(type) && !(Rules.active() && Rules.dimensionExcludes(dim, e.getKey()))) return true;
+        return false;
+    }
+
     /** Whether this structure is one an installed mod switches off, in a dimension that leaves that mod out. */
     public static boolean restoreHere(ResourceKey<Level> dim, Structure structure) {
         if (dim == null || SWITCHED_OFF.isEmpty() || !Rules.active()) return false;

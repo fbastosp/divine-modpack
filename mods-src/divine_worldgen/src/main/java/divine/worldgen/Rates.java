@@ -368,6 +368,12 @@ public final class Rates {
         return t == null ? null : t.structures.get(structure);
     }
 
+    /** Whether the structure's rate in this dimension is 0 now: it takes none of its spots (for searches, D-081). */
+    public static boolean noneHere(ResourceKey<Level> dim, Structure structure) {
+        StructureRate r = structure(dim, structure);
+        return r != null && r.factor <= 0;
+    }
+
     /**
      * Whether the structure takes this spot. Where its set spreads its spots over a grid (a random spread: vanilla's, and
      * mods' kinds built on it, YUNG's and Cataclysm's), the spots it keeps follow an even pattern over the grid's cells

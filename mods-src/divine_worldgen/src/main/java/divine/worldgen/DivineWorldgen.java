@@ -113,6 +113,7 @@ public final class DivineWorldgen {
         ClimateScale.apply(l); // this world's climate zones, wider or narrower (biome rates, D-058); before any chunk generates
         Copies.patchGenerator(l); // a copy decorates from pristine vanilla plus its allowed mods; before any chunk generates
         Eras.attach(l);
+        Placed.attach(l); // the record of what was ever placed here, read by searches (D-081); before any chunk generates
     }
 
     @SubscribeEvent
@@ -121,6 +122,7 @@ public final class DivineWorldgen {
         Dimensions.unregister(l);
         Copies.forgetGenerator(l);
         Eras.detach(l);
+        Placed.detach(l);
     }
 
     /** The F3 era line: the client hears about the era of the chunk its player is in, when that changes. */

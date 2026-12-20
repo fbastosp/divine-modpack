@@ -1,0 +1,17 @@
+# Test design for searches (tools\search-test.ps1; D-080 and "Searches the progression can rely on", docs/backlog.md).
+# - At 0 from the world's start and never placed: the mansion and the pillager outpost. A search must answer "not found"
+#   at once, as the game does for a structure whose biomes the dimension can't have.
+# - Placed first, then set to 0 by a stage: the igloo (stage "thaw"). A search must still find the igloo made before.
+# - Brought in by a stage: the mansion (stage "woodland"). A search must find one once the stage opens.
+# - Rare, for a far search through land never made: the desert pyramid at 0.02.
+structures:
+  minecraft:mansion: 0
+  minecraft:pillager_outpost: 0
+  minecraft:desert_pyramid: 0.02
+stages:
+  - id: thaw
+    structures:
+      minecraft:igloo: 0
+  - id: woodland
+    structures:
+      minecraft:mansion: 1

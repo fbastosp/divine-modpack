@@ -2,6 +2,7 @@ package divine.worldgen.mixin;
 
 import divine.worldgen.CopyTags;
 import divine.worldgen.Dimensions;
+import divine.worldgen.Placed;
 import divine.worldgen.Rates;
 import divine.worldgen.Rules;
 import divine.worldgen.WorkingFor;
@@ -110,6 +111,7 @@ public abstract class ChunkGeneratorVanillaStructuresMixin {
                     references, chunk, biomes::contains);
             if (start.isValid()) {
                 structureManager.setStartForStructure(sectionPos, structure, start, chunk);
+                Placed.note(dim, entry.structure()); // this callback returns before ChunkGeneratorMixin's record would run (D-081)
                 Rates.placedHere(dim, structure);
             }
             cir.setReturnValue(start.isValid());

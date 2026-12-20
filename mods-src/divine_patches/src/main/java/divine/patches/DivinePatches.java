@@ -20,8 +20,9 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Fixes and tweaks to other mods that we'd want even if our progression didn't exist (D-040, D-046, D-050;
- * docs/systems/patches.md). Each fix lives in a folder named after the mod it fixes (fixes/MOD/: its hooks and what
+ * Fixes and tweaks to other mods, and to the game itself, that we'd want even if our progression didn't exist (D-040,
+ * D-046, D-050, D-081; docs/systems/patches.md). Each fix lives in a folder named after the mod it fixes (fixes/MOD/,
+ * fixes/minecraft/ for the game's own: its hooks and what
  * they need), declares itself when the game loads (add, from that folder's own class, found by Forge like any event
  * subscriber), and has a switch in config/divine_patches.json ("fixes": its id, true or false), on unless switched off
  * there; a missing file is written with every fix on. A fix aimed at a mod that isn't installed does nothing. Read at
@@ -66,7 +67,7 @@ public final class DivinePatches {
             java.util.List<String> added = FIXES.keySet().stream().filter(id -> !fixes.has(id)).toList();
             if (root == null || !added.isEmpty()) {
                 JsonObject out = new JsonObject(), what = new JsonObject(), on = new JsonObject();
-                out.addProperty("_about", "divine_patches: fixes to other mods (docs/systems/patches.md). Each fix is on unless set to false here; restart the game to apply.");
+                out.addProperty("_about", "divine_patches: fixes to other mods and to the game itself (docs/systems/patches.md). Each fix is on unless set to false here; restart the game to apply.");
                 FIXES.forEach((id, text) -> { on.addProperty(id, read.getOrDefault(id, true)); what.addProperty(id, text); });
                 out.add("fixes", on);
                 out.add("_what_each_does", what);
