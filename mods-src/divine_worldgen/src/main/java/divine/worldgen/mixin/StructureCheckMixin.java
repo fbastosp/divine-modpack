@@ -20,10 +20,13 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * /locate, explorer maps, eyes of ender and dolphins predict a structure's spots before generating them. In a copy, with
- * vanilla's own tags (CopyTags). With rarity by stage (step 6), a spot in land not decided yet that the structure would
- * give up is answered "not here" at once, so a search doesn't generate land only to find it empty; land already decided
- * answers from what it holds, as before.
+ * /locate, explorer maps, eyes of ender, dolphins and other mods' compasses predict a structure's spots before generating
+ * them. In a copy, with vanilla's own tags (CopyTags). With rarity by stage (step 6), a spot in land not decided yet that
+ * the structure gives up is answered "not here" at once, before the game's own prediction (its generation point and
+ * biome: for a village its whole layout), so a search pays a lookup there, not the prediction, and doesn't generate land
+ * only to find it empty. Land already decided answers from what it holds, as before (the game reads it first).
+ * Threads: the server thread for the game's searches; a mod moving searches off it (Async Locator) runs this on its own
+ * thread. Both read only the finished tables of Rates (C-04).
  */
 @Mixin(StructureCheck.class)
 public abstract class StructureCheckMixin {
@@ -38,16 +41,19 @@ public abstract class StructureCheckMixin {
     }
 
     /**
-     * The biome prediction is remembered per chunk for good; the rarity draw is applied on top of it every time, so a
-     * stage changing a structure's rate never leaves a stale answer behind.
+     * The rarity draw first: a spot the structure gives up is "not here" without the game's prediction, and the answer
+     * isn't remembered (the call that would remember it is skipped), so a stage that later keeps the spot predicts it
+     * then. A spot it keeps gets the game's own prediction, remembered per chunk for good as the game does; the draw
+     * is asked again every time, so a stage changing a structure's rate never leaves a stale answer behind (D-045).
      */
     @WrapOperation(method = "checkStart", at = @At(value = "INVOKE",
             target = "Lit/unimi/dsi/fastutil/longs/Long2BooleanMap;computeIfAbsent(JLit/unimi/dsi/fastutil/longs/Long2BooleanFunction;)Z", remap = false))
     private boolean divine$rarity(Long2BooleanMap map, long key, Long2BooleanFunction predict, Operation<Boolean> original,
                                   @Local(argsOnly = true) ChunkPos pos, @Local(argsOnly = true) Structure structure) {
-        boolean possible = original.call(map, key, predict); // the game's own remembered prediction, and whatever another mod wrapped around it (C-17)
-        if (!possible || !Rates.hasStructureRules()) return possible;
-        Rates.StructureRate rate = Rates.structure(this.dimension, structure);
-        return rate == null || Rates.available(rate, this.seed, pos);
+        if (Rates.hasStructureRules()) {
+            Rates.StructureRate rate = Rates.structure(this.dimension, structure);
+            if (rate != null && !Rates.available(rate, this.seed, pos)) return false;
+        }
+        return original.call(map, key, predict); // the game's own remembered prediction, and whatever another mod wrapped around it (C-17)
     }
 }
