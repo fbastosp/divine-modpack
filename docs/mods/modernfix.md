@@ -40,7 +40,8 @@ Our test tools start the game with Mixin's injection count, which proves every h
   - the paired-hooks test (2026-12-11);
   - the terrain test;
   - the search measurements of 2026-12-20.
-- **With 5.28.14:** nothing yet. It needs the jar: `modernfix-forge-5.28.14+mc1.20.1.jar` (1.06 MB) from Modrinth, checked for malware first (S-03). Then:
+- **Safety (S-03), 2026-12-20:** Modgrade's verdict on `modernfix-forge-5.28.14+mc1.20.1.jar` is "Passed": checked 2026-12-19, its code read, nothing harmful, no warnings. All 742 ModernFix files Modgrade has seen passed. The jar was downloaded from Modrinth into `.cache\downloads\modernfix-5.28.14\` with the owner's yes; its SHA-1 (`569a4145...`) and SHA-512 match the file Modgrade checked.
+- **With 5.28.14:** the runs started 2026-12-20 (the owner: "yes download it and test"):
   1. a boot with our mods under the injection count;
   2. the rates test with a copy;
   3. the paired-hooks test;

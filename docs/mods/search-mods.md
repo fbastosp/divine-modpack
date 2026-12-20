@@ -79,7 +79,10 @@ After our fix, a search for a structure at rate 0 still walks all 100 rings, and
 
 **The proposal since the owner's question** ("why is it searching for things that dotn exist?", 2026-12-20; `docs/backlog.md`):
 - **How the game decides:** it already answers "not found" at once for a structure none of whose biomes the dimension can have. It decides that once, when the world loads, from biomes alone.
-- **The proposal:** do the same for what can't stand there either. A structure at rate 0 of which none has ever been placed in the dimension (a record per world kept from its start), and a vanilla structure an installed mod switches off in code there, are left out of every search, as a locked structure is. Both are exact.
+- **The proposal,** after the owner's concerns that day (no distance limit, fast, following the stages; `docs/backlog.md`, "Searches the progression can rely on"):
+  1. Never search in vain: what can't exist in the dimension right now (locked; at rate 0 with none ever placed there; switched off by a mod there) answers "not found" at once, asked afresh at every search.
+  2. Far steps made cheap: no disk read where the land was never generated (option c).
+  3. Then a longer reach for the searches the progression uses.
 
 The three earlier options, kept for the record:
 - **(a) A structure at rate 0 is left out of searches,** as a locked one is. "Not found" at once. A structure placed before a stage set it to 0 is then not found either, though it stands in the world.

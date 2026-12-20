@@ -17,14 +17,26 @@ The roadmap's order (D-070): P0 now, then P1.
 
 ## Waiting on the owner **(you)**
 - `P0` Approve the proposal for keeping agents reading the docs ("Next session first", item 2), made 2026-12-20.
-- `P1` **A structure that can't exist in a dimension is still searched for, for minutes** (found 2026-12-20 by the search fix's own test, D-080). The owner, on it: "i remeber when locating biomes it would instantly say not found instead of searching when biomes werent present, doesnt this happens for structures? why is it searching for things that dotn exist?"
-  - **How the game decides:** it answers "not found" at once only for a structure none of whose biomes the dimension can have. It decides that once, when the world loads, from biomes alone.
-  - **Why ours are searched:** a structure at rate 0 keeps its biomes and its grid, so the game walks all 100 rings (111 s for the mansion, 181 s for the plains village, on vanilla) and leaves an empty region file at each spot (vanilla bug MC-179688). So does a vanilla structure a mod switches off in code (Better Mineshafts' vanilla mineshafts).
-  - **Proposed** (Claude, 2026-12-20; it replaces options a to c of `docs/mods/search-mods.md`): left out of every search, as a locked structure is,
-    1. a structure whose rate in the dimension is 0, while none of it has ever been placed there. This needs a record per world and dimension of the structures placed there, kept from the world's start; a world made before the record had none, so it doesn't count;
-    2. a vanilla structure an installed mod switches off in code in that dimension, which the mod's folder already declares.
-  - Both are exact: what is left out can't stand there. The vanilla bug's empty region files remain possible on their own (option c).
-  - Built only on the owner's yes (E-14).
+- `P1` **Searches the progression can rely on** (the owner, 2026-12-20: "search is currently limited by certain distance. so even a rarer biome would not appear, since the progression will kinda depend on the search we should not be limitedd by distance but it needs to be faster"; and "our structures are not fixed. in one stage some might beggin to appear and the search sohuld pick on that").
+  - **The reach today** (read in the game's code):
+    - Structure searches stop after 100 cells of the structure's grid: `/locate` and cartographers' maps. Maps in chests and dolphins stop after 50. Strongholds (eyes of ender) are looked for among their fixed ring positions, with no limit.
+    - That is 40 to 130 km for most structures, but only 800 to 1,600 blocks for those on a one-chunk grid (buried treasure, mineshafts).
+    - `/locate biome` stops at 6,400 blocks.
+  - **The stages, today:** searches already follow them. A locked structure isn't searched, and once its stage opens it is found in land not yet explored. Our rates are read at each search.
+  - **What still costs time:**
+    - a search for what can't exist walks all its cells: 2 to 3 minutes for a structure at rate 0, where the game answers at once only for one whose biomes the dimension can't have;
+    - each spot in land never generated reads the disk and leaves an empty region file (vanilla bug MC-179688);
+    - the game's own check at each real spot.
+  - **ModernFix** speeds up one part only: the spots a structure's grid rules out, and the strongholds' rings. It doesn't lift a limit and doesn't touch biome searches (`docs/mods/modernfix.md`).
+  - **Proposed** (Claude, 2026-12-20; it replaces the earlier options), each built only on the owner's yes (E-14):
+    1. **Never search in vain.** What can't exist in the dimension right now answers "not found" at once:
+       - a locked structure (already so);
+       - one at rate 0 of which none has ever been placed there (a record per world, kept from its start);
+       - one a mod switches off there.
+
+       It is asked afresh at every search, so the search that follows a stage opening finds what it brought.
+    2. **Far steps made cheap:** no disk read where the land was never generated, so no empty files either. A `divine_patches` fix of the vanilla bug, with a switch.
+    3. **Then a longer reach** for the searches the progression uses (maps, compasses, biome searches), safe after 1 and fast after 2. Decided with the hint system and the compasses (`docs/roadmap.md`, prompts 8a and 14), since compass mods search with code of their own.
 - `P2` **Mods that make searches faster** (the owner, 2026-12-20; survey `docs/mods/search-mods.md`): Structure Layout Optimizer and Async Locator proposed for mod intake, BiomeSpy not for now (it would rule out spots in copies, by its code, and does nothing with Blueprint). Intake downloads them and checks them for malware first (S-03), on the owner's yes. The owner then (2026-12-20): "i will probably use modernfix, check if it actually works with our stuff" (next item).
 - `P2` **ModernFix 5.28.14 with our mods** (the owner, 2026-12-20). Read in its code, nothing found that clashes: `docs/mods/modernfix.md`. The runs with 5.28.14 wait for the owner's OK to download it (`modernfix-forge-5.28.14+mc1.20.1.jar`, 1.06 MB, Modrinth; malware check first, S-03):
   1. a boot under the injection count (the 5.25.1 hook that broke it is gone);
