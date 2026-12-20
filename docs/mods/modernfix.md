@@ -1,7 +1,8 @@
 # ModernFix: does it work with our mods?
 
 > **Status:** current · **Updated:** 2026-12-20
-> **Scope:** ModernFix 5.28.14 for Forge 1.20.1 (2026-12-19), the version the pack would take, against our four shipping mods. Read in its code (the `1.20` branch at `cacfbcd`, 2026-12-19). The old instance holds 5.25.1, 193 changes older; our runs on the old instance used that one. Not yet run with 5.28.14: running it needs the jar (below).
+> **Scope:** ModernFix 5.28.14 for Forge 1.20.1 (2026-12-19), the version the pack would take, against our four shipping mods. Read in its code (the `1.20` branch at `cacfbcd`, 2026-12-19) and run with our tests (2026-12-20). The old instance holds 5.25.1, 193 changes older; our earlier runs on the old instance used that one.
+> **Verdict:** it works with our mods. Every test passed with it. For the pack, either FerriteCore goes in beside it, or its warning about missing performance mods is switched off (below).
 > **Asked by:** the owner, 2026-12-20: "i will probably use modernfix, check if it actually works with our stuff".
 
 ## How ModernFix is built
@@ -32,7 +33,18 @@ The same game methods: three, all already there in 5.25.1, with which our old-in
 Nothing of ours is in a patch's list of mods to step aside for. Of the other mods our code hooks, ModernFix hooks only TerraBlender, and only its surface rule (above), a class we don't hook. It talks to JEI through JEI's public plugin interface (the creative menu's search backed by JEI's), not by hooks. The items our recipe viewer hides from JEI are probably hidden from that search too; not checked, and the client test would show it.
 
 ## Our hook check with ModernFix
-Our test tools start the game with Mixin's injection count, which proves every hook of ours applied (D-053). With 5.25.1, one ModernFix hook never applied on Forge 47.4.28 (`fast_registry_validation`'s `skipMultipleRemap`), so the tools had to boot without the count whenever ModernFix was in the set. 5.28 no longer has that hook. It still has 17 hooks allowed not to apply; whether any of them misses on Forge 47.4.28 shows only in a boot. If none does, the count works again with ModernFix. If one does, the patch holding it can be switched off in the pack's settings for the tests.
+Our test tools start the game with Mixin's injection count, which proves every hook of ours applied (D-053). The count is global: one hook of any mod that doesn't apply stops it.
+- **5.25.1:** one ModernFix hook never applied on Forge 47.4.28 (`fast_registry_validation`'s `skipMultipleRemap`).
+- **5.28 removed that hook, but others miss on Forge by design.** It has 17 hooks allowed not to apply, written for other loaders or versions. Seen in boots on 2026-12-20:
+  - `reduce_blockstate_cache_rebuilds`' `BlocksMixin` (its own comment: Forge removed the call it targets);
+  - with that patch switched off, the next one, `forge_vehicle_packets`.
+- **What follows:** with ModernFix in a set of jars, the tools boot without the count, and say so.
+- **That hides nothing of ours:**
+  - our hooks into Minecraft and Forge must apply at every boot, count or no count (`defaultRequire` 1, C-19): a missing one stops the game;
+  - our hooks into other mods are proved by the hooked-mods boot (D-057), which boots only those mods with ours, without ModernFix.
+
+  So no ModernFix setting needs changing for our tests.
+- **A limit of the tools:** they remember "this set of jars fails the count" by its jars alone (`.cache\hookcheck-off\`), not by the settings files given with it. To try the count again after a setting change, that set's file there is put aside first.
 
 ## What has been run
 - **With 5.25.1, inside the old instance's 152 jars:**
@@ -41,9 +53,18 @@ Our test tools start the game with Mixin's injection count, which proves every h
   - the terrain test;
   - the search measurements of 2026-12-20.
 - **Safety (S-03), 2026-12-20:** Modgrade's verdict on `modernfix-forge-5.28.14+mc1.20.1.jar` is "Passed": checked 2026-12-19, its code read, nothing harmful, no warnings. All 742 ModernFix files Modgrade has seen passed. The jar was downloaded from Modrinth into `.cache\downloads\modernfix-5.28.14\` with the owner's yes; its SHA-1 (`569a4145...`) and SHA-512 match the file Modgrade checked.
-- **With 5.28.14:** the runs started 2026-12-20 (the owner: "yes download it and test"):
-  1. a boot with our mods under the injection count;
-  2. the rates test with a copy;
-  3. the paired-hooks test;
-  4. the twelve searches;
-  5. the automated client test of the recipe viewer when a stage opens.
+- **With 5.28.14, 2026-12-20** (the owner: "yes download it and test"); every run passed:
+
+| Test | Result |
+|---|---|
+| The twelve searches (vanilla, `"*:*"` at 0.25, our search fix) | 5.4 s in all, against 6.7 s without ModernFix; every structure at the same place |
+| The paired-hooks test (with YUNG's ten mods, two copies; `analysis/worldgen/pairs-mf-yung.md`) | PASS: every pair balanced, nothing left open, the planted notes seen |
+| The loot test (vanilla's tables by stage; `analysis/core/loot-mf.md`) | PASS: 107 of 107 checks |
+| The rates test with a copy (`analysis/worldgen/rates-mf.md`) | PASS: 759 of 759 checks in nine phases. New land took 55 to 61 ms a chunk, against 65 to 73 ms in the run without ModernFix of 2026-12-13 (the same land and seed, a week apart: an indication) |
+| The client test of the recipe viewer when a stage opens (`tests/client/jei-stage-quiet.json`), without and with ModernFix | PASS both. The same results: JEI from 1,564 to 1,930 entries, started once (no restart). Frames around the stage opening: the longest 36 ms with ModernFix, 54 ms without |
+
+- **Found by the client test: ModernFix's start-up warning.** When FerriteCore isn't installed, ModernFix adds a warning to the game's start (`feature.warn_missing_perf_mods`, on by default). Forge then shows a screen of mod-loading warnings before the title screen:
+  - our client driver waited for the title screen, and the first run ended without a result;
+  - a player would see that screen too.
+
+  For the pack, FerriteCore goes in (a memory mod the pack will probably want anyway), or the warning is switched off with `mixin.feature.warn_missing_perf_mods=false` in `config/modernfix-mixins.properties`. The run was made again with it off.

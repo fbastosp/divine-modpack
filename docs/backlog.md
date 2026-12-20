@@ -38,12 +38,7 @@ The roadmap's order (D-070): P0 now, then P1.
     2. **Far steps made cheap:** no disk read where the land was never generated, so no empty files either. A `divine_patches` fix of the vanilla bug, with a switch.
     3. **Then a longer reach** for the searches the progression uses (maps, compasses, biome searches), safe after 1 and fast after 2. Decided with the hint system and the compasses (`docs/roadmap.md`, prompts 8a and 14), since compass mods search with code of their own.
 - `P2` **Mods that make searches faster** (the owner, 2026-12-20; survey `docs/mods/search-mods.md`): Structure Layout Optimizer and Async Locator proposed for mod intake, BiomeSpy not for now (it would rule out spots in copies, by its code, and does nothing with Blueprint). Intake downloads them and checks them for malware first (S-03), on the owner's yes. The owner then (2026-12-20): "i will probably use modernfix, check if it actually works with our stuff" (next item).
-- `P2` **ModernFix 5.28.14 with our mods** (the owner, 2026-12-20). Read in its code, nothing found that clashes: `docs/mods/modernfix.md`. The runs with 5.28.14 wait for the owner's OK to download it (`modernfix-forge-5.28.14+mc1.20.1.jar`, 1.06 MB, Modrinth; malware check first, S-03):
-  1. a boot under the injection count (the 5.25.1 hook that broke it is gone);
-  2. the rates test with a copy;
-  3. the paired-hooks test;
-  4. the twelve searches;
-  5. the client test of the recipe viewer.
+- `P2` **ModernFix 5.28.14 works with our mods** (the owner, 2026-12-20: "i will probably use modernfix, check if it actually works with our stuff"). It was read in its code and run with our tests, and every test passed: `docs/mods/modernfix.md`. Open, for when the pack's performance mods are chosen: FerriteCore goes in beside it, or its warning about missing performance mods is switched off (`mixin.feature.warn_missing_perf_mods=false`); otherwise every player sees a warning screen at start.
 - `P1` D-038 (villagers whose trades no player has seen pick again after a stage opens) may be revisited: the owner, 2026-12-06. Treat it as open to change.
 - `parked` Vanilla's local difficulty (mobs' gear and enchantments rising with world age and time spent in a chunk): tied to the stages, as D-039's "stages only" suggests, or left as vanilla has it. Decided with step 5 (`divine_scaling`), when the owner brings it back.
 - `P1` Brainstorm: the guidance system (minimalist; postponed by the owner 2026-12-02). It would probably come from a quest-log mod reading our stages (the owner, 2026-12-06); since 2026-12-18, hints, not quests (D-069), with Questlog the candidate in place of FTB Quests; Claude's research first (`docs/roadmap.md`, prompt 8a); not designed yet.
