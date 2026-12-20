@@ -1,6 +1,6 @@
 # The docs: start here
 
-> **Status:** current · **Updated:** 2026-12-18
+> **Status:** current · **Updated:** 2026-12-20
 > **Scope:** the index of every document, which ones are current, and where a new piece of information goes.
 > **For an agent or tool picking this project up:** read the "Current documents" table top to bottom as far as your
 > task needs. Everything current is listed there. `archive/` and `reference/` are **not current**: don't read them
@@ -15,6 +15,7 @@ Each topic has exactly one current document.
 | always | [`workflow.md`](workflow.md) | part 1: roles, the loop, milestones, sessions, access. Part 2: the rules for research, building, testing and reporting (`S-`, `E-`, `T-`, `R-` numbers), each with what taught it |
 | always | [`roadmap.md`](roadmap.md) | the order of the work: seven phases (P0 to P6), why in this order, what each needs from the owner; the owner's future prompts in his own words, each with an enhanced version; ideas for the game not designed yet |
 | always | [`backlog.md`](backlog.md) | open work only, by system, each item tagged with its phase (P0 to P6); the owner's items marked **(you)** |
+| for how sessions keep the rules (proposed) | [`agent-rules-plan.md`](agent-rules-plan.md) | the plan for keeping every session and agent on our rules (a recap of them, a one-page card, rule files by folder, commands, hooks, a test): proposed 2026-12-20, waiting on the owner; archived once built |
 | for design | [`vision.md`](vision.md) | part 1: the owner's pitch and core principles, verbatim. Part 2: every principle he has stated while building (the player never notices a lock, prevent don't block, vanilla stays vanilla, general mechanisms, ...), each with its source. Only the owner decides what goes here |
 | for a decision's reason | [`decisions.md`](decisions.md) | the decision log (`D-###`), append-only, with an index by topic |
 | for our mods | [`systems/README.md`](systems/README.md) | our six mods (D-040): what each owns and never contains, how they connect, the settings each offers, the values that change with the stage and who owns them, the owner's requirements and which mod answers each |
