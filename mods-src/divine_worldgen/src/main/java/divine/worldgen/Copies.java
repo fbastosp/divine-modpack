@@ -113,6 +113,13 @@ public final class Copies {
 
     public static boolean isCopy(ResourceKey<Level> dim) { return dim != null && byKey.containsKey(dim); }
 
+    /** Whether this dimension id ("divine_worldgen:plain") is one of the copies, for code that has the id as text. Any thread. */
+    public static boolean isCopyName(String dim) {
+        if (dim == null || !dim.startsWith(NS + ":")) return false;
+        for (ResourceKey<Level> k : byKey.keySet()) if (k.location().toString().equals(dim)) return true;
+        return false;
+    }
+
     /** For Blueprint, which seeds a dimension by its id: the copy whose id has this hash, or null. */
     public static ResourceKey<Level> copyWithIdHash(long hash) {
         for (ResourceKey<Level> k : byKey.keySet()) if (k.location().hashCode() == hash) return k;

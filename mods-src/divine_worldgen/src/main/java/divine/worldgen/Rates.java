@@ -4,7 +4,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -16,9 +18,13 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.MobSpawnSettings.SpawnerData;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
@@ -48,9 +54,10 @@ import java.util.function.Supplier;
  * in force that names it, the sections in force being the start's and then each open stage's in the order the stages
  * opened (divine_stage keeps it, saved with the world), so the stage opened last wins; what no section in force names
  * keeps the game's own value. Within one section the rule naming a thing most precisely applies: an id, then a
- * pattern, then a #tag, then a whole mod; between those, one limited to biomes or dimensions before one that isn't;
- * then the one written later. A rule limited to biomes or dimensions names the thing only there: elsewhere an earlier
- * section's rule still applies.
+ * pattern, then a #tag, then a whole mod, then the catch-all ("*:*"); between those, one limited to biomes or dimensions
+ * before one that isn't; then the one written later. A rule limited to biomes or dimensions names the thing only there:
+ * elsewhere an earlier section's rule still applies. The catch-all with no dimensions of its own reaches only the three
+ * vanilla dimensions and the overworld copies, never another mod's dimension (D-079, Dimensions.reachedByCatchAll).
  * <ul>
  *   <li>Spawns: a mob's weight in the lists the game picks from, before the pick (D-033), in SpawnFilter; 0 takes it out.
  *       Biome lists get every rule; a structure's own list (a fortress's, a witch hut's) the rules without biomes.</li>
@@ -237,7 +244,7 @@ public final class Rates {
         for (Section sec : s.active()) {
             Rule best = null;
             for (Rule r : sec.of(kind)) {
-                if (!r.dimensions().isEmpty() && (dim == null || !r.dimensions().contains(dim))) continue;
+                if (!reaches(r, dim)) continue;
                 if (!r.biomes().isEmpty()) {
                     if (inBiome == null) continue;
                     boolean any = false;
@@ -252,11 +259,20 @@ public final class Rates {
         return f;
     }
 
+    /**
+     * Whether a rule applies in this dimension at all: one naming dimensions, only in those; the catch-all naming none,
+     * only in the three vanilla dimensions and the overworld copies (D-079); any other rule, everywhere.
+     */
+    static boolean reaches(Rule r, String dim) {
+        if (!r.dimensions().isEmpty()) return dim != null && r.dimensions().contains(dim);
+        return !r.target().all() || Dimensions.reachedByCatchAll(dim);
+    }
+
     /** Whether some rule of this kind could name this thing here in some biome (its biomes aside). */
     private static boolean namedWithBiomes(State s, Kind kind, String dim, Predicate<Rules.Matcher> names) {
         for (Section sec : s.active()) {
             for (Rule r : sec.of(kind))
-                if (!r.biomes().isEmpty() && (r.dimensions().isEmpty() || (dim != null && r.dimensions().contains(dim))) && names.test(r.target())) return true;
+                if (!r.biomes().isEmpty() && reaches(r, dim) && names.test(r.target())) return true;
         }
         return false;
     }
@@ -372,6 +388,42 @@ public final class Rates {
             return DITHER[x & 63][z & 63] < r.cellsOf4096;
         }
         return unit(seed, r.salt, pos.x, pos.z) < r.factor;
+    }
+
+    /**
+     * The rate's decision where a structure is about to be placed: whether it takes this spot (always, when no rate below
+     * 1 is in force for it here). Counts the try and the giving up for /divineworldgen rates and the test, and during a
+     * test survey also asks whether the structure could have stood at a spot it gave up (the check the game's own search
+     * makes; test only, never in play). The one place the decision is made, for every way a structure is placed: the
+     * game's own (ChunkGeneratorMixin) and a vanilla structure restored where the mod that switches it off is left out
+     * (ChunkGeneratorVanillaStructuresMixin), so a copy follows the rates like any dimension (D-079). World generation
+     * threads: reads the dimension's finished tables, counts on LongAdders.
+     */
+    public static boolean takesSpot(ResourceKey<Level> dim, Structure structure, ChunkGenerator generator, RegistryAccess registryAccess,
+                                    RandomState randomState, StructureTemplateManager templateManager, long seed, ChunkAccess chunk, ChunkPos chunkPos) {
+        StructureRate rate = structure(dim, structure);
+        if (rate == null) return true;
+        long t0 = System.nanoTime();
+        rate.tried();
+        boolean takes = available(rate, seed, chunkPos);
+        if (!takes) rate.givenUp();
+        // the rate's own time; the test's question below is the test's, not the game's
+        NANOS.add(System.nanoTime() - t0);
+        if (!takes && recording) {
+            HolderSet<Biome> biomes = CopyTags.structureBiomes(dim, structure);
+            try {
+                if (structure.findValidGenerationPoint(new Structure.GenerationContext(registryAccess, generator, generator.getBiomeSource(), randomState,
+                        templateManager, seed, chunkPos, chunk, biomes::contains)).isPresent()) rate.givenUpWhereValid();
+            } catch (RuntimeException ignored) { /* a structure whose check needs more than a context: not counted */ }
+        }
+        return takes;
+    }
+
+    /** A structure was placed here, by whichever way (see takesSpot): counted for /divineworldgen rates and the test. */
+    public static void placedHere(ResourceKey<Level> dim, Structure structure) {
+        if (!hasStructureRules()) return;
+        StructureRate rate = structure(dim, structure);
+        if (rate != null) rate.placed();
     }
 
     /**

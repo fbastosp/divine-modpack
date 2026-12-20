@@ -34,14 +34,20 @@ import java.util.regex.Pattern;
 public final class Rules {
     public enum Kind { STRUCTURE, FEATURE, SPAWN }
 
-    /** "iceandfire" (the whole mod), "iceandfire:silver_ore" (exact), "cataclysm:ignis*" (glob), "#minecraft:village" (tag). */
-    record Matcher(String ns, String exact, Pattern glob, String tag) {
+    /**
+     * "iceandfire" (the whole mod), "iceandfire:silver_ore" (exact), "cataclysm:ignis*" (glob), "#minecraft:village" (tag),
+     * "*:*" (the catch-all: a glob naming every thing of its kind, whatever its mod; {@code all}).
+     */
+    record Matcher(String ns, String exact, Pattern glob, String tag, boolean all) {
+        /** "*:*", or the same with more stars ("*", "**:*"): a pattern that names every id */
+        private static final Pattern EVERYTHING = Pattern.compile("\\*+(:\\*+)?");
+
         static Matcher parse(String s) {
             s = s.trim();
-            if (s.startsWith("#")) return new Matcher(null, null, null, s.substring(1));
-            if (s.contains("*")) return new Matcher(null, null, Pattern.compile(Pattern.quote(s).replace("*", "\\E.*\\Q")), null);
-            if (s.contains(":")) return new Matcher(null, s, null, null);
-            return new Matcher(s, null, null, null);
+            if (s.startsWith("#")) return new Matcher(null, null, null, s.substring(1), false);
+            if (s.contains("*")) return new Matcher(null, null, Pattern.compile(Pattern.quote(s).replace("*", "\\E.*\\Q")), null, EVERYTHING.matcher(s).matches());
+            if (s.contains(":")) return new Matcher(null, s, null, null, false);
+            return new Matcher(s, null, null, null, false);
         }
 
         boolean matches(ResourceLocation id, Supplier<Collection<String>> tags) {
@@ -51,8 +57,12 @@ public final class Rules {
             return tags.get().contains(tag);
         }
 
-        /** How precisely it names a thing, as divine_stage ranks "opens": an id 4, a pattern 3, a #tag 2, a whole mod 1. */
-        int rank() { return exact != null ? 4 : glob != null ? 3 : tag != null ? 2 : 1; }
+        /**
+         * How precisely it names a thing, as divine_stage ranks "opens": an id 4, a pattern 3, a #tag 2, a whole mod 1; and
+         * the catch-all 0, below everything, so that any exception written beside it wins, a #tag's or a whole mod's
+         * included (the owner, 2026-12-20: "yes it should be the weakest rule", D-079).
+         */
+        int rank() { return all ? 0 : exact != null ? 4 : glob != null ? 3 : tag != null ? 2 : 1; }
     }
 
     record DimFilter(boolean whitelist, List<Matcher> match, Set<Kind> kinds) { }
@@ -226,7 +236,7 @@ public final class Rules {
             Set<String> mods = new java.util.TreeSet<>();
             for (Matcher m : allow) if (m.ns() != null) mods.add(m.ns());
             for (String dep : DataStacks.withDependencies(mods))
-                if (!mods.contains(dep) && !"forge".equals(dep)) out.add(new Matcher(dep, null, null, null));
+                if (!mods.contains(dep) && !"forge".equals(dep)) out.add(new Matcher(dep, null, null, null, false));
         } catch (RuntimeException ex) {
             DivineWorldgen.LOG.warn("divine_worldgen: could not work out what the allowed mods require", ex);
         }

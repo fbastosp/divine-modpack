@@ -67,30 +67,10 @@ public abstract class ChunkGeneratorMixin {
         }
         // Rarity by stage (step 6): a structure takes its share of its spots, chosen evenly over its set's grid (or by a
         // fixed draw where there is no grid). A spot it gives up goes to the rest of its set (the game's own loop tries
-        // them, as when this one's biome isn't there); the set's spots don't move, so searches still find what old land holds.
-        Rates.StructureRate rate = Rates.structure(dim, holder.value());
-        if (rate != null) {
-            long t0 = System.nanoTime();
-            rate.tried();
-            boolean takes = Rates.available(rate, seed, chunkPos);
-            if (!takes) rate.givenUp();
-            // the rate's own time; the test's question below is the test's, not the game's
-            Rates.NANOS.add(System.nanoTime() - t0);
-            if (!takes) {
-                // test surveys only: could it have been here? (the check the game's own search makes)
-                if (Rates.recording()) {
-                    Structure s = holder.value();
-                    ChunkGenerator gen = (ChunkGenerator) (Object) this;
-                    HolderSet<Biome> biomes = CopyTags.structureBiomes(dim, s);
-                    try {
-                        if (s.findValidGenerationPoint(new Structure.GenerationContext(registryAccess, gen, gen.getBiomeSource(), randomState,
-                                templateManager, seed, chunkPos, chunk, biomes::contains)).isPresent()) rate.givenUpWhereValid();
-                    } catch (RuntimeException ignored) { /* a structure whose check needs more than a context: not counted */ }
-                }
-                cir.setReturnValue(false);
-                return;
-            }
-        }
+        // them, as when this one's biome isn't there); the set's spots don't move, so searches still find what old land
+        // holds. Decided in Rates.takesSpot, which a restored vanilla structure goes through too (D-079).
+        if (!Rates.takesSpot(dim, holder.value(), (ChunkGenerator) (Object) this, registryAccess, randomState, templateManager, seed, chunk, chunkPos))
+            cir.setReturnValue(false);
     }
 
     /**
@@ -125,10 +105,7 @@ public abstract class ChunkGeneratorMixin {
     private void divine$structurePlaced(StructureSet.StructureSelectionEntry entry, StructureManager structureManager, RegistryAccess registryAccess,
                                         RandomState randomState, StructureTemplateManager templateManager, long seed, ChunkAccess chunk,
                                         ChunkPos chunkPos, SectionPos sectionPos, CallbackInfoReturnable<Boolean> cir) {
-        if (cir.getReturnValueZ() && Rates.hasStructureRules()) {
-            Rates.StructureRate rate = Rates.structure(Dimensions.of((ChunkGenerator) (Object) this), entry.structure().value());
-            if (rate != null) rate.placed();
-        }
+        if (cir.getReturnValueZ() && Rates.hasStructureRules()) Rates.placedHere(Dimensions.of((ChunkGenerator) (Object) this), entry.structure().value());
     }
 
     /**

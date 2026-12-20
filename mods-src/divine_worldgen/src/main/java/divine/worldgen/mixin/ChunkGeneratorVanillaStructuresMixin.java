@@ -2,6 +2,7 @@ package divine.worldgen.mixin;
 
 import divine.worldgen.CopyTags;
 import divine.worldgen.Dimensions;
+import divine.worldgen.Rates;
 import divine.worldgen.Rules;
 import divine.worldgen.WorkingFor;
 import divine.worldgen.VanillaStructures;
@@ -40,7 +41,8 @@ import java.util.Set;
  * Where a mod that switches a vanilla structure off in code is left out (VanillaStructures), the structure is placed
  * here as vanilla's own method places it, and searches for it run as vanilla's do; both return before that mod's
  * switch runs. Priority 900 puts these ahead of other mods' callbacks at the start of the methods (Mixin runs them in
- * priority order). The rules' stage locks still apply.
+ * priority order), and ahead of ChunkGeneratorMixin's own: so the rules' stage locks and the rates (Rates.takesSpot)
+ * are applied here too (D-079).
  */
 @Mixin(value = ChunkGenerator.class, priority = 900)
 public abstract class ChunkGeneratorVanillaStructuresMixin {
@@ -95,13 +97,21 @@ public abstract class ChunkGeneratorVanillaStructuresMixin {
             cir.setReturnValue(false);
             return;
         }
+        // the rates hold here as for any structure (D-079): this callback returns before ChunkGeneratorMixin's would run
+        if (!Rates.takesSpot(dim, structure, self, registryAccess, randomState, templateManager, seed, chunk, chunkPos)) {
+            cir.setReturnValue(false);
+            return;
+        }
         int references = fetchReferences(structureManager, chunk, sectionPos, structure);
         HolderSet<Biome> biomes = CopyTags.structureBiomes(dim, structure);
         WorkingFor.enter(dim, WorkingFor.Doing.PLACING);
         try {
             StructureStart start = structure.generate(registryAccess, self, self.getBiomeSource(), randomState, templateManager, seed, chunkPos,
                     references, chunk, biomes::contains);
-            if (start.isValid()) structureManager.setStartForStructure(sectionPos, structure, start, chunk);
+            if (start.isValid()) {
+                structureManager.setStartForStructure(sectionPos, structure, start, chunk);
+                Rates.placedHere(dim, structure);
+            }
             cir.setReturnValue(start.isValid());
         } finally {
             WorkingFor.exit();

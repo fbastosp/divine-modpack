@@ -5,6 +5,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,8 +38,10 @@ import java.util.regex.Pattern;
  *     factor over the list's; a mob a stage still keeps out (step 4) is not there.
  *  2. The rates the mod reports in force for every structure and feature, against the ones worked out here.
  *  3. What the rates did while land generated (the mod's counters): the share of a structure's spots it took, of the
- *     spots it could have been at; the share of the places a feature's placement picked that were kept. Within 4.5
- *     standard errors; 0 and 1 exactly.
+ *     spots it could have been at (a structure other code keeps out of the dimension after the rate kept the spot, as
+ *     Better Mineshafts does vanilla's mineshafts: the share of the spots asked about that it kept); the share of the
+ *     places a feature's placement picked that were kept. Within 4.5 standard errors; 0 and 1 exactly. A structure in
+ *     the land whose rate decided none of its spots fails (placed by a way the rate doesn't see).
  *  4. What came out in the land: structures counted in fresh land (none for a factor of 0; clearly fewer for 0.5 or
  *     less; within half to double for 1), the blocks of the features the test section names (per rock: none, or the
  *     factor within 0.6 to 1.6 of it; by biome where a rule names biomes), and animals placed with new land (none of a
@@ -61,18 +64,20 @@ public class RatesTest {
     static final class M {
         String ns, exact, tag, text;
         Pattern glob;
+        /** the catch-all ("*:*"): every id, ranked below every other rule (D-079) */
+        boolean all;
 
         static M parse(String s) {
             M m = new M();
             m.text = s = s.trim();
             if (s.startsWith("#")) m.tag = s.substring(1);
-            else if (s.contains("*")) m.glob = Pattern.compile(Pattern.quote(s).replace("*", "\\E.*\\Q"));
+            else if (s.contains("*")) { m.glob = Pattern.compile(Pattern.quote(s).replace("*", "\\E.*\\Q")); m.all = s.matches("\\*+(:\\*+)?"); }
             else if (s.contains(":")) m.exact = s;
             else m.ns = s;
             return m;
         }
 
-        int rank() { return exact != null ? 4 : glob != null ? 3 : tag != null ? 2 : 1; }
+        int rank() { return all ? 0 : exact != null ? 4 : glob != null ? 3 : tag != null ? 2 : 1; }
 
         boolean matches(String id, Set<String> tagsOfId) {
             if (ns != null) return id.startsWith(ns + ":");
@@ -93,6 +98,19 @@ public class RatesTest {
     }
 
     record Section(String stage, Map<String, List<Rule>> byKind) { }
+
+    /** the overworld copies of the run (copies.txt, written by tools\rates-test.ps1 -Copy): the catch-all reaches them */
+    static final Set<String> COPIES = new TreeSet<>();
+
+    /**
+     * Whether a rule applies in a dimension at all, as the design means it (D-079): one naming dimensions, only there;
+     * the catch-all naming none, only in the three vanilla dimensions and the run's copies; any other rule, everywhere.
+     */
+    static boolean reaches(Rule r, String dim) {
+        if (!r.dims.isEmpty()) return dim != null && r.dims.contains(dim);
+        if (!r.target.all) return true;
+        return dim != null && (dim.equals("minecraft:overworld") || dim.equals("minecraft:the_nether") || dim.equals("minecraft:the_end") || COPIES.contains(dim));
+    }
 
     static final List<Section> SECTIONS = new ArrayList<>();
     /** opens: rule -> stage; always: rules */
@@ -129,7 +147,7 @@ public class RatesTest {
         for (Section s : inForce) {
             Rule best = null;
             for (Rule r : s.byKind.getOrDefault(kind, List.of())) {
-                if (!r.dims.isEmpty() && (dim == null || !r.dims.contains(dim))) continue;
+                if (!reaches(r, dim)) continue;
                 if (!r.biomes.isEmpty()) {
                     if (inBiome == null) continue;
                     boolean any = false;
@@ -196,6 +214,13 @@ public class RatesTest {
             if (p.length > 2 && p[2].equals("stopped")) STOPPED.add(p[0]);
         }
         Path data = run.resolve("data");
+        // the overworld copies, and the dimensions besides the overworld whose structure starts each phase surveyed
+        // (tools\rates-test.ps1 -Copy, -StartsIn): checked as the overworld's are
+        if (Files.exists(run.resolve("copies.txt")))
+            for (String l : Files.readAllLines(run.resolve("copies.txt"), StandardCharsets.UTF_8)) if (!l.isBlank()) COPIES.add(l.trim());
+        List<String> startsDims = new ArrayList<>();
+        if (Files.exists(run.resolve("starts-dims.txt")))
+            for (String l : Files.readAllLines(run.resolve("starts-dims.txt"), StandardCharsets.UTF_8)) if (!l.isBlank()) startsDims.add(l.trim());
         Map<String, Object> ref = json(data.resolve("rates-norules_open.json"));
         if (ref == null) throw new IllegalStateException("no rates-norules_open.json: the yardstick with every stage open is missing");
         // the game's facts: the same in every dump, but a dump lists the members of the tags its rules name, and the
@@ -241,7 +266,10 @@ public class RatesTest {
             Map<String, Object> land = json(data.resolve("survey-" + name + "-land.json"));
             Map<String, Object> nether = json(data.resolve("survey-" + name + "-nether.json"));
             Map<String, Object> starts = json(data.resolve("survey-" + name + "-starts.json"));
-            checkStructures(name, open, starts, refStarts);
+            checkStructures(name, open, "minecraft:overworld", starts, refStarts);
+            for (String dim : startsDims)
+                checkStructures(name, open, dim, json(data.resolve("survey-" + name + "-starts-" + fileTag(dim) + ".json")),
+                        json(data.resolve("survey-norules-starts-" + fileTag(dim) + ".json")));
             checkFeatureCounters(name, open, land, "minecraft:overworld");
             checkFeatureCounters(name, open, nether, "minecraft:the_nether");
             checkKinds(name, open, land, "minecraft:overworld");
@@ -257,6 +285,10 @@ public class RatesTest {
         }
         // the control for the even spread: how often the judged sets' structures sit side by side with no rate thinning them
         if (refStarts != null) checkSpread("norules", null, "minecraft:overworld", refStarts);
+        for (String dim : startsDims) {
+            Map<String, Object> r = json(data.resolve("survey-norules-starts-" + fileTag(dim) + ".json"));
+            if (r != null) checkSpread("norules", null, dim, r);
+        }
         checkLog(run.resolve("server.log"));
 
         // ------------------------------------------------------------------ the report
@@ -284,6 +316,7 @@ public class RatesTest {
         }
         md.append("\n## Cost\n\n| phase | the rates at the change | spawn lists worked out by the dump | land: per chunk, the rates' own time | structure starts: per chunk, the rates' own time | the game's spot question (structure starts survey; D-047) |\n|---|---|---|---|---|---|\n").append(costs);
         md.append("\nThe spot question: how often the game asked \"is this chunk a spot for this set?\" per chunk, and how long one answer takes, measured warmed up on the dimension's own sets: asked by the game's own structure step (our check steps aside), by other code (our check answers at the spots), and the set's grid alone (the game's part); the first minus the last is our check's cost at most.\n");
+        md.append(sharedSets());
         Files.createDirectories(out.toAbsolutePath().getParent());
         Files.writeString(out, md.toString(), StandardCharsets.UTF_8);
         for (Check c : CHECKS) if (!c.ok) System.out.println("   FAIL [" + c.phase + "] " + c.what + ": " + c.text);
@@ -400,7 +433,7 @@ public class RatesTest {
                 for (Section s : SECTIONS)
                     if (s.stage == null || open.contains(s.stage))
                         for (Rule r : s.byKind.getOrDefault("features", List.of()))
-                            if (!r.biomes.isEmpty() && (r.dims.isEmpty() || r.dims.contains(dim)) && names.test(r.target)) biomeRule = true;
+                            if (!r.biomes.isEmpty() && reaches(r, dim) && names.test(r.target)) biomeRule = true;
                 if (biomeRule) for (String b : universeBiomes) {
                     double fb = effective("features", open, dim, names, biome(b));
                     if (fb != flat) byBiome.put(b, fb);
@@ -462,7 +495,7 @@ public class RatesTest {
         for (Section s : SECTIONS)
             if (s.stage == null || open.contains(s.stage))
                 for (Rule r : s.byKind.getOrDefault("features", List.of()))
-                    if (!r.biomes.isEmpty() && (r.dims.isEmpty() || r.dims.contains(dim)) && names.test(r.target)) return true;
+                    if (!r.biomes.isEmpty() && reaches(r, dim) && names.test(r.target)) return true;
         return false;
     }
 
@@ -573,10 +606,11 @@ public class RatesTest {
     }
 
     // ------------------------------------------------------------------ 3 and 4: structures
-    static void checkStructures(String phase, Set<String> open, Map<String, Object> starts, Map<String, Object> refStarts) {
-        if (starts == null && STOPPED.contains(phase)) { NOTES.add(phase + ": structures not checked: the run stopped before this phase's structure-starts survey"); return; }
-        if (starts == null || refStarts == null) { check(phase, "structures", false, "no structure-starts survey for this phase or for norules"); return; }
-        String dim = "minecraft:overworld";
+    /** Of the structures of one dimension's structure-starts survey (the overworld's; a copy's or another's: -StartsIn). */
+    static void checkStructures(String phase, Set<String> open, String dim, Map<String, Object> starts, Map<String, Object> refStarts) {
+        String in = dim.equals("minecraft:overworld") ? "" : " in " + dim;
+        if (starts == null && STOPPED.contains(phase)) { NOTES.add(phase + ": structures" + in + " not checked: the run stopped before this phase's structure-starts survey"); return; }
+        if (starts == null || refStarts == null) { check(phase, "structures" + in, false, "no structure-starts survey" + in + " for this phase or for norules"); return; }
         Map<String, Object> counts = map(path(starts, "rates", "structure", dim));
         Map<String, Object> now = map(starts.get("structures")), was = map(refStarts.get("structures"));
         double scale = num(refStarts.get("chunks")) / Math.max(1, num(starts.get("chunks")));
@@ -604,21 +638,41 @@ public class RatesTest {
                 before = 0; compared = false; // judged by its counters only
             }
             if (f < 1) {
-                if (n == 0) { NOTES.add(phase + ": " + id + " (rate " + f + ") was never at a spot it could take in the land surveyed (tried " + tried + ")"); continue; }
+                if (n == 0) {
+                    // in the land, yet the rate never decided one of its spots: it was placed by a way the rate doesn't see
+                    // (before D-079, a vanilla structure restored where the mod switching it off is left out)
+                    if (after > 0) check(phase, "structure " + id + in, false, (long) after + " in this land, but its rate (" + f + ") decided none of its spots (tried " + tried + ")");
+                    else if (seen > 0) NOTES.add(phase + ": " + id + in + " (rate " + f + ") was never at a spot it could take in the land surveyed (tried " + tried + ")");
+                    continue;
+                }
+                // kept at many spots where it could start, placed at none, and none in the land with no rates either: other
+                // code keeps it out of this dimension after the rate kept the spot (a mod switching a vanilla structure off in
+                // code: YUNG's Better Mineshafts, vanilla's mineshafts in the overworld). "The spots it could have been at"
+                // can't be counted then; what is judged is the rate's own part: the share of the spots asked about that it
+                // kept. The spots kept where it could start are estimated as at the spots it gave up (only those are
+                // checked); from 10 on, none placed by chance is under 1 in 20,000. Fewer: judged as below (a rare one).
+                long givenUp = (long) num(c.get("givenUp")), kept = tried - givenUp;
+                double validKept = givenUp > 0 ? kept * (validGivenUp / (double) givenUp) : 0;
+                if (f > 0 && placed == 0 && after == 0 && seen == 0 && validKept >= 10) {
+                    double keptShare = kept / (double) tried;
+                    check(phase, "structure " + id + in, Math.abs(keptShare - f) <= Z * Math.sqrt(f * (1 - f) / tried) + 1e-9,
+                            String.format(Locale.ROOT, "kept %d of the %d spots it was asked about (%s), rate %s; about %.0f of them where it could start, yet none placed, and none in the land with no rates either: other code keeps it out of this dimension", kept, tried, pct(keptShare), f, validKept));
+                    continue;
+                }
                 // a share between 0 and 1 is judged from 10 spots on (fewer pass whatever happens: T-15); a rate of 0 from one
-                if (f > 0 && n < 10) { NOTES.add(phase + ": " + id + " (rate " + f + ") took " + placed + " of the " + n + " spots it could have been at: too few to judge a share"); continue; }
+                if (f > 0 && n < 10) { NOTES.add(phase + ": " + id + in + " (rate " + f + ") took " + placed + " of the " + n + " spots it could have been at: too few to judge a share"); continue; }
                 double share = placed / (double) n;
                 boolean ok = f == 0 ? placed == 0 : Math.abs(share - f) <= Z * Math.sqrt(f * (1 - f) / n) + 1e-9;
-                check(phase, "structure " + id, ok, String.format(Locale.ROOT, "took %d of the %d spots it could have been at (%s), rate %s", placed, n, pct(share), f));
-                if (f == 0) check(phase, "structure " + id, after == 0, counted + "; rate 0: none");
-                else if (f <= 0.5 && before >= 20 && seen >= 20) check(phase, "structure " + id, after <= 0.8 * before, counted + "; rate " + f + ": clearly fewer");
-                else if (f <= 0.5 && compared) NOTES.add(phase + ": " + counted + "; rate " + f + ": too few in the land with no rates to judge \"clearly fewer\" (under 20 there); judged by the spots it took");
+                check(phase, "structure " + id + in, ok, String.format(Locale.ROOT, "took %d of the %d spots it could have been at (%s), rate %s", placed, n, pct(share), f));
+                if (f == 0) check(phase, "structure " + id + in, after == 0, counted + "; rate 0: none");
+                else if (f <= 0.5 && before >= 20 && seen >= 20) check(phase, "structure " + id + in, after <= 0.8 * before, counted + "; rate " + f + ": clearly fewer");
+                else if (f <= 0.5 && compared) NOTES.add(phase + ": " + counted + in + "; rate " + f + ": too few in the land with no rates to judge \"clearly fewer\" (under 20 there); judged by the spots it took");
             } else if (!counts.containsKey(id) || n == 0) {
-                if (before >= 20 && seen >= 20) check(phase, "structure " + id, after >= 0.5 * before && after <= 2 * before, counted + "; no rate in force: within half to double");
+                if (before >= 20 && seen >= 20) check(phase, "structure " + id + in, after >= 0.5 * before && after <= 2 * before, counted + "; no rate in force: within half to double");
                 else if (compared) rare++;
-            } else check(phase, "structure " + id, false, "counted as rated (" + c + ") but its rate is 1");
+            } else check(phase, "structure " + id + in, false, "counted as rated (" + c + ") but its rate is 1");
         }
-        if (rare > 0) NOTES.add(phase + ": " + rare + " structure(s) with no rate in force too rare to compare with the land with no rates (under 20 there)");
+        if (rare > 0) NOTES.add(phase + ": " + rare + " structure(s)" + in + " with no rate in force too rare to compare with the land with no rates (under 20 there)");
         checkSpread(phase, open, dim, starts);
     }
 
@@ -670,12 +724,12 @@ public class RatesTest {
                 }
             String text = String.format(Locale.ROOT, "%d of its structures in %d-chunk cells: %d pairs side by side, %d at a corner", cells.size(), cell, side, corner);
             if (open == null) {
-                if (SPREAD_SETS.contains(set)) NOTES.add(phase + ": spread of set " + set + " with no rate thinning it (the control): " + text);
+                if (SPREAD_SETS.contains(set)) NOTES.add(phase + ": spread of set " + set + (dim.equals("minecraft:overworld") ? "" : " in " + dim) + " with no rate thinning it (the control): " + text);
                 continue;
             }
             if (most <= 0.5) SPREAD_SETS.add(set);
-            if (most <= 0.25) check(phase, "spread of set " + set, side + corner == 0, text + "; at most a quarter of its spots: none in neighbouring cells");
-            else if (most <= 0.5) check(phase, "spread of set " + set, side == 0, text + "; at most half of its spots: none side by side");
+            if (most <= 0.25) check(phase, "spread of set " + set + (dim.equals("minecraft:overworld") ? "" : " in " + dim), side + corner == 0, text + "; at most a quarter of its spots: none in neighbouring cells");
+            else if (most <= 0.5) check(phase, "spread of set " + set + (dim.equals("minecraft:overworld") ? "" : " in " + dim), side == 0, text + "; at most half of its spots: none side by side");
         }
     }
 
@@ -996,6 +1050,42 @@ public class RatesTest {
         return new Section(stage, byKind);
     }
 
+    /**
+     * The sets that hold several structures, from the game's facts (the owner, 2026-12-20: listed "just to acknowledge
+     * and make sure"): a spot one of them gives up goes to the others (D-045), so a structure kept commoner than its
+     * set-mates gains their spots wherever both can start. Marked: the structures sharing a biome with another of the set.
+     */
+    static String sharedSets() {
+        Map<String, List<String>> bySet = new TreeMap<>();
+        for (Map.Entry<String, List<String>> e : STRUCTURE_SETS.entrySet()) for (String set : e.getValue()) bySet.computeIfAbsent(set, k -> new ArrayList<>()).add(e.getKey());
+        StringBuilder sb = new StringBuilder();
+        int shared = 0, overlapping = 0;
+        for (Map.Entry<String, List<String>> e : bySet.entrySet()) {
+            List<String> st = new ArrayList<>(new TreeSet<>(e.getValue()));
+            if (st.size() < 2) continue;
+            shared++;
+            Set<String> marked = new TreeSet<>();
+            int pairs = 0;
+            for (int i = 0; i < st.size(); i++)
+                for (int k = i + 1; k < st.size(); k++) {
+                    Set<String> a = new HashSet<>(STRUCTURE_BIOMES.getOrDefault(st.get(i), List.of()));
+                    a.retainAll(STRUCTURE_BIOMES.getOrDefault(st.get(k), List.of()));
+                    if (!a.isEmpty()) { pairs++; marked.add(st.get(i)); marked.add(st.get(k)); }
+                }
+            if (pairs > 0) overlapping++;
+            int grid = SET_GRIDS.getOrDefault(e.getKey(), 0);
+            List<String> names = new ArrayList<>();
+            for (String s : st) names.add(marked.contains(s) ? "**" + s + "**" : s);
+            sb.append("| `").append(e.getKey()).append("` | ").append(st.size()).append(" | ").append(grid > 0 ? String.valueOf(grid) : "-").append(" | ")
+                    .append(pairs).append(" | ").append(String.join(", ", names)).append(" |\n");
+        }
+        if (shared == 0) return "";
+        return "\n## Sets shared by several structures\n\n" + bySet.size() + " structure sets in this game, " + shared + " holding several structures, " + overlapping
+                + " of those with structures that can start in the same biome (in **bold**). In such a set, a spot one structure gives up goes to the others"
+                + " where they can start (D-045): an exception keeping one of them commoner than the rest gains their spots there.\n\n"
+                + "| set | structures | grid (chunks) | pairs sharing a biome | structures |\n|---|---|---|---|---|\n" + sb;
+    }
+
     static void readFacts(Map<String, Object> dump) {
         if (dump == null) return;
         Map<String, Object> f = map(dump.get("facts"));
@@ -1029,6 +1119,9 @@ public class RatesTest {
     static <T> Set<T> union(Collection<T> a, Collection<T> b) { Set<T> s = new TreeSet<>(a); s.addAll(b); return s; }
 
     static String pct(double x) { return String.format(Locale.ROOT, "%.1f%%", 100 * x); }
+
+    /** a dimension id as part of a survey's file name (the survey command takes one word): "divine_worldgen:plain" -> "divine_worldgen_plain" */
+    static String fileTag(String dim) { return dim.replace(':', '_').replace('/', '_'); }
 
     static String fmt(double x) { return String.format(Locale.ROOT, "%.1f", x); }
 

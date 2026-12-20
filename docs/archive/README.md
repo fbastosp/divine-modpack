@@ -1,6 +1,6 @@
 # Archive: not current
 
-> **Status:** archive · **Updated:** 2026-12-18
+> **Status:** archive · **Updated:** 2026-12-20
 > Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
 > Read the archive for the reason behind a decision, or to check whether something was already tried.
 > Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
@@ -48,6 +48,7 @@
 | `2026-12-14-biome-lists.md` | biome values built in each kind of map's own mechanism (D-061 to D-065), without the owner's input (D-064): what was built in four steps, every fault the runs found and its fix, the runs with their numbers, the owner's playtest steps |
 | `2026-12-18-roadmap.md` | the owner's notes of 2026-12-18 organized into the roadmap (D-069, D-070): the reading, the 45 notes with where each went, the duplicates and contradictions found, the questions and his answers |
 | `2026-12-18-modpack-principles.md` | the 28 videos and 3 shorts of the "Modpack Engineer" YouTube channel read in full, notes video by video with every timestamp, his pinned comments and replies, the tools he shows identified; what came out (`docs/guides/modpack-principles.md`, a draft), the conflicts with ours, the proposals and the questions for the owner |
+| `2026-12-20-catch-all.md` | the catch-all `*:*` checked after D-078: five findings read in the code, the owner's answers (D-079), the catch-all made the weakest rule and kept to the vanilla dimensions and the copies, the copies' restored vanilla structures following the rates, the sets shared by several structures listed; the rates test extended (`-Copy`, `-StartsIn`, `-WorldgenJar`) and run with the build before as the negative control, and a fault of the checker found and fixed |
 
 ## Plans carried out
 | File | What | Replaced by |

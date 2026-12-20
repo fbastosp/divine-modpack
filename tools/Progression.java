@@ -696,7 +696,7 @@ public class Progression {
         for (Stage s : stages) byId.put(s.id, s);
         boolean any = rateRuleCount(startRates) > 0 || stages.stream().anyMatch(s -> !s.rates.isEmpty());
         if (!any) return "";
-        StringBuilder sb = new StringBuilder("\n## Rates once each stage is open\n\nWith everything it requires open before it (between stages neither requires, in the design's order), and nothing else. Stages override each other: the stage opened last wins (D-044). A factor is against the game's own value. A thing named by its id: what the game gives it (the last section naming it in any way, its mod's or a pattern's rule included; within a section the most precise rule). Other keys: the factor of the last section that writes them. A #tag's members aren't known here; a thing a stage keeps out (`opens`) stays out whatever its factor.\n\n| stage | spawns | structures | features |\n|---|---|---|---|\n");
+        StringBuilder sb = new StringBuilder("\n## Rates once each stage is open\n\nWith everything it requires open before it (between stages neither requires, in the design's order), and nothing else. Stages override each other: the stage opened last wins (D-044). A factor is against the game's own value. A thing named by its id: what the game gives it (the last section naming it in any way, its mod's or a pattern's rule included; within a section the most precise rule: an id, a pattern, a #tag, a whole mod, then `*:*`, which names everything and reaches only the three vanilla dimensions and the overworld copies unless it names dimensions, D-079). Other keys: the factor of the last section that writes them. A #tag's members aren't known here; a thing a stage keeps out (`opens`) stays out whatever its factor.\n\n| stage | spawns | structures | features |\n|---|---|---|---|\n");
         List<String> rows = new ArrayList<>();
         rows.add("(start)");
         for (Stage s : stages) rows.add(s.id);
@@ -714,7 +714,8 @@ public class Progression {
                             Map<String, Object> r = (Map<String, Object>) o;
                             String match = String.valueOf(r.get("match"));
                             boolean plain = r.get("biomes") == null && r.get("dimensions") == null;
-                            String key = match + (r.get("biomes") == null ? "" : " in " + r.get("biomes")) + (r.get("dimensions") == null ? "" : " in " + r.get("dimensions"));
+                            String key = match + (r.get("biomes") == null ? "" : " in " + r.get("biomes")) + (r.get("dimensions") == null
+                                    ? (isCatchAll(match) ? " in the vanilla dimensions and the copies" : "") : " in " + r.get("dimensions"));
                             // a thing named by its id gets what the game gives it: each section's most precise rule
                             // that names it (its mod's, a pattern's), not only the rules written with its id
                             if (match.contains(":") && !match.contains("*") && !match.startsWith("#")) product.put(key, effectiveFor(match, kind, sections, r.get("biomes"), r.get("dimensions")));
@@ -748,8 +749,11 @@ public class Progression {
                 if (r.get("biomes") != null && !r.get("biomes").equals(biomes)) continue;
                 if (r.get("dimensions") != null && !r.get("dimensions").equals(dims)) continue;
                 String m = String.valueOf(r.get("match"));
-                int rank = m.startsWith("#") ? 0 : m.contains("*") ? (id.matches(java.util.regex.Pattern.quote(m).replace("*", "\\E.*\\Q")) ? 3 : 0)
-                        : m.contains(":") ? (m.equals(id) ? 4 : 0) : (id.startsWith(m + ":") ? 1 : 0);
+                // the catch-all naming no dimensions doesn't reach other mods' dimensions (D-079)
+                if (r.get("dimensions") == null && isCatchAll(m) && dims instanceof List<?> dl && !dl.stream().allMatch(d -> catchAllReaches(String.valueOf(d)))) continue;
+                // as the mod ranks them: an id, a pattern, (a #tag: not known here), a whole mod, the catch-all (D-079)
+                int rank = m.startsWith("#") ? 0 : isCatchAll(m) ? 1 : m.contains("*") ? (id.matches(java.util.regex.Pattern.quote(m).replace("*", "\\E.*\\Q")) ? 4 : 0)
+                        : m.contains(":") ? (m.equals(id) ? 5 : 0) : (id.startsWith(m + ":") ? 2 : 0);
                 if (rank == 0) continue;
                 int place = (r.get("biomes") == null ? 0 : 2) + (r.get("dimensions") == null ? 0 : 1);
                 if (rank > bestRank || (rank == bestRank && (place > bestPlace || (place == bestPlace && order > bestOrder)))) {
@@ -759,6 +763,14 @@ public class Progression {
             if (best != null) f = best; // a later section overrides an earlier one
         }
         return f;
+    }
+
+    /** "*:*" (or "*", "**:*"): names every id of its kind, ranked below every other rule (D-079). */
+    static boolean isCatchAll(String match) { return match.trim().matches("\\*+(:\\*+)?"); }
+
+    /** Where the catch-all naming no dimensions reaches: the three vanilla dimensions and the overworld copies (D-079). */
+    static boolean catchAllReaches(String dim) {
+        return dim.equals("minecraft:overworld") || dim.equals("minecraft:the_nether") || dim.equals("minecraft:the_end") || dim.startsWith("divine_worldgen:");
     }
 
     static void collectRequired(Stage s, Map<String, Stage> byId, Set<String> out) {

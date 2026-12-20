@@ -28,10 +28,16 @@
   vanilla or on top of an instance). -Settle <s>: the full land surveys counted that many seconds after the land is
   made, so a mod that decorates a chunk after it is made (Chaos Persists) has done so; then a generator of its own must
   have decorated every chunk of the land (its hook's count), and its kinds and hooks are checked (D-049).
+  -Copy <id>: an overworld copy allowing no mod, made with the world (so the vanilla structures a mod of -ExtraMods
+  switches off in code are restored there), its structure starts surveyed in every phase and checked as the
+  overworld's; the rates the mod reports are checked in every loaded dimension anyway. -StartsIn <dims>: more
+  dimensions whose structure starts are surveyed and checked (another mod's: the catch-all mustn't reach it, D-079).
+  -WorldgenJar <jar>: that divine_worldgen jar instead of a fresh build (an older one, to see the checks fail: C-34).
 .EXAMPLE
   tools\rates-test.ps1
   tools\rates-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Name old-instance
   tools\rates-test.ps1 -CheckOnly -Design docs\progression\test-design-rates-wrong.yaml
+  tools\rates-test.ps1 -Name catchall -Design docs\progression\test-design-catchall.yaml -Copy plain -StartsIn undergarden:undergarden -ExtraMods <YUNG's API> <YUNG's Better Mineshafts> <The Undergarden>
 #>
 param(
   [string]$Design,
@@ -43,9 +49,13 @@ param(
   [string]$Memory,
   [string[]]$ExtraMods = @(), # jars added to the server's mods (a mod to test with vanilla or an instance: Chaos Persists)
   [int]$Settle = 0,           # full land surveys counted this many seconds after the land is made (mods that decorate a chunk after it is made)
+  [string]$Copy,              # an overworld copy allowing no mod, in place from the first boot; its structure starts surveyed in every phase
+  [string[]]$StartsIn,        # other dimensions whose structure starts are surveyed in every phase (another mod's: undergarden:undergarden)
+  [string]$WorldgenJar,       # this divine_worldgen jar instead of a fresh build (an older one: the negative control)
   [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
+$worldgenGiven = [bool]$WorldgenJar
 if (-not $Memory) { $Memory = if ($Instance) { '6G' } else { '3G' } }
 if ($LandRadius -lt 0) { $LandRadius = if ($Instance) { 6 } else { 8 } }
 if ($NetherRadius -lt 0) { $NetherRadius = if ($Instance) { 4 } else { 5 } }
@@ -78,7 +88,8 @@ if ($CheckOnly) {
   New-Item -ItemType Directory -Force -Path $runDir | Out-Null
   Write-Output '== our mods (divine_stage first: the others compile against it)'
   $stageJar = Build 'divine_stage'
-  $worldgenJar = Build 'divine_worldgen'
+  # (PowerShell names ignore case: the parameter -WorldgenJar and $worldgenJar are one variable)
+  $worldgenJar = if ($worldgenGiven) { (Resolve-Path -LiteralPath $WorldgenJar).Path } else { Build 'divine_worldgen' }
   $patchesJar = Build 'divine_patches' # as they ship: its fixes are part of what a world looks like (D-050)
   $toolsJar = Build 'divine_tools'
 }
@@ -91,6 +102,23 @@ if ($r.Code -ne 0) { throw 'the design has errors (above); nothing tested' }
 [IO.File]::WriteAllText((Join-Path $gen 'design.txt'), $Design.Replace($ws + '\', '').Replace('\', '/'), $utf8)
 $stageCfg = Join-Path $gen 'config\divine_stage.json'
 $worldgenCfg = Join-Path $gen 'config\divine_worldgen.json'
+# -Copy: the copy goes into every phase's settings (a copy is made with the world; the design's file is read in game
+# later, and a file without it would take the copy's settings away), and with -StartsIn into the dimensions surveyed
+$copyJson = ''
+$startsDims = @($StartsIn | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { $_.Trim() })
+if ($Copy) {
+  if ($Copy -notmatch '^[a-z0-9_]{1,40}$') { throw "-Copy: a copy's id is lower-case letters, digits and _ (got '$Copy')" }
+  $copyJson = "`"copies`": [ { `"id`": `"$Copy`", `"allow`": [] } ], "
+  $startsDims = @("divine_worldgen:$Copy") + $startsDims
+  $text = [IO.File]::ReadAllText($worldgenCfg, $utf8)
+  $at = $text.IndexOf('{')
+  [IO.File]::WriteAllText($worldgenCfg, $text.Substring(0, $at + 1) + ' ' + $copyJson + $text.Substring($at + 1), $utf8)
+}
+if (-not $CheckOnly) {
+  [IO.File]::WriteAllText((Join-Path $runDir 'copies.txt'), $(if ($Copy) { "divine_worldgen:$Copy`n" } else { '' }), $utf8)
+  [IO.File]::WriteAllText((Join-Path $runDir 'starts-dims.txt'), (($startsDims | ForEach-Object { "$_`n" }) -join ''), $utf8)
+}
+function Get-FileTag([string]$dim) { $dim.Replace(':', '_').Replace('/', '_') }
 $stageDoc = Get-Content -LiteralPath $stageCfg -Raw -Encoding UTF8 | ConvertFrom-Json
 $order = @($stageDoc.stages | ForEach-Object { $_.id })
 
@@ -98,7 +126,7 @@ if (-not $CheckOnly) {
 $noRates = Join-Path $runDir 'norules'
 New-Item -ItemType Directory -Force -Path $noRates | Out-Null
 $emptyWorldgen = Join-Path $noRates 'divine_worldgen.json'
-[IO.File]::WriteAllText($emptyWorldgen, "{ `"_about`": `"tools\\rates-test.ps1: the norules phases`" }`n", $utf8)
+[IO.File]::WriteAllText($emptyWorldgen, "{ $copyJson`"_about`": `"tools\\rates-test.ps1: the norules phases`" }`n", $utf8)
 $extraJars = @($ExtraMods | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
 $bootArgs = @{ Name = $srvName; ExtraMods = @($extraJars) + @($stageJar, $worldgenJar, $patchesJar, $toolsJar); ExtraConfig = @($stageCfg, $emptyWorldgen); KeepRunning = $true; Memory = $Memory }
 if ($Instance) {
@@ -121,6 +149,9 @@ if ($Instance) {
 }
 if ($extraJars.Count) { $serverDesc += ', with ' + (($extraJars | ForEach-Object { '`' + (Split-Path -Leaf $_) + '`' }) -join ', ') + ' added' }
 $serverDesc += "; squares: overworld radius $LandRadius, Nether $NetherRadius, structure starts $StartsRadius (chunks)"
+if ($Copy) { $serverDesc += "; an overworld copy ``divine_worldgen:$Copy`` allowing no mod, made with the world" }
+if ($startsDims.Count) { $serverDesc += '; structure starts also surveyed in ' + (($startsDims | ForEach-Object { '`' + $_ + '`' }) -join ', ') }
+if ($worldgenGiven) { $serverDesc += "; ``divine_worldgen`` from ``$(Split-Path -Leaf $worldgenJar)`` (not this build)" }
 if ($Settle -gt 0) { $serverDesc += "; full surveys counted $Settle s after the land was made" }
 [IO.File]::WriteAllText((Join-Path $runDir 'server.txt'), $serverDesc, $utf8)
 $r = Invoke-Native { & $server @bootArgs }
@@ -150,6 +181,11 @@ function Phase([string]$phase, [string[]]$open, [int]$i, [switch]$DumpOnly) {
     Write-Output "   [$phase] $(Send "divineworldgen survey $phase-starts $x -6000 $StartsRadius starts")"
     $t = Get-Date
     Wait-File (Join-Path $outDir "survey-$phase-starts.json") 60
+    foreach ($d in $startsDims) {
+      $tag = Get-FileTag $d
+      Write-Output "   [$phase] $(Send "execute in $d run divineworldgen survey $phase-starts-$tag $x -6000 $StartsRadius starts")"
+      Wait-File (Join-Path $outDir "survey-$phase-starts-$tag.json") 60
+    }
     Write-Output ("   [$phase] surveyed in {0:N0} s" -f ((Get-Date) - $t).TotalSeconds)
   }
   $phases.Add("$phase|$(@($open) -join ',')")

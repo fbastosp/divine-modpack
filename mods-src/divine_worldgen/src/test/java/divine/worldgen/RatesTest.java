@@ -243,6 +243,69 @@ class RatesTest {
         assertEquals(0.25, factor(state, "mod:tower", "minecraft:the_nether"), "how precisely the thing is named counts before the dimension");
     }
 
+    private static double factor(Rates.State state, String id, String dim, List<String> tags) {
+        ResourceLocation name = new ResourceLocation(id);
+        Predicate<Rules.Matcher> names = m -> m.matches(name, () -> tags);
+        return Rates.effective(state, Rates.Kind.STRUCTURES, dim, names, null);
+    }
+
+    // ------------------------------------------------------------------ the catch-all (D-079)
+    @Test
+    void onlyAPatternNamingEveryIdIsTheCatchAll() {
+        assertTrue(Rules.Matcher.parse("*:*").all());
+        assertTrue(Rules.Matcher.parse(" * ").all(), "a bare star names every id too");
+        assertTrue(Rules.Matcher.parse("**:*").all());
+        assertFalse(Rules.Matcher.parse("minecraft:*").all(), "every id of one mod is a pattern");
+        assertFalse(Rules.Matcher.parse("*:village*").all(), "every mod's villages is a pattern");
+        assertFalse(Rules.Matcher.parse("minecraft").all());
+        assertFalse(Rules.Matcher.parse("#minecraft:village").all());
+    }
+
+    @Test
+    void theCatchAllIsTheWeakestRule() {
+        // written last, so that only how precisely each rule names a thing decides (the order would favour the catch-all)
+        List<Rates.Section> sections = List.of(section(null, "[{\"match\": \"#minecraft:village\", \"factor\": 1}, {\"match\": \"mod\", \"factor\": 0.5},"
+                + " {\"match\": \"other:tower*\", \"factor\": 0.75}, {\"match\": \"*:*\", \"factor\": 0.25}]"));
+        Rates.State state = Rates.State.of(sections, List.of(), 0, 4, 0);
+        String ow = "minecraft:overworld";
+        assertEquals(1, factor(state, "minecraft:village_plains", ow, List.of("minecraft:village")), "a #tag over the catch-all");
+        assertEquals(0.5, factor(state, "mod:hut", ow, List.of()), "a whole mod over the catch-all");
+        assertEquals(0.75, factor(state, "other:tower_big", ow, List.of()), "a pattern over the catch-all");
+        assertEquals(0.25, factor(state, "other:camp", ow, List.of()), "what nothing else names: the catch-all");
+        assertEquals(0.25, factor(state, "minecraft:stronghold", ow, List.of()));
+    }
+
+    @Test
+    void aLaterStagesCatchAllStillOverridesAnEarlierSectionsExceptions() {
+        // stages override sections whole (D-044): the catch-all of the stage opened last names everything again
+        List<Rates.Section> sections = List.of(
+                section(null, "[{\"match\": \"*:*\", \"factor\": 0.25}, {\"match\": \"mod\", \"factor\": 1}]"),
+                section("a", "[{\"match\": \"*:*\", \"factor\": 0.5}]"));
+        assertEquals(1, factor(Rates.State.of(sections, List.of(), 0, 3, 0), "mod:hut", "minecraft:overworld"));
+        assertEquals(0.5, factor(Rates.State.of(sections, List.of("a"), 0, 3, 0), "mod:hut", "minecraft:overworld"));
+    }
+
+    @Test
+    void theCatchAllReachesTheVanillaDimensionsAndTheCopiesOnly() {
+        List<Rates.Section> sections = List.of(section(null, "[{\"match\": \"*:*\", \"factor\": 0.25}, {\"match\": \"mod:hut\", \"factor\": 0.5},"
+                + " {\"match\": \"*:*\", \"factor\": 0.1, \"dimensions\": [\"othermod:realm\"]}]"));
+        Rates.State state = Rates.State.of(sections, List.of(), 0, 3, 0);
+        for (String dim : List.of("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"))
+            assertEquals(0.25, factor(state, "mod:tower", dim), dim);
+        assertEquals(1, factor(state, "mod:tower", "twilightforest:twilight_forest"), "another mod's dimension: not reached");
+        assertEquals(1, factor(state, "mod:tower", "divine_worldgen:not_a_copy"), "only the copies that exist (none here)");
+        assertEquals(1, factor(state, "mod:tower", null), "a dimension not known: not reached");
+        assertEquals(0.1, factor(state, "mod:tower", "othermod:realm"), "a catch-all naming a dimension reaches it");
+        assertEquals(0.5, factor(state, "mod:hut", "twilightforest:twilight_forest"), "any other rule reaches every dimension");
+        // the copies (a copy can't be made here without the game's registries; the rates test checks real ones)
+        java.util.function.Predicate<String> copies = "divine_worldgen:plain"::equals;
+        assertTrue(Dimensions.reachedByCatchAll("divine_worldgen:plain", copies));
+        assertFalse(Dimensions.reachedByCatchAll("divine_worldgen:other", copies));
+        assertFalse(Dimensions.reachedByCatchAll("twilightforest:twilight_forest", copies));
+        assertTrue(Dimensions.reachedByCatchAll("minecraft:the_end", copies));
+        assertFalse(Copies.isCopyName("divine_worldgen:plain"), "no copy is set up in a unit test");
+    }
+
     @Test
     void theDrawsAreStableNumbers() {
         assertEquals(Rates.fnv("minecraft:village"), Rates.fnv("minecraft:village"));

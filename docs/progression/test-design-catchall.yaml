@@ -1,0 +1,31 @@
+# Test design for the catch-all ("*:*") and the overworld copies (D-079): not a design for the pack. Run by
+#   tools\rates-test.ps1 -Name catchall -Design docs\progression\test-design-catchall.yaml -Copy plain
+#     -StartsIn undergarden:undergarden -ExtraMods <YUNG's API> <YUNG's Better Mineshafts> <The Undergarden>
+# The rates test works every rate out again by itself and checks the mod's in every loaded dimension, and the
+# structures that come out in the overworld, in the copy and in the Undergarden. What it shows:
+# - "*:*" names every structure in the three vanilla dimensions and the copy, and none in another mod's dimension: the
+#   Undergarden's catacombs and forgotten vestiges keep all their spots, until a rule names that dimension;
+# - "*:*" is the weakest rule: exceptions beside it win, written as an id, a pattern, a #tag or a whole mod (before
+#   D-079 a pattern outranked a #tag and a whole mod);
+# - the copy follows the rates: YUNG's Better Mineshafts switches vanilla's mineshafts off in code wherever it is
+#   allowed; the copy allows no mod, so vanilla's mineshafts are placed there again, and they take their share too.
+
+# from the world's start
+structures:
+  "*:*": 0.25                      # a quarter of every structure's spots, in the vanilla dimensions and the copy
+  "#minecraft:village": 1          # every village keeps all its spots: a #tag beside the catch-all wins
+  bettermineshafts: 1              # YUNG's mineshafts (the main overworld) keep all theirs: a whole mod wins
+
+stages:
+  - id: catchall_one
+    name: "Catch-all one"
+    structures:
+      "*:*": 0.5                   # half of every structure's spots from here on; the start's exceptions are overridden too (D-044)
+      minecraft:mineshaft: 0.25    # but vanilla's mineshaft (the copy's) a quarter: an id beside the catch-all
+      bettermineshafts: 0          # and YUNG's none (the main overworld): a whole mod beside the catch-all
+
+  - id: catchall_two
+    name: "Catch-all two"
+    requires: [catchall_one]
+    structures:
+      "*:*": { factor: 0.5, dimensions: [undergarden:undergarden] }   # the catch-all reaches another mod's dimension when it names it; elsewhere catchall_one's rules stay
