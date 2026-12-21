@@ -20,6 +20,10 @@ public final class MinecraftFixes {
     public static final String SEARCH_TABLES_LOCK = "minecraft_search_tables_lock";
     /** A search off the server thread waits for chunks the stopping server never gives, and keeps the process alive (SearchesOffThread). */
     public static final String SEARCH_STOPS_WITH_SERVER = "minecraft_search_stops_with_server";
+    /** The server thread waits while the land a search off it asks for is made (SearchLand). */
+    public static final String SEARCH_LAND_WITHOUT_WAITING = "minecraft_search_land_without_waiting";
+    /** A new map's picture is 16,384 biome lookups on the server thread (MapPictures). */
+    public static final String MAP_PICTURE_OFF_THREAD = "minecraft_map_picture_off_thread";
 
     private MinecraftFixes() { }
 
@@ -40,5 +44,13 @@ public final class MinecraftFixes {
                 + "keeps the game from closing (single player: holds the old world in memory). Such a search now stops at its next spot when its "
                 + "server stops, and the stopping server first answers the chunk requests already waiting. The stopped search gives no answer: "
                 + "what waited on it stays as it was (an Async Locator map is searched again after the restart).");
+        DivinePatches.add(SEARCH_LAND_WITHOUT_WAITING, "Minecraft 1.20.1: at a spot where a structure may start, a search asks for that chunk's "
+                + "structure starts. When the search runs on a thread of its own (Async Locator, a compass mod's search moved off the server "
+                + "thread), the game makes the server thread wait until that chunk exists, so the game still freezes, one likely spot at a "
+                + "time. The server thread now only schedules the chunk (the game's own short step), and the search waits on its own thread.");
+        DivinePatches.add(MAP_PICTURE_OFF_THREAD, "Minecraft 1.20.1: a new treasure or explorer map is drawn with the outline of land and water "
+                + "around its target, 16,384 biome lookups on the server thread, whoever makes the map (seconds without a tick with a pack's "
+                + "biome mods). The lookups are now made by the game's worker threads, and the game's own drawing code then runs on the server "
+                + "thread with their answers: the same picture, a moment after the map.");
     }
 }

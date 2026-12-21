@@ -39,6 +39,11 @@ public abstract class MerchantLogicMixin {
             at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private static void divine$answered(ServerLevel level, AbstractVillager trader, ItemStack standIn, String displayName, MapDecoration.Type decoration,
                                         BlockPos found, CallbackInfo ci) {
-        if (!StandIns.answered(standIn, found, level.getServer())) ci.cancel();
+        if (!StandIns.answered(standIn, found, level.getServer())) {
+            ci.cancel();
+            return;
+        }
+        // the map arrives finished: its picture first, worked out off the server thread, then this hand-over again (a trade's map: zoom 2)
+        if (StandIns.pictureFirst(level, found, 2, "brightspark.asynclocator.logic.MerchantLogic", level, trader, standIn, displayName, decoration, found)) ci.cancel();
     }
 }

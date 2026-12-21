@@ -7,8 +7,11 @@
   "mixins": [
     "ChunkGeneratorSearchStopMixin",
     "IOWorkerAccessor",
+    "MapItemPictureMixin",
     "RegionFileStorageAccessor",
+    "ServerChunkCacheSearchLandMixin",
     "StructureCheckRegionFilesMixin",
+    "StructureCheckSearchStopMixin",
     "StructureCheckTablesMixin"
   ],
   "injectors": {

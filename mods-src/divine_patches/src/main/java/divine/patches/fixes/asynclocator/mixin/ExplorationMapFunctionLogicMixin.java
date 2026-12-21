@@ -40,6 +40,11 @@ public abstract class ExplorationMapFunctionLogicMixin {
             at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 1)
     private static void divine$answered(ItemStack standIn, ServerLevel level, BlockPos found, int zoom, MapDecoration.Type decoration, BlockPos chest,
                                         CallbackInfo ci) {
-        if (!StandIns.answered(standIn, found, level.getServer())) ci.cancel();
+        if (!StandIns.answered(standIn, found, level.getServer())) {
+            ci.cancel();
+            return;
+        }
+        // the map arrives finished: its picture first, worked out off the server thread, then this hand-over again (StandIns.pictureFirst)
+        if (StandIns.pictureFirst(level, found, zoom, "brightspark.asynclocator.logic.ExplorationMapFunctionLogic", standIn, level, found, zoom, decoration, chest)) ci.cancel();
     }
 }

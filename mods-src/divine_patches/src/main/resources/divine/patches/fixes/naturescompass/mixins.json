@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8.5",
+  "package": "divine.patches.fixes.naturescompass.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "divine_patches.refmap.json",
+  "mixins": [
+    "BiomeSearchWorkerMixin",
+    "NaturesCompassItemMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -2,6 +2,7 @@ package divine.patches.fixes.asynclocator;
 
 import divine.patches.DivinePatches;
 import divine.patches.fixes.asynclocator.mixin.MerchantMenuAccessor;
+import divine.patches.fixes.minecraft.MapPictures;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -70,6 +71,11 @@ public final class StandIns {
     private static volatile boolean loggedStamp, loggedUnstamped, loggedAgain, loggedCopy;
     private static volatile Method locate, thenOnServerThread;
     private static volatile boolean unreachable;
+    /** Set while a hand-over held back for its map's picture runs (pictureFirst). The server thread. */
+    private static boolean handingOver;
+    /** Async Locator's hand-over methods found so far, by their class (two at most). */
+    private static final java.util.Map<String, Method> HAND_OVERS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile boolean handOverUnreachable;
 
     private StandIns() { }
 
@@ -127,6 +133,59 @@ public final class StandIns {
         Search s = read(standIn);
         if (s != null) BOOK.finish(s.id(), found);
         return true;
+    }
+
+    /**
+     * Async Locator is about to hand a found map over (the stand-in becomes the map): true when the hand-over is held
+     * back until the map's picture is worked out, off the server thread (minecraft_map_picture_off_thread, MapPictures),
+     * and run then; the caller ends this call. So the map still arrives finished, as the game's own does, and the
+     * picture's seconds are spent off the server thread while the stand-in still says "Working...". False: hand over
+     * now (the picture is there, or pictures aren't worked out off the server thread). The server thread.
+     *
+     * @param handOverClass     Async Locator's class whose handleLocationFound is being called
+     * @param handOverArguments that call's own arguments, to make it again once the picture is there
+     */
+    public static boolean pictureFirst(ServerLevel level, @Nullable BlockPos found, int zoom, String handOverClass, Object... handOverArguments) {
+        if (handingOver || found == null || MapPictures.ready(level, found.getX(), found.getZ(), zoom)) return false;
+        Method handOver = handOver(handOverClass, handOverArguments.length);
+        if (handOver == null) return false; // can't be called again later: handed over now, its picture a moment after
+        MapPictures.prepare(level, found.getX(), found.getZ(), zoom, () -> {
+            handingOver = true; // the hand-over comes through here again: this time it goes ahead, picture or not
+            try {
+                handOver.invoke(null, handOverArguments);
+            } catch (InvocationTargetException failed) {
+                DivinePatches.LOG.error("divine_patches: Async Locator's hand-over of a found map failed once its picture was there (asynclocator_stand_ins)", failed.getCause());
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError failed) {
+                DivinePatches.LOG.error("divine_patches: Async Locator's hand-over of a found map could not be called again; its stand-in is searched again when next met (asynclocator_stand_ins)", failed);
+            } finally {
+                handingOver = false;
+            }
+        });
+        return true;
+    }
+
+    /**
+     * Async Locator's own method that hands a found map over (handleLocationFound of the class named, 1.3.0), to call it
+     * again later; null when it can't be reached (said once): the hand-over then isn't held back (C-28).
+     */
+    @Nullable
+    private static Method handOver(String className, int parameters) {
+        Method known = HAND_OVERS.get(className);
+        if (known != null) return known;
+        if (handOverUnreachable) return null;
+        try {
+            for (Method m : Class.forName(className).getMethods()) {
+                if (m.getName().equals("handleLocationFound") && m.getParameterCount() == parameters && java.lang.reflect.Modifier.isStatic(m.getModifiers())) {
+                    HAND_OVERS.put(className, m);
+                    return m;
+                }
+            }
+            throw new NoSuchMethodException(className + ".handleLocationFound with " + parameters + " parameters");
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+            handOverUnreachable = true;
+            DivinePatches.LOG.warn("divine_patches: Async Locator's hand-over of a found map can't be reached (written for Async Locator 1.3.0); its maps are handed over at once, their picture a moment after (asynclocator_stand_ins)", ex);
+            return null;
+        }
     }
 
     /** A loot table names a stand-in (set_name after exploration_map): the name goes into its search, for a search made again. */
@@ -221,16 +280,20 @@ public final class StandIns {
             place.nothingFound(standIn);
             return;
         }
-        // as the game makes the map (ExplorationMapFunction, VillagerTrades.TreasureMapForEmeralds), then that map's data put into the stand-in
-        ItemStack made = MapItem.create(level, found.getX(), found.getZ(), s.zoom(), true, true);
-        MapItem.renderBiomePreviewMap(level, made);
-        MapItemSavedData.addTargetDecoration(made, found, "+", s.decoration());
-        if (s.name() != null) {
-            Component name = Component.Serializer.fromJson(s.name());
-            if (name != null) made.setHoverName(name);
-        }
-        standIn.setTag(made.getTag()); // Async Locator's mark and the search go with the old data
-        place.filled(standIn);
+        // the map's picture first (worked out off the server thread, MapPictures; at once when pictures aren't): the map arrives finished
+        MapPictures.prepare(level, found.getX(), found.getZ(), s.zoom(), () -> {
+            if (standIn.isEmpty() || !isStandIn(standIn)) return; // moved away or filled while its picture was worked out
+            // as the game makes the map (ExplorationMapFunction, VillagerTrades.TreasureMapForEmeralds), then that map's data put into the stand-in
+            ItemStack made = MapItem.create(level, found.getX(), found.getZ(), s.zoom(), true, true);
+            MapItem.renderBiomePreviewMap(level, made);
+            MapItemSavedData.addTargetDecoration(made, found, "+", s.decoration());
+            if (s.name() != null) {
+                Component name = Component.Serializer.fromJson(s.name());
+                if (name != null) made.setHoverName(name);
+            }
+            standIn.setTag(made.getTag()); // Async Locator's mark and the search go with the old data
+            place.filled(standIn);
+        });
     }
 
     /** The search again, on Async Locator's thread; if Async Locator can't be reached, the game's own search on this thread (C-28). */
