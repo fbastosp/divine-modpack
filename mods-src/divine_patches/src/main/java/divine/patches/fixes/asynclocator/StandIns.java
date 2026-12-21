@@ -1,6 +1,7 @@
 package divine.patches.fixes.asynclocator;
 
 import divine.patches.DivinePatches;
+import divine.patches.fixes.asynclocator.mixin.MerchantMenuAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -66,7 +67,7 @@ public final class StandIns {
     private static final byte TRADE_ZOOM = 2;
 
     private static final SearchBook<BlockPos> BOOK = new SearchBook<>(512);
-    private static volatile boolean loggedStamp, loggedUnstamped, loggedAgain;
+    private static volatile boolean loggedStamp, loggedUnstamped, loggedAgain, loggedCopy;
     private static volatile Method locate, thenOnServerThread;
     private static volatile boolean unreachable;
 
@@ -115,14 +116,17 @@ public final class StandIns {
      * stopping server runs what it is handed at once, on the thread that hands it (MinecraftServer.scheduleExecutables):
      * the map would be made, and its chest changed, on Async Locator's thread while the server thread saves that chunk
      * (seen 2026-12-21 with the fixes off: the chest's map saved half made, a map number but still a stand-in). Then the
-     * answer is left: the stand-in is saved as it is, whole, and searched again when met after the restart.
+     * answer is left: the stand-in is saved as it is, whole, and searched again when met after the restart. Nor is it
+     * written in the book: it may come after the server stopped, when the book was emptied (C-08).
      */
     public static boolean answered(ItemStack standIn, @Nullable BlockPos found, MinecraftServer server) {
+        if (!server.isSameThread() && on()) {
+            DivinePatches.LOG.info("divine_patches: an answer of Async Locator's came back while the server stops; its map is left as it is, searched again after the restart (asynclocator_stand_ins)");
+            return false;
+        }
         Search s = read(standIn);
         if (s != null) BOOK.finish(s.id(), found);
-        if (server.isSameThread() || !on()) return true;
-        DivinePatches.LOG.info("divine_patches: an answer of Async Locator's came back while the server stops; its map is left as it is, searched again after the restart (asynclocator_stand_ins)");
-        return false;
+        return true;
     }
 
     /** A loot table names a stand-in (set_name after exploration_map): the name goes into its search, for a search made again. */
@@ -149,7 +153,7 @@ public final class StandIns {
     public static void metMenu(ServerPlayer player, AbstractContainerMenu menu) {
         if (!on() || !player.server.isRunning()) return;
         if (menu instanceof MerchantMenu trading) {
-            Merchant trader = ((divine.patches.fixes.asynclocator.mixin.MerchantMenuAccessor) trading).divine$trader();
+            Merchant trader = ((MerchantMenuAccessor) trading).divine$trader();
             for (MerchantOffer offer : List.copyOf(trader.getOffers())) {
                 if (isStandIn(offer.getResult())) meet(player.server, offer.getResult(), new TradePlace(trader, offer));
             }
@@ -187,7 +191,13 @@ public final class StandIns {
             return;
         }
         switch (BOOK.state(s.id())) {
-            case ANSWERED -> apply(server, standIn, s, BOOK.answer(s.id()), place);
+            case ANSWERED -> {
+                if (!loggedCopy) {
+                    loggedCopy = true;
+                    DivinePatches.LOG.info("divine_patches: a stand-in map copied while it searched (a hopper, a broken chest, /loot) gets the answer its search gave (asynclocator_stand_ins)");
+                }
+                apply(server, standIn, s, BOOK.answer(s.id()), place);
+            }
             case RUNNING -> { }
             case UNKNOWN -> {
                 if (!BOOK.begin(s.id())) return;

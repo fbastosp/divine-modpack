@@ -1,12 +1,14 @@
 package divine.patches.fixes.minecraft;
 
 import divine.patches.DivinePatches;
+import divine.patches.testing.TablesWitness;
 import it.unimi.dsi.fastutil.longs.Long2BooleanFunction;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
@@ -34,27 +36,15 @@ import java.util.function.LongPredicate;
  * a free lock costs tens of nanoseconds a chunk; it is held for one map operation at a time.
  * <p>
  * Counters (C-24): every time the lock is taken, the server thread or a search may find it held and wait; those waits
- * are counted and timed and said in the log when the server stops. With -Ddivine.patches.structureTablesWitness=true
- * (our test tools only), every table operation is also counted, and an operation that finds another thread inside the
- * level's tables at the same moment is counted as an overlap: with the lock on that can't happen (the count is taken
- * inside the lock), with it off it shows the race the lock removes (the test's negative control). The witness also makes
- * each visit 20 microseconds longer (enter), so the waits it counts are the witness's, not the lock's real cost.
+ * are counted and timed and said in the log when the server stops. In our tests a witness also counts every table
+ * operation and the overlaps of two threads inside a level's tables (testing/TablesWitness, called inside the lock).
  * Threads: the server thread, and any thread a search runs on.
  */
 @Mod.EventBusSubscriber(modid = DivinePatches.MOD_ID)
 public final class StructureTables {
-    /** The test's witness (see above); off in a player's game, where these checks cost nothing. */
-    static final boolean WITNESS = Boolean.getBoolean("divine.patches.structureTablesWitness");
-
     private static final LongAdder WAITS = new LongAdder();
     private static final LongAdder WAIT_NANOS = new LongAdder();
     private static final AtomicLong LONGEST_WAIT = new AtomicLong();
-    private static final LongAdder OPERATIONS = new LongAdder();
-    private static final LongAdder OVERLAPS = new LongAdder();
-    /** The witness only: how deep this thread is in the tables now (0 outside), so a nested operation isn't counted as a second visitor. */
-    private static final ThreadLocal<int[]> DEPTH = ThreadLocal.withInitial(() -> new int[1]);
-    /** The witness only: how much longer each visit lasts. */
-    private static final long WIDEN_NANOS = 20_000L;
 
     private StructureTables() { }
 
@@ -74,29 +64,6 @@ public final class StructureTables {
         LONGEST_WAIT.accumulateAndGet(waited, Math::max);
     }
 
-    /**
-     * The witness: a table operation begins on this thread (inside the lock when the fix is on). One nested in another on
-     * the same thread (recording a chunk drops its predictions from each structure's map) is the same visit; another
-     * thread inside the same level's tables at that moment is an overlap. Each visit then lasts a further 20 microseconds
-     * (a busy wait), to widen the window two threads can meet in: on vanilla, one search and the server thread meet in a
-     * table about once in a minute, too seldom for a short test to see the race the lock removes. Every exit in a finally.
-     */
-    public static void enter(AtomicInteger inside) {
-        if (!WITNESS) return;
-        OPERATIONS.increment();
-        int[] depth = DEPTH.get();
-        if (depth[0]++ > 0) return;
-        if (inside.incrementAndGet() > 1) OVERLAPS.increment();
-        long until = System.nanoTime() + WIDEN_NANOS;
-        while (System.nanoTime() < until) Thread.onSpinWait();
-    }
-
-    /** The witness: the table operation ends. */
-    public static void exit(AtomicInteger inside) {
-        if (!WITNESS) return;
-        if (--DEPTH.get()[0] == 0) inside.decrementAndGet();
-    }
-
     /** The server has stopped: what the counters hold goes to the log, and they start again at zero for the next world (C-08). */
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent e) {
@@ -104,16 +71,16 @@ public final class StructureTables {
         if (counted != null) DivinePatches.LOG.info("divine_patches: {} (minecraft_search_tables_lock)", counted);
     }
 
-    /** What the counters hold; null when nothing was counted. Empties them. */
+    /** What the counters hold, with the witness's when it is on; null when nothing was counted. Empties them. */
     static String reportAndReset() {
-        long waits = WAITS.sumThenReset(), nanos = WAIT_NANOS.sumThenReset(), longest = LONGEST_WAIT.getAndSet(0);
-        long ops = OPERATIONS.sumThenReset(), overlaps = OVERLAPS.sumThenReset();
-        if (waits == 0 && ops == 0) return null;
-        String s = String.format(java.util.Locale.ROOT, "%d wait(s) for the lock of the structure tables, %.3f ms in all, the longest %.3f ms",
+        long waits = WAITS.sumThenReset();
+        long nanos = WAIT_NANOS.sumThenReset();
+        long longest = LONGEST_WAIT.getAndSet(0);
+        String witness = TablesWitness.reportAndReset(on());
+        if (waits == 0 && witness == null) return null;
+        String s = String.format(Locale.ROOT, "%d wait(s) for the lock of the structure tables, %.3f ms in all, the longest %.3f ms",
                 waits, nanos / 1e6, longest / 1e6);
-        if (WITNESS) s += String.format(java.util.Locale.ROOT, "; witness: %d table operation(s), %d overlap(s) (%s)", ops, overlaps,
-                on() ? "the lock on" : "the lock OFF");
-        return s;
+        return witness == null ? s : s + "; " + witness;
     }
 
     /**
@@ -151,28 +118,28 @@ public final class StructureTables {
         @Override
         public boolean get(long key) {
             lock(lock);
-            try { enter(inside); try { return super.get(key); } finally { exit(inside); } }
+            try { TablesWitness.enter(inside); try { return super.get(key); } finally { TablesWitness.exit(inside); } }
             finally { lock.unlock(); }
         }
 
         @Override
         public boolean containsKey(long key) {
             lock(lock);
-            try { enter(inside); try { return super.containsKey(key); } finally { exit(inside); } }
+            try { TablesWitness.enter(inside); try { return super.containsKey(key); } finally { TablesWitness.exit(inside); } }
             finally { lock.unlock(); }
         }
 
         @Override
         public boolean put(long key, boolean value) {
             lock(lock);
-            try { enter(inside); try { return super.put(key, value); } finally { exit(inside); } }
+            try { TablesWitness.enter(inside); try { return super.put(key, value); } finally { TablesWitness.exit(inside); } }
             finally { lock.unlock(); }
         }
 
         @Override
         public boolean remove(long key) {
             lock(lock);
-            try { enter(inside); try { return super.remove(key); } finally { exit(inside); } }
+            try { TablesWitness.enter(inside); try { return super.remove(key); } finally { TablesWitness.exit(inside); } }
             finally { lock.unlock(); }
         }
 
@@ -180,8 +147,8 @@ public final class StructureTables {
         private Boolean remembered(long key) {
             lock(lock);
             try {
-                enter(inside);
-                try { return super.containsKey(key) ? super.get(key) : null; } finally { exit(inside); }
+                TablesWitness.enter(inside);
+                try { return super.containsKey(key) ? super.get(key) : null; } finally { TablesWitness.exit(inside); }
             } finally { lock.unlock(); }
         }
 
@@ -189,12 +156,12 @@ public final class StructureTables {
         private boolean remember(long key, boolean value) {
             lock(lock);
             try {
-                enter(inside);
+                TablesWitness.enter(inside);
                 try {
                     if (super.containsKey(key)) return super.get(key);
                     super.put(key, value);
                     return value;
-                } finally { exit(inside); }
+                } finally { TablesWitness.exit(inside); }
             } finally { lock.unlock(); }
         }
     }

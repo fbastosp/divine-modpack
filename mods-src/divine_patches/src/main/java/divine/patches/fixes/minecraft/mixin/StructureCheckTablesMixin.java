@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import divine.patches.fixes.minecraft.StructureTables;
+import divine.patches.testing.TablesWitness;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.world.level.ChunkPos;
@@ -36,7 +37,7 @@ import java.util.function.Function;
 public abstract class StructureCheckTablesMixin {
     /** This level's lock over its tables. */
     @Unique private final ReentrantLock divine$lock = new ReentrantLock();
-    /** The test's witness: how many threads are inside this level's tables right now (StructureTables.WITNESS). */
+    /** The test's witness: how many threads are inside this level's tables right now (TablesWitness, our tests only). */
     @Unique private final AtomicInteger divine$inside = new AtomicInteger();
     /** Makes a structure's predictions map, locked (the game's own makes a plain one); one per level, so nothing is made per call. */
     @Unique private final Function<Object, Object> divine$newChecks = structure -> StructureTables.lockedChecks(this.divine$lock, this.divine$inside);
@@ -48,8 +49,8 @@ public abstract class StructureCheckTablesMixin {
         boolean on = StructureTables.on();
         if (on) StructureTables.lock(divine$lock);
         try {
-            StructureTables.enter(divine$inside);
-            try { return original.call(loaded, chunk); } finally { StructureTables.exit(divine$inside); }
+            TablesWitness.enter(divine$inside);
+            try { return original.call(loaded, chunk); } finally { TablesWitness.exit(divine$inside); }
         } finally { if (on) divine$lock.unlock(); }
     }
 
@@ -60,8 +61,8 @@ public abstract class StructureCheckTablesMixin {
         boolean on = StructureTables.on();
         if (on) StructureTables.lock(divine$lock);
         try {
-            StructureTables.enter(divine$inside);
-            try { return original.call(checks, structure, on ? divine$newChecks : make); } finally { StructureTables.exit(divine$inside); }
+            TablesWitness.enter(divine$inside);
+            try { return original.call(checks, structure, on ? divine$newChecks : make); } finally { TablesWitness.exit(divine$inside); }
         } finally { if (on) divine$lock.unlock(); }
     }
 
@@ -72,8 +73,8 @@ public abstract class StructureCheckTablesMixin {
         boolean on = StructureTables.on();
         if (on) StructureTables.lock(divine$lock);
         try {
-            StructureTables.enter(divine$inside);
-            try { return original.call(starts, structure, skipKnown); } finally { StructureTables.exit(divine$inside); }
+            TablesWitness.enter(divine$inside);
+            try { return original.call(starts, structure, skipKnown); } finally { TablesWitness.exit(divine$inside); }
         } finally { if (on) divine$lock.unlock(); }
     }
 
@@ -83,8 +84,8 @@ public abstract class StructureCheckTablesMixin {
         boolean on = StructureTables.on();
         if (on) StructureTables.lock(divine$lock);
         try {
-            StructureTables.enter(divine$inside);
-            try { original.call(chunk, starts); } finally { StructureTables.exit(divine$inside); }
+            TablesWitness.enter(divine$inside);
+            try { original.call(chunk, starts); } finally { TablesWitness.exit(divine$inside); }
         } finally { if (on) divine$lock.unlock(); }
     }
 
@@ -94,8 +95,8 @@ public abstract class StructureCheckTablesMixin {
         boolean on = StructureTables.on();
         if (on) StructureTables.lock(divine$lock);
         try {
-            StructureTables.enter(divine$inside);
-            try { original.call(pos, structure); } finally { StructureTables.exit(divine$inside); }
+            TablesWitness.enter(divine$inside);
+            try { original.call(pos, structure); } finally { TablesWitness.exit(divine$inside); }
         } finally { if (on) divine$lock.unlock(); }
     }
 }
