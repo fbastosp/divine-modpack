@@ -42,5 +42,13 @@ full report: C:\Users\kico1\Documents\Minecraft Project\Divine\.cache\servers\in
 ## Code review
 _pending: what it changes in vanilla (D-032: mixins, rewritten vanilla files, recipes, loot, mobs), configs, risky patterns, open issues_
 
+### Its villager pages and map searches (read 2026-12-21 for D-083; version 1.4.0.247, the old instance's)
+The question (`docs/archive/` worklog of the search work, step 9): does JER run real structure searches just to show a cartographer's trades, as another viewer add-on was seen doing (MP-28)? **No: it runs none.**
+- **What it does:** when its pages are built, on the player's own game (the render thread), it asks every trade of every profession for an offer 100 times, to learn the price range (`TradeList.addITradeList`). It asks with **no villager at all**: the villager it would pass is only made later, when a page is drawn (`AbstractVillagerEntry`'s constructor runs before `VillagerEntry.getVillagerEntity`).
+- **What a map trade does with that:** the game's cartographer map trade reads the villager's world first and stops with an error on the spot, before any search. JER catches the error and **leaves the whole profession out of its pages**.
+- **Seen** in the old instance's own log and in our client test's (`.cache\client\big-all\logs\latest.log`): "Failed loading villager cartographer", and the same for the cleric (End Remastered's eye trade) and Blue Skies' stargazer (its map trade).
+- **With Async Locator:** its hook on the map trade steps aside for anything that isn't a villager, so the same error follows. Seen in the finders' client test (2026-12-21, JER and JEI with the pack's search mods, `tests\client\finders.json`): "Failed loading villager cartographer", the same error at the same line of the game's map trade, and no search begun.
+- **What is left, and not a search matter:** in JER the cartographer, the cleric and the stargazer have no trades page. For the recipe-viewer work to weigh (a fix would be ours: asking with a stand-in villager, as `divine_unlocks` does for its own judging, and never asking a trade that makes maps).
+
 ## Fit in the progression
 _pending: act and stage, gates, unlocks, rarity config, integration hooks, principles check_
