@@ -9,6 +9,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.commands.arguments.ResourceArgument;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.commands.arguments.item.ItemArgument;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -21,8 +22,10 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import divine.tools.testkit.asynclocator.SearchHold;
+import divine.tools.testkit.compasses.CompassSearches;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.slf4j.Logger;
 
@@ -38,6 +41,11 @@ import java.util.function.Function;
  * trade PLAYER X Y Z (right-clicks the nearest villager) | close PLAYER | use PLAYER (uses the held item).</li>
  * <li><b>Searches kept waiting</b> (asynclocator/SearchHold): holdsearches stopping | stopped (Async Locator's search
  * thread held until the server begins to stop, or has stopped: the searches asked for meanwhile wait behind it).</li>
+ * <li><b>The server's ticks, watched</b> (TickWatch): ticks start NAME | ticks stop (how long each tick took, and what the
+ * server thread was doing in the time over 50 ms: divine_testkit/ticks-NAME.json).</li>
+ * <li><b>The compasses</b> (compasses/CompassSearches): compass search PLAYER explorer|nature ID [group] | next PLAYER
+ * COMPASS | result PLAYER COMPASS | stop PLAYER COMPASS | list PLAYER COMPASS LABEL (the test player searches with
+ * Explorer's Compass or Nature's Compass as the server does on a client's choice; what the compass would list).</li>
  * <li><b>What a player can get</b> (Absence, step 4 of the stages, in divine_unlocks): loot PLAYER ROLLS LABEL WHICH | kills PLAYER COUNT
  * LABEL WHICH | villagers PLAYER COUNT LABEL | merchants PLAYER MOB COUNT LABEL | enchanting PLAYER COUNT LABEL |
  * bench PLAYER ROUNDS. Each writes divine_testkit/LABEL-KIND.json.</li>
@@ -65,7 +73,14 @@ public final class DivineTestkit {
         if (e.phase == TickEvent.Phase.END) {
             TestPlayers.tick();
             AuditChecks.tick();
+            CompassSearches.tick();
         }
+    }
+
+    /** Each tick's start, before any other mod's work in it, for the watch of the server's ticks (TickWatch). */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onServerTickStarts(TickEvent.ServerTickEvent e) {
+        if (e.phase == TickEvent.Phase.START) TickWatch.tickStarts();
     }
 
     @SubscribeEvent
@@ -78,6 +93,9 @@ public final class DivineTestkit {
         TestPlayers.forgetAll();
         AuditChecks.forget();
         SearchHold.release(SearchHold.Until.STOPPED);
+        CompassSearches.forget();
+        TickWatch.forget();
+        MapChecks.releaseWorkers();
     }
 
     @SubscribeEvent
@@ -121,6 +139,43 @@ public final class DivineTestkit {
                 .then(Commands.literal("holdsearches")
                         .then(Commands.literal("stopping").executes(c -> say(c, SearchHold.hold(SearchHold.Until.STOPPING))))
                         .then(Commands.literal("stopped").executes(c -> say(c, SearchHold.hold(SearchHold.Until.STOPPED)))))
+                // the server's ticks watched: how long each took, and what the server thread did in the time over 50 ms (TickWatch)
+                .then(Commands.literal("threads").then(Commands.argument("prefix", StringArgumentType.word())
+                        .executes(c -> say(c, ThreadChecks.named(StringArgumentType.getString(c, "prefix"))))))
+                .then(Commands.literal("map").then(Commands.argument("id", IntegerArgumentType.integer(0))
+                        .executes(c -> say(c, MapChecks.picture(c.getSource().getServer(), IntegerArgumentType.getInteger(c, "id"))))))
+                .then(Commands.literal("holdworkers")
+                        .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 300))
+                                .executes(c -> say(c, MapChecks.holdWorkers(IntegerArgumentType.getInteger(c, "seconds")))))
+                        .then(Commands.literal("release").executes(c -> say(c, MapChecks.releaseWorkers()))))
+                .then(Commands.literal("ticks")
+                        .then(Commands.literal("start").then(Commands.argument("name", StringArgumentType.word())
+                                .executes(c -> say(c, TickWatch.start(c.getSource().getServer(), StringArgumentType.getString(c, "name"))))))
+                        .then(Commands.literal("stop").executes(c -> say(c, TickWatch.stop()))))
+                // the test player searches with Explorer's Compass or Nature's Compass, as the server does on a client's choice (CompassSearches)
+                .then(Commands.literal("compass")
+                        .then(Commands.literal("search").then(Commands.argument("player", StringArgumentType.word())
+                                .then(Commands.argument("compass", StringArgumentType.word())
+                                        .then(Commands.argument("what", ResourceLocationArgument.id())
+                                                .executes(c -> with(c, p -> CompassSearches.search(p, CompassSearches.Kind.of(StringArgumentType.getString(c, "compass")),
+                                                        ResourceLocationArgument.getId(c, "what"), false)))
+                                                .then(Commands.literal("group")
+                                                        .executes(c -> with(c, p -> CompassSearches.search(p, CompassSearches.Kind.of(StringArgumentType.getString(c, "compass")),
+                                                                ResourceLocationArgument.getId(c, "what"), true))))))))
+                        .then(Commands.literal("next").then(Commands.argument("player", StringArgumentType.word())
+                                .then(Commands.argument("compass", StringArgumentType.word())
+                                        .executes(c -> with(c, p -> CompassSearches.next(p, CompassSearches.Kind.of(StringArgumentType.getString(c, "compass"))))))))
+                        .then(Commands.literal("result").then(Commands.argument("player", StringArgumentType.word())
+                                .then(Commands.argument("compass", StringArgumentType.word())
+                                        .executes(c -> with(c, p -> CompassSearches.result(p, CompassSearches.Kind.of(StringArgumentType.getString(c, "compass"))))))))
+                        .then(Commands.literal("stop").then(Commands.argument("player", StringArgumentType.word())
+                                .then(Commands.argument("compass", StringArgumentType.word())
+                                        .executes(c -> with(c, p -> CompassSearches.stop(p, CompassSearches.Kind.of(StringArgumentType.getString(c, "compass"))))))))
+                        .then(Commands.literal("list").then(Commands.argument("player", StringArgumentType.word())
+                                .then(Commands.argument("compass", StringArgumentType.word())
+                                        .then(Commands.argument("label", StringArgumentType.word())
+                                                .executes(c -> with(c, p -> CompassSearches.list(p, CompassSearches.Kind.of(StringArgumentType.getString(c, "compass")),
+                                                        StringArgumentType.getString(c, "label")))))))))
                 // step 4 of the stages (divine_unlocks): what a player can get from loot, mobs, merchants and the enchanting table (Absence)
                 // what item tags hold now, for a test of a rule written with a #tag (loot by stage)
                 .then(Commands.literal("tags").then(Commands.argument("label", StringArgumentType.word())

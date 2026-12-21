@@ -19,6 +19,8 @@
   tools\server.ps1 -ExtraMods .cache\mods-build\divine_tools-1.1.0.jar   # dev-only jars on top of the set
   tools\server.ps1 -ExtraConfig my\divine_worldgen.json  # test config files into config\, in place before the world generates
                                                        #    (a mod's per-world NAME-server.toml into defaultconfigs\)
+  tools\server.ps1 -Datapacks tests\finders\divinefinders  # test datapacks in the world before its first start (their
+                                                       #    structures and other world-generation entries exist from then)
   tools\server.ps1 -Commands 'forge tps','locate structure minecraft:village_plains'
   tools\server.ps1 -KeepRunning                        # leave it up; then use -Rcon / -Stop
   tools\server.ps1 -Rcon 'list'                        # command against the running server
@@ -33,6 +35,7 @@ param(
   [string]$ConfigFrom,
   [string[]]$ExtraMods = @(),
   [string[]]$ExtraConfig = @(),
+  [string[]]$Datapacks = @(),     # test datapack folders, in the world's datapacks\ before the server starts
   [string[]]$Commands = @(),
   [switch]$KeepWorld,
   [string]$Seed = 'divine',   # the world's seed (a new world only): a playtest's own seed, to look at the same land
@@ -238,6 +241,18 @@ foreach ($x in $ExtraConfig) {
   New-Item -ItemType Directory -Force -Path (Join-Path $dir $sub) | Out-Null
   Copy-Item -LiteralPath (Resolve-Path -LiteralPath $x).Path -Destination (Join-Path $dir $sub) -Force
   $source += " + $sub\$(Split-Path -Leaf $x)"
+}
+foreach ($x in $Datapacks) {
+  # test datapacks placed in the world's datapacks\ before the server starts: a new world has them from its first
+  # start, structures and other world-generation entries included (a /reload adds loot tables and tags, never those);
+  # a kept world gets them at this start (the game takes a new datapack in by itself)
+  $from = (Resolve-Path -LiteralPath $x).Path
+  $packs = Join-Path $dir 'world\datapacks'
+  $to = Join-Path $packs (Split-Path -Leaf $from)
+  New-Item -ItemType Directory -Force -Path $packs | Out-Null
+  if (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to -Recurse -Force }
+  Copy-Item -LiteralPath $from -Destination $to -Recurse -Force
+  $source += " + datapack $(Split-Path -Leaf $from)"
 }
 
 [IO.File]::WriteAllText((Join-Path $dir 'eula.txt'), "# Minecraft EULA accepted by the owner on 2026-11-28 (docs/decisions.md D-007)`neula=true`n", $utf8)

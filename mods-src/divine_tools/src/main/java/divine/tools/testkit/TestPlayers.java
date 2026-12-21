@@ -198,12 +198,16 @@ public final class TestPlayers {
                 + player.containerMenu.getClass().getSimpleName() + " open";
     }
 
-    /** The player uses what it holds in its main hand the real way (a right-click in the air: an eye of ender is thrown, or not). */
+    /**
+     * The player uses what it holds in its main hand the real way (a right-click in the air: an eye of ender is thrown, or
+     * not; a compass mod's item gathers its list and sends it), and how long the server's side of that took.
+     */
     public static String use(ServerPlayer player) {
         ItemStack held = player.getMainHandItem();
         String what = held.isEmpty() ? "nothing" : held.getCount() + " " + net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(held.getItem());
+        long t0 = System.nanoTime();
         net.minecraft.world.InteractionResult r = player.gameMode.useItem(player, player.serverLevel(), held, net.minecraft.world.InteractionHand.MAIN_HAND);
-        return player.getGameProfile().getName() + " used " + what + " (" + r + ")";
+        return player.getGameProfile().getName() + " used " + what + " (" + r + ") in " + String.format(java.util.Locale.ROOT, "%.1f", (System.nanoTime() - t0) / 1e6) + " ms";
     }
 
     /** The player closes whatever screen is open. */

@@ -1,0 +1,12 @@
+# Test design for the finders (tools\finders-measure.ps1; D-083, docs/guides/test-tools.md, "The finders").
+# - Rare, for a far search through land never made: the desert pyramid at 0.02 (where YUNG's Better Desert Temples
+#   replaces it, the tool adds its temple at the same rate to a copy of this design).
+# - At 0 from the world's start and never placed: the mansion, which the stage "woodland" brings in. A search for it
+#   before the stage must answer "not found" at once.
+structures:
+  minecraft:desert_pyramid: 0.02
+  minecraft:mansion: 0
+stages:
+  - id: woodland
+    structures:
+      minecraft:mansion: 1
