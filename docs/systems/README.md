@@ -106,7 +106,7 @@ The owner's list ("full control of the pack", 2026-12-02).
 | 21 | A very minimalist guidance system: hints, not quests (D-069) | an existing hint mod reading `divine_stage` (Questlog is the candidate) | to pick in the roadmap's phase 1 |
 
 ## 6. Code for other mods (the index)
-Every piece of code in our mods written for one particular mod (D-050), found by searching the code of the four mods that ship on 2026-12-08 (YUNG's mods added the same day, when `tools\names-check.ps1` found them; once every piece was in its folder, the tool found no code outside the folders naming a mod: `analysis/names-check.md`). When a mod updates or leaves the pack, its rows are the checklist. The test kit (`divine_tools`) never ships and isn't listed: its client driver reads JEI's contents to check the viewer.
+Every piece of code in our mods written for one particular mod (D-050), found by searching the code of the four mods that ship on 2026-12-08 (YUNG's mods added the same day, when `tools\names-check.ps1` found them; once every piece was in its folder, the tool found no code outside the folders naming a mod: `analysis/names-check.md`). When a mod updates or leaves the pack, its rows are the checklist. The test kit (`divine_tools`) never ships and isn't listed: its client driver reads JEI's contents to check the viewer, and `testkit holdsearches` holds Async Locator's search thread through its private executor field (`testkit/asynclocator/SearchHold`, written for 1.3.0: re-test it with Async Locator's fixes).
 
 | Mod | What we have for it | Kind | Where (today) | Checked against | Test |
 |---|---|---|---|---|---|

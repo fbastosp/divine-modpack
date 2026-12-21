@@ -20,7 +20,9 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import divine.tools.testkit.asynclocator.SearchHold;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.slf4j.Logger;
 
@@ -34,6 +36,8 @@ import java.util.function.Function;
  * name, or "-" for whoever is online): kill PLAYER MOB | give PLAYER ITEM [COUNT] | tp PLAYER X Y Z [DIMENSION] |
  * advancements PLAYER PREFIX | inventory PLAYER | open PLAYER X Y Z (right-clicks a block: a chest's screen) |
  * trade PLAYER X Y Z (right-clicks the nearest villager) | close PLAYER | use PLAYER (uses the held item).</li>
+ * <li><b>Searches kept waiting</b> (asynclocator/SearchHold): holdsearches stopping | stopped (Async Locator's search
+ * thread held until the server begins to stop, or has stopped: the searches asked for meanwhile wait behind it).</li>
  * <li><b>What a player can get</b> (Absence, step 4 of the stages, in divine_unlocks): loot PLAYER ROLLS LABEL WHICH | kills PLAYER COUNT
  * LABEL WHICH | villagers PLAYER COUNT LABEL | merchants PLAYER MOB COUNT LABEL | enchanting PLAYER COUNT LABEL |
  * bench PLAYER ROUNDS. Each writes divine_testkit/LABEL-KIND.json.</li>
@@ -65,9 +69,15 @@ public final class DivineTestkit {
     }
 
     @SubscribeEvent
+    public void onServerStopping(ServerStoppingEvent e) {
+        SearchHold.release(SearchHold.Until.STOPPING);
+    }
+
+    @SubscribeEvent
     public void onServerStopped(ServerStoppedEvent e) {
         TestPlayers.forgetAll();
         AuditChecks.forget();
+        SearchHold.release(SearchHold.Until.STOPPED);
     }
 
     @SubscribeEvent
@@ -107,6 +117,10 @@ public final class DivineTestkit {
                                 .executes(c -> with(c, p -> TestPlayers.trade(p, DoubleArgumentType.getDouble(c, "x"), DoubleArgumentType.getDouble(c, "y"), DoubleArgumentType.getDouble(c, "z")))))))))
                 .then(Commands.literal("close").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::close))))
                 .then(Commands.literal("use").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::use))))
+                // Async Locator's search thread held, so the searches asked for meanwhile still wait when the server stops (SearchHold)
+                .then(Commands.literal("holdsearches")
+                        .then(Commands.literal("stopping").executes(c -> say(c, SearchHold.hold(SearchHold.Until.STOPPING))))
+                        .then(Commands.literal("stopped").executes(c -> say(c, SearchHold.hold(SearchHold.Until.STOPPED)))))
                 // step 4 of the stages (divine_unlocks): what a player can get from loot, mobs, merchants and the enchanting table (Absence)
                 // what item tags hold now, for a test of a rule written with a #tag (loot by stage)
                 .then(Commands.literal("tags").then(Commands.argument("label", StringArgumentType.word())

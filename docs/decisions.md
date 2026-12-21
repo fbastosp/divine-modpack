@@ -177,7 +177,7 @@ philosophy of the pack is also listed in `docs/vision.md`.
   - The two game fixes serve any search off the server thread, ours too if one is ever built.
   - **Not built:** the intake's fifth point (the server thread still makes each candidate spot's land) waits for the pack's measurements (P2).
   - This is the background half of D-081's step 3; the longer reach (in `divine_worldgen`, set in the design file) is still to be built, on the owner's choices.
-  - **Built and tested** the same day (`docs/systems/patches.md`; worklog `docs/archive/2026-12-21-async-locator-fixes.md`): `tools\background-search-test.ps1` passes all 26 checks on vanilla, its negative control showing every fault; `tools\search-test.ps1` passes as before, no slower with the lock.
+  - **Built and tested** the same day (`docs/systems/patches.md`; worklog `docs/archive/2026-12-21-async-locator-fixes.md`): `tools\background-search-test.ps1` passes all 25 checks on vanilla, its negative control showing every fault, and on the old instance 11 checks with one not judged; `tools\search-test.ps1` passes as before, no slower with the lock.
   - **Also left alone:** an answer of Async Locator's that comes back while the server stops. Without that, the map would be made on Async Locator's thread while the server saved that chest; the tests found it half made.
 
 ## Proposed, waiting on the owner
