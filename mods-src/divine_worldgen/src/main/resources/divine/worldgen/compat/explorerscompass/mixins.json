@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8.5",
+  "package": "divine.worldgen.compat.explorerscompass.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "divine_worldgen.refmap.json",
+  "mixins": [
+    "SearchWorkerManagerMixin",
+    "StructureSearchWorkerReachMixin",
+    "StructureUtilsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

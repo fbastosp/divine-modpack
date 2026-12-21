@@ -217,9 +217,10 @@ public final class Rules {
             Copies.rulesChanged();
             String rates = Rates.load(root); // the values by stage (step 6), from the same file
             String biomes = BiomeValues.load(root); // biome rates (D-058): they apply when a world is made
+            String reach = Reach.load(root); // how far searches look (D-083), from the same file
             return divine.stage.Content.rules().size() + " rule(s) on what belongs to a stage (divine_stage), " + dims.size() + " dimension filter(s) ("
                     + copies.size() + " for overworld copies), spawns " + (filter ? "filtered before the pick" : "checked after the pick")
-                    + "; " + rates + "; " + biomes + (oldLocks ? "; the old \"locks\" in this file are no longer read" : "");
+                    + "; " + rates + "; " + biomes + "; " + reach + (oldLocks ? "; the old \"locks\" in this file are no longer read" : "");
         } catch (Exception ex) {
             DivineWorldgen.LOG.error("divine_worldgen: could not read {}; keeping the previous rules", file, ex);
             return "error: " + ex.getMessage() + " (previous rules kept)";

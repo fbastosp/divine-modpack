@@ -1,0 +1,32 @@
+# The finders test (tools\finders-test.ps1; D-083): the stages and the reach for every finder.
+#
+# - minecraft:desert_pyramid at 0.02 of its spots: the nearest is far (beyond Explorer's Compass's own 10,000 blocks
+#   from the test's spot, and beyond two rings of its grid for the test's short map); its reach is unlimited, so the
+#   searches that follow the reach find it and the others don't.
+# - minecraft:mansion at 0: it can't exist, so no finder lists it or walks for it; stage "woodland" brings it in, with an
+#   unlimited reach.
+# - divinefinders:never (the test's datapack, tests\finders\divinefinderstest): a structure the game never places (its
+#   set's frequency is 0) but that can exist by every rule; only the safety stop ends a search for it.
+# - minecraft:mushroom_fields: a biome Nature's Compass doesn't reach with the test's own setting for it (600 points);
+#   unlimited here.
+# The test runs its searches twice: with this file as it is, and with the "reach:" part taken out (its own control:
+# every finder then keeps its own limit). stop_after is set by the test (-StopAfter).
+
+structures:
+  minecraft:desert_pyramid: 0.02
+  minecraft:mansion: 0
+
+reach:
+  structures:
+    minecraft:desert_pyramid: unlimited
+    minecraft:mansion: unlimited
+    divinefinders:never: unlimited
+  biomes:
+    minecraft:mushroom_fields: unlimited
+  stop_after: 20
+
+stages:
+  - id: woodland
+    name: "Woodland"
+    structures:
+      minecraft:mansion: 1

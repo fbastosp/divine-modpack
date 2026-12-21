@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8.5",
+  "package": "divine.worldgen.compat.naturescompass.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "divine_worldgen.refmap.json",
+  "mixins": [
+    "BiomeSearchWorkerReachMixin",
+    "BiomeUtilsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

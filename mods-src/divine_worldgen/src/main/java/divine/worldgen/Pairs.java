@@ -42,6 +42,7 @@ public final class Pairs {
     public static final Pair COMMAND = of("command (performCommand)");
     public static final Pair TRIP = of("trip to another dimension (changeDimension)");
     public static final Pair HAND = of("item used (useItem, useItemOn)");
+    public static final Pair SEARCH_REACH = of("search whose reach is set (findNearestMapStructure)");
 
     private Pairs() { }
 

@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import divine.worldgen.CopyTags;
 import divine.worldgen.Rates;
+import divine.worldgen.Reach;
 import it.unimi.dsi.fastutil.longs.Long2BooleanFunction;
 import it.unimi.dsi.fastutil.longs.Long2BooleanMap;
 import net.minecraft.core.HolderSet;
@@ -14,10 +15,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureCheck;
+import net.minecraft.world.level.levelgen.structure.StructureCheckResult;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * /locate, explorer maps, eyes of ender, dolphins and other mods' compasses predict a structure's spots before generating
@@ -32,6 +36,16 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class StructureCheckMixin {
     @Shadow @Final private ResourceKey<Level> dimension;
     @Shadow @Final private long seed;
+
+    /**
+     * Each spot a search checks, whoever walks the spots (the game's own search, a mod's own loop through the game's
+     * check): a search whose reach the design sets stops here once its time is up (Reach, D-083). One thread-local read
+     * for any other search.
+     */
+    @Inject(method = "checkStart", at = @At("HEAD"))
+    private void divine$searchTimeUp(ChunkPos pos, Structure structure, boolean skipKnown, CallbackInfoReturnable<StructureCheckResult> cir) {
+        Reach.checkTime();
+    }
 
     /** Around the game's read of the structure's biomes, so another mod wrapping the same read chains with it (C-17). */
     @WrapOperation(method = "canCreateStructure", at = @At(value = "INVOKE",

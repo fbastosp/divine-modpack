@@ -52,6 +52,16 @@
 // last wins); within a section the rule naming a thing most precisely applies. Two stages that can open in either order
 // and set the same thing are noted.
 //
+// The reach of searches (D-083): how far the finders look (maps, /locate by a player, dolphins, Explorer's Compass and
+// Nature's Compass), at the top of the file only, read by divine_worldgen:
+//   reach:
+//     structures: { minecraft:mansion: unlimited, "#minecraft:village": 20000 }   # blocks, or unlimited
+//     biomes:     { minecraft:mushroom_fields: unlimited }
+//     stop_after: 600        # seconds: a search whose reach is set gives up after this long ("not found"); 600 when left out
+// The key is a mod, an id, a pattern with * or a #tag; the most precise rule wins. What isn't named keeps each finder's
+// own limit (a map: 100 rings of the structure's grid; a compass: its own radius). Only searches off the server thread
+// follow it; structures searched together (a map's tag, a compass's group) share the farthest reach among them.
+//
 // Biome values (D-058, D-061 to D-063): how common biomes are and how large the patches, at the top of the file only
 // (read when a world is made, kept by that world; refused under a stage), read by divine_worldgen. Parked (D-066): off
 // unless the design says "biome_values: on"; off, nothing of them runs and every biome map is as the pack makes it.
@@ -121,6 +131,7 @@ public class Progression {
             if (m.get("stages") != null) readStages(m.get("stages"), null, stages);
             always.addAll(strings(m.get("always"), "always"));
             startRates = readRates(m, "(start)");
+            reach = readReach(m.get("reach"));
             biomes = readBiomes(m.get("biomes"));
             biomeValues = biomeValuesSwitch(m.get("biome_values"));
             if (!biomes.isEmpty() && !biomeValues) warnings.add("the design has \"biomes:\" but biome_values isn't on: those values aren't used (D-066)");
@@ -214,6 +225,8 @@ public class Progression {
                 "  from the world's start and from each stage on, from the design file (docs/progression/README.md).",
                 "Settings not written here keep their defaults (no dimension filters, no overworld copies). Reload in game: /divine reload"));
         worldgen.put("rates", rates);
+        // the reach of searches (D-083): left out when the design sets none (every finder then keeps its own limits)
+        if (!reach.isEmpty()) worldgen.put("reach", reach);
         // biome values (D-058, D-061 to D-063): read when a world is made and kept by that world; left out when the design has
         // none; used only with the switch on (D-066)
         if (biomeValues) worldgen.put("biome_values", "on");
@@ -230,7 +243,7 @@ public class Progression {
             Files.writeString(out.resolve("test.json"), tb.append('\n').toString(), StandardCharsets.UTF_8);
         }
 
-        Files.writeString(out.resolve("map.md"), map(stages, actNames, design.getFileName().toString()) + ratesTable(stages) + biomesTable(), StandardCharsets.UTF_8);
+        Files.writeString(out.resolve("map.md"), map(stages, actNames, design.getFileName().toString()) + ratesTable(stages) + reachTable() + biomesTable(), StandardCharsets.UTF_8);
         long triggers = stages.stream().filter(s -> !s.criteria.isEmpty() || !s.advancements.isEmpty()).count();
         System.out.println(stages.size() + " stage(s), " + triggers + " with a trigger, " + lootRules + " loot rule(s), " + rateRules + " rate rule(s) -> "
                 + file + ", " + unlocksFile + ", " + worldgenFile + " and " + out.resolve("map.md"));
@@ -502,6 +515,61 @@ public class Progression {
     static final List<String> RATE_KINDS = List.of("spawns", "structures", "features");
 
     /** A section's rates (the top of the file, or a stage): spawns, structures, features -> rules, as divine_worldgen reads them. */
+    /** the reach of searches (D-083): the top of the design file, as divine_worldgen reads it */
+    static Map<String, Object> reach = new LinkedHashMap<>();
+
+    /** reach: { structures: { name: blocks | unlimited }, biomes: { ... }, stop_after: seconds } */
+    static Map<String, Object> readReach(Object o) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (o == null) return out;
+        if (!(o instanceof Map<?, ?> m)) { errors.add("reach must hold structures and biomes, like  structures: { minecraft:mansion: unlimited }"); return out; }
+        for (Object k : m.keySet()) if (!Set.of("structures", "biomes", "stop_after").contains(String.valueOf(k))) errors.add("reach: \"" + k + "\" is not one of structures, biomes, stop_after");
+        for (String kind : List.of("structures", "biomes")) {
+            Object rules = m.get(kind);
+            if (rules == null) continue;
+            if (!(rules instanceof Map<?, ?> rm)) { errors.add("reach." + kind + " must map names to a distance in blocks, or unlimited"); continue; }
+            List<Object> list = new ArrayList<>();
+            for (Map.Entry<?, ?> e : rm.entrySet()) {
+                String target = String.valueOf(e.getKey()), at = "reach." + kind + "." + target;
+                if (!rule(target)) { errors.add(at + ": not a mod, an id, a pattern or a #tag"); continue; }
+                Object v = e.getValue();
+                Map<String, Object> r = new LinkedHashMap<>();
+                r.put("match", target);
+                if (v instanceof String s && s.equalsIgnoreCase("unlimited")) r.put("blocks", -1.0); // as divine_worldgen reads "no limit"
+                else if (v instanceof Double d && d >= 1 && d <= 30_000_000 && d == Math.rint(d)) r.put("blocks", d);
+                else { errors.add(at + ": a reach is a distance in blocks (a whole number, 1 or more) or unlimited, got: " + v); continue; }
+                list.add(r);
+            }
+            if (!list.isEmpty()) out.put(kind, list);
+        }
+        Object stop = m.get("stop_after");
+        if (stop != null) {
+            if (stop instanceof Double d && d >= 1 && d == Math.rint(d)) out.put("stop_after_seconds", d);
+            else errors.add("reach.stop_after: seconds, a whole number of 1 or more, got: " + stop);
+        }
+        if (out.containsKey("stop_after_seconds") && !out.containsKey("structures") && !out.containsKey("biomes")) warnings.add("reach.stop_after is set but no reach is: nothing uses it");
+        return out;
+    }
+
+    /** For the map: the reach of searches, as set. */
+    static String reachTable() {
+        if (reach.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder("\n## The reach of searches (D-083)\n\n"
+                + "How far the finders look for these (maps, /locate by a player, dolphins, Explorer's Compass, Nature's Compass), when they search off the server thread; "
+                + "what isn't named keeps each finder's own limit. A search whose reach is set gives up after "
+                + (reach.get("stop_after_seconds") instanceof Double d ? String.valueOf(d.longValue()) : "600") + " s, as \"not found\".\n\n| Kind | Name | Reach |\n|---|---|---|\n");
+        for (String kind : List.of("structures", "biomes")) {
+            if (!(reach.get(kind) instanceof List<?> rules)) continue;
+            for (Object r : rules) {
+                Map<?, ?> rule = (Map<?, ?>) r;
+                double blocks = (Double) rule.get("blocks");
+                sb.append("| ").append(kind.equals("structures") ? "structure" : "biome").append(" | `").append(rule.get("match")).append("` | ")
+                        .append(blocks < 0 ? "no limit" : String.valueOf((long) blocks) + " blocks").append(" |\n");
+            }
+        }
+        return sb.toString();
+    }
+
     static Map<String, Object> readRates(Map<?, ?> m, String where) {
         Map<String, Object> out = new LinkedHashMap<>();
         for (String kind : RATE_KINDS) {

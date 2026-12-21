@@ -11,13 +11,16 @@ import divine.worldgen.ModScope;
 import divine.worldgen.Pairs;
 import divine.worldgen.Placed;
 import divine.worldgen.Rates;
+import divine.worldgen.Reach;
 import divine.worldgen.Rules;
 import divine.worldgen.Searches;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.WorldGenLevel;
 import divine.worldgen.SpawnFilter;
 import divine.worldgen.StructureSpots;
 import divine.worldgen.WorkingFor;
+import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -198,6 +201,31 @@ public abstract class ChunkGeneratorMixin {
      * land not yet decided. (A structure with no biome left in a dimension, by its biome values, is left out by the game
      * itself: it gets no placement there, ListValues.) The server thread for the game's searches, a search mod's own.
      */
+    /**
+     * The reach of a search (Reach, D-083). Off the server thread, a search for something whose reach the design sets
+     * walks as many rings of its grid as that reach asks, in place of the caller's own number (100 for a map or /locate,
+     * 50 for a treasure map), and ends after its time, answering "not found" as the game does when it finds nothing.
+     * One wrapper around the whole search opens the search's note on its thread and closes it whatever leaves the method
+     * (C-06); the time is looked at at each spot the search checks (StructureCheckMixin). A search on the server thread,
+     * and one for things the design names no reach for, runs as the game wrote it.
+     */
+    @WrapMethod(method = "findNearestMapStructure")
+    private Pair<BlockPos, Holder<Structure>> divine$withinItsReach(ServerLevel level, HolderSet<Structure> structures, BlockPos from, int rings, boolean skipKnown,
+                                                                   Operation<Pair<BlockPos, Holder<Structure>>> original) {
+        Reach.Search search = Reach.begin(level, structures, from, rings);
+        if (search == null) return original.call(level, structures, from, rings, skipKnown);
+        Pairs.SEARCH_REACH.start();
+        try {
+            return original.call(level, structures, from, search.rings(), skipKnown);
+        } catch (Reach.TimeUp up) {
+            Reach.timeWasUp(search);
+            return null;
+        } finally {
+            Reach.end(search);
+            Pairs.SEARCH_REACH.end();
+        }
+    }
+
     @ModifyVariable(method = "findNearestMapStructure", at = @At("HEAD"), argsOnly = true)
     private HolderSet<Structure> divine$leaveOutWhatCantExist(HolderSet<Structure> requested) {
         if (requested == null) return null;

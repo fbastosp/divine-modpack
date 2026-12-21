@@ -3,10 +3,13 @@ package divine.worldgen;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.structure.Structure;
 
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * What a structure search leaves out (D-081): a structure that can't exist in the dimension right now. The search then
@@ -31,6 +34,23 @@ public final class Searches {
         boolean locked = Rules.active() && Rules.blocked(Rules.Kind.STRUCTURE, dim, id,
                 () -> structure.tags().map(t -> t.location().toString()).toList(), false);
         return cantExist(locked, Rates.noneHere(dim, structure.value()), Placed.never(dim, id), VanillaStructures.switchedOffHere(dim, structure.value()));
+    }
+
+    /**
+     * Whether a structure can exist in this dimension right now, for what a finder lists and searches for (D-083): the
+     * dimension places it at all (its set has a place there: the game gives it one when some structure of the set has a
+     * biome the dimension can hold), its own biomes are among those the dimension can hold (in a copy, as the copy
+     * reads them), and a search wouldn't leave it out (locked, at 0 and never placed, switched off here). The server
+     * thread or a search's own (finished tables only).
+     */
+    public static boolean canExistHere(ServerLevel level, Holder<Structure> structure) {
+        if (leaveOut(level.dimension(), structure)) return false;
+        if (level.getChunkSource().getGeneratorState().getPlacementsForStructure(structure).isEmpty()) return false;
+        Set<Holder<Biome>> possible = level.getChunkSource().getGenerator().getBiomeSource().possibleBiomes();
+        for (Holder<Biome> biome : CopyTags.structureBiomes(level.dimension(), structure.value(), structure.value().biomes())) {
+            if (possible.contains(biome)) return true;
+        }
+        return false;
     }
 
     /** The rule, apart from the game: locked, or at 0 with none ever placed, or switched off by a mod here. */
