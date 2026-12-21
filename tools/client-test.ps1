@@ -13,7 +13,8 @@
   opens on this PC while it runs.
 
   Mods: -ModsFrom <dir> (every jar in it) and/or -ExtraMods <jar>...; our own mods are built and added
-  (divine_stage, divine_unlocks, divine_worldgen, divine_patches, divine_tools) unless -NoOwnMods. -ExtraConfig <file>... go to config\.
+  (divine_stage, divine_unlocks, divine_worldgen, divine_patches, divine_tools) unless -NoOwnMods. -ExtraConfig <file>... go to config\
+  (a mod's per-world NAME-server.toml to defaultconfigs\, which Forge copies into the new world).
   -Timeout: seconds before the game is killed (default 600). -Keep: don't empty the game folder first (worlds,
   options); -NewWorld with it: remove its saved worlds all the same. Exit code 0 = the script finished and every "expect" in it held.
 .EXAMPLE
@@ -129,7 +130,13 @@ if (-not $NoOwnMods) {
   }
 }
 foreach ($j in $modJars) { Copy-Item -LiteralPath $j -Destination (Join-Path $gameDir 'mods') -Force }
-foreach ($c in $ExtraConfig) { Copy-Item -LiteralPath $c -Destination (Join-Path $gameDir 'config') -Force }
+foreach ($c in $ExtraConfig) {
+  # as tools\server.ps1: a mod's per-world settings (NAME-server.toml, Forge's server config) go to defaultconfigs\,
+  # which Forge copies into the new world's serverconfig\; everything else to config\
+  $sub = if ((Split-Path -Leaf $c) -like '*-server.toml') { 'defaultconfigs' } else { 'config' }
+  New-Item -ItemType Directory -Force -Path (Join-Path $gameDir $sub) | Out-Null
+  Copy-Item -LiteralPath $c -Destination (Join-Path $gameDir $sub) -Force
+}
 $kit = Join-Path $gameDir 'divine_testkit'
 New-Item -ItemType Directory -Force -Path $kit | Out-Null
 Remove-Item -LiteralPath (Join-Path $kit 'result.json') -Force -ErrorAction SilentlyContinue

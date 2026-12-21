@@ -396,6 +396,14 @@ private boolean divine$canRun(boolean original) { return original && !divine$loc
 
 **Check.** Every mixin settings file's `defaultRequire`; every `require = 0` has an `expect` or a log/counter, and a test that would fail without it.
 
+**When another mod replaces the game method a must-apply hook goes into** (met 2026-12-21: Radium, a port of Lithium, replaces `ServerChunkCache.getChunk` whole and moves one of its calls into a method it adds). The overlap scan lists it ("replaces the whole method"), and the first boot with that mod stops at start-up, as it should. What solved it, in order:
+1. **Find where the code went**, in the other mod's jar: the call we hook was unchanged, in a method of its own.
+2. **Name both places in the one hook** (`method = {"getChunk(...)", "getChunkOffThread"}`): Mixin asks for a target in all, not one per name (read in Mixin 0.8.5: a name that matches no method is no error), so the hook still must land, in whichever the installed mods leave.
+3. **Give that mixin a priority above the other mod's** (`@Mixin(value = ..., priority = 1500)`): Mixin refuses a hook into a method another mixin wrote into the class unless ours has the higher priority ("cannot inject into ... merged by ... with priority 1000").
+4. **Test with that mod alone on vanilla**, the fix on and off, and list the pair in `docs/systems/README.md`, section 6.
+
+Two optional hooks, one per place, would not do: neither could be counted, since each is missing in half the sets.
+
 ### C-20 · Must · Hooks into another mod: optional, in its folder, tied to its version
 **Rule.** A hook into another mod's code lives in that mod's folder (D-050), with the folder's own mixin settings; it is marked `@Pseudo` with the target given as text and `remap = false` (the other mod's names aren't Minecraft's); it does nothing when the mod is absent; its javadoc names the version it was checked against, and the index row in `systems/README.md`, section 6, says the same.
 

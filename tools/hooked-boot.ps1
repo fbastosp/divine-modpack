@@ -12,8 +12,10 @@
     4. PASS when the server reaches "Done", the count stayed on (no other mod's hook failed it), and every hooked
        class a dedicated server uses was exported, which means it was loaded and our hooks were counted in it. A class
        that never loaded proves nothing and fails the run: add the mod that makes it load with -Also.
-  Not proved here, and said in the report: classes no jar of -Mods holds (that mod isn't in the set), and hooks that
-  are for the game client only (the recipe viewer's: the client test proves those, tests\client\sides.json).
+  Not proved here, and said in the report: classes no jar of -Mods holds (that mod isn't in the set), hooks that
+  are for the game client only (the recipe viewer's: the client test proves those, tests\client\sides.json), and
+  classes that load only in play (Async Locator's when a map is made, the compasses' when one is used: the test
+  that does those things under the count proves them, tools\background-search-test.ps1 and tools\finders-test.ps1).
   Report: -Out (default analysis\hooked-boot.md). Exit 0 = PASS.
   Run it when a mod our code hooks enters the pack or is updated, and when one of our hooks into another mod changes.
 .PARAMETER Mods
@@ -142,12 +144,22 @@ $hookState = if ($hookLine.Count -and $hookLine[0] -match 'hook check: (.+)$') {
 $problems = New-Object Collections.Generic.List[string]
 if ($bootCode -ne 0) { $problems.Add("the boot failed ($(if ($resultLine.Count) { $resultLine[0] } else { 'no result' })): a hook of ours that didn't apply stops it here; see the server's report") }
 if ($hookState -ne 'on') { $problems.Add("Mixin's count was not on for this boot (hook check: $hookState): nothing is proved; leave that mod out of the set if our hooks don't go into it") }
+# Classes that load only when a player does something (a map is made, a compass is used): no boot loads them and no
+# mod added with -Also would. The test that does those things under the count proves them, in its own report.
+$inPlay = [ordered]@{
+  'brightspark.asynclocator.logic.' = 'tools\background-search-test.ps1 and tools\finders-test.ps1 (a map is made there)'
+  'com.chaosthedude.explorerscompass.util.' = 'tools\finders-test.ps1 (the compass is used there)'
+  'com.chaosthedude.explorerscompass.worker.StructureSearchWorker' = 'tools\finders-test.ps1 (the compass searches there)'
+  'com.chaosthedude.naturescompass.util.' = 'tools\finders-test.ps1 (the compass is used and searches there)'
+}
 foreach ($t in $targets) {
   if ($t.Jar -eq '-') { $t.State = 'no jar of this set of mods holds it: not checked'; continue }
   if ($t.Side -eq 'client') { $t.State = 'hooked on the game client only: not applied on a server, the client test proves it'; continue }
   $class = Join-Path $exported ('class\' + ($t.Class -replace '\.', '\') + '.class')
+  $later = @($inPlay.Keys | Where-Object { $t.Class.StartsWith($_) }) | Select-Object -First 1
   if ((Test-Path -LiteralPath $class) -and $hookState -ne 'on') { $t.State = 'loaded, but the count was off: not proved' }
   elseif (Test-Path -LiteralPath $class) { $t.State = 'loaded, our hooks counted in it' }
+  elseif ($later) { $t.State = "loads only in play, never at a boot: proved by $($inPlay[$later])" }
   else { $t.State = '**never loaded in this boot: not proved**'; $problems.Add("$($t.Class) ($($t.Jar)) was never loaded: add the mod that uses it with -Also") }
 }
 $pass = $problems.Count -eq 0

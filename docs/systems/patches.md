@@ -30,31 +30,33 @@ The log says at mod setup which fixes are on (`divine_patches: 2 fix(es): bluepr
 | `blueprint_slice_order` | Blueprint 7.1.3 (the library of Atmospheric, Environmental and the other Abnormals biome mods) | Blueprint picks a dimension's biome slice by walking its slices in list order, and builds that list in a hash order that changes every time the game starts: the same world lays its slices' biomes out differently after a restart, and new land can meet old land at a seam. Found with the overworld copies' tests (2026-12-01); in `divine_worldgen` until 2026-12-08 (D-050). | The slices are put in a fixed order (by id) as soon as the biome source is made; nothing before that depends on their order. Logged once. |
 
 **Tested.**
-- `minecraft_search_land_without_waiting`, `minecraft_map_picture_off_thread`, `explorerscompass_search_off_thread`, `naturescompass_search_off_thread` (2026-12-21, `tools\finders-test.ps1`: vanilla with our mods, the test kit, Async Locator 1.3.0, Explorer's Compass 1.4.0 and Nature's Compass 1.12.0; `analysis/worldgen/finders-test-vanilla.md`; what `divine_worldgen` adds for the same finders, tested by the same run: `docs/systems/worldgen.md`, section 15). All 47 checks pass, none left unjudged.
+- `minecraft_search_land_without_waiting`, `minecraft_map_picture_off_thread`, `explorerscompass_search_off_thread`, `naturescompass_search_off_thread` (2026-12-21, `tools\finders-test.ps1`: vanilla with our mods, the test kit, Async Locator 1.3.0, Explorer's Compass 1.4.0 and Nature's Compass 1.12.0; `analysis/worldgen/finders-test-vanilla.md`; what `divine_worldgen` adds for the same finders, tested by the same run: `docs/systems/worldgen.md`, section 15). All 49 checks pass, none left unjudged.
   - **The same answers with and without the fixes** (world A, the four on; world B, the four off): a chest's map, Explorer's Compass to a village and Nature's Compass to a forest each point at the same place in both worlds, and the maps' pictures are the same colour for colour (the test kit's fingerprint of each map's 16,384 colours), for four maps.
   - **The server thread's time, world A against world B** (read from the server thread's stack every 4 ms; the watch's own control, a `/locate` on the server thread, shows as one long tick, named):
-    - the land a map's search asks for: 0 ms against 1,312 ms (longest tick 53 ms against 1,317 ms);
-    - two maps' pictures: 26 ms against 520 ms;
-    - Explorer's Compass's search for a village: 0 ms against 1,807 ms (longest tick 52 ms against 1,810 ms);
-    - Nature's Compass's (600 points): 0 ms against 72 ms.
+    - the land a map's search asks for: 0 ms against 1,261 ms (longest tick 52 ms against 1,305 ms);
+    - two maps' pictures: 13 ms against 593 ms;
+    - Explorer's Compass's search for a village: 0 ms against 1,722 ms (longest tick 52 ms against 1,729 ms);
+    - Nature's Compass's (600 points): 0 ms against 68 ms.
   - **A compass's search on its thread:** "search for next" found another village; a second search ended the first and answered; the player's own stop (both compasses) and the compass taken away each ended the search, and the test kit's `threads` showed none left at work on our search threads.
   - **The server stopped while a compass searched and a map's picture still waited** (the test kit held the game's worker threads, so the picture certainly waited): with the threads held 8 s it stopped in 9 s by itself, all 17 compass searches of that start ended, and after the restart the map was whole, with world B's picture; held 25 s (the picture not in within the 15 s a stop gives it), it stopped in 23 s, the map was drawn the game's own way, whole and the same.
-  - **The negative controls:** world B above, for each fix by its switch; and the same test with the build before (`-Jars`; `analysis/worldgen/finders-test-vanilla-before.md`), which fails 30 of the 47 checks, every one about this work.
+  - **Our hooks into the compasses and into Async Locator's map hand-over** (classes that load only when a compass or a map is used, so no boot proves them): the eight classes they change were exported by Mixin in that run, under its injection count.
+  - **The negative controls:** world B above, for each fix by its switch; and the same test with the build before (`-Jars`; `analysis/worldgen/finders-test-vanilla-before.md`), which fails 30 of its 47 checks, every one about this work (that run and the one with Radium were made before the test's last two checks were added).
   - **With Radium** (the old instance's port of Lithium, which replaces the game's `getChunk`; vanilla plus Radium 0.12.4, `analysis/worldgen/finders-test-radium.md`): all 47 checks pass. The overlap scan had flagged it (a mod replacing a method we hook), and the first boot with Radium stopped at start-up as a must-apply hook should; the hook now names both places the call can be and has the priority Mixin asks for (section 3). The server thread's wait for a map's land: 0 ms with the fix, 1,356 ms with it off.
   - **Measured on vanilla, before and after** (`tools\finders-measure.ps1`, the same steps with the build before this work and with this one; `analysis/worldgen/finders-vanilla-before.md`, `finders-vanilla-after.md`). Every search gave the same answer at the same place; the searches themselves take as long as before (they wait for the same land), and the server thread no longer pays for them:
 
     | finder | longest tick before | after | the server thread's time in the search, before | after |
     |---|---|---|---|---|
-    | a chest's map to a village 1,862 blocks away (search 1.4 s) | 1,286 ms | 52 ms | 1,246 ms waiting for land, 320 ms in the picture | 11 ms (the picture's drawing) |
-    | a chest's map to an ancient city (0.1 s) | 248 ms | 52 ms | 242 ms in the picture, 94 ms for land | 5 ms |
-    | a chest's map to a pyramid 14,538 blocks away (0.9 s) | 327 ms | 51 ms | 299 ms in the picture, 19 ms for land | 5 ms |
-    | a cartographer's map trade | 136 ms | 51 ms | 133 ms in the picture | under 1 ms |
+    | a chest's map to a village 1,862 blocks away (search 1.4 s) | 1,286 ms | 57 ms | 1,246 ms waiting for land, 320 ms in the picture | 10 ms (the picture's drawing) |
+    | a chest's map to an ancient city (0.1 s) | 248 ms | 52 ms | 242 ms in the picture, 94 ms for land | under 1 ms |
+    | a chest's map to a pyramid 14,538 blocks away (0.9 s) | 327 ms | 52 ms | 299 ms in the picture, 19 ms for land | 5 ms |
+    | a cartographer's map trade | 136 ms | 52 ms | 133 ms in the picture | under 1 ms |
     | Explorer's Compass to a village 1,974 blocks away (1.7 s) | 1,681 ms | 52 ms | 1,636 ms making land, 41 ms in its search | none |
-    | Explorer's Compass, a pyramid not within its 10,000 blocks (0.3 s) | 63 ms | 51 ms | 230 ms, in slices | none |
-    | Nature's Compass, a jungle 1,921 blocks away (0.2 s) | 51 ms | 51 ms | 122 ms, in slices | none |
+    | Explorer's Compass, a pyramid not within its 10,000 blocks (0.3 s) | 63 ms | 52 ms | 230 ms, in slices | none |
+    | Nature's Compass, a jungle 1,921 blocks away (0.2 s) | 51 ms | 52 ms | 122 ms, in slices | none |
     | Nature's Compass, a biome that isn't there (2.4 s, 24,532 points) | 51 ms | 52 ms | 2,141 ms, in slices | none (answered at once: `divine_worldgen`) |
 
     A compass's right-click, which gathers its list on the server thread, costs what it did: 15 ms for Explorer's Compass the first time, its list gathered in 0.1 to 0.2 ms after that.
+  - **The earlier search tests again, with these fixes in** (2026-12-21, vanilla): `tools\search-test.ps1` holds all 12 checks (`analysis/worldgen/search-d083.md`) and `tools\background-search-test.ps1` all 25 (`analysis/worldgen/background-d083.md`: its world A now has the two new game fixes on with the four of D-082, and its world B all six off); the paired hooks, with the reach's new pair: every pair balanced and nothing left open on any thread with YUNG's ten mods, the control's planted notes shown (`analysis/worldgen/pairs-yung-d083.md`).
 - `asynclocator_loot_names`, `asynclocator_stand_ins`, `minecraft_search_tables_lock`, `minecraft_search_stops_with_server` (2026-12-21, `tools\background-search-test.ps1`: vanilla with our mods, the test kit and Async Locator 1.3.0, the structure tables' witness on; `analysis/worldgen/background-background.md`). All 25 checks pass, none left unjudged.
   - **World A, every fix on**, Async Locator's settings as the pack sets them:
     - a loot table's name stays on its item;

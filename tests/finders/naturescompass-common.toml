@@ -1,0 +1,6 @@
+# The finders test's setting for Nature's Compass (tools\finders-test.ps1): 600 points before it gives up, where the
+# mod's own is 50,000, so that a biome a short walk away is already beyond its own limit and only the design's reach
+# finds it. Forge fills in every other setting with the mod's own.
+
+[General]
+	maxSamples = 600
