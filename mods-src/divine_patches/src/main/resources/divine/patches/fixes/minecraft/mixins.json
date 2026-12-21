@@ -5,9 +5,11 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "divine_patches.refmap.json",
   "mixins": [
+    "ChunkGeneratorSearchStopMixin",
     "IOWorkerAccessor",
     "RegionFileStorageAccessor",
-    "StructureCheckRegionFilesMixin"
+    "StructureCheckRegionFilesMixin",
+    "StructureCheckTablesMixin"
   ],
   "injectors": {
     "defaultRequire": 1

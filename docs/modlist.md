@@ -1,6 +1,6 @@
 # Mod list
 
-> **Status:** current (no mod in `pack/` yet: the foundation list is to be reconciled, see `docs/backlog.md`, M1; one library is bundled inside our own mods; testing-only tools have their own list) · **Updated:** 2026-12-18
+> **Status:** current (no mod in `pack/` yet: the foundation list is to be reconciled, see `docs/backlog.md`, M1; one approved; one library is bundled inside our own mods; testing-only tools have their own list) · **Updated:** 2026-12-21
 > **Scope:** every mod in `pack/`, with why it earns its place. Evaluations of mods under consideration: `docs/mods/`; of rejected ones: `docs/archive/mods/`.
 
 Every mod in `pack/` has a row here. If a mod can't justify itself against `docs/vision.md`, it doesn't ship.
@@ -11,6 +11,7 @@ Every mod in `pack/` has a row here. If a mod can't justify itself against `docs
 ### Performance & fixes
 | Mod | Side | Why it earns its place | Status | Notes |
 |---|---|---|---|---|
+| [Async Locator](https://modrinth.com/mod/async-locator) 1.3.0 (`asynclocator`, MIT) | both (server-side code; in single player the game runs its own server) | Map searches (cartographers' trades, treasure maps in chests, dolphins, `/locate`) run on a thread of their own, so the game keeps going while they search instead of freezing (a far search froze the server 2 s on vanilla, minutes in the old instance). Serves "Everything optimized" and the searches the progression relies on (D-081) | approved 2026-12-21 (D-082); enters `pack/` with the foundation list (P2) | Needs `divine_patches`' fixes, built with it (`docs/systems/patches.md`: names from loot, stand-in maps, the structure tables' lock, searches that stop with the server). Its settings, as the pack sets them, in `tests/background-search/asynclocator-server.toml`, to go to `pack/defaultconfigs/`: a map trade whose structure can't be found is taken away (vanilla never offers it), eyes of ender search as vanilla does. Not updated since 2023. Intake: `docs/mods/async-locator.md` |
 
 ### Utility & quality of life
 | Mod | Side | Why it earns its place | Status | Notes |

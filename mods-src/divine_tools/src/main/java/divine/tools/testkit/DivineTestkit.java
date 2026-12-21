@@ -32,7 +32,8 @@ import java.util.function.Function;
  * <li><b>Test players</b> (TestPlayers): real players with nobody behind them, for the headless test server.
  * Commands (op level 2): /testkit player spawn NAME | remove NAME, and for a player (a test player's name, a person's
  * name, or "-" for whoever is online): kill PLAYER MOB | give PLAYER ITEM [COUNT] | tp PLAYER X Y Z [DIMENSION] |
- * advancements PLAYER PREFIX | inventory PLAYER.</li>
+ * advancements PLAYER PREFIX | inventory PLAYER | open PLAYER X Y Z (right-clicks a block: a chest's screen) |
+ * trade PLAYER X Y Z (right-clicks the nearest villager) | close PLAYER | use PLAYER (uses the held item).</li>
  * <li><b>What a player can get</b> (Absence, step 4 of the stages, in divine_unlocks): loot PLAYER ROLLS LABEL WHICH | kills PLAYER COUNT
  * LABEL WHICH | villagers PLAYER COUNT LABEL | merchants PLAYER MOB COUNT LABEL | enchanting PLAYER COUNT LABEL |
  * bench PLAYER ROUNDS. Each writes divine_testkit/LABEL-KIND.json.</li>
@@ -96,6 +97,16 @@ public final class DivineTestkit {
                 .then(Commands.literal("advancements").then(Commands.argument("player", StringArgumentType.word())
                         .then(Commands.argument("prefix", StringArgumentType.greedyString()).executes(c -> with(c, p -> TestPlayers.advancements(p, StringArgumentType.getString(c, "prefix")))))))
                 .then(Commands.literal("inventory").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::inventory))))
+                // a container or a trader opened the way a player does (the background search test: Async Locator's stand-in maps)
+                .then(Commands.literal("open").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("y", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
+                                .executes(c -> with(c, p -> TestPlayers.open(p, new net.minecraft.core.BlockPos(IntegerArgumentType.getInteger(c, "x"),
+                                        IntegerArgumentType.getInteger(c, "y"), IntegerArgumentType.getInteger(c, "z"))))))))))
+                .then(Commands.literal("trade").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.argument("x", DoubleArgumentType.doubleArg()).then(Commands.argument("y", DoubleArgumentType.doubleArg()).then(Commands.argument("z", DoubleArgumentType.doubleArg())
+                                .executes(c -> with(c, p -> TestPlayers.trade(p, DoubleArgumentType.getDouble(c, "x"), DoubleArgumentType.getDouble(c, "y"), DoubleArgumentType.getDouble(c, "z")))))))))
+                .then(Commands.literal("close").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::close))))
+                .then(Commands.literal("use").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::use))))
                 // step 4 of the stages (divine_unlocks): what a player can get from loot, mobs, merchants and the enchanting table (Absence)
                 // what item tags hold now, for a test of a rule written with a #tag (loot by stage)
                 .then(Commands.literal("tags").then(Commands.argument("label", StringArgumentType.word())

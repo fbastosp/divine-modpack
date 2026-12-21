@@ -1,0 +1,31 @@
+# Async Locator 1.3.0's settings as the pack sets them (docs/mods/async-locator.md, "Needed fixes", fix 1; docs/modlist.md).
+# A per-world server setting: it goes to pack/defaultconfigs/ when Async Locator enters the pack, and Forge copies it
+# into each new world's serverconfig/. Two values differ from Async Locator's own:
+# - removeMerchantInvalidMapOffer = true: a cartographer's map trade whose structure can't be found is taken away, as
+#   vanilla never offers it (Async Locator's default leaves it crossed out, which would show a locked structure).
+# - eyeOfEnderEnabled = false: eyes of ender search as the game does (strongholds' rings are worked out once per world,
+#   so their search is quick); Async Locator's way throws the eye first and loses it where no stronghold can be found
+#   (the Nether, the End, the overworld copies, strongholds locked).
+
+#The maximum number of threads in the async locator thread pool.
+#There's no upper bound to this, however this should only be increased if you're experiencing
+#simultaneous location lookups causing issues AND you have the hardware capable of handling
+#the extra possible threads.
+#The default of 1 should be suitable for most users.
+#Range: > 1
+asyncLocatorThreads = 1
+#When a merchant's treasure map offer ends up not finding a feature location,
+#whether the offer should be removed or marked as out of stock.
+removeMerchantInvalidMapOffer = true
+
+["Feature Toggles"]
+	#If true, enables asynchronous locating of structures for dolphin treasures.
+	dolphinTreasureEnabled = true
+	#If true, enables asynchronous locating of structures when Eyes Of Ender are thrown.
+	eyeOfEnderEnabled = false
+	#If true, enables asynchronous locating of structures for exploration maps found in chests.
+	explorationMspEnabled = true
+	#If true, enables asynchronous locating of structures for the locate command.
+	locateCommandEnabled = true
+	#If true, enables asynchronous locating of structures for villager trades.
+	villagerTradeEnabled = true

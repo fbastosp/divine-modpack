@@ -30,6 +30,10 @@ tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\di
 | `testkit tp PLAYER X Y Z [DIMENSION]` | moves the player, to another dimension too |
 | `testkit advancements PLAYER PREFIX` | the advancements the player has earned under a namespace or path |
 | `testkit inventory PLAYER` | what the player carries |
+| `testkit open PLAYER X Y Z` | the player right-clicks the block there the real way (Forge's event, then the block's own answer: a chest or a hopper opens its screen), from where it stands |
+| `testkit trade PLAYER X Y Z` | the player right-clicks the villager nearest that place (within 4 blocks) the real way: its trading screen opens |
+| `testkit use PLAYER` | the player uses what it holds in its main hand, as a right-click in the air (an eye of ender is thrown, or not) |
+| `testkit close PLAYER` | the player closes whatever screen is open |
 
 `PLAYER` is a test player's name, a person's name, or `-` for whoever is online (the person, in a client test).
 
@@ -111,6 +115,25 @@ It generates the design's settings, boots, and in each phase dumps what `divine_
 **World B** (the fix off): the far search again. It must find the same place as in A. A must take at most half B's time and, once the world is saved (`save-all flush`, so the chunks the search made get their data), leave no empty region files.
 
 `-Jars <folder>` takes our mods' jars from an older build: the negative control. Report `analysis\worldgen\search-<Name>.md`, exit code 0 = PASS.
+
+### Searches in the background (`divine_patches`, Async Locator, D-081, D-082)
+`tools\background-search-test.ps1` checks map searches that run off the server thread: Async Locator with `divine_patches`' fixes for it and for the game's own search (`docs/systems/patches.md`).
+
+**The setup:** vanilla with our shipping mods, the test kit and Async Locator (`-Instance <folder>`: an instance's mods and settings instead, client-only jars left out), seed `divine`, the design `docs\progression\test-design-search.yaml` (the mansion at 0 until a stage; the desert pyramid at 0.02, so a map to one is a far search), and the datapack `tests\background-search\divinetest`: a stick named by its loot table, and a chest map to a desert pyramid named "Pyramid map". A chest's loot is made as when a player opens it: a hopper or a comparator reads the chest. The game starts with the structure tables' witness on (`-Ddivine.patches.structureTablesWitness=true`), so the log says, when the server stops, how many table operations it counted and how many found another thread inside the tables at the same moment.
+
+**World A**, the fixes on and Async Locator's settings as the pack sets them (`tests\background-search\asynclocator-server.toml`):
+1. A loot table's name stays on the item.
+2. An eye of ender used in the Nether (`testkit use`) is kept, as in vanilla.
+3. A level-3 cartographer while the mansion can't exist offers no map trade; a level-2 one gets its monument map, filled.
+4. A chest map pulled into a hopper while its search runs (the hopper holds a copy) is filled when the test player opens the hopper (`testkit open`).
+5. A chest map given by `/loot` (a copy) is filled in the test player's inventory.
+6. New land made on the server thread (`divineworldgen survey`, a square of radius `-Land`, 14 chunks) while far map searches (`-Searches`, 16: half started before the land, half while it is made) run on Async Locator's thread: the witness must count operations and no overlap. The witness also makes each visit to the tables 20 microseconds longer, so that the two threads meet often enough for the negative control to show the race in a short run; the lock's waits counted in this test are therefore the witness's, not the lock's real cost (measured with `tools\search-test.ps1`, which runs no witness).
+7. The server stopped while a chest map's search runs and a cartographer's waits: it stops in time, and the log says the searches stopped.
+8. After a restart: that chest's map and that cartographer's trade, still waiting, are filled when the test player opens the chest and trades (`testkit trade`).
+
+**World B**, the negative control: the four switches off and Async Locator's own settings. The same steps must show each fault: the name dropped, the eye lost, a crossed-out map trade, the copies left waiting, overlaps in the tables, the server killed at stop (after 90 s), the maps still waiting after the restart. **World C**, steps 7 and 8 only: every fix on but `minecraft_search_stops_with_server`, so the search goes on while the server stops, and Async Locator's answer comes back then, on its own thread. It must be left alone (said in the log), the chest's map saved whole (still waiting, no map made into it), and filled after the restart when met. Without the stop fix the server still hangs there, and is killed after 90 s.
+
+A step whose moment didn't come (a search ended before the stop; no overlap in that run's timing; no answer came back during the stop) is listed as not judged. Also checked in world A: our hooks into Async Locator applied (Mixin exports every class it changed, `-Dmixin.debug.export=true`, and only our hooks change Async Locator's; two of its three classes load only when a map is made, so `tools\hooked-boot.ps1` can't see them), and no error line from our mods. `-OnOnly` runs world A alone; `-Jars` takes our jars and the test kit's from a folder. Report `analysis\worldgen\background-<Name>.md`, logs in `.cache\background-test\<Name>\`; exit code 0 = PASS.
 
 ### Biome maps and biome values (`divine_worldgen`, D-058, D-061 to D-063)
 `tools\biome-test.ps1` tests a design's `biomes:` part (`never`, `times`, `land`, `only`, `heirs`, patch sizes: `docs/systems/worldgen.md`, section 18), edited when a world is made into the dimensions' own lists, TerraBlender's region lists, BCLib's chances and Blueprint's slices; with no design it reports where a pack stands. It boots a server with an instance's mods (all of them with its settings: 6 GB; or only the jars `-Jars` names, patterns or full paths, with their own defaults: 3 GB) and ours. Run it from the second checkout (T-21): a set of small mods takes 20 to 40 minutes.

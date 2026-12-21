@@ -16,6 +16,10 @@ import net.minecraftforge.fml.event.lifecycle.FMLConstructModEvent;
 public final class MinecraftFixes {
     /** A structure search reads the disk, and makes an empty region file, at every spot it checks (MC-179688). */
     public static final String SEARCH_EMPTY_REGION_FILES = "minecraft_search_empty_region_files";
+    /** The structure tables are plain maps; a search off the server thread reads and writes them while the server thread does (StructureTables). */
+    public static final String SEARCH_TABLES_LOCK = "minecraft_search_tables_lock";
+    /** A search off the server thread waits for chunks the stopping server never gives, and keeps the process alive (SearchesOffThread). */
+    public static final String SEARCH_STOPS_WITH_SERVER = "minecraft_search_stops_with_server";
 
     private MinecraftFixes() { }
 
@@ -26,5 +30,15 @@ public final class MinecraftFixes {
                 + "there is none, so a search through land never made takes minutes and leaves thousands of empty files. The search now skips "
                 + "the disk where no region file holds any land: nothing was ever saved there, and land made in this session is already known "
                 + "to the search.");
+        DivinePatches.add(SEARCH_TABLES_LOCK, "Minecraft 1.20.1: a level's tables of where structures stand are plain maps the game only uses from "
+                + "the server thread. A mod that runs structure searches on a thread of its own (Async Locator) reads and writes them while the "
+                + "server thread records every new chunk's structures, and a table can be corrupted or a search can die. Every read and write of "
+                + "them now takes one lock per level; the slow parts of a search (the disk, the prediction of a structure's spot) stay outside it, "
+                + "so the server thread never waits on a search.");
+        DivinePatches.add(SEARCH_STOPS_WITH_SERVER, "Minecraft 1.20.1: a structure search running on a thread of its own (Async Locator) asks the "
+                + "server thread for a chunk at every spot it checks; once the server stops, nothing answers, and the search waits forever and "
+                + "keeps the game from closing (single player: holds the old world in memory). Such a search now stops at its next spot when its "
+                + "server stops, and the stopping server first answers the chunk requests already waiting. The stopped search gives no answer: "
+                + "what waited on it stays as it was (an Async Locator map is searched again after the restart).");
     }
 }

@@ -18,6 +18,7 @@
                                                        #    and its newest world's serverconfig (as defaultconfigs)
   tools\server.ps1 -ExtraMods .cache\mods-build\divine_tools-1.1.0.jar   # dev-only jars on top of the set
   tools\server.ps1 -ExtraConfig my\divine_worldgen.json  # test config files into config\, in place before the world generates
+                                                       #    (a mod's per-world NAME-server.toml into defaultconfigs\)
   tools\server.ps1 -Commands 'forge tps','locate structure minecraft:village_plains'
   tools\server.ps1 -KeepRunning                        # leave it up; then use -Rcon / -Stop
   tools\server.ps1 -Rcon 'list'                        # command against the running server
@@ -230,10 +231,13 @@ foreach ($x in $ExtraMods) {
   $source += " + $(Split-Path -Leaf $x)"
 }
 foreach ($x in $ExtraConfig) {
-  # test config files placed in config\ after the sync, so they exist before the world first generates
-  New-Item -ItemType Directory -Force -Path (Join-Path $dir 'config') | Out-Null
-  Copy-Item -LiteralPath (Resolve-Path -LiteralPath $x).Path -Destination (Join-Path $dir 'config') -Force
-  $source += " + config\$(Split-Path -Leaf $x)"
+  # test config files placed in config\ after the sync, so they exist before the world first generates; a mod's
+  # per-world settings (NAME-server.toml, Forge's server config) go to defaultconfigs\, which Forge copies into a new
+  # world's serverconfig\ (a kept world keeps its own)
+  $sub = if ((Split-Path -Leaf $x) -like '*-server.toml') { 'defaultconfigs' } else { 'config' }
+  New-Item -ItemType Directory -Force -Path (Join-Path $dir $sub) | Out-Null
+  Copy-Item -LiteralPath (Resolve-Path -LiteralPath $x).Path -Destination (Join-Path $dir $sub) -Force
+  $source += " + $sub\$(Split-Path -Leaf $x)"
 }
 
 [IO.File]::WriteAllText((Join-Path $dir 'eula.txt'), "# Minecraft EULA accepted by the owner on 2026-11-28 (docs/decisions.md D-007)`neula=true`n", $utf8)

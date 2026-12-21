@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "divine.patches.fixes.asynclocator.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "divine_patches.refmap.json",
+  "mixins": [
+    "AsyncLocatorMixin",
+    "ExplorationMapFunctionLogicMixin",
+    "MerchantLogicMixin",
+    "MerchantMenuAccessor",
+    "SetNameFunctionMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

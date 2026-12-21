@@ -1,6 +1,6 @@
 # The docs: start here
 
-> **Status:** current · **Updated:** 2026-12-20
+> **Status:** current · **Updated:** 2026-12-21
 > **Scope:** the index of every document, which ones are current, and where a new piece of information goes.
 > **For an agent or tool picking this project up:** read the "Current documents" table top to bottom as far as your
 > task needs. Everything current is listed there. `archive/` and `reference/` are **not current**: don't read them
@@ -37,7 +37,7 @@ Each topic has exactly one current document.
 | [`archive/`](archive/README.md) | superseded designs and proposals, surveys of mods and options we did not choose, evaluations of rejected mods, worklogs of finished rounds, the old backlog in full | you need the reason behind a decision, or to check whether something was already tried |
 | [`reference/`](reference/README.md) | read-only copies of the owner's old notes, Notion export and planning files | the owner refers to his earlier material |
 
-Outside `docs/`: `analysis/` holds generated reports (regenerable; `analysis/README.md`); `tests/client/` the client test scripts; `pack/` what ships; `mods-src/` our mods.
+Outside `docs/`: `analysis/` holds generated reports (regenerable; `analysis/README.md`); `tests/client/` the client test scripts, `tests/` the other tests' data (a test datapack, the settings a test gives a mod); `pack/` what ships; `mods-src/` our mods.
 
 ## Where each thing lives (one source of truth each)
 | Thing | Lives in |

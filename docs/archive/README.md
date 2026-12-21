@@ -1,6 +1,6 @@
 # Archive: not current
 
-> **Status:** archive · **Updated:** 2026-12-20
+> **Status:** archive · **Updated:** 2026-12-21
 > Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
 > Read the archive for the reason behind a decision, or to check whether something was already tried.
 > Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
@@ -51,6 +51,7 @@
 | `2026-12-20-catch-all.md` | the catch-all `*:*` checked after D-078: five findings read in the code, the owner's answers (D-079), the catch-all made the weakest rule and kept to the vanilla dimensions and the copies, the copies' restored vanilla structures following the rates, the sets shared by several structures listed; the rates test extended (`-Copy`, `-StartsIn`, `-WorldgenJar`) and run with the build before as the negative control, and a fault of the checker found and fixed |
 | `2026-12-20-search-fix.md` | searches answer "not here" at a spot a structure gives up before the game's prediction (D-080), measured before and after on vanilla, in a copy and on the old instance; what remains for a structure at rate 0 (the game's disk read, vanilla bug MC-179688) and three options for it; the survey of mods that make searches faster (`docs/mods/search-mods.md`) |
 | `2026-12-20-search-mods-intake.md` | the intake of Structure Layout Optimizer, Resourceful Config and Async Locator: the same structures with and without the first (tested), and the fixes the third needs, seen in tests |
+| `2026-12-21-async-locator-fixes.md` | Async Locator's fixes and the game's own search made safe off the server thread, built after the owner chose them (D-082): the checklist, what was built, what the runs found (a flaw in the test's own witness, corrected), the final runs |
 
 ## Plans carried out
 | File | What | Replaced by |

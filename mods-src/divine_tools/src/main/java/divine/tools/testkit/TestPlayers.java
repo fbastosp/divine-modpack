@@ -167,6 +167,51 @@ public final class TestPlayers {
         return player.getGameProfile().getName() + " has " + done.size() + " advancement(s) of " + prefix + ": " + done;
     }
 
+    /**
+     * The player right-clicks the block at this place the real way (Forge's event, then the block's own answer: a chest,
+     * a barrel or a hopper opens its screen), from where it stands, with what it holds; says which screen is open after.
+     * The background search test meets Async Locator's stand-in maps this way (asynclocator_stand_ins).
+     */
+    public static String open(ServerPlayer player, BlockPos pos) {
+        player.closeContainer();
+        net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos),
+                net.minecraft.core.Direction.UP, pos, false);
+        net.minecraft.world.InteractionResult r = player.gameMode.useItemOn(player, player.serverLevel(), player.getMainHandItem(),
+                net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        return player.getGameProfile().getName() + " right-clicked " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " (" + r + "): "
+                + player.containerMenu.getClass().getSimpleName() + " open";
+    }
+
+    /** The player right-clicks the villager (or wandering trader) nearest this place, within 4 blocks, the real way: its trading screen opens. */
+    public static String trade(ServerPlayer player, double x, double y, double z) {
+        player.closeContainer();
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(x - 4, y - 4, z - 4, x + 4, y + 4, z + 4);
+        net.minecraft.world.entity.npc.AbstractVillager trader = null;
+        double best = Double.MAX_VALUE;
+        for (net.minecraft.world.entity.npc.AbstractVillager v : player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.npc.AbstractVillager.class, box)) {
+            double d = v.distanceToSqr(x, y, z);
+            if (d < best) { best = d; trader = v; }
+        }
+        if (trader == null) return "no villager within 4 blocks of " + (int) x + " " + (int) y + " " + (int) z;
+        net.minecraft.world.InteractionResult r = player.interactOn(trader, net.minecraft.world.InteractionHand.MAIN_HAND);
+        return player.getGameProfile().getName() + " right-clicked " + EntityType.getKey(trader.getType()) + " (" + r + "): "
+                + player.containerMenu.getClass().getSimpleName() + " open";
+    }
+
+    /** The player uses what it holds in its main hand the real way (a right-click in the air: an eye of ender is thrown, or not). */
+    public static String use(ServerPlayer player) {
+        ItemStack held = player.getMainHandItem();
+        String what = held.isEmpty() ? "nothing" : held.getCount() + " " + net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(held.getItem());
+        net.minecraft.world.InteractionResult r = player.gameMode.useItem(player, player.serverLevel(), held, net.minecraft.world.InteractionHand.MAIN_HAND);
+        return player.getGameProfile().getName() + " used " + what + " (" + r + ")";
+    }
+
+    /** The player closes whatever screen is open. */
+    public static String close(ServerPlayer player) {
+        player.closeContainer();
+        return player.getGameProfile().getName() + " closed the screen";
+    }
+
     /** What the player carries, by item. */
     public static String inventory(ServerPlayer player) {
         Map<String, Integer> items = new TreeMap<>();
