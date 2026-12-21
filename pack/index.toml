@@ -1,2 +1,30 @@
 hash-format = "sha256"
-files = []
+
+[[files]]
+file = "defaultconfigs/asynclocator-server.toml"
+hash = "6997319e5ce99cf3631c2613eb7879a4ca08ccfbe086f513abde8f4cec3e7566"
+
+[[files]]
+file = "mods/async-locator.pw.toml"
+hash = "50e84c4b402d1772d2fea803812074b2946dac2a6b85944bfb5af37fd0db082c"
+metafile = true
+
+[[files]]
+file = "mods/ferrite-core.pw.toml"
+hash = "902bac905b93271f02bd0951a22bac06a3da24f5c237fcaeb469e14a7679e508"
+metafile = true
+
+[[files]]
+file = "mods/modernfix.pw.toml"
+hash = "6eb583c87172436ffab525d1d808671f4472106632288fcc766aafab8fcb4cde"
+metafile = true
+
+[[files]]
+file = "mods/resourceful-config.pw.toml"
+hash = "b85e8417e797be3fdae046c487eeda8f54cdc88f3f20e462e0e229f8dd734214"
+metafile = true
+
+[[files]]
+file = "mods/structure-layout-optimizer.pw.toml"
+hash = "c883fbd7c5269b232737d5b20061651138c60eddcb4cead64bfd56e750f470e8"
+metafile = true
