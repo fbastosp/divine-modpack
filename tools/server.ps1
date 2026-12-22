@@ -93,7 +93,16 @@ function Invoke-Rcon([string]$Command) {
     & $send 1 3 $password
     if ((& $recv).Id -eq -1) { throw 'RCON authentication failed' }
     & $send 2 2 $Command
-    (& $recv).Body
+    # The whole answer: the server cuts one longer than 4096 bytes into several packets (T-46). Once the first is in,
+    # a request of a kind the server doesn't know is sent, and every packet before the answer to that one belongs to
+    # the command. (Only then: the server takes one request per read, and two arriving together end the connection.)
+    $p = & $recv
+    $all = New-Object Text.StringBuilder; [void]$all.Append($p.Body)
+    try {
+      & $send 3 100 ''
+      while ($true) { $p = & $recv; if ($p.Id -ne 2) { break }; [void]$all.Append($p.Body) }
+    } catch { }   # the server went away once it had answered (a "stop"): what came is the answer
+    $all.ToString()
   } finally { $client.Close() }
 }
 

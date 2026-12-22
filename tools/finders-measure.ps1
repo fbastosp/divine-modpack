@@ -102,9 +102,23 @@ function Rcon-Open {
   $script:stream = $script:client.GetStream(); $script:stream.ReadTimeout = 3600000   # a search on the server thread answers when it ends
   Rcon-Send 1 3 $password; if ((Rcon-Recv).Id -eq -1) { throw 'RCON authentication failed' }
 }
+# A command's whole answer: the server cuts one longer than 4096 bytes into several packets, and a reader that takes
+# one packet per command then reads every later answer one command late (T-46). Once the first packet is in, a request
+# of a kind the server doesn't know is sent, and every packet before the answer to that one belongs to the command.
+# (Only then: the server takes one request per read, and two arriving together end the connection.)
+function Rcon-Ask([string]$cmd) {
+  Rcon-Send 2 2 $cmd
+  $p = Rcon-Recv
+  $all = New-Object Text.StringBuilder; [void]$all.Append($p.Body)
+  try {
+    Rcon-Send 3 100 ''
+    while ($true) { $p = Rcon-Recv; if ($p.Id -ne 2) { break }; [void]$all.Append($p.Body) }
+  } catch { try { $script:client.Close() } catch { } }   # the command has run and its answer's start is in: it is not sent a second time
+  $all.ToString()
+}
 function Rcon([string]$cmd) {
-  try { Rcon-Send 2 2 $cmd; (Rcon-Recv).Body }
-  catch { try { $script:client.Close() } catch { }; Rcon-Open; Rcon-Send 2 2 $cmd; (Rcon-Recv).Body }
+  try { Rcon-Ask $cmd }
+  catch { try { $script:client.Close() } catch { }; Rcon-Open; Rcon-Ask $cmd }
 }
 function Server-Alive { [bool](Get-Process -Id ([int](Get-Content -LiteralPath (Join-Path $srvDir 'server.pid') -ErrorAction SilentlyContinue)) -ErrorAction SilentlyContinue) }
 function Wait-File([string]$file, [int]$minutes) {

@@ -121,10 +121,25 @@ function Rcon-Open {
   Rcon-Send 1 3 $password; if ((Rcon-Recv).Id -eq -1) { throw 'RCON authentication failed' }
 }
 function Rcon-Close { try { $script:client.Close() } catch { }; $script:client = $null }
+# A command's whole answer. The server cuts an answer longer than 4096 bytes into several packets (the names of an
+# instance's 244 datapacks), and a reader that takes one packet per command then reads every later answer one command
+# late. So once the first packet is in, a request of a kind the server doesn't know is sent, and every packet before
+# the answer to that one belongs to the command. (Only then: the server takes one request per read, and two arriving
+# together end the connection.)
+function Rcon-Ask([string]$cmd) {
+  Rcon-Send 2 2 $cmd
+  $p = Rcon-Recv
+  $all = New-Object Text.StringBuilder; [void]$all.Append($p.Body)
+  try {
+    Rcon-Send 3 100 ''
+    while ($true) { $p = Rcon-Recv; if ($p.Id -ne 2) { break }; [void]$all.Append($p.Body) }
+  } catch { Rcon-Close }   # the command has run and its answer's start is in: it is not sent a second time
+  $all.ToString()
+}
 function Rcon([string]$cmd) {
   # an answer ends with a line break when the command says several things: left out, so it reads well in a report
-  try { Rcon-Send 2 2 $cmd; (Rcon-Recv).Body.TrimEnd() }
-  catch { try { $script:client.Close() } catch { }; Rcon-Open; Rcon-Send 2 2 $cmd; (Rcon-Recv).Body.TrimEnd() }
+  try { (Rcon-Ask $cmd).TrimEnd() }
+  catch { try { $script:client.Close() } catch { }; Rcon-Open; (Rcon-Ask $cmd).TrimEnd() }
 }
 function Server-Alive { [bool](Get-Process -Id ([int](Get-Content -LiteralPath (Join-Path $script:srvDir 'server.pid') -ErrorAction SilentlyContinue)) -ErrorAction SilentlyContinue) }
 function Wait-Until([scriptblock]$cond, [int]$sec) {
@@ -156,13 +171,17 @@ $datapacks = @((Join-Path $ws 'tests\finders\divinefinders'), (Join-Path $ws 'te
 
 # The design, twice: with its "reach:" part (stop_after as asked) and without it (every finder's own limit: the
 # control). Where YUNG's Better Desert Temples is installed it switches vanilla's desert pyramid off in code, and its
-# own temple is the far structure, as rare and with the same reach.
+# own temple is the far structure, as rare and with the same reach. (With the old instance's mods, measured by
+# tools\finders-measure.ps1 with the same rate: none within the compass's own 20,000 blocks of the test's spot, one
+# 21,113 blocks from the short map's chest. Where a world has it nearer, or none in reach of the safety stop, the checks
+# below say "not judged".)
 $farStructure = 'minecraft:desert_pyramid'
 $text = [IO.File]::ReadAllText((Join-Path $ws 'docs\progression\test-design-finders-reach.yaml'), $utf8)
 if ($Instance -and @(Get-ChildItem -LiteralPath (Join-Path (Resolve-Path -LiteralPath $Instance).Path 'mods') -Filter 'YungsBetterDesertTemples*.jar' -File).Count) {
   $farStructure = 'betterdeserttemples:desert_temple'
   $text = $text -replace '(?m)^structures:\r?\n', "structures:`n  betterdeserttemples:desert_temple: 0.02`n"
   $text = $text -replace '(?m)^(  structures:\r?\n)(    minecraft:desert_pyramid: unlimited)', "`$1    betterdeserttemples:desert_temple: unlimited`n`$2"
+  if (($text -notmatch '(?m)^  betterdeserttemples:desert_temple: 0\.02\s*$') -or ($text -notmatch '(?m)^    betterdeserttemples:desert_temple: unlimited\s*$')) { throw 'the far structure''s rate and reach could not be written into the design' }
 }
 $text = $text -replace '(?m)^  stop_after: \d+', "  stop_after: $StopAfter"
 if ($text -notmatch "(?m)^  stop_after: $StopAfter\s*$") { throw 'the design has no stop_after line to set' }
@@ -474,10 +493,16 @@ try {
   $A = Run-Common 'A'
 
   # --- the reach (judged against this world's own run without it)
-  $own = 'Explorer''s Compass, its own limit: ' + $A.Far0.Raw
-  if ($A.Far0.State -eq 'NOT_FOUND') {
+  # A search the safety stop ended after walking on: the reach was followed, and this world has nothing that near
+  # (said as "not judged", T-18: nothing was found, so "found with the reach" is neither shown nor refuted)
+  $byStop = $StopAfter * 900
+  if ($A.Far0.State -ne 'NOT_FOUND') {
+    Not-Judged 'A' 'reach: the far structure found only with the design''s reach (Explorer''s Compass)' "it was within the compass's own radius from this spot ($($A.Far0.Raw)); with the reach: $($A.Far1.Raw)"
+  } elseif (($A.Far1.State -eq 'NOT_FOUND') -and ($A.Far1.Radius -gt $A.Far0.Radius) -and ($A.Far1.Ms -ge $byStop)) {
+    Not-Judged 'A' 'reach: the far structure is beyond the compass''s own radius, and found with the design''s reach' "with the reach the compass walked on past its own radius, to $($A.Far1.Radius) blocks, until the safety stop ($StopAfter s): this world has none that near. Without: $($A.Far0.Raw); with: $($A.Far1.Raw)"
+  } else {
     Check 'A' 'reach: the far structure is beyond the compass''s own radius, and found with the design''s reach' (($A.Far1.State -eq 'FOUND') -and ($A.Far1.Dist -gt $A.Far0.Radius)) ("without: $($A.Far0.Raw); with: $($A.Far1.Raw)")
-  } else { Not-Judged 'A' 'reach: the far structure found only with the design''s reach (Explorer''s Compass)' "it was within the compass's own radius from this spot ($($A.Far0.Raw)); with the reach: $($A.Far1.Raw)" }
+  }
   # the compass walks the same spots in the same order as the game's own search: from the same place both point at the same one
   if ($A.Far1.State -eq 'FOUND') {
     $own = Rcon "execute positioned $($spot.Far[0]) 200 $($spot.Far[1]) run locate structure $farStructure"
@@ -488,7 +513,9 @@ try {
   if ($A.Mushroom0.State -eq 'NOT_FOUND') {
     Check 'A' 'reach: the far biome is beyond Nature''s Compass''s own limit, and found with the design''s reach' ($A.Mushroom1.State -eq 'FOUND') ("without: $($A.Mushroom0.Raw); with: $($A.Mushroom1.Raw)")
   } else { Not-Judged 'A' 'reach: the far biome found only with the design''s reach (Nature''s Compass)' "it was within the compass's own limit from this spot ($($A.Mushroom0.Raw)); with the reach: $($A.Mushroom1.Raw)" }
-  if ($A.Short0.Answered -and -not $A.Short0.Found) {
+  if ($A.Short0.Answered -and (-not $A.Short0.Found) -and $A.Short1.Answered -and (-not $A.Short1.Found) -and ($A.Short1.Ms -ge $byStop)) {
+    Not-Judged 'A' 'reach: a map that searches two rings finds the far structure only with the design''s reach' ("with the reach the map's search went on for {0:N1} s, until the safety stop ($StopAfter s): this world has none that near. Without: nothing in {1:N1} s" -f ($A.Short1.Ms / 1000), ($A.Short0.Ms / 1000))
+  } elseif ($A.Short0.Answered -and -not $A.Short0.Found) {
     Check 'A' 'reach: a map that searches two rings finds the far structure only with the design''s reach' ($A.Short1.Found -and $A.Short1.Filled) `
           ("without: nothing in {0:N1} s; with: {1}" -f ($A.Short0.Ms / 1000), $(if ($A.Short1.Found) { "found at $($A.Short1.X) $($A.Short1.Z) ($(Dist $A.Short1.X0 $A.Short1.Z0 $A.Short1.X $A.Short1.Z) blocks) in $('{0:N1}' -f ($A.Short1.Ms / 1000)) s" } else { 'nothing' }))
   } else { Not-Judged 'A' 'reach: a map that searches two rings finds the far structure only with the design''s reach' "without the reach it $(if ($A.Short0.Found) { 'already found one (within two rings)' } else { 'gave no answer' })" }
@@ -524,7 +551,11 @@ try {
   $ec2 = Compass-List 'explorer' 'overworld-woodland'
   Check 'A' 'stage: the mansion is in the list once "woodland" is open' ($ec2 -contains 'minecraft:mansion') "$($ec2.Count) structures; mansion: $($ec2 -contains 'minecraft:mansion')"
   $m1 = Compass 'explorer' 'minecraft:mansion' 'explorer-mansion-stage'
-  Check 'A' 'stage: the mansion is found once "woodland" is open (its reach unlimited)' ($m1.State -eq 'FOUND') $m1.Raw
+  if (($m1.State -eq 'NOT_FOUND') -and ($m1.Samples -gt 0) -and ($m1.Ms -ge $byStop)) {
+    Not-Judged 'A' 'stage: the mansion is found once "woodland" is open (its reach unlimited)' "the compass now walks for it (before the stage it looked at no spot), and the safety stop ($StopAfter s) ended the walk $($m1.Radius) blocks out: this world has no mansion that near. $($m1.Raw)"
+  } else {
+    Check 'A' 'stage: the mansion is found once "woodland" is open (its reach unlimited)' ($m1.State -eq 'FOUND') $m1.Raw
+  }
 
   # --- other dimensions' lists
   Place-Tester $spot.Nether[0] $spot.Nether[1] 'minecraft:the_nether'

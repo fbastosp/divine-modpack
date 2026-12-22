@@ -97,9 +97,23 @@ function Rcon-Open {
   $script:stream = $script:client.GetStream(); $script:stream.ReadTimeout = 600000
   Rcon-Send 1 3 $password; if ((Rcon-Recv).Id -eq -1) { throw 'RCON authentication failed' }
 }
+# A command's whole answer: the server cuts one longer than 4096 bytes into several packets, and a reader that takes
+# one packet per command then reads every later answer one command late (T-46). Once the first packet is in, a request
+# of a kind the server doesn't know is sent, and every packet before the answer to that one belongs to the command.
+# (Only then: the server takes one request per read, and two arriving together end the connection.)
+function Rcon-Ask([string]$cmd) {
+  Rcon-Send 2 2 $cmd
+  $p = Rcon-Recv
+  $all = New-Object Text.StringBuilder; [void]$all.Append($p.Body)
+  try {
+    Rcon-Send 3 100 ''
+    while ($true) { $p = Rcon-Recv; if ($p.Id -ne 2) { break }; [void]$all.Append($p.Body) }
+  } catch { try { $script:client.Close() } catch { } }   # the command has run and its answer's start is in: it is not sent a second time
+  $all.ToString()
+}
 function Rcon([string]$cmd) {
-  try { Rcon-Send 2 2 $cmd; (Rcon-Recv).Body }
-  catch { try { $script:client.Close() } catch { }; Rcon-Open; Rcon-Send 2 2 $cmd; (Rcon-Recv).Body }
+  try { Rcon-Ask $cmd }
+  catch { try { $script:client.Close() } catch { }; Rcon-Open; Rcon-Ask $cmd }
 }
 function Short([string]$s, [int]$max = 160) { $s = ($s -replace '\s+', ' ').Trim(); if ($s.Length -gt $max) { $s.Substring(0, $max) + '...' } else { $s } }
 function Log-Text { $f = Join-Path $ws ".cache\servers\$script:srv\logs\latest.log"; if (-not (Test-Path -LiteralPath $f)) { return '' }; $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'); try { (New-Object IO.StreamReader($fs)).ReadToEnd() } finally { $fs.Close() } }
