@@ -52,6 +52,49 @@ public final class MapChecks {
                 marks == 0 ? "" : " (" + kinds + ")");
     }
 
+    /**
+     * /testkit unsaved X Z: whether the loaded chunk holding that block waits to be saved. After "save-all flush" no
+     * chunk does; a chest that is then told it changed makes its chunk wait again, and one changed without being told
+     * (Async Locator filling its map) doesn't: what is on disk stays as it was at the last save.
+     */
+    public static String unsaved(net.minecraft.server.level.ServerLevel level, int x, int z) {
+        net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        if (chunk == null) return "chunk " + (x >> 4) + " " + (z >> 4) + " in " + level.dimension().location() + ": not loaded";
+        String seen = watched == chunk ? ", seen waiting at the start of " + watchedTicks + " tick(s) since the watch began" : "";
+        return "chunk " + (x >> 4) + " " + (z >> 4) + " in " + level.dimension().location() + ": unsaved=" + chunk.isUnsaved() + seen;
+    }
+
+    /** The chunk watched by /testkit unsaved X Z watch, and at how many ticks' start it waited to be saved. The server thread. */
+    private static net.minecraft.world.level.chunk.LevelChunk watched;
+    private static int watchedTicks;
+
+    /**
+     * /testkit unsaved X Z watch: from now on, at the start of every server tick, whether that chunk waits to be saved
+     * is looked at and counted (said by /testkit unsaved X Z). Reading "unsaved" once isn't enough: the game saves a
+     * chunk that waits within a tick or so, when it hasn't saved it in the last 10 s, so a chunk marked and saved again
+     * between two readings looks as if nothing had marked it. A mark made between two ticks (where the server runs what
+     * other threads hand it: a map's answer) is still there at the next tick's start, before the game's own saving.
+     */
+    public static String watchUnsaved(net.minecraft.server.level.ServerLevel level, int x, int z) {
+        net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        if (chunk == null) return "chunk " + (x >> 4) + " " + (z >> 4) + " in " + level.dimension().location() + ": not loaded, not watched";
+        watched = chunk;
+        watchedTicks = 0;
+        return "watching chunk " + (x >> 4) + " " + (z >> 4) + " in " + level.dimension().location() + ": unsaved=" + chunk.isUnsaved();
+    }
+
+    /** Each server tick's start (DivineTestkit): the watched chunk looked at. */
+    public static void tickStarts() {
+        net.minecraft.world.level.chunk.LevelChunk chunk = watched;
+        if (chunk != null && chunk.isUnsaved()) watchedTicks++;
+    }
+
+    /** The server has stopped: nothing of it is kept (C-08). */
+    public static void forget() {
+        watched = null;
+        watchedTicks = 0;
+    }
+
     /** /testkit holdworkers SECONDS */
     public static String holdWorkers(int seconds) {
         CountDownLatch held = release;

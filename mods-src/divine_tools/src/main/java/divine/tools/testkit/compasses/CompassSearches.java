@@ -102,8 +102,7 @@ public final class CompassSearches {
     public static String search(ServerPlayer player, Kind kind, ResourceLocation what, boolean group) {
         Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(kind.id, kind.id));
         if (item == null || !ForgeRegistries.ITEMS.containsKey(new ResourceLocation(kind.id, kind.id))) return "the mod " + kind.id + " isn't installed";
-        ItemStack compass = new ItemStack(item);
-        player.setItemInHand(InteractionHand.MAIN_HAND, compass);
+        ItemStack compass = intoHand(player, item);
         ServerLevel level = player.serverLevel();
         BlockPos from = player.blockPosition();
         Run run = new Run(kind, what + (group ? " (group)" : ""), player, compass);
@@ -121,6 +120,68 @@ public final class CompassSearches {
         look(run); // one that ended at once (nothing to search) is known now
         return player.getGameProfile().getName() + " searches with " + kind.id + " for " + run.what + " from " + from.getX() + " " + from.getY() + " " + from.getZ()
                 + " in " + run.dimension + (run.result == null ? "" : ": " + run.result);
+    }
+
+    /**
+     * The player's compass of this kind, in its main hand, as a person has it: the one already in the hand; else one
+     * carried elsewhere, changed places with what the hand holds (the same item object, so a search running for either
+     * goes on, as when a person picks another hotbar slot); else a new one, what the hand held put in a free slot. A
+     * search with a compass that is already searching is then that compass's second search, which ends its first.
+     */
+    private static ItemStack intoHand(ServerPlayer player, Item item) {
+        ItemStack held = player.getMainHandItem();
+        if (held.is(item)) return held;
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack carried = inventory.getItem(slot);
+            if (carried != held && carried.is(item)) {
+                inventory.setItem(slot, held);
+                player.setItemInHand(InteractionHand.MAIN_HAND, carried);
+                return carried;
+            }
+        }
+        ItemStack made = new ItemStack(item);
+        int free = held.isEmpty() ? -1 : inventory.getFreeSlot();
+        player.setItemInHand(InteractionHand.MAIN_HAND, made);
+        if (free >= 0) inventory.setItem(free, held);
+        return made;
+    }
+
+    /** The player takes its compass of this kind into its main hand (a new one if it carries none), and nothing else: what the compass says then. */
+    public static String hold(ServerPlayer player, Kind kind) {
+        Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(kind.id, kind.id));
+        if (item == null || !ForgeRegistries.ITEMS.containsKey(new ResourceLocation(kind.id, kind.id))) return "the mod " + kind.id + " isn't installed";
+        intoHand(player, item);
+        return held(player, kind);
+    }
+
+    /**
+     * What the compass of this kind the player carries says now (the one in the main hand, else the first carried),
+     * read from the item itself: after the player joined again nothing of an earlier search is kept here, and the
+     * compass's own data is all there is. With our notes in it (the dimension its search began in, "search for next").
+     */
+    public static String held(ServerPlayer player, Kind kind) {
+        Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(kind.id, kind.id));
+        ItemStack compass = player.getMainHandItem();
+        if (item == null || !compass.is(item)) {
+            compass = ItemStack.EMPTY;
+            var inventory = player.getInventory();
+            for (int slot = 0; slot < inventory.getContainerSize() && compass.isEmpty(); slot++) if (item != null && inventory.getItem(slot).is(item)) compass = inventory.getItem(slot);
+        }
+        if (compass.isEmpty()) return player.getGameProfile().getName() + " carries no compass of " + kind.id;
+        CompoundTag tag = compass.getTag();
+        int state = tag == null ? INACTIVE : tag.getInt("State");
+        String what = tag == null ? "" : tag.getString(kind == Kind.EXPLORER ? "StructureKey" : "BiomeKey");
+        String notes = tag == null ? "" : " dimension=" + (tag.getString("DivineDimension").isEmpty() ? "none" : tag.getString("DivineDimension"))
+                + (tag.getBoolean("DivineNext") ? " next-of=" + tag.getString("DivineNextOf") : "");
+        String how = switch (state) {
+            case SEARCHING -> "SEARCHING radius " + tag.getInt("SearchRadius");
+            case FOUND -> "FOUND at " + tag.getInt("FoundX") + " " + tag.getInt("FoundZ");
+            case NOT_FOUND -> "NOT_FOUND radius " + tag.getInt("SearchRadius") + ", samples " + tag.getInt("Samples");
+            default -> "IDLE";
+        };
+        return kind.id + " of " + player.getGameProfile().getName() + ": " + how + " for " + (what.isEmpty() ? "nothing" : what) + notes
+                + " levels=" + player.experienceLevel;
     }
 
     /** The player searches for the next one of what its compass found (the compass's "search for next"). */
@@ -153,7 +214,10 @@ public final class CompassSearches {
     /** The player stops its search as a person does: a right-click with the compass while sneaking. */
     public static String stop(ServerPlayer player, Kind kind) {
         Run run = RUNS.get(key(player, kind));
-        if (run == null || run.compass != player.getMainHandItem()) return "no compass of " + kind.id + " in hand that this test searched with";
+        Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(kind.id, kind.id));
+        // a compass this test searched with, or one whose search began without it (begun again when its player joined)
+        boolean watched = run != null && run.compass == player.getMainHandItem();
+        if (!watched && (item == null || !player.getMainHandItem().is(item))) return "no compass of " + kind.id + " in hand";
         // sneaking as the mods ask it (isCrouching, the pose): a real player's pose follows the key at its next tick,
         // and this right-click comes within the same one
         Pose before = player.getPose();
@@ -161,6 +225,7 @@ public final class CompassSearches {
         player.setPose(Pose.CROUCHING);
         try {
             String used = TestPlayers.use(player);
+            if (!watched) return used + "; " + held(player, kind);
             look(run); // the compass's state changed with the right-click: known now
             return used + "; " + result(player, kind);
         } finally {

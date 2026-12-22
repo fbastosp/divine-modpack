@@ -87,6 +87,7 @@ public final class TestPlayers {
     public static String remove(MinecraftServer server, String name) {
         ServerPlayer p = PLAYERS.remove(name);
         if (p == null) return "no test player called " + name;
+        p.disconnect(); // as the game does when a person's connection ends, before it takes the player off the list: "has disconnected" is then true
         server.getPlayerList().remove(p);
         return name + " left";
     }

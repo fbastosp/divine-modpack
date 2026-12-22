@@ -169,6 +169,14 @@ public final class ClientDriver {
             return false;
         }
         if (step.has("command")) return command(mc, step);
+        if (step.has("compass")) {
+            String saw = CompassLook.tick(mc, step.get("compass").getAsString(), stepTicks);
+            if (saw == null) return false;
+            REPORT.add("compass: " + saw);
+            if (step.has("expect") && !saw.contains(step.get("expect").getAsString())) fail("the compass should show \"" + step.get("expect").getAsString() + "\"; it showed: " + saw);
+            if (step.has("expectNot") && saw.contains(step.get("expectNot").getAsString())) fail("the compass should not show \"" + step.get("expectNot").getAsString() + "\"; it showed: " + saw);
+            return true;
+        }
         if (step.has("mark")) { Frames.mark(step.get("mark").getAsString()); return true; }
         if (step.has("expectFrames")) {
             JsonObject e = step.getAsJsonObject("expectFrames");

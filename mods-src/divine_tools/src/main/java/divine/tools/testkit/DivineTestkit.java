@@ -39,13 +39,16 @@ import java.util.function.Function;
  * name, or "-" for whoever is online): kill PLAYER MOB | give PLAYER ITEM [COUNT] | tp PLAYER X Y Z [DIMENSION] |
  * advancements PLAYER PREFIX | inventory PLAYER | open PLAYER X Y Z (right-clicks a block: a chest's screen) |
  * trade PLAYER X Y Z (right-clicks the nearest villager) | close PLAYER | use PLAYER (uses the held item).</li>
- * <li><b>Searches kept waiting</b> (asynclocator/SearchHold): holdsearches stopping | stopped (Async Locator's search
- * thread held until the server begins to stop, or has stopped: the searches asked for meanwhile wait behind it).</li>
+ * <li><b>Searches kept waiting</b> (asynclocator/SearchHold): holdsearches stopping | stopped | release (Async
+ * Locator's search thread held until the server begins to stop, has stopped, or the test lets it go: the searches asked
+ * for meanwhile wait behind it).</li>
  * <li><b>The server's ticks, watched</b> (TickWatch): ticks start NAME | ticks stop (how long each tick took, and what the
  * server thread was doing in the time over 50 ms: divine_testkit/ticks-NAME.json).</li>
  * <li><b>The compasses</b> (compasses/CompassSearches): compass search PLAYER explorer|nature ID [group] | next PLAYER
- * COMPASS | result PLAYER COMPASS | stop PLAYER COMPASS | list PLAYER COMPASS LABEL (the test player searches with
- * Explorer's Compass or Nature's Compass as the server does on a client's choice; what the compass would list).</li>
+ * COMPASS | result PLAYER COMPASS | stop PLAYER COMPASS | hold PLAYER COMPASS | held PLAYER COMPASS | list PLAYER COMPASS LABEL (the test
+ * player searches with Explorer's Compass or Nature's Compass as the server does on a client's choice; what the compass
+ * it carries says, read from the item; what the compass would list). unsaved X Z: whether that block's chunk waits to
+ * be saved (MapChecks).</li>
  * <li><b>What a player can get</b> (Absence, step 4 of the stages, in divine_unlocks): loot PLAYER ROLLS LABEL WHICH | kills PLAYER COUNT
  * LABEL WHICH | villagers PLAYER COUNT LABEL | merchants PLAYER MOB COUNT LABEL | enchanting PLAYER COUNT LABEL |
  * bench PLAYER ROUNDS. Each writes divine_testkit/LABEL-KIND.json.</li>
@@ -80,7 +83,10 @@ public final class DivineTestkit {
     /** Each tick's start, before any other mod's work in it, for the watch of the server's ticks (TickWatch). */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onServerTickStarts(TickEvent.ServerTickEvent e) {
-        if (e.phase == TickEvent.Phase.START) TickWatch.tickStarts();
+        if (e.phase == TickEvent.Phase.START) {
+            TickWatch.tickStarts();
+            MapChecks.tickStarts();
+        }
     }
 
     @SubscribeEvent
@@ -96,6 +102,7 @@ public final class DivineTestkit {
         CompassSearches.forget();
         TickWatch.forget();
         MapChecks.releaseWorkers();
+        MapChecks.forget();
     }
 
     @SubscribeEvent
@@ -138,12 +145,18 @@ public final class DivineTestkit {
                 // Async Locator's search thread held, so the searches asked for meanwhile still wait when the server stops (SearchHold)
                 .then(Commands.literal("holdsearches")
                         .then(Commands.literal("stopping").executes(c -> say(c, SearchHold.hold(SearchHold.Until.STOPPING))))
-                        .then(Commands.literal("stopped").executes(c -> say(c, SearchHold.hold(SearchHold.Until.STOPPED)))))
+                        .then(Commands.literal("stopped").executes(c -> say(c, SearchHold.hold(SearchHold.Until.STOPPED))))
+                        .then(Commands.literal("release").executes(c -> say(c, SearchHold.releaseNow()))))
                 // the server's ticks watched: how long each took, and what the server thread did in the time over 50 ms (TickWatch)
                 .then(Commands.literal("threads").then(Commands.argument("prefix", StringArgumentType.word())
                         .executes(c -> say(c, ThreadChecks.named(StringArgumentType.getString(c, "prefix"))))))
                 .then(Commands.literal("map").then(Commands.argument("id", IntegerArgumentType.integer(0))
                         .executes(c -> say(c, MapChecks.picture(c.getSource().getServer(), IntegerArgumentType.getInteger(c, "id"))))))
+                // whether the chunk holding a block waits to be saved (a chest told that it changed, or not)
+                .then(Commands.literal("unsaved").then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
+                        .executes(c -> say(c, MapChecks.unsaved(c.getSource().getLevel(), IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"))))
+                        .then(Commands.literal("watch")
+                                .executes(c -> say(c, MapChecks.watchUnsaved(c.getSource().getLevel(), IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"))))))))
                 .then(Commands.literal("holdworkers")
                         .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 300))
                                 .executes(c -> say(c, MapChecks.holdWorkers(IntegerArgumentType.getInteger(c, "seconds")))))
@@ -171,6 +184,12 @@ public final class DivineTestkit {
                         .then(Commands.literal("stop").then(Commands.argument("player", StringArgumentType.word())
                                 .then(Commands.argument("compass", StringArgumentType.word())
                                         .executes(c -> with(c, p -> CompassSearches.stop(p, CompassSearches.Kind.of(StringArgumentType.getString(c, "compass"))))))))
+                        .then(Commands.literal("hold").then(Commands.argument("player", StringArgumentType.word())
+                                .then(Commands.argument("compass", StringArgumentType.word())
+                                        .executes(c -> with(c, p -> CompassSearches.hold(p, CompassSearches.Kind.of(StringArgumentType.getString(c, "compass"))))))))
+                        .then(Commands.literal("held").then(Commands.argument("player", StringArgumentType.word())
+                                .then(Commands.argument("compass", StringArgumentType.word())
+                                        .executes(c -> with(c, p -> CompassSearches.held(p, CompassSearches.Kind.of(StringArgumentType.getString(c, "compass"))))))))
                         .then(Commands.literal("list").then(Commands.argument("player", StringArgumentType.word())
                                 .then(Commands.argument("compass", StringArgumentType.word())
                                         .then(Commands.argument("label", StringArgumentType.word())

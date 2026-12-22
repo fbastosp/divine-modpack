@@ -65,6 +65,17 @@ public final class SearchHold {
         return "Async Locator's search thread held until the server " + (until == Until.STOPPING ? "begins to stop" : "has stopped");
     }
 
+    /**
+     * /testkit holdsearches release: every hold ends now, while the server runs. A test holds the thread, has a map's
+     * stand-in made (its search waits behind the hold), does what must happen before the answer (the world saved), and
+     * lets the search go.
+     */
+    public static String releaseNow() {
+        int held = HOLDS.size();
+        release(Until.STOPPED);
+        return held == 0 ? "no hold on Async Locator's search thread" : held + " hold(s) on Async Locator's search thread released";
+    }
+
     /** The server begins to stop (STOPPING) or has stopped (STOPPED): the holds that end then end; once it has stopped, all. */
     public static void release(Until moment) {
         HOLDS.forEach((latch, until) -> {
