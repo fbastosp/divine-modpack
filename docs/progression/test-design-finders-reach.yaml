@@ -6,7 +6,9 @@
 # - minecraft:mansion at 0: it can't exist, so no finder lists it or walks for it; stage "woodland" brings it in, with an
 #   unlimited reach.
 # - divinefinders:never (the test's datapack, tests\finders\divinefinderstest): a structure the game never places (its
-#   set's frequency is 0) but that can exist by every rule; only the safety stop ends a search for it.
+#   set's frequency is 0) but that can exist by every rule; only the safety stop ends a search for it. It is of the
+#   igloo's kind: a kind no mod of the old instance switches off (as a desert pyramid, which it was at first, it
+#   couldn't exist beside YUNG's Better Desert Temples, and every search for it was answered at once there).
 # - minecraft:mushroom_fields: a biome Nature's Compass doesn't reach with the test's own setting for it (600 points);
 #   unlimited here.
 # The test runs its searches twice: with this file as it is, and with the "reach:" part taken out (its own control:

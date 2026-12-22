@@ -38,11 +38,15 @@
   are what world A's are compared with.
   -Jars <folder>: our mods' jars from a folder (an older build: the negative control of divine_worldgen's part; every
   check of the lists, of what can't exist and of the reach must then fail).
+  -Setup <commands>: commands sent in each new world once the test player is in it, for what an instance's own mods ask
+  before a player may go where the test sends it. After every move the test checks which dimension the player is in
+  (T-43), and stops if it was sent back. The old instance's own script (kubejs\server_scripts\gated_nether.js) sends
+  players out of the Nether until an Undergarden Forgotten Guardian has died, so there one is summoned and killed.
   Report: analysis\worldgen\finders-test-<Name>.md; records: .cache\finders-test\<Name>\. One server at a time (T-19).
 .EXAMPLE
   tools\finders-test.ps1
 .EXAMPLE
-  tools\finders-test.ps1 -Name old -Instance "..\Eyes of Divine (Copy)" -StopAfter 120
+  tools\finders-test.ps1 -Name old -Instance "..\Eyes of Divine (Copy)" -With <Structure Layout Optimizer's jar> -StopAfter 180 -Memory 5G -Setup 'execute at Tester run summon undergarden:forgotten_guardian ~ ~5 ~ {NoAI:1b}', 'kill @e[type=undergarden:forgotten_guardian]'
 .EXAMPLE
   tools\finders-test.ps1 -Name before -Jars .cache\finders\jars-before   # the negative control: an older build
 #>
@@ -56,6 +60,7 @@ param(
   [string[]]$Compasses,
   [int]$StopAfter = 20,              # the design's stop_after, in seconds (longer where searches are slow)
   [int]$SearchMinutes = 20,          # a search still running after this long is given up
+  [string[]]$Setup = @(),            # commands sent in each new world once the test player is in it: what an instance needs before a player can go where the test sends it
   [switch]$OnOnly                    # world A only (no negative control)
 )
 $ErrorActionPreference = 'Stop'
@@ -272,6 +277,11 @@ function Place-Tester([int]$x, [int]$z, [string]$dim = 'minecraft:overworld') {
   $a = Rcon "testkit tp Tester $x 200 $z $dim"
   if ($a -notmatch 'is at') { throw "the test player could not be moved: $a" }
   Start-Sleep -Seconds 2
+  # Its own setup (T-43): the player is where it was sent, a moment later too. A set of mods can send a player back
+  # out of a dimension (the old instance's own script does, out of the Nether, until an Undergarden guardian has
+  # died): the steps that follow would then be judged in the wrong dimension without a word. -Setup opens such a gate.
+  $there = Wait-Until { $script:whereIs = Rcon 'data get entity Tester Dimension'; $script:whereIs -match [regex]::Escape('"' + $dim + '"') } 10
+  if (-not $there) { throw "the test player is not in $dim two seconds after it was sent there ($(Short $script:whereIs 80)): something in this set of mods sent it back. -Setup takes the commands that open such a gate" }
 }
 # Async Locator's own log: a search begins ("Trying to locate") and ends ("Found ... (took" / "No ... found (took")
 function Searches-Begun { Log-Count 'Async Locator -> Trying to locate' }
@@ -432,6 +442,8 @@ function Run-Common([string]$w) {
   $o = @{}
   Rcon 'testkit player spawn Tester' | Out-Null
   foreach ($e in @('resistance infinite 4', 'water_breathing infinite 0', 'fire_resistance infinite 0', 'saturation infinite 0')) { Rcon "effect give Tester minecraft:$e true" | Out-Null }   # a dead player isn't ticked (T-43)
+  # what the instance needs before a player can go where the test sends it (-Setup), each answer said
+  foreach ($c in $Setup) { Say ("  setup> {0}: {1}" -f $c, (Short (Rcon $c) 120)) }
 
   # --- its own setup (T-43): both datapacks, both compasses, the reload's answer
   $packs = Rcon 'datapack list enabled'
@@ -499,9 +511,14 @@ try {
   if ($A.Far0.State -ne 'NOT_FOUND') {
     Not-Judged 'A' 'reach: the far structure found only with the design''s reach (Explorer''s Compass)' "it was within the compass's own radius from this spot ($($A.Far0.Raw)); with the reach: $($A.Far1.Raw)"
   } elseif (($A.Far1.State -eq 'NOT_FOUND') -and ($A.Far1.Radius -gt $A.Far0.Radius) -and ($A.Far1.Ms -ge $byStop)) {
-    Not-Judged 'A' 'reach: the far structure is beyond the compass''s own radius, and found with the design''s reach' "with the reach the compass walked on past its own radius, to $($A.Far1.Radius) blocks, until the safety stop ($StopAfter s): this world has none that near. Without: $($A.Far0.Raw); with: $($A.Far1.Raw)"
+    Not-Judged 'A' 'reach: the far structure is beyond the compass''s own limit, and found with the design''s reach' "with the reach the compass walked on past its own limit, to $($A.Far1.Radius) blocks, until the safety stop ($StopAfter s): this world has none that near. Without: $($A.Far0.Raw); with: $($A.Far1.Raw)"
   } else {
-    Check 'A' 'reach: the far structure is beyond the compass''s own radius, and found with the design''s reach' (($A.Far1.State -eq 'FOUND') -and ($A.Far1.Dist -gt $A.Far0.Radius)) ("without: $($A.Far0.Raw); with: $($A.Far1.Raw)")
+    # "Beyond its own limit" is judged by the spots looked at, never by distance: the compass walks the same spots in
+    # the same order with and without the reach, so a find at a later spot than the one where it gave up is beyond its
+    # own limit. (Its own limit is a square of spots, and the radius it reports is that square's corner: a find can
+    # be nearer than that in a straight line and still outside the square. The old instance's temple was, at 18,925
+    # blocks against a reported 20,500.)
+    Check 'A' 'reach: the far structure is beyond the compass''s own limit, and found with the design''s reach' (($A.Far1.State -eq 'FOUND') -and ($A.Far1.Samples -gt $A.Far0.Samples)) ("without: $($A.Far0.Raw); with: $($A.Far1.Raw)")
   }
   # the compass walks the same spots in the same order as the game's own search: from the same place both point at the same one
   if ($A.Far1.State -eq 'FOUND') {
@@ -664,10 +681,22 @@ try {
     foreach ($e in @('resistance infinite 4', 'water_breathing infinite 0', 'fire_resistance infinite 0', 'saturation infinite 0')) { Rcon "effect give Tester minecraft:$e true" | Out-Null }
     $null = Wait-Until { (Rcon "execute if loaded $x 300 $z") -match 'passed' } 300
     $after = Rcon "data get block $x 300 $z Items"
+    # The map is whole in the saved chest, or the chest was saved with the stand-in: Async Locator finishes a map inside
+    # a chest without telling the game the chest changed, so a chunk the game had already saved while the stand-in lay
+    # in it isn't saved again at the stop (which of the two is a matter of ticks). A stand-in left so is finished when
+    # a player opens the chest (asynclocator_stand_ins): the test player opens it, and the map is read then.
+    $saved = 'whole in the saved chest'
+    if (Is-StandIn $after) {
+      $saved = 'a stand-in in the saved chest, finished when the chest was opened'
+      Rcon "testkit open Tester $x 300 $z" | Out-Null
+      $null = Wait-Until { Is-Filled (Rcon "data get block $x 300 $z Items") } 300
+      Rcon 'testkit close Tester' | Out-Null
+      $after = Rcon "data get block $x 300 $z Items"
+    }
     $id = Chest-Map-Id $x $z
     $print = if ($id -ge 0) { Map-Print $id } else { $null }
-    Say "  after the restart: $(if ($print) { $print.Text } else { Short $after 120 })"
-    [pscustomobject]@{ Filled = (Is-Filled $after); Print = $print; After = $after }
+    Say "  after the restart ($saved): $(if ($print) { $print.Text } else { Short $after 120 })"
+    [pscustomobject]@{ Filled = (Is-Filled $after); Print = $print; After = $after; How = $saved }
   }
   $A.Stop1 = Stop-With-Picture 'picture' 8 8 'from its picture'
   $null = Use-Design $genReach   # a kept world starts with the design's files as the boot placed them: the reach again
@@ -691,10 +720,17 @@ try {
     # --- the maps' pictures, colour for colour
     foreach ($m in @(@('near', $A.Near.Print, $B.Near.Print), @('middling', $A.Mid.Print, $B.Mid.Print), @('near, zoomed out, drawn as the server stopped', $A.Stop1.Print, $B.Zoom3.Print), @('near, zoomed out, drawn the game''s own way as the server stopped', $A.Stop2.Print, $B.Zoom3.Print))) {
       $pa = $m[1]; $pb = $m[2]
-      $same = $pa -and $pb -and ($pa.Picture -eq $pb.Picture) -and ($pa.Picture -ne '') -and ($pa.Coloured -gt 0) -and ($pa.X -eq $pb.X) -and ($pa.Z -eq $pb.Z) -and ($pa.Scale -eq $pb.Scale)
-      Check 'A+B' "picture: the $($m[0]) map's picture is the same in both worlds" ([bool]$same) "A: $(if ($pa) { $pa.Text } else { 'no map' }); B: $(if ($pb) { $pb.Text } else { 'no map' })"
+      $same = $pa -and $pb -and ($pa.Picture -eq $pb.Picture) -and ($pa.Picture -ne '') -and ($pa.Coloured -eq $pb.Coloured) -and ($pa.X -eq $pb.X) -and ($pa.Z -eq $pb.Z) -and ($pa.Scale -eq $pb.Scale)
+      $seen = "A: $(if ($pa) { $pa.Text } else { 'no map' }); B: $(if ($pb) { $pb.Text } else { 'no map' })"
+      if ($same -and ($pa.Coloured -eq 0)) {
+        # The game draws water's outline and leaves land blank: a map of land alone is empty in both worlds, and two
+        # empty pictures can't tell a picture drawn from none drawn (said, not passed: T-18)
+        Not-Judged 'A+B' "picture: the $($m[0]) map's picture is the same in both worlds" "both are empty: no water around this target in this world, so there was nothing to draw. $seen"
+      } else {
+        Check 'A+B' "picture: the $($m[0]) map's picture is the same in both worlds" ([bool]$same) $seen
+      }
     }
-    Check 'A' 'stop: after the restart both maps left waiting are whole maps' ($A.Stop1.Filled -and $A.Stop2.Filled) "drawn from its picture: $($A.Stop1.Filled); drawn the game's own way: $($A.Stop2.Filled)"
+    Check 'A' 'stop: after the restart both maps left waiting are whole maps' ($A.Stop1.Filled -and $A.Stop2.Filled) "drawn from its picture: $($A.Stop1.Filled) ($($A.Stop1.How)); drawn the game's own way: $($A.Stop2.Filled) ($($A.Stop2.How))"
 
     # --- the server thread's time: next to none with the fixes, plain without (the fault each fix removes)
     $landA = Work-Ms $A.Near.T 'land for a search off the server thread'; $landB = Work-Ms $B.Near.T 'land for a search off the server thread'

@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:overworld",
+  "type": "divinefinders:plain",
   "generator": {
     "type": "minecraft:noise",
     "settings": "minecraft:overworld",
