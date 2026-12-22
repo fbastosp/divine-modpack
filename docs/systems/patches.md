@@ -1,6 +1,6 @@
 # `divine_patches`: fixes and tweaks to other mods and to the game itself
 
-> **Status:** current · **Updated:** 2026-12-21
+> **Status:** current · **Updated:** 2026-12-22
 > **Scope:** `divine_patches`, built 2026-12-07: fixes and tweaks to other mods, and since 2026-12-20 to the game itself, that we'd want even if our progression didn't exist (D-040, D-046, D-050, D-081, D-082, D-083). What it fixes, its switches, how each fix was tested, its limits.
 > **Read when:** another mod misbehaves in a way that isn't about progression: a bug, a freeze, a leak, slowness, two mods clashing, starting items its config can't switch off, a behaviour that must not run in one dimension (D-026). Code that makes one of our features work with another mod stays in that feature's mod, in its folder for that mod (D-050; every piece: `docs/systems/README.md`, section 6).
 > **Decisions:** D-026, D-040, D-046, D-050, D-052, D-053, D-081, D-082, D-083.
@@ -56,6 +56,20 @@ The log says at mod setup which fixes are on (`divine_patches: 2 fix(es): bluepr
     | Nature's Compass, a biome that isn't there (2.4 s, 24,532 points) | 51 ms | 52 ms | 2,141 ms, in slices | none (answered at once: `divine_worldgen`) |
 
     A compass's right-click, which gathers its list on the server thread, costs what it did: 15 ms for Explorer's Compass the first time, its list gathered in 0.1 to 0.2 ms after that.
+  - **Measured on the old instance, before and after** (2026-12-21 and 22, `tools\finders-measure.ps1 -Instance`: its 155 server jars with Structure Layout Optimizer, its settings, the server given 5 GB; the test's design makes the desert temple rare, at 0.02 of its spots, and keeps the mansion at 0; one run each, `analysis/worldgen/finders-old-before-slo.md` and `finders-old-after-slo.md`). Every search gave the same answer at the same place and takes about as long as before; the game no longer stops for it:
+
+    | finder | the search took, before | after | longest tick before | after | the server thread's time in the search, before | after |
+    |---|---|---|---|---|---|---|
+    | a chest's map to a village 616 blocks away | 43.4 s | 43.7 s | 42,908 ms | 65 ms | 42.9 s waiting for land, 2.6 s in the picture | 27 ms (the picture's drawing) |
+    | a chest's map to an ancient city 439 blocks away | 3.3 s | 3.7 s | 3,894 ms | 52 ms | 3.9 s in the picture, 3.2 s waiting for land | 5 ms |
+    | a chest's map to a desert temple 21,113 blocks away | 52.5 s | 50.6 s | 1,754 ms | 272 ms (the game's own periodic save; no search work) | 1.7 s in the picture, 0.1 s waiting for land | none |
+    | Explorer's Compass to a village 2,000 blocks away (70 spots) | 31.7 s | 30.7 s | 26,079 ms | 56 ms | 26.0 s making land, 5.0 s checking spots | 20 ms (the search's start) |
+    | Explorer's Compass, a temple not within its 20,000 blocks (3,482 spots) | 37.4 s | 32.2 s | 182 ms, with 416 ticks late (10.8 s late in all) | 53 ms, none late | 32.7 s checking spots, in slices | 6 ms |
+    | Nature's Compass, a jungle 2,044 blocks away (1,751 points) | 2.2 s | 1.6 s | 54 ms | 52 ms | 1.7 s, in slices | 9 ms |
+    | Nature's Compass, a Nether biome searched in the overworld | 28.9 s (24,532 points) | at once | 270 ms | 52 ms | 22.8 s, in slices | none (answered at once: `divine_worldgen`) |
+
+    Explorer's Compass for the mansion at 0 looked at 530 spots out to 21,500 blocks before, and at none after (answered at once). The compasses' lists in the overworld went from 424 structures and 436 biomes to 295 and 228 (`divine_worldgen`). A cartographer's map trade drew its picture on the server thread for 1.4 s in the "before" run (one tick of 1,397 ms); in the "after" run that villager's trades held no map (they are drawn at random among what the instance's mods add), so the trade has no "after" number there. The watch's own control, a `/locate` on the server thread on purpose, showed in every run as one tick of 21 to 22 s, named.
+  - **What a search still costs there** is its own time, on its own thread: about 9 ms for each spot it checks (3,482 spots in 32.2 s), and 43 s for the land at the village's spot (that chunk's structure starts), which the dimension's one world-generation queue makes while no other new land is made. For the performance phase (`docs/backlog.md`).
   - **The earlier search tests again, with these fixes in** (2026-12-21, vanilla): `tools\search-test.ps1` holds all 12 checks (`analysis/worldgen/search-d083.md`) and `tools\background-search-test.ps1` all 25 (`analysis/worldgen/background-d083.md`: its world A now has the two new game fixes on with the four of D-082, and its world B all six off); the paired hooks, with the reach's new pair: every pair balanced and nothing left open on any thread with YUNG's ten mods, the control's planted notes shown (`analysis/worldgen/pairs-yung-d083.md`).
 - `asynclocator_loot_names`, `asynclocator_stand_ins`, `minecraft_search_tables_lock`, `minecraft_search_stops_with_server` (2026-12-21, `tools\background-search-test.ps1`: vanilla with our mods, the test kit and Async Locator 1.3.0, the structure tables' witness on; `analysis/worldgen/background-background.md`). All 25 checks pass, none left unjudged.
   - **World A, every fix on**, Async Locator's settings as the pack sets them:
