@@ -8,6 +8,10 @@
     "BiomeSearchWorkerMixin",
     "NaturesCompassItemMixin"
   ],
+  "client": [
+    "client.NaturesCompassNeedleMixin",
+    "client.NaturesCompassTextMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

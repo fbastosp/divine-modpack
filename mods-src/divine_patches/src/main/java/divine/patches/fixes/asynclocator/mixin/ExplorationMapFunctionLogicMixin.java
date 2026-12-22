@@ -1,5 +1,6 @@
 package divine.patches.fixes.asynclocator.mixin;
 
+import divine.patches.fixes.asynclocator.AsyncLocatorFixes;
 import divine.patches.fixes.asynclocator.StandIns;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -46,5 +47,17 @@ public abstract class ExplorationMapFunctionLogicMixin {
         }
         // the map arrives finished: its picture first, worked out off the server thread, then this hand-over again (StandIns.pictureFirst)
         if (StandIns.pictureFirst(level, found, zoom, "brightspark.asynclocator.logic.ExplorationMapFunctionLogic", standIn, level, found, zoom, decoration, chest)) ci.cancel();
+    }
+
+    /**
+     * The hand-over has run (asynclocator_chest_saved): the chest it was for is told that it changed
+     * (AsyncLocatorFixes.chestChanged). Not reached when the hook above ends the method early (the hand-over then comes
+     * through again, and through here, once its picture is there).
+     */
+    @Inject(method = "handleLocationFound(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;ILnet/minecraft/world/level/saveddata/maps/MapDecoration$Type;Lnet/minecraft/core/BlockPos;)V",
+            at = @At("RETURN"), remap = false, require = 0, expect = 1)
+    private static void divine$handedOver(ItemStack standIn, ServerLevel level, BlockPos found, int zoom, MapDecoration.Type decoration, BlockPos chest,
+                                          CallbackInfo ci) {
+        AsyncLocatorFixes.chestChanged(level, chest);
     }
 }

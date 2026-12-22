@@ -94,6 +94,7 @@ Modgrade, 2026-12-21: the file `NaturesCompass-1.20.1-1.12.0-forge.jar` (SHA-1 `
 ## Fixes, built (2026-12-21, D-083)
 - **Its search off the main thread** (`divine_patches`, `fixes/naturescompass`, switch `naturescompass_search_off_thread`): the same search, point for point, on a thread of our own; what it writes into the compass goes back to the main thread. It ends with the server, when another search starts, and when the compass is let go.
 - **Its list, what can't be found, and the reach** (`divine_worldgen`, `compat/naturescompass`): the list holds the biomes the player's dimension can hold; a search for a biome the dimension can't hold answers "not found" at once; a reach set in the design file stands in for its own radius and number of points, with the safety stop.
+- **Its own faults, fixed 2026-12-22 (D-084; `divine_patches`, `fixes/naturescompass`, a switch each; the same three as Explorer's Compass, `docs/mods/explorers-compass.md`):** `naturescompass_search_per_compass` (a search of its own for each compass), `naturescompass_search_resumes` (a search begun again when its player joins), `naturescompass_found_dimension` (a find kept to its dimension: elsewhere the needle wanders and no numbers show).
 
 ## Overlaps and conflicts
 None in the old instance (it is in it, an older version). BiomeSpy speeds its search up another way (`docs/mods/search-mods.md`: not for now).

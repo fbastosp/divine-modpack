@@ -1,9 +1,12 @@
 package divine.patches.fixes.asynclocator;
 
 import divine.patches.DivinePatches;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerContainerEvent;
@@ -28,7 +31,10 @@ public final class AsyncLocatorFixes {
     /** Async Locator's stand-in maps stay "Working..." for good when separated from their search (StandIns). */
     public static final String STAND_INS = "asynclocator_stand_ins";
 
-    private static volatile boolean loggedName;
+    /** Async Locator fills a chest's map without telling the chest it changed: a chest saved before that isn't saved again. */
+    public static final String CHEST_SAVED = "asynclocator_chest_saved";
+
+    private static volatile boolean loggedName, loggedChest;
 
     private AsyncLocatorFixes() { }
 
@@ -46,7 +52,27 @@ public final class AsyncLocatorFixes {
                 + "item is separated from its search (the server stopped mid search, a hopper or a broken chest moved it, /loot, a villager unloaded); "
                 + "it can't be taken and nothing fills it. A stand-in now carries its search, and one met with no search running (a container or a "
                 + "trade opened, or carried by a player) is searched again and filled; a search that fails is logged and answers 'nothing found'.");
+        DivinePatches.add(CHEST_SAVED, "Async Locator 1.3.0: when a chest map's search ends, it turns the 'Working...' stand-in in the chest into "
+                + "the real map without telling the chest that it changed. A chest the game had already saved with the stand-in (it saves "
+                + "changed chunks while it runs) is then not saved again, and after a restart holds the stand-in once more. The chest is now "
+                + "told it changed, so the finished map is what gets saved.");
         if (present()) MinecraftForge.EVENT_BUS.register(Events.class); // only with Async Locator installed (C-27)
+    }
+
+    /**
+     * Async Locator has handed a chest map's answer over (found: the stand-in in the chest became the real map; nothing
+     * found: it put an empty map there): the chest is told it changed, so its chunk is saved with what it holds now.
+     * Async Locator has just read the same chest at the same place, so nothing is loaded here. The server thread.
+     */
+    public static void chestChanged(ServerLevel level, BlockPos chest) {
+        if (!DivinePatches.on(CHEST_SAVED) || chest == null || !level.getServer().isSameThread() || !level.isLoaded(chest)) return;
+        BlockEntity container = level.getBlockEntity(chest);
+        if (container == null) return;
+        container.setChanged();
+        if (!loggedChest) {
+            loggedChest = true;
+            DivinePatches.LOG.info("divine_patches: a chest told it changed when Async Locator filled its map (asynclocator_chest_saved)");
+        }
     }
 
     /**

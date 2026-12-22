@@ -8,6 +8,10 @@
     "ExplorersCompassItemMixin",
     "StructureSearchWorkerMixin"
   ],
+  "client": [
+    "client.ExplorersCompassNeedleMixin",
+    "client.ExplorersCompassTextMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

@@ -90,8 +90,8 @@ Modgrade, 2026-12-21: the file `ExplorersCompass-1.20.1-1.4.0-forge.jar` (SHA-1 
 7. **What it changes in vanilla:** nothing (above).
 8. **Data and settings:** above. One line of its access settings names a game method that no longer exists (harmless).
 
-## For the owner (found at intake, not built: E-14)
-Two faults of the compass's own, which Nature's Compass shares, and its settings that are design.
+## For the owner (found at intake; faults 1 and 2 fixed on 2026-12-22, D-084: "Fixes, built" below)
+Two faults of the compass's own, which Nature's Compass shares, and its settings that are design. The owner chose option A for both on 2026-12-22, with the second fault answered by beginning the search again rather than by a reset (his playtest: after Save and Quit mid-search the search "was still halted instead of resuming").
 
 **1. On a server, one search at a time for everybody.** The compass keeps a single "current search" for the whole game, not one per player. When a second player starts a search, the first player's search is stopped without a word. In single player nobody meets it; on a server with friends, with searches that take a while, it will happen.
 
@@ -107,6 +107,11 @@ Two faults of the compass's own, which Nature's Compass shares, and its settings
 - **Its search off the main thread** (`divine_patches`, `fixes/explorerscompass`, switch `explorerscompass_search_off_thread`): the same search, step for step, on a thread of our own; what it writes into the compass goes back to the main thread. It ends with the server, when another search starts, and when the compass is let go.
 - **The land at likely spots made without the main thread waiting** (`divine_patches`, `fixes/minecraft`, switch `minecraft_search_land_without_waiting`): for any search off the main thread, this one included.
 - **Its list, what can't exist, and the reach** (`divine_worldgen`, `compat/explorerscompass`): the list holds the structures that can exist in the player's dimension right now, and is sent again to every player holding a compass when the stages change; a search for a structure that can't exist answers "not found" at once; a reach set in the design file stands in for its own radius, with the safety stop.
+
+- **Its own faults, fixed 2026-12-22 (D-084; `divine_patches`, `fixes/explorerscompass`, a switch each; `docs/systems/patches.md`):**
+  - `explorerscompass_search_per_compass`: each compass has a search of its own, so one player's search no longer ends another's.
+  - `explorerscompass_search_resumes`: a compass that says "Searching" when its player joins (the server stopped mid-search, or the player left) begins that search again, from where the player stands, at no cost in levels.
+  - `explorerscompass_found_dimension`: the compass notes the dimension of its find; in another dimension its needle wanders, as a lodestone compass's does, and no coordinates or distance are shown; back in its own dimension it points again. (Found by the owner's playtest: a compass that found something in the Nether pointed at the same x and z in the overworld.)
 
 How the search is moved differs from the plan's first idea (through the game's own search): 1.4.0's "search for next", and structures the game's own search can't walk (Twilight Forest's landmarks), are only served by the compass's own loop, so that loop is what runs off the main thread.
 
