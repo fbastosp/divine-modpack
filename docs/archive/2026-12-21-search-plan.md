@@ -1,5 +1,8 @@
 # The search plan: finishing the searches the progression relies on
 
+> **Archive, not current: this plan was carried out on 2026-12-21 and 22.** The worklog is beside this file, `2026-12-22-search-work-closed.md`. How things are today: `docs/systems/patches.md` (searches and new maps off the main thread), `docs/systems/worldgen.md`, section 15, "Every finder" (the compasses' lists, what can't exist, the reach), `docs/guides/test-tools.md` ("The finders"), D-083.
+> **Built differently from what is written below** (section 6, step 3): each compass keeps its own search, moved whole to a thread of ours, where the plan had it go through the game's own search; why is in the worklog. Everything else below is kept as it was written: the owner's decisions of that day, every finder and how it searched before the work, and the work in order.
+
 > **Status:** approved by the owner 2026-12-21 ("go with your picks", D-083) · to build · **Updated:** 2026-12-21
 > **Scope:** everything left to close the search work (D-080 to D-083): the finders in the pack, how each searches today, what is missing, the owner's decisions, and the work in order with its tests.
 > **Read when:** before the conversation that closes the search work; whenever a search, a map, a compass or any other finder is worked on.

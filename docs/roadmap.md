@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** current · **Updated:** 2026-12-18
+> **Status:** current · **Updated:** 2026-12-22
 > **Scope:** the order of the work: seven phases, why in this order, and what each needs from the owner; the owner's future prompts in his own words, each with an enhanced version; ideas for the game not designed yet.
 > **Read when:** starting a session (what comes next, and why), planning work, or before giving Claude one of the future prompts.
 > **Not here:** the open items themselves (`backlog.md`, each tagged with its phase); decisions (`decisions.md`); principles (`vision.md`, part 2); how each of our mods works (`systems/`).
@@ -75,7 +75,7 @@ Each is kept word for word (the owner, 2026-12-18), with its phase and an enhanc
 > for instance, structures and biomes that dont have craftable maps or systems to be found will be added to natures and explorers compass. we can also create systems like the eyes of ender (stronghold mechanic) for missing stuff though we need to look into it.
 > nature and explorer compass would need to have notification for whe a stage unlock because new structures/biomes will apeear on their list
 
-**Since 2026-12-21 (D-083), part (1) below belongs to the search work** (`systems/search-plan.md`): the compasses' intake, their search (fast, off the main thread, at any distance), and their lists following the stages. Parts (2) to (4) stay here; coordinates stay with prompt 6.
+**Part (1) below was done with the search work, 2026-12-21 and 22 (D-083):** the compasses' intake (`mods/explorers-compass.md`, `mods/natures-compass.md`), their search (off the main thread, at any distance the design sets: `systems/patches.md`, `systems/worldgen.md`, section 15), and their lists following the stages and the dimension. Left of it for the owner: their approval into `pack/`, and the two faults of their own in the intake. Parts (2) to (4) stay here; coordinates stay with prompt 6.
 
 **Enhanced:** Make sure every encounter the progression requires can be found. (1) Nature's Compass and Explorer's Compass: the full intake; whether structures of a stage not yet open stay out of their lists until it opens (D-031), and how (their own lists, or our rules through the game's own answer, D-047); whether they point only where a structure really is (structure rarity, D-045; "the game's searches always point where the thing is"); what their searches cost on the large pack (the slow structure search, P2); whether they can hide coordinates (prompt 6). (2) For each required encounter in the design, whether it already has a way to be found (a map, an eye, a compass) and what is missing. (3) Ideas for eye-of-ender-like finders where none exists. (4) The notice when a stage adds structures to a compass: options for the owner (none; a sign without words, such as a sound or a shimmer; a message), weighed against D-031 and D-069. Biomes aren't locked by stage (D-035), so only structures would be new in the lists. Result: intake reports, a table of encounters and their finders, and options for the owner.
 

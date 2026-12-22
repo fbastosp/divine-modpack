@@ -1,6 +1,6 @@
 # Archive: not current
 
-> **Status:** archive · **Updated:** 2026-12-21
+> **Status:** archive · **Updated:** 2026-12-22
 > Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
 > Read the archive for the reason behind a decision, or to check whether something was already tried.
 > Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
@@ -52,12 +52,14 @@
 | `2026-12-20-search-fix.md` | searches answer "not here" at a spot a structure gives up before the game's prediction (D-080), measured before and after on vanilla, in a copy and on the old instance; what remains for a structure at rate 0 (the game's disk read, vanilla bug MC-179688) and three options for it; the survey of mods that make searches faster (`docs/mods/search-mods.md`) |
 | `2026-12-20-search-mods-intake.md` | the intake of Structure Layout Optimizer, Resourceful Config and Async Locator: the same structures with and without the first (tested), and the fixes the third needs, seen in tests |
 | `2026-12-21-async-locator-fixes.md` | Async Locator's fixes and the game's own search made safe off the server thread, built after the owner chose them (D-082): the checklist, what was built, what the runs found (a flaw in the test's own witness, corrected), the final runs |
+| `2026-12-22-search-work-closed.md` | the search work closed (D-083): the measurements before and after on vanilla and on the old instance, the three intakes, searches and new maps moved off the main thread, the compasses following the stages and the design's reach, the finders test; the one departure from the plan, what was found on the way, what is left for the owner |
 
 ## Plans carried out
 | File | What | Replaced by |
 |---|---|---|
 | `worldgen-biome-rates-plan.md` | the plan for biome rates (D-058, D-059), built 2026-12-11 but for part C | `docs/systems/worldgen.md`, section 18 |
 | `2026-12-14-biome-lists-plan.md` | the plan for biome values in each kind of map's own mechanism (approved D-064), built 2026-12-14 and 15 | `docs/systems/worldgen.md`, section 18 |
+| `2026-12-21-search-plan.md` | the plan that closed the search work, approved by the owner ("go with your picks", D-083): every finder in the pack and how it searched before, what was missing, his decisions, the work in order with its tests; carried out 2026-12-21 and 22 (one step built differently: its worklog, `2026-12-22-search-work-closed.md`) | `docs/systems/patches.md`, `docs/systems/worldgen.md` (section 15, "Every finder") |
 
 ## Writing a worklog, when a round of work ends
 One file, `YYYY-MM-DD-<topic>.md` (the day it ended):

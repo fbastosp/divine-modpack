@@ -1,0 +1,31 @@
+# The owner's playtest of the search work (D-083; 2026-12-22), for the dev client: every finder with the stages and a reach.
+# Made for a world on the seed "divine", where the distances and times below were measured on a test server.
+#
+# - minecraft:monument at 0: it can't exist, so no finder lists it, searches for it or sells a map to it (a level-2
+#   cartographer's ocean explorer map); stage "ocean" brings it in (/divine stage unlock ocean).
+# - minecraft:desert_pyramid at the smallest rate (one cell of its grid in 4,096; a rate can't go lower): the nearest
+#   is far beyond Explorer's Compass's own 10,000 blocks; its reach is unlimited, so the compass finds it anyway.
+# - minecraft:mansion at the smallest rate: with how few spots suit a mansion, the nearest is hundreds of thousands of
+#   blocks away, and the search for it lasts most of a minute: the search to keep playing during, and to quit the world
+#   during. Its reach is unlimited; the safety stop is 10 minutes.
+# - minecraft:mushroom_fields: a rare biome, at any distance for Nature's Compass.
+
+structures:
+  minecraft:desert_pyramid: 0.0001
+  minecraft:mansion: 0.0001
+  minecraft:monument: 0
+
+reach:
+  structures:
+    minecraft:desert_pyramid: unlimited
+    minecraft:mansion: unlimited
+    minecraft:monument: unlimited
+  biomes:
+    minecraft:mushroom_fields: unlimited
+  stop_after: 600
+
+stages:
+  - id: ocean
+    name: "Ocean"
+    structures:
+      minecraft:monument: 1
