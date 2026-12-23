@@ -61,5 +61,10 @@ The dev client is synced from the pack (which now brings both compasses) with ou
 
 Not for one player: two players searching at once (a search per compass). Tested with two test players.
 
+## After the report (2026-12-23)
+- **Structures of the copy only, for the playtest** (the owner: "make it so that there are exclusive structures in the copy world for me to playtest. maybe like a jungle temple"): the dev client's `divine_worldgen.json` gained `"dimensions": { "minecraft:overworld": { "mode": "blacklist", "match": ["minecraft:jungle_pyramid", "minecraft:igloo", "minecraft:pillager_outpost"] } }`. Checked first on a server with the same mods, settings and seed: none of the three in the overworld's compass list or found by `/locate` there; in the copy all three listed and found from 0, 0 (the jungle temple at 2240, -1792; the igloo at -480, 1760; the outpost at 576, -208), each search 3 s or less. The buildings themselves were not looked at. A dev setting only: nothing in `pack/`.
+- **The same behind a stage** (his question): tested, `docs/systems/worldgen.md`, section 15.
+- **The "experimental settings" warning** he saw when opening the world: the copy's dimension, most likely; in the backlog.
+
 ## Left open
 In `docs/backlog.md`: the compasses' settings that are design (with the coordinates, prompt 6); a copy that allows mods, with their structures in the compasses' lists; the teleport button's dimension; Async Locator's second thread and whether two search threads of ours are enough for a server (P2).
