@@ -13,7 +13,7 @@ changed=$(git diff --cached --name-only -- mods-src)
 grep -Eq '^Principles:.*C-[0-9][0-9]' "$msg" && exit 0
 {
   echo "reminder (D-068): this commit changes our mods' code and doesn't name the code principles it touches."
-  echo "The review card (docs/guides/code-principles.md, section 2.1) lists which ones a change like this meets."
+  echo "The review card (.claude/rules/our-mods.md) lists which ones a change like this meets."
   echo "The habit is a line such as: Principles: C-08 (cleared when the server stops), C-34 (a test seen failing first)"
   echo "The commit goes ahead."
 } >&2
