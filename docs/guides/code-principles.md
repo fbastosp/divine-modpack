@@ -4,7 +4,7 @@
 > **Scope:** the principles the code of our mods follows (Minecraft 1.20.1, Forge 47.4.28, Java 17), each with the rule, why it matters (with its source), a short good and bad example, and how to check it in a review; the sources they come from; where they meet the rules we already have. Used three ways: writing our mods; deciding whether built code needs refactoring (the audit: `docs/systems/code-audit-plan.md`); judging a mod's code before it joins the pack (`mod-intake.md`, "Judging a mod's code").
 > **Read when:** before writing or reviewing code in `mods-src/`, and when reading a mod's code at intake.
 > **Decisions:** D-051 (this guide binds our code), D-052 (MixinExtras in our mods), D-053 (every hook proves it is in place), D-054 (unit tests for pure logic); D-040, D-046, D-050 (who owns what, fixes, code for other mods).
-> **Related:** `workflow.md` part 2 (the checklist and the E-, T-, R- rules: binding; this guide adds how the code itself is written and doesn't replace any of them), `vision.md` ("Everything optimized", "General mechanisms"), `systems/README.md` (our mods, D-050).
+> **Related:** `workflow.md` part 2 (the checklist and the E-, T-, R- rules; this guide adds how the code itself is written and doesn't replace any of them), `vision.md` ("Everything optimized", "General mechanisms"), `systems/README.md` (our mods, D-050).
 
 ## 1. In short
 In everyday words, what the principles below say:
@@ -23,7 +23,7 @@ In everyday words, what the principles below say:
 12. **Judging other mods** uses the same principles, as a checklist at intake.
 
 ## 2. How to use this guide
-- **Must** is binding for our code (D-051): a new piece of code that breaks one is not finished, and built code that breaks one is listed in the audit with what fixing it costs. **Should** is the default: departing from it is fine when the code says why.
+- **Must** is taken into consideration and followed (D-051, D-086): new code that can't follow one says so in the report, with the reason, and built code that breaks one is listed in the audit with what fixing it costs. **Should** is the default: departing from it is fine when the code says why.
 - Each principle has a stable number (`C-01`...) so the audit, reviews and intake reports can name it. Numbers are never reused.
 - Every principle has four parts: **Rule** (one line), **Why** (with its source), **Example** (good and bad, in our own words; nothing is copied from the mods read), **Check** (how a review finds it).
 - When a practice found outside conflicts with a rule we already have, the rule we have stands until the owner decides otherwise: section 15 lists where they meet, section 16 what he decided.

@@ -1,10 +1,10 @@
 # How we work
 
-> **Status:** current · **Updated:** 2026-12-22
+> **Status:** current · **Updated:** 2026-12-23
 > **Scope:** roles, the loop every piece of work follows, milestones, sessions, what Claude can reach, and the
 > rules for research, building, testing and reporting, each with what taught it.
-> **Read when:** starting any work. The rules in part 2 are binding; Claude adds one whenever a mistake or a
-> playtest teaches it, and none is silently dropped.
+> **Read when:** starting any work. The rules in part 2 are taken into consideration and followed; where one isn't,
+> the report says why (D-086). Claude adds one whenever a mistake or a playtest teaches it, and none is silently dropped.
 > **Related:** `docs/README.md` (where each kind of information lives), `docs/vision.md` (what the pack must be), `CLAUDE.md` (hard rules, tools).
 
 # Part 1: the process
@@ -99,7 +99,7 @@ How a mod, or a fact about one, is looked for and judged before anything is buil
 |---|---|---|
 | S-01 | **Search by what a thing does, wide and deep.** Look for a mod by the job it does, in several wordings, not by the words its name probably holds: the best mod for better horses may have neither word in its name. Go past the first results: CurseForge and Modrinth (their search, the mods' pages, CurseForge's comments), the authors' repositories and issue trackers, forums and wikis, videos (their transcripts and pictures, through the owner's Chrome), Reddit and Discord. Most mods are little known, and what is known about them lives there. Reddit and Discord are closed to Claude (the access map, part 1): name what to look for there, and the owner looks, or pastes what he finds. The report says what was searched and where, so that a gap shows. | The owner, 2026-12-18: "Research should be deep in general, it should imply more than just a few keyowrds"; "i also realized that you use too specific keywords". The survey of stage mods (2026-12-02, `archive/core-stage-mods-survey.md`) found seven mods, every one named "... Stages": his real example of a search too narrow. |
 | S-02 | **Understand a mod before testing it.** Read its code (its source, or decompiled: `tools\decompile.ps1`) and work out how it behaves in the cases that matter to us; then run the few tests that settle what reading can't. Runs never stand in for understanding. The testing rules below hold for the tests that are run. | The owner, 2026-12-18: "Many variables sometimes can be at stake so instead of making infinite number of tests for each we should read/check its code and rationalize how it all behaves in a deeper level before the essential tests." |
-| S-03 | **Safety first: a mod is checked for malware before anything runs it,** even one from CurseForge or Modrinth, at the owner's source, modgrade.com (`https://modgrade.com/malware?type=mod`): mod intake, step 0. A mod that fails goes no further. | The owner, 2026-12-18: "even in curseforge and modrinth there are mods that are not safe, so we need to confirm them first". |
+| S-03 | **Safety first: a mod is checked for malware before anything runs it,** even one from CurseForge or Modrinth, at the owner's source, modgrade.com (`https://modgrade.com/malware?type=mod`): mod intake, step 0. A mod that fails goes no further. `tools\intake.ps1` boots nothing until it is told that the check passed (D-085). | The owner, 2026-12-18: "even in curseforge and modrinth there are mods that are not safe, so we need to confirm them first". |
 | S-04 | **A mod is known completely before it enters the pack:** its code read in full, not only searched for red flags (performance first: what it does every tick, per chunk, per spawn; memory leaks; bugs); what players say about it; and for a content mod, every system it adds and every change it makes to vanilla, described for the owner (D-032). Its problems are fixed where they can be, in `divine_patches` (D-046). | The owner, 2026-12-18: "they all need to be researched, reviewed, analyzed and decomplied completetly beforehand, the fixes would go to divine patches"; "describe to me every system and changes it introduces, especially if there are changes being made into vanilla system and behaviours!" |
 
 ## Design rules
@@ -121,6 +121,18 @@ How a mod, or a fact about one, is looked for and judged before anything is buil
 | E-14 | **Ask before building a sizeable fix found on the way.** When a test or playtest turns up a problem whose fix is more than a few lines (a mixin into another mod, a new mechanism, a new place for code), report it with the options, their trade-offs and which of our mods it would live in, and build only on the owner's answer. Don't stretch an old decision to cover a new kind of fix. | The owner, 2026-12-07: "you should ask me before doing that big fix first". Setting up his Chaos Persists playtest, Claude built two fixes before telling him, and put one (a freeze that is Chaos Persists' own bug) in `divine_worldgen` by stretching D-028; it belonged in `divine_patches` (D-046), as `docs/systems/README.md` already said. |
 
 ## Testing rules
+**How much to test** (the owner, 2026-12-23, D-086):
+
+| Change | Test |
+|---|---|
+| words, documents | none |
+| one of our mods | its unit tests (every build runs them) and the tool that covers the feature, once, on the small set |
+| code that runs per chunk, spawn, tick or frame, or a change made for speed | also its cost, before and after |
+| before the owner hears "finished" | once with the old instance's mods |
+| threads, saved worlds, another mod's insides | as much as it takes |
+
+A run that passed isn't repeated unless what it tests changed. The rules below say how a test is run and when its result can be trusted; where one of them asks for more (T-02 to T-04, R-03), this table decides.
+
 | # | Rule | Learned from |
 |---|---|---|
 | T-01 | **Use the test tools before asking the owner for a run.** He playtests for look and feel, not to find what a script could have found. | Owner, 2026-12-04: "why do I have to make a run?" |
@@ -131,7 +143,7 @@ How a mod, or a fact about one, is looked for and judged before anything is buil
 | T-06 | **Keep the test's own work out of what it measures.** Put a mark before the test inspects anything. | A 1.0 s frame that was the test's own JEI inspection. |
 | T-07 | **Have a baseline:** the same moment without our mods (`tests/client/big-join-baseline.json`), to tell what is ours from what is the pack's. | The first inventory opening after joining: 0.41 s is the pack's own. |
 | T-08 | **Write the test first** for a new step: what the test player does and what counts as a failure. | Step 3's leaks were found by the owner playing. |
-| T-09 | **One game client or large test at a time** (16 GB PC; the large client test needs `-Memory 6G`; the absence test's server runs at 5 GB, which peaked at 4.5 GB used and left at least 4 GB of the PC free). A run stopped for low memory is restarted only when the owner says so. Before a large test, check that the owner's game isn't open (his dev client: a `javaw` whose command line names `Divine Dev`). | Two runs stopped for low memory; a third on 2026-12-05: the absence test's world with every mod of the old instance open after the stage (a 6 GB server). On 2026-12-06 two server tests ran while the owner's game was open, unchecked (they passed). |
+| T-09 | **One game client or large test at a time** (16 GB PC; the large client test needs `-Memory 6G`; the absence test's server runs at 5 GB, which peaked at 4.5 GB used and left at least 4 GB of the PC free). A run stopped for low memory is adjusted, started again and reported, without asking (T-35; the owner, 2026-12-15: "restart as you want since you have my permission!"). Before a large test, check that the owner's game isn't open (his dev client: a `javaw` whose command line names `Divine Dev`). | Two runs stopped for low memory; a third on 2026-12-05: the absence test's world with every mod of the old instance open after the stage (a 6 GB server). On 2026-12-06 two server tests ran while the owner's game was open, unchecked (they passed). |
 | T-10 | **A test client "without our mods" still needs the test driver** (`-NoOwnMods -ExtraMods` the testkit jar), or it sits at the main menu. | 2026-12-05. |
 | T-11 | **A test must not do what opens the stage it tests.** Keep every stage's trigger (its mob, its item, its place) out of the tests that run before it. | The first step-4 baseline killed every mob, zombies too, and the design opens its stage on a zombie kill: half the "before" results were taken with the stage open (2026-12-05). |
 | T-12 | **Give what a test repeats a time budget, and report what hit it.** A few things in a large pack are slow enough to stall a run, and they are findings too. | Treasure-map loot tables search the world on every roll (3.2 s for a shipwreck map); a cartographer's map trade took minutes in the old instance (2026-12-05). |

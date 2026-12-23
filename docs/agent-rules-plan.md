@@ -1,15 +1,15 @@
 # Plan: the right knowledge in front of every session and agent, at the right moment
 
-> **Status:** proposed 2026-12-23, waiting on the owner, step by step; it replaces the version of 2026-12-20 (in git history) · **Written:** 2026-12-20 · **Updated:** 2026-12-23
+> **Status:** agreed overall by the owner on 2026-12-23 (D-086), who wants to know how things work before the rest is built; it replaces the version of 2026-12-20 (in git history) · **Written:** 2026-12-20 · **Updated:** 2026-12-23
 > **Scope:** our setup for working with Claude as it is today (tools, hooks, skills, rules, memory), measured on this project's own sessions; what the two guides the owner picked say about it; and a plan in eight steps, each approved on its own. Once built, how it works moves to `docs/workflow.md` ("Sessions") and `CLAUDE.md`, and this plan to `docs/archive/`.
 > **Read when:** deciding or building one of its steps. Backlog: "Next session first", item 2 (`P0`).
-> **Nothing here is built.** What it says about today was checked on 2026-12-23; what it proposes is untested.
+> **Built so far (2026-12-23):** step 1, parts (a) and (c) (D-085), and rows 1 to 3 of section 8 (D-086). What it says about today was checked just before those; what isn't built is untested. The owner has a plain-language page of all of it: what loads when, every rule in a sentence, what would change (private to him; Claude's memory holds the link).
 
 ## 1. In short
 - **New conversations read the rules. Compacted ones mostly don't.** All 11 working sessions since 2026-12-05 read the whole of `workflow.md` at the start. After a compaction (25 of them) the whole file was read again 3 times; otherwise a piece of it, or nothing.
 - **A rule works when it names the moment and the small thing to read.** For nine days `CLAUDE.md` said our code follows the principles guide, and the guide was open before the first code edit in 4 of 11 stretches of work. Then the sentence said "before writing, section 2.1", and two reminders were added: 6 of 7. Nothing was ever blocked.
 - **Much loads that isn't needed.** Three quarters of `CLAUDE.md` is the table of tools, 2.7 KB of it for a parked feature. The 48 testing rules load only when someone opens a 54 KB file.
-- **Two gaps can't be undone if they go wrong once:** nothing stops a mod jar from being committed to the public repo, and `tools\intake.ps1` runs a mod without a word about the malware check that comes first.
+- **Two gaps can't be undone if they go wrong once:** nothing stops a mod jar from being committed to the public repo, and `tools\intake.ps1` runs a mod without a word about the malware check that comes first. (Both closed the same day: D-085.)
 - **The plan:** guard what can't be undone (step 1), a short card after every compaction (2), settle the contradictions (3), `CLAUDE.md` on one page (4), rules that load by folder (5), five skills (6), tools that say their own warnings (7), and the same count again (8). About an hour and a quarter of Claude's time in all (an estimate). Only step 1 stops anything, and each of its three guards is the owner's choice.
 
 ## 2. What the owner asked for
@@ -65,7 +65,7 @@ All but one are in `CLAUDE.md`'s table, so an agent that starts cold finds them.
 | `progression.ps1` | the design file into each mod's settings | a design changes | fine |
 | `build-mod.ps1` | builds a mod, runs its unit tests | after any change in `mods-src/` | fine (`divine_stage` first) |
 | `sync-client.ps1` | the pack into the owner's game | before he plays | partly: how to hand him a playtest is spread over T-31, R-03 and a memory note |
-| `intake.ps1` | fetch, map, decompile and boot a candidate mod | the owner names a mod | **no:** it boots the mod by default, and neither it nor its row mentions the malware check (S-03) |
+| `intake.ps1` | fetch, map, decompile and boot a candidate mod | the owner names a mod | it booted the mod by default, and neither it nor its row mentioned the malware check (S-03); since D-085 it boots only when told that the check passed, and lists each file's page to check |
 | `scan.ps1`, `decompile.ps1`, `Sides.java`, `Deobf.java` | what a jar holds, its readable code, its side | reading a mod | fine |
 | `hook-scan.ps1`, `hooked-boot.ps1` | which mods hook the same places as ours; our hooks into other mods still apply | intake; a hook of ours changes; a mod we hook is updated | fine: their rows say when |
 | `names-check.ps1` | our general code names no other mod | our code changed | easily forgotten: nothing brings it up |
@@ -82,7 +82,7 @@ The other Java files in `tools/` are the insides of these scripts.
 
 **The test kit** (`mods-src/divine_tools`, about 5,000 lines, never shipped): a test player that joins, kills, trades, opens, travels and uses things; watches (the server's ticks, chunks waiting to be saved, threads, a map's picture); holds that bring a moment about (the search thread, the worker threads); rollers for loot, mob drops, villagers, merchants and enchanting; faults planted on purpose; the steps of the client test; and the balance probe. An agent finds it through the definition of done. Its guide is good but longer than one read, and its header still points to rules "T-01 to T-10".
 
-**The hooks:** `tools/hooks/principles-reminder.sh` (after the first edit of `mods-src/`, once per session, silent after a compaction) and `tools/git-hooks/commit-msg` (a commit that names no principles gets a note and goes ahead). Both only remind (D-068), and the numbers above say that works.
+**The hooks:** `tools/hooks/principles-reminder.sh` (after the first edit of `mods-src/`, once per session, silent after a compaction) and `tools/git-hooks/commit-msg` (a commit that names no principles gets a note and goes ahead). Both only remind (D-068), and the numbers above say that works. Since the same day a third, `tools/git-hooks/pre-commit`, refuses a commit with a mod jar, a class file or a secret (D-085).
 
 **Planned** (backlog and roadmap):
 
@@ -117,7 +117,7 @@ P2 alone brings about seven. Added to the table in `CLAUDE.md`, each would load 
 | **A flaw of the game itself waits for the performance mods** | only in memory, and one backlog item |
 | **Restart failed runs without asking** | only in memory, and it contradicts T-09 |
 
-A cloud session, another PC or another person's agent sees none of them.
+A cloud session, another PC or another person's agent sees none of them. Since the same day the last four stand in `CLAUDE.md` ("Working with the owner", D-086), and T-09 agrees with the fourth.
 
 ## 5. What changed since the version of 2026-12-20
 - **Grown:** testing rules 38 to 48; `workflow.md` 44.5 to 54.5 KB; `CLAUDE.md` 26.7 to 33.7 KB; decisions 78 to 84; memory notes 11 to 12.
@@ -172,9 +172,9 @@ For step 3. The last column is the recommendation.
 
 | # | What | Recommended |
 |---|---|---|
-| 1 | T-09: a run stopped for low memory restarts "only when the owner says so". T-35: start it again with less memory. Memory note, his words (2026-12-15): "restart as you want since you have my permission!" | the sentence leaves T-09: adjust, restart, report |
-| 2 | The rules are "binding" (`workflow.md`), a Must left out means "not finished" (`code-principles.md`), and they are "kept in mind, not enforced" (D-068) | one meaning everywhere: follow it, or say in the report why not |
-| 3 | S-02 wants reading first and few, essential tests; T-02 to T-04 and R-03 want every case on the large pack. Nothing says when to stop | the table "How much to test" (section 10.2) |
+| 1 | T-09: a run stopped for low memory restarts "only when the owner says so". T-35: start it again with less memory. Memory note, his words (2026-12-15): "restart as you want since you have my permission!" | **done:** the sentence left T-09: adjust, restart, report |
+| 2 | The rules are "binding" (`workflow.md`), a Must left out means "not finished" (`code-principles.md`), and they are "kept in mind, not enforced" (D-068) | **done in both documents (D-086):** taken into consideration and followed; where one isn't, the report says why |
+| 3 | S-02 wants reading first and few, essential tests; T-02 to T-04 and R-03 want every case on the large pack. Nothing says when to stop | **done (D-086):** the table "How much to test" (section 10.2) stands at the top of the testing rules |
 | 4 | "Say in the report how each point was met", 11 points, to an owner who isn't a programmer | the full account in the worklog; the reply says what departs, what was assumed, what wasn't tested |
 | 5 | Memory for the client: 6 GB (T-09), 3 GB (T-35), 2.5 GB (memory note), 4 GB (the tool) | the number that last worked, kept in the tool |
 | 6 | `vision.md` is to be read "before any design-related task" (`CLAUDE.md`), or before "anything a player will meet" (itself) | the second |
@@ -202,9 +202,10 @@ Not proposed: rules against force pushes and thrown-away work. Claude Code's aut
 - **Costs:** about 10 minutes, and a place for the owner's copy.
 - **Buys:** the mistakes that can't be taken back no longer depend on someone remembering.
 - **Checked by:** each guard seen refusing once (a dummy jar, a test folder, an intake without the word), then normal work passing.
+- **State, 2026-12-23:** the owner said yes to all three. **(a) built:** `tools/git-hooks/pre-commit`, tried on 25 cases in a scratch copy (18 it must refuse, 7 it must let pass) and on the whole repo in one commit (no false alarm), from Git Bash, PowerShell and a second checkout; it adds about 0.6 s to a commit. **(c) built:** JEI stopped before the boot without the word; with it, after both its files had passed at Modgrade, it booted. **(b) waits** for the place of the copy: `D:` is proposed, a separate disk with 768 GB free.
 
 ### Step 2 · A card after every compaction
-A short script that Claude Code runs right after a compaction. It says what is gone and where the rules for the work at hand are, with two live facts: files not committed, test servers running. Draft: section 10.1. It also lets the code reminder speak once more.
+A short script that Claude Code runs right after a compaction. It says what is gone and where the rules for the work at hand are, with two live facts: files not committed, test servers running. Draft: section 10.1. It also lets the code reminder speak once more. (Claude Code itself names up to five of the files that were open, without what they were for.)
 - **Costs:** about 5 minutes; about 200 tokens each time, about once a day.
 - **Buys:** it answers the largest gap measured.
 - **Checked by:** a compaction in a trial session; then step 8.
@@ -352,18 +353,18 @@ Who starts it: "both" means the owner types `/name`, or Claude picks it up. A sk
 | recording a decision | his words, the alternatives, the next number | | not a skill: one line in `CLAUDE.md`; the log's last entries show the form |
 | the session start | the next items, the phase | | not a skill: sessions already do it, 11 of 11. A shorter "Next session first" would help more |
 
-## 12. Questions for the owner
-1. **Which steps?** Recommended: 1, 2 and 3 now; then 4, 5 and 6 together; 7 and 8 after.
-2. **Step 1, each part:** (a) refuse a commit with a jar or a secret? (b) a copy of your originals, and Windows refusing changes there? (c) no first boot of a mod before its safety check? Recommended: yes to all three. Where should the copy go?
-3. **What does "Must" mean?** Recommended: follow it, or say in the report why not.
-4. **Is "How much to test" right** (section 10.2)? It trades some certainty for hours of runs.
-5. **May reports stop going through all 11 points of the checklist?** You asked for that on 2026-12-07. Recommended: the worklog keeps the account; the reply says what departs, what was assumed and what wasn't tested.
-6. **May your working preferences move from Claude's memory into the repo, which is public?** Recommended: yes, worded neutrally.
-7. **May Claude start a fresh reader by itself on a big change to our mods,** or only when you ask? Recommended: only when you ask, until you've seen what one costs.
+## 12. The owner's answers (2026-12-23), and what is open
+1. **Which steps?** "overall i agree with the plan"; he wants to know how things work first. **Open:** the go-ahead for steps 2 to 7.
+2. **Step 1, each part:** "ok" to all three (D-085). **Open:** where the copy of his originals goes.
+3. **What does "Must" mean?** "it means to take into consideration and to follow it" (D-086).
+4. **Is "How much to test" right?** "sounds good" (D-086): in force.
+5. **May reports stop going through all 11 points of the checklist?** **Open:** he asked what they are. Recommended: the worklog keeps the account; the reply says what departs, what was assumed and what wasn't tested.
+6. **May his working preferences move from Claude's memory into the public repo?** "yes everything to the repo" (D-086): done.
+7. **May Claude start a fresh reader by itself on a big change to our mods?** Only when he asks: "sounds good" (D-086).
 
 ## 13. Weak, or not checked
 - **Small numbers,** from one project, and counts only: whether a rule was followed wasn't measured, except for the commit line.
-- **Nothing proposed was tried:** not the card, the folder rules or the skills on this PC, nor the Windows lock. A skill may not start when it should; only use will show.
+- **Not tried yet:** the card, the folder rules and the skills on this PC, and the Windows lock. (The two guards built on 2026-12-23 were: step 1.) A skill may not start when it should; only use will show.
 - **Folder rules can miss:** they load when a file is opened with the file tools or a simple command, not when a script changes it or several commands are chained.
 - **Moving rules has its own risk:** one can be lost on the way. Hence the check in step 4, line by line, and the old text whole in the archive.
 - **Not read in full for this review:** `test-tools.md`, `modpack-principles.md`, `decisions.md`, `balance-toolkit.md` and the documents in `systems/` (their structure and the parts on how we work were).
