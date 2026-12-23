@@ -5,27 +5,27 @@
 > **Read when:** you need a tool's options, or wonder whether one exists. Which test covers which change: the `test` skill (`.claude/skills/test/SKILL.md`), the only place that table is kept.
 > **Related:** `test-tools.md` (what each test checks, the test player's commands, the client test's script), `balance-toolkit.md`, `.claude/rules/tools-and-tests.md` (writing a tool, the traps). What is planned: `docs/roadmap.md`, "What each phase brings to our tools and rules".
 
-Run them from PowerShell in the repo's root. Each script's own header holds its examples. Working files go to `.cache\`, reports to `analysis\`.
+Run them from PowerShell in the repo's root. Each script's own header holds its examples. Working files go to `.cache\`, reports to `analysis\`. Times come from past runs on this PC; "not timed" means nobody wrote it down: add it after a run.
 
 ## At a glance
 **Setting up, and the pack**
 
 | Tool | For | Run it when | Takes |
 |---|---|---|---|
-| `setup.ps1` | the toolchain in `.cache\` | a new PC, or `.cache` is gone | long the first time, seconds after |
+| `setup.ps1` | the toolchain in `.cache\` | a new PC, or `.cache` is gone | not timed (long the first time) |
 | `pw.ps1` | every change to `pack/` | a mod comes in, goes, or changes version | seconds |
 | `progression.ps1` | the design file into each mod's settings, and its map | the design changed | seconds |
 | `build-mod.ps1` | build one of our mods, unit tests included | after any change in `mods-src/` | seconds (4 min in a fresh cache) |
-| `sync-client.ps1` | the pack into the owner's game | before he plays (the `playtest` skill) | a minute or two |
+| `sync-client.ps1` | the pack into the owner's game | before he plays (the `playtest` skill) | not timed |
 
 **Getting to know a mod**
 
 | Tool | For | Run it when | Takes |
 |---|---|---|---|
 | `intake.ps1` | fetch, map, decompile and boot a candidate | the owner names a mod (the `intake` skill) | 1 to 2 min |
-| `scan.ps1` | what a folder of jars holds: bosses, mobs, dimensions, structures, gear, licences | a quick look at a set of mods | under a minute |
-| `decompile.ps1`, `Deobf.java` | a mod's code with readable names | its source isn't public. Otherwise clone it into `.cache\src\repos\` | a minute |
-| `Sides.java` | which jars are for the client only | a server is built from a folder of jars | seconds |
+| `scan.ps1` | what a folder of jars holds: bosses, mobs, dimensions, structures, gear, licences | a quick look at a set of mods | not timed |
+| `decompile.ps1`, `Deobf.java` | a mod's code with readable names | its source isn't public. Otherwise clone it into `.cache\src\repos\` | not timed |
+| `Sides.java` | which jars are for the client only | a server is built from a folder of jars | not timed |
 
 **Checking our code**
 
