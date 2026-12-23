@@ -1,12 +1,12 @@
 # Mod intake: how a new mod gets evaluated
 
-> **Status:** current · **Updated:** 2026-12-18 · **Scope:** how a new mod is evaluated with `tools\intake.ps1`, the checklist for judging its code, and the report template.
+> **Status:** current · **Updated:** 2026-12-23 · **Scope:** how a new mod is evaluated with `tools\intake.ps1`, the checklist for judging its code, and the report template.
 > **Read when:** the owner proposes a mod. Reports go in `docs/mods/`; a rejected mod's report moves to `docs/archive/mods/`.
 > **Related:** the research rules every step follows (`workflow.md`, S-01 to S-04), `guides/code-principles.md` (the principles the code checklist below applies, `C-##`), `guides/modpack-principles.md` (a professional pack builder's lessons on choosing mods and what they cost, `MP-##`, taken into account at every intake: D-071; Connector and little-known mods judged one by one: D-074), D-032 (what a mod changes in vanilla).
 
 You name a mod (a CurseForge or Modrinth link, or just its name). I run it through this pipeline and come back with a report and a proposal for where it fits. Nothing enters `pack/` until you approve it. Safety comes first (step 0), and a mod is known completely before it enters (S-04): its code read in full, what players say about it, and, for a content mod, every system it adds.
 
-**One command runs steps 1 to 6 and writes the report skeleton:** `tools\intake.ps1 <link | cf:slug | mr:slug> ... [-Batch <name>] [-Commands '<console command>', ...]`. Step 0 isn't in the tool yet: it is done first, by hand, since the tool fetches and boots the mod in one go.
+**One command runs steps 1 to 6 and writes the report skeleton:** `tools\intake.ps1 <link | cf:slug | mr:slug> ... [-Batch <name>] [-Commands '<console command>', ...]`. Step 0 is done by hand between two runs of it (D-085): the first fetches, maps and decompiles, and lists each file's page on Modgrade; once every file has passed, its dependencies too, the same command with `-SafetyChecked "passed, <date>"` boots them, and the report's facts say so.
 The first run, on 2026-11-28, was History Stages plus its dependency Lootr: fetch, atlas, decompile and a passing boot test in 67 s.
 
 ## Pipeline

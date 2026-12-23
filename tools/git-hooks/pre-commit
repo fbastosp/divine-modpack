@@ -1,0 +1,46 @@
+#!/bin/sh
+# git hook (pre-commit), D-085: the one hook that refuses. The repo is public and what is pushed can't be taken back, so
+# a commit that adds one of these stops: a mod jar or a class file, a file of .secrets/ or a piece of one, text shaped
+# like a key or an invite link. Everything else goes through; the reminders are in commit-msg (D-068). It reads only what
+# the commit adds, and names the file and the line without printing what stands there.
+# Active once per clone: git config core.hooksPath tools/git-hooks (tools\setup.ps1 sets it). Pure ASCII, POSIX sh
+# (Git for Windows runs it with its own sh).
+LC_ALL=C
+export LC_ALL
+top=$(git rev-parse --show-toplevel) || exit 0
+gitdir=$(git rev-parse --git-dir) || exit 0
+added="$gitdir/pre-commit-added"
+trap 'rm -f "$added"' EXIT
+
+# GitHub, CurseForge, Modrinth, Anthropic, Amazon, Google and Slack keys, a private key, Discord webhooks and bot tokens
+keys='gh[oprsu]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{40,}|mrp_[A-Za-z0-9]{30,}'
+keys="$keys"'|sk-ant-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|xox[abprs]-[0-9A-Za-z-]{10,}'
+keys="$keys"'|-----BEGIN [A-Z ]*PRIVATE KEY-----|discord(app)?\.com/api/webhooks/[0-9]+'
+keys="$keys"'|[MNO][A-Za-z0-9_-]{23,}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}'
+keys="$keys"'|(api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|passwo?r?d)["'"'"' ]*[:=]["'"'"' ]*[A-Za-z0-9_./+-]{24,}'
+invites='discord\.gg/[A-Za-z0-9]|discord(app)?\.com/invite/[A-Za-z0-9]|miro\.com/welcomeonboard/|miro\.com/[^ ]*share_link_id='
+
+# every line the commit adds, as file:line:text
+git -c core.quotepath=off diff --cached --no-color --no-ext-diff -U0 --diff-filter=ACMR | awk '
+  /^diff --git / { head = 1; next }
+  head && /^\+\+\+ / { file = substr($0, 5); sub(/^"?b\//, "", file); sub(/"$/, "", file); next }
+  /^@@ / { head = 0; split($3, at, ","); line = substr(at[1], 2) + 0; next }
+  !head && /^\+/ { print file ":" line ":" substr($0, 2); line++ }' > "$added"
+
+found=$(
+  git -c core.quotepath=off diff --cached --name-only --diff-filter=ACMR |
+    grep -iE '\.(jar|class)"?$|^"?\.secrets/' | sed 's/^/  a jar, a class file or a secrets file: /'
+  grep -aE "$keys" "$added" | cut -d: -f1,2 | sed 's/^/  text shaped like a key: /'
+  grep -aiE "$invites" "$added" | cut -d: -f1,2 | sed 's/^/  an invite link: /'
+  # the long words with a digit in them that stand in .secrets/, looked for as they are (never printed, never stored)
+  cat "$top"/.secrets/* "$top"/.secrets/*/* 2>/dev/null | tr -s ' \t\r\n"'"'"'=:,;' '\n' | grep -E '^.{16,}$' | grep '[0-9]' |
+    grep -aFf - "$added" | cut -d: -f1,2 | sed 's/^/  something that stands in .secrets: /'
+)
+[ -z "$found" ] && exit 0
+{
+  echo "refused (D-085): the repo is public, and this commit adds what can't be taken back once it is pushed."
+  echo "$found"
+  echo "Take it out (git restore --staged <file>, or change the line) and commit again."
+  echo "If it is a false alarm, say so to the owner: skipping this check (git commit --no-verify) is his call."
+} >&2
+exit 1

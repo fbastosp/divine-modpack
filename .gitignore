@@ -17,3 +17,7 @@ mods-src/**/build/
 mods-src/**/.gradle/
 mods-src/**/run/
 mods-src/**/out/
+
+# --- mod jars and compiled code: most mods are All Rights Reserved (D-010, D-085; tools/git-hooks/pre-commit refuses them too) ---
+*.jar
+*.class
