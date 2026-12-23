@@ -16,6 +16,8 @@
 | 7 Warnings | `tools/run-warnings.ps1`, called by `server.ps1` and `client-test.ps1` | each of the five shown, with stand-ins for the owner's game and a second server; a bare test server boots as before (38 s). One was wrong at first (a kept world was never noticed), found by the check, fixed and checked again |
 | 8 Count again | the counting tool, `tools/session-stats.pl` (a second for a month of logs) | gives the numbers of section 3 again: 6 of 7 since 2026-12-18 |
 
+**An outside look:** Claude Code's own audit of instruction files (`/doctor prompt-audit`, run read-only on the finished files the same day) found no contradiction between `CLAUDE.md`, the folder files, the skills and the notes, every path, tool and rule number it checked in place, and one line to correct (which of our mods' builds carry a safeguard), corrected.
+
 **The old reminder at the first code edit is gone:** the folder file does its job earlier, when a file is opened. The one at the commit stays.
 
 **Not known yet:** whether real work goes better for it. The trials show that things arrive, not that they are followed. The trial conversations could only read, ran for half a minute each, and used Claude Opus 5.6 at low effort (the summaries: Haiku 5.5).

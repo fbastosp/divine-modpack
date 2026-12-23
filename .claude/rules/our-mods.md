@@ -48,7 +48,7 @@ C-05, C-10, C-25, C-29, C-35, C-36, C-38 and C-39 are followed where they apply,
 5. The commit says which principles it touches: `Principles: C-08 (cleared when the server stops), C-34 (a test seen failing first)`. A reminder comes up without it; the commit goes ahead.
 
 ## Traps we fell into
-- A partial recompile empties Mixin's name table: each `build.gradle` sets `options.incremental = false`.
+- A partial recompile empties Mixin's name table, and the game then doesn't start: the `build.gradle` of every mod with hooks sets `options.incremental = false`. `divine_stage` and `divine_tools` have no hooks and don't set it: add it with their first one.
 - Before hooking a call, read the bytecode with `javap -c` on the mapped jar (`.cache\gradle-home\...\forge-1.20.1-47.4.28_mapped_official_1.20.1.jar`): the decompiled source can show another overload than the one really called.
 - `PlayerList.reloadResources()` re-reads advancements from disk and loses what players earned since the last save: send tags, recipes and the recipe book directly.
 - Forge refuses advancements for a `FakePlayer`; our test player is a real `ServerPlayer`.
