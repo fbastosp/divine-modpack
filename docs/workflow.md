@@ -32,7 +32,7 @@ Claude only knows what has been read in the conversation at hand, and a long con
 | Place | Arrives | After a summary | Holds |
 |---|---|---|---|
 | `CLAUDE.md` | in every session | comes back | what matters, what the pack is, what can't be taken back, where to start, how much to test, how the owner works |
-| `.claude/rules/` (4 files) | when a file of that folder is opened with the file tools: `mods-src/`; `pack/` with the mod list and reports; `tools/` with `tests/`; `docs/` | at the next file opened there | what applies to that kind of file |
+| `.claude/rules/` (4 files) | when a file of that folder is opened with the file tools: `mods-src/`; `pack/` with the mod list and reports; `tools/` with `tests/`; `docs/` | the last folder's come back (seen in a trial); the others at the next file opened there | what applies to that kind of file |
 | `.claude/skills/` (8) | its name and one line always; the rest when it is used, by Claude or by the owner typing `/name` | the start of it comes back | a procedure, from start to end |
 | `tools/hooks/after-compact.sh` | right after a summary | | what is gone, where it is, what is in progress |
 | `tools/git-hooks/` | at a commit | | a reminder about the code principles; a refusal, only for jars, keys and invite links |
