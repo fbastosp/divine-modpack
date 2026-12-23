@@ -1,6 +1,6 @@
 # pack/
 
-The modpack itself - the only source of truth for what ships (CLAUDE.md rule 1).
+The modpack itself - the only source of truth for what ships.
 A packwiz pack (D-003): `pack.toml`, `index.toml`, `mods/*.pw.toml` (one small file per mod: its exact file, hash and source; no jar is kept here), `config/`, `kubejs/`, `defaultconfigs/`.
 
 - Every operation goes through `tools\pw.ps1` (add, remove, update, refresh, export). A mod enters only with a row in `docs/modlist.md` and the owner's approval, by its exact reviewed version (`tools\pw.ps1 modrinth add --project-id <id> --version-id <id> -y`).

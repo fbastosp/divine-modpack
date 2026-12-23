@@ -1,10 +1,10 @@
 # Code principles: how we write our mods, and how we judge a mod's code
 
-> **Status:** current · **Updated:** 2026-12-18
+> **Status:** current · **Updated:** 2026-12-23
 > **Scope:** the principles the code of our mods follows (Minecraft 1.20.1, Forge 47.4.28, Java 17), each with the rule, why it matters (with its source), a short good and bad example, and how to check it in a review; the sources they come from; where they meet the rules we already have. Used three ways: writing our mods; deciding whether built code needs refactoring (the audit: `docs/systems/code-audit-plan.md`); judging a mod's code before it joins the pack (`mod-intake.md`, "Judging a mod's code").
 > **Read when:** before writing or reviewing code in `mods-src/`, and when reading a mod's code at intake.
 > **Decisions:** D-051 (this guide binds our code), D-052 (MixinExtras in our mods), D-053 (every hook proves it is in place), D-054 (unit tests for pure logic); D-040, D-046, D-050 (who owns what, fixes, code for other mods).
-> **Related:** `workflow.md` part 2 (the checklist and the E-, T-, R- rules; this guide adds how the code itself is written and doesn't replace any of them), `vision.md` ("Everything optimized", "General mechanisms"), `systems/README.md` (our mods, D-050).
+> **Related:** the `build` skill (the checklist) and the E-, T-, R- rules (`workflow.md`, "Where each rule lives"; this guide adds how the code itself is written and doesn't replace any of them), `vision.md` ("Everything optimized", "General mechanisms"), `systems/README.md` (our mods, D-050).
 
 ## 1. In short
 In everyday words, what the principles below say:
@@ -31,28 +31,13 @@ In everyday words, what the principles below say:
 - **To have another agent (or a later session) review code:** give it the files and this guide, and ask for findings as the audit gives them (`docs/systems/code-audit-plan.md`, section 4): principle number, severity, `file:line`, and whether the finding was seen running or only read. It works through section 17 and, when a finding needs proof, reads the source the principle cites (section 3, "Where to look things up").
 
 ### 2.1 The review card: every code change (D-067)
-Applied on every change to `mods-src/`, during development and not only at the end (the owner, 2026-12-18): **before writing**, find the rows below that match what the change will do and read those principles; **while writing**, keep them; **before each commit**, run each matching row's checks on the diff; **in the commit message**, a line naming each principle the change touches and how it holds; **in the report**, the checklist (`workflow.md`, part 2) and the same principles. The principles are kept in mind through development, not enforced (the owner, D-068): two hooks only remind, and nothing is blocked. The first edit of `mods-src/` in a Claude session brings up this card (`tools/hooks/principles-reminder.sh`, set in `.claude/settings.json`); a commit that changes `mods-src/` without the line gets a reminder and goes ahead (`tools/git-hooks/commit-msg`, turned on by `tools\setup.ps1`).
+The card says which principles a change meets and what to look for on the diff. It lives in `.claude/rules/our-mods.md`, which loads by itself when a file of `mods-src/` is opened (D-087); this guide holds each principle in full.
+
+How it is used, on every change and not only at the end (the owner, 2026-12-18): **before writing**, find the rows that match the change and read those principles; **while writing**, keep them; **before each commit**, run each matching row's checks on the diff; **in the commit message**, a line naming each principle the change touches and how it holds. Kept in mind, not enforced (D-068): a commit without the line gets a reminder and goes ahead (`tools/git-hooks/commit-msg`).
 
 ```
 Principles: C-08 (cleared when the server stops), C-12 (a bad value is off and said), C-34 (a test seen failing first)
 ```
-
-| If the change... | Must | Check on the diff |
-|---|---|---|
-| runs on the client or touches client classes | C-01, C-02, C-13 | client-only classes reached only from the client's door; nothing on the client writes what the server keeps; a setting both sides need comes from the server |
-| runs on more than one thread (generation, events from several threads, a library's callback) | C-03, C-04, C-06 | each method says its thread; what other threads read is a finished snapshot swapped in one write; whatever a thread enters is undone on every way out (`try`/`finally`) |
-| adds a static field, a cache or a map, or holds a server, a level or a world | C-08, C-26 | cleared when the server stops (or weak keys); every cache has an owner, an end and a limit |
-| adds an event handler or a step at load or start | C-07 | the right moment and the right bus; `setCanceled` only on cancelable events |
-| adds content, tags or recipes | C-09, C-11 | the game's data systems before lists in code; registered the way Forge registers |
-| reads settings | C-12, C-13 | checked when read; a bad file keeps the last good settings and says why; never breaks the game |
-| adds or changes a message between server and client | C-14, C-15 | a versioned channel that refuses another version; one way, bounded, handled on the game's thread |
-| adds or changes a hook (mixin) | C-16, C-17, C-18, C-19, C-21, C-22 | the last tool, changing the least; never overwrites, chains with others' hooks; at a sturdy spot; proves it applied (`require`/`expect`, the hook check); what it adds is unique and marked as ours; the mixin settings complete |
-| concerns another mod | C-20, C-27, C-28, C-30 | in that mod's folder, optional, tied to its version; our general code names no mod (`tools\names-check.ps1`); reaching into its internals has a fallback that is logged; dependencies declared as they really are |
-| runs per block, chunk, spawn, loot roll or tick | C-23, C-24 | a lookup, the work done earlier; measured, on the large pack |
-| can fail (files, reflection, another mod, a library) | C-31, C-32, C-33 | one part failing never takes the others down and the log says the fallback; no exception swallowed without a word; crash or carry on, chosen on purpose |
-| any change | C-34, C-37, C-40 | a test that can fail (seen failing first); built with `tools\build-mod.ps1`; every class and every new method says what it is for and why |
-
-The **Should** principles (C-05, C-10, C-25, C-29, C-35, C-36, C-38, C-39) are followed where they apply, or the code says why not.
 
 ## 3. Sources
 Read 2026-12-09. Repositories cloned read-only into `.cache\src\repos\` (never committed: D-010); nothing copied.
@@ -238,7 +223,7 @@ private static final Map<RecipeManager, List<Recipe<?>>> FULL = new WeakHashMap<
 ## 6. Data before code
 
 ### C-09 · Must · Least code first, and the game's own data systems before lists in code
-**Rule.** A behaviour is reached through a mod's config, then data (datapacks, tags, advancements, loot tables), then KubeJS, and only then our code (CLAUDE.md rule 8). In our code, what can be data is data: rules by tag rather than item lists, triggers as hidden advancements rather than checks every tick.
+**Rule.** A behaviour is reached through a mod's config, then data (datapacks, tags, advancements, loot tables), then a script, and only then our code (`CLAUDE.md`, "Least code first"). In our code, what can be data is data: rules by tag rather than item lists, triggers as hidden advancements rather than checks every tick.
 
 **Why.** Data is checked by the game, reloadable, and lets the owner tune without a build. Forge, *Registries* and *Codecs*: whole kinds of content (world generation features, biomes, structures) can **only** be added as data. `divine_stage`'s hidden advancements are the model: the game already tracks kills and places entered at no cost to us.
 
@@ -332,7 +317,7 @@ ctx.get().enqueueWork(() -> apply(msg)); ctx.get().setPacketHandled(true);      
 ### C-16 · Must · A mixin is the last tool, and changes the least it can
 **Rule.** Before a mixin: an event, data, a config, the other mod's API. When a mixin is needed, it changes the smallest thing at the sturdiest spot, and our general code calls it, never the reverse (the hook asks our code what to do).
 
-**Why.** Mixin's own documentation calls overwrites "the least subtle" capability and asks for "extreme reluctance"; CLAUDE.md rule 8; E-08 for other mods' internals. A hook that holds logic is hard to test and to move when the target changes.
+**Why.** Mixin's own documentation calls overwrites "the least subtle" capability and asks for "extreme reluctance"; least code first (`CLAUDE.md`); E-08 for other mods' internals. A hook that holds logic is hard to test and to move when the target changes.
 
 **Check.** The handler is a few lines that call a method of ours; the logic it calls can be tested without the hook.
 
@@ -382,7 +367,7 @@ private boolean divine$canRun(boolean original) { return original && !divine$loc
 ### C-19 · Must · A hook that can't apply is noticed by us, never by a player
 **Rule** (D-053). A hook on Minecraft or Forge (whose code is fixed for the versions we pin, D-001) must apply: its mixin settings say `"defaultRequire": 1`, so a clash stops the boot test. A hook on another mod's code may not apply (the mod is absent, or another version) and must never crash a player's game (`require = 0`), so it is proved in tests instead: `expect = 1` on the injector, and our test servers and clients run with `-Dmixin.debug.countInjections=true`, where a failed `expect` is an error; or the hook logs or counts when it applies (D-050).
 
-**Why.** Mixin, *Callback Injectors*, section 7.2: `require` makes a failed injection an error; `expect` does the same only when `mixin.debug.countInjections` is on: "This allows you to check your injectors are working at dev time", without failing players. A hook that silently doesn't apply means a lock silently doesn't hold, which a player would meet (D-031). The checklist already asks for it (`workflow.md`, point 8: "a test must show that it applied").
+**Why.** Mixin, *Callback Injectors*, section 7.2: `require` makes a failed injection an error; `expect` does the same only when `mixin.debug.countInjections` is on: "This allows you to check your injectors are working at dev time", without failing players. A hook that silently doesn't apply means a lock silently doesn't hold, which a player would meet (D-031). The checklist already asks for it (the `build` skill, point 8).
 
 **Example.**
 ```json
@@ -575,7 +560,7 @@ for (Part p : parts) {
 ### C-34 · Must · Every change has a test that can fail
 **Rule.** Every feature or fix is tested with our tools (`guides/test-tools.md`), the test written first (T-08) and shown to fail against a false claim (T-15), with what it doesn't test said plainly (T-18, R-02).
 
-**Why.** `workflow.md`, part 2. JEI asks for a test with every change to production code.
+**Why.** The `test` skill. JEI asks for a test with every change to production code.
 
 **Check.** The report names the test and its negative control.
 
@@ -592,7 +577,7 @@ for (Part p : parts) {
 **Check.** A pure function changed: its unit test changed with it.
 
 ### C-36 · Should · Debug hooks with Mixin's own switches
-**Rule.** To see what a hook really did, run a test with `-Dmixin.debug.export=true` (writes every changed class to `.mixin.out`), `-Dmixin.debug.countInjections=true` (C-19) and, when a hook fails strangely, `-Dmixin.dumpTargetOnFailure=true`; check a `@Redirect`'s target with `javap -c` on the mapped jar (Build traps, `workflow.md`).
+**Rule.** To see what a hook really did, run a test with `-Dmixin.debug.export=true` (writes every changed class to `.mixin.out`), `-Dmixin.debug.countInjections=true` (C-19) and, when a hook fails strangely, `-Dmixin.dumpTargetOnFailure=true`; check a hook's target with `javap -c` on the mapped jar (`.claude/rules/our-mods.md`, the traps).
 
 **Why.** Mixin, *Java system properties*; *Mixins on Minecraft Forge* recommends `debug.verbose` and `debug.export` during development.
 
@@ -641,7 +626,7 @@ for (Part p : parts) {
 |---|---|
 | C-02 | the Forge rule on sides; new for us (found by the audit) |
 | C-04, C-23, C-26 | E-02 (work when the world loads or a stage changes), E-03 (work things out once and remember them) |
-| C-09 | CLAUDE.md rule 8 (least code first) |
+| C-09 | least code first (`CLAUDE.md`) |
 | C-12, C-13 | D-041 (the design file writes every mod's settings) |
 | C-16, C-20, C-28 | E-08 (another mod's internals: last resort, fallback, tied to its version) |
 | C-17 to C-22 | the checklist, point 8 ("a test must show that it applied"); D-050 ("every hook shows that it applied") |
@@ -649,7 +634,7 @@ for (Part p : parts) {
 | C-27, C-29 | D-050, E-05 (rules stay general) |
 | C-31 to C-33 | D-031 (the player never notices a lock): a leak must be caught by us |
 | C-34 | T-08, T-15, T-18, R-02 |
-| C-37 | D-021, the build traps of `workflow.md` |
+| C-37 | D-021, the traps in `.claude/rules/our-mods.md` |
 
 **Where a practice outside differs from what we do, and what this guide keeps:**
 1. **Showing a client our mods are needed.** Forge's `displayTest = "IGNORE_ALL_VERSION"` is meant for mods with no server part; ours have both, and use it so that a game without our mods can still join a server that has them, and the other way round ("a client without the mod still joins", `systems/worldgen.md`, section 10). Kept; the protection against a different build moves to the channels' version checks (C-14).
@@ -660,7 +645,7 @@ for (Part p : parts) {
 
 ## 16. Decided with the owner (2026-12-09)
 The guide's four proposals, approved after each was explained in detail ("yes i say yes to all of them!"). The code follows them since the audit's refactors were built, 2026-12-10 and 11 (`docs/systems/code-audit-plan.md`, section 5); the full wording is in `decisions.md`.
-- **D-051. This guide binds our code.** Its **Must** principles bind new code and refactors; a departure from a **Should** is explained in the code; point 11 of the build checklist (`workflow.md`, part 2) and `CLAUDE.md` point here, and a report names the principles its change touches.
+- **D-051. This guide binds our code.** Its **Must** principles bind new code and refactors; a departure from a **Should** is explained in the code; point 11 of the build checklist (the `build` skill) points here, and a report names the principles its change touches.
 - **D-052. MixinExtras is bundled in our mods** (inside our jars, jar-in-jar; Forge loads the newest copy any mod brings): the injectors that chain (C-17) where we only adjust or wrap, and `@WrapMethod` for the start-and-end pairs (C-06). The audit's steps 3 and 7, one mod at a time with its tests; listed in `modlist.md`'s libraries when first bundled.
 - **D-053. Every hook proves it is in place** (C-19): hooks on Minecraft and Forge must apply in every mod (`"defaultRequire": 1`, `divine_unlocks`' included); hooks on other mods stay optional with `expect = 1`, and our test tools run with `-Dmixin.debug.countInjections=true`. The audit's step 4.
 - **D-054. Pure logic gets unit tests** (C-35), run with every build. The audit's step 10.

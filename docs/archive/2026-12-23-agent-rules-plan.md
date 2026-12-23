@@ -1,9 +1,24 @@
 # Plan: the right knowledge in front of every session and agent, at the right moment
 
-> **Status:** agreed overall by the owner on 2026-12-23 (D-086), who wants to know how things work before the rest is built; it replaces the version of 2026-12-20 (in git history) · **Written:** 2026-12-20 · **Updated:** 2026-12-23
-> **Scope:** our setup for working with Claude as it is today (tools, hooks, skills, rules, memory), measured on this project's own sessions; what the two guides the owner picked say about it; and a plan in eight steps, each approved on its own. Once built, how it works moves to `docs/workflow.md` ("Sessions") and `CLAUDE.md`, and this plan to `docs/archive/`.
-> **Read when:** deciding or building one of its steps. Backlog: "Next session first", item 2 (`P0`).
-> **Built so far (2026-12-23):** step 1, parts (a) and (c) (D-085), and rows 1 to 3 of section 8 (D-086). What it says about today was checked just before those; what isn't built is untested. The owner has a plain-language page of all of it: what loads when, every rule in a sentence, what would change (private to him; Claude's memory holds the link).
+> **Archive, not current: built on 2026-12-23 (D-087).** How it works today: `docs/workflow.md`, `CLAUDE.md`, `.claude/rules/`, `.claude/skills/`. This is the plan as the owner agreed with it, with a first section on what was built, what differs and how each part was seen working. Section 8's old rules with their stories: `2026-12-23-rules-with-their-stories.md`.
+> **Written:** 2026-12-20 · **Revised and built:** 2026-12-23 · **Left open:** step 1 (b), the copy of the owner's originals; step 8, the second count, about 2027-01-06 (`docs/backlog.md`).
+
+## 0. As built
+| Step | What was built, and what differs from the plan | Seen working |
+|---|---|---|
+| 1 (a), (c) | the commit that refuses jars and secrets; the intake tool that waits for the malware check (D-085) | 25 cases and the whole repo; JEI with and without the word |
+| 1 (b) | nothing: the owner asked what copies were meant. Explained; it waits for his yes | |
+| 2 The card | `tools/hooks/after-compact.sh`. It names the uncommitted files, the last commit, running Java programs and the conversation's log | two trial conversations summarized for real: the card arrived, and the conversation could say what it no longer had and that a decision of the owner's wasn't written down yet. Skills used came back whole in the one that ran without a break, and so did the rules of the last folder; in one that was closed and reopened in between, they didn't |
+| 3 Contradictions | rows 4 to 13 of section 8: the reports (`wrap`), one place for the memory numbers (`test`, long runs), one place each for the definition of done, "least code first" and the rest; misfiled rules moved; overlapping ones written together, their numbers kept | every one of the 70 numbers is named in a current file (searched for) |
+| 4 `CLAUDE.md` | from 34.8 KB to 7.5 (about 2,700 tokens instead of 12,000): the draft of section 10.2, plus the pack's principles in a line each and how the rules are meant to be used. The tools table: `docs/guides/tools.md`, moved by a script that stops when a row has no place | every line of the old file looked for in the new ones; four small things were missing and added |
+| 5 Folder files | four instead of three: the documents have one too | trial conversations opened files in `mods-src/`, `docs/` and `tools/`: the right file loaded each time |
+| 6 Skills | eight instead of five: also `build` (with the owner's checklist), `brainstorm`, and `tidy`, which only he can start | trial conversations opened with a sentence as the owner writes, nine of them: eight started the right skill as their first step at once, the ninth ("how do we know its still working?") after `test` was described better; two plain questions, one in Portuguese, rightly started none. Kept as a tool, `tools/skill-trial.sh` |
+| 7 Warnings | `tools/run-warnings.ps1`, called by `server.ps1` and `client-test.ps1` | each of the five shown, with stand-ins for the owner's game and a second server; a bare test server boots as before (38 s). One was wrong at first (a kept world was never noticed), found by the check, fixed and checked again |
+| 8 Count again | the counting tool, `tools/session-stats.pl` (a second for a month of logs) | gives the numbers of section 3 again: 6 of 7 since 2026-12-18 |
+
+**The old reminder at the first code edit is gone:** the folder file does its job earlier, when a file is opened. The one at the commit stays.
+
+**Not known yet:** whether real work goes better for it. The trials show that things arrive, not that they are followed. The trial conversations could only read, ran for half a minute each, and used Claude Opus 5.6 at low effort (the summaries: Haiku 5.5).
 
 ## 1. In short
 - **New conversations read the rules. Compacted ones mostly don't.** All 11 working sessions since 2026-12-05 read the whole of `workflow.md` at the start. After a compaction (25 of them) the whole file was read again 3 times; otherwise a piece of it, or nothing.

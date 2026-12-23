@@ -1,0 +1,262 @@
+# Our tools
+
+> **Status:** current · **Updated:** 2026-12-23
+> **Scope:** every tool of ours: what it is for, when to run it, how long it takes; then each one's options.
+> **Read when:** you need a tool's options, or wonder whether one exists. Which test covers which change: the `test` skill (`.claude/skills/test/SKILL.md`), the only place that table is kept.
+> **Related:** `test-tools.md` (what each test checks, the test player's commands, the client test's script), `balance-toolkit.md`, `.claude/rules/tools-and-tests.md` (writing a tool, the traps). What is planned: `docs/roadmap.md`, "What each phase brings to our tools and rules".
+
+Run them from PowerShell in the repo's root. Each script's own header holds its examples. Working files go to `.cache\`, reports to `analysis\`.
+
+## At a glance
+**Setting up, and the pack**
+
+| Tool | For | Run it when | Takes |
+|---|---|---|---|
+| `setup.ps1` | the toolchain in `.cache\` | a new PC, or `.cache` is gone | long the first time, seconds after |
+| `pw.ps1` | every change to `pack/` | a mod comes in, goes, or changes version | seconds |
+| `progression.ps1` | the design file into each mod's settings, and its map | the design changed | seconds |
+| `build-mod.ps1` | build one of our mods, unit tests included | after any change in `mods-src/` | seconds (4 min in a fresh cache) |
+| `sync-client.ps1` | the pack into the owner's game | before he plays (the `playtest` skill) | a minute or two |
+
+**Getting to know a mod**
+
+| Tool | For | Run it when | Takes |
+|---|---|---|---|
+| `intake.ps1` | fetch, map, decompile and boot a candidate | the owner names a mod (the `intake` skill) | 1 to 2 min |
+| `scan.ps1` | what a folder of jars holds: bosses, mobs, dimensions, structures, gear, licences | a quick look at a set of mods | under a minute |
+| `decompile.ps1`, `Deobf.java` | a mod's code with readable names | its source isn't public. Otherwise clone it into `.cache\src\repos\` | a minute |
+| `Sides.java` | which jars are for the client only | a server is built from a folder of jars | seconds |
+
+**Checking our code**
+
+| Tool | For | Run it when | Takes |
+|---|---|---|---|
+| `names-check.ps1` | our general code names no other mod | any change in `mods-src/` | 4 s |
+| `hook-scan.ps1` | which mods hook the same places as ours | a hook of ours changes; a mod is judged; the mod list changes | 4 s on 173 jars |
+| `hooked-boot.ps1` | our hooks into other mods still apply | such a hook changes; a mod we hook enters or is updated | 2 min |
+
+**Running the game**
+
+| Tool | For | Run it when | Takes |
+|---|---|---|---|
+| `server.ps1` | a test server: boot, commands, report | any check on a server | 1 min small, 4 min with the old instance's mods |
+| `client-test.ps1` | the real game, driven by a script | what a person sees or feels | 1 to 2 min small, 4 to 8 min large |
+
+**Testing a feature, measuring:** `absence-test`, `loot-test`, `rates-test`, `worldgen-test`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
+
+**What runs by itself, and what looks after the setup**
+
+| Piece | Does | Set in |
+|---|---|---|
+| `git-hooks\pre-commit` | refuses a commit with a mod jar, a secret or an invite link (D-085) | `git config core.hooksPath tools/git-hooks`, done by `setup.ps1` |
+| `git-hooks\commit-msg` | reminds when a commit that changes `mods-src/` names no principle (D-068) | the same |
+| `hooks\after-compact.sh` | after a long conversation is summarized, tells Claude what is gone and where it is (D-087) | `.claude/settings.json` |
+| `run-warnings.ps1` | the warnings `server.ps1` and `client-test.ps1` start with: the owner's game open, low memory, a full disk | called by them |
+| `session-stats.pl` | counts how sessions used our rules, skills and documents | by hand: the `tidy` skill |
+| `skill-trial.sh` | opens a short trial conversation with a sentence as the owner would write it, and shows which skill and rules it picks up | by hand, when a skill is new or its description changed (half a minute, a little of his usage) |
+
+The other Java files in `tools\` are the insides of these scripts.
+
+## Each tool and its options
+
+### Setting up, and the pack
+
+#### setup.ps1
+
+`tools\setup.ps1 [-WithPackwiz]`
+
+(re)build the toolchain in `.cache\`; idempotent, checksum-verified.
+
+#### pw.ps1
+
+`tools\pw.ps1 [-Pack <dir>] <packwiz args>`
+
+**every** pack operation (add/remove/update/refresh/export); cache stays in `.cache\packwiz\`. Prefer links/slugs over search terms.
+
+#### progression.ps1
+
+`tools\progression.ps1 [-Design <yaml>] [-Out <dir>]`
+
+Turn the progression design file into what the game reads (D-014, D-015): `<Out>\config\divine_stage.json` (the stages, what opens and what belongs to each, read by `divine_stage`), `<Out>\config\divine_unlocks.json` (loot by stage, D-043), `<Out>\config\divine_worldgen.json` (rates by stage: spawns, structures, features, step 6; biome values, the `biomes:` part at the top of the design: never, times, land, only, heirs and patch sizes, D-058, D-061 to D-063) and `<Out>\map.md` (a Mermaid picture, what each rate reaches once each stage is open, the biome values). Checks the design first and writes nothing on an error. Format: header of `tools\Progression.java`. Test design: `docs\progression\test-design.yaml`.
+
+#### build-mod.ps1
+
+`tools\build-mod.ps1 <project>`
+
+Build a Forge mod in `mods-src\` with the portable Gradle 8.8; every Gradle cache stays in `.cache\gradle-home`. First build of a fresh cache ~4 min (ForgeGradle sets up Minecraft), later builds seconds. Every build runs the mod's unit tests (`src\test\java`, D-054): a failing test fails the build.
+
+#### sync-client.ps1
+
+`tools\sync-client.ps1 [-Pack <dir>] [-ProfileOnly] [-ExtraMods <jar>...] [-ConfigFrom <instance>] [-ExtraConfig <file>...]`
+
+Sync the pack (client side, incremental) into the owner's dev client; creates or repairs the launcher profile. Refuses while the game is running. `-ExtraMods`: dev-only jars (prototypes) on top of the pack, removed again by the next sync without them; `-ConfigFrom`: an instance's `config\` and `defaultconfigs\` copied in (a playtest of that instance's mods, as passed to `-ExtraMods`, with its settings); `-ExtraConfig`: dev-only config files.
+
+#### The GitHub CLI
+
+`.cache\toolchain\gh\bin\gh.exe`
+
+GitHub CLI (portable). Remote `origin` = public repo `divine-modpack` (D-018)
+
+### Getting to know a mod
+
+#### intake.ps1
+
+`tools\intake.ps1 <link|cf:slug|mr:slug>... [-Batch <name>] [-SafetyChecked "passed, <date>"] [-Commands ...]`
+
+Mod intake (`docs/guides/mod-intake.md`): fetch with dependencies into a scratch pack, atlas, decompile, report skeleton in `docs\mods\<slug>.md`; the boot test only once it is told that the malware check passed (S-03, D-085: the first run lists each file's page to check)
+
+#### scan.ps1
+
+`tools\scan.ps1 -Mods <dir> [-Out <dir>]`
+
+Static content atlas of a mods folder (bosses, mobs, dimensions, structures + spacing, gear, licenses)
+
+#### decompile.ps1
+
+`tools\decompile.ps1 <jar>`
+
+Decompile a mod with readable Mojang names into `.cache\src\decompiled\<jar>\`.
+
+#### Deobf.java
+
+`tools\Deobf.java`
+
+SRG → official name table (`build-map`) and source rewriting (`apply`)
+
+#### Sides.java
+
+`java tools/Sides.java <modsDir> <outDir>`
+
+Which jars are client-only: curated `tools\sides-rules.txt`, Fabric metadata, Modrinth side flags by hash, class heuristic.
+
+### Checking our code
+
+#### names-check.ps1
+
+`tools\names-check.ps1 [-Mods <dir>] [-Out <file>]`
+
+The D-050 search: every mod id in the jars of `-Mods` (and the libraries our code is known to deal with) looked for in our four shipping mods' code outside their `compat\` and `fixes\` folders; what it finds sorted into code (must be none), quoted text and comments, for a person to judge. Report `analysis\names-check.md`. Exit 0 = no code names another mod. Run when a mod's code changes.
+
+#### hook-scan.ps1
+
+`tools\hook-scan.ps1 -Mods <dir or jars> [-Out <file>] [-Targets <file>]`
+
+**the overlap scan** (C-17, C-19; `docs/guides/mod-intake.md`): reads the hooks (mixins) of our four shipping mods and of every jar given, from the jars (`tools\HookScan.java`, each jar's refmap read so that readable and runtime names meet), and lists each game method both sides hook, with every hook's kind, where it sits and whether it can cancel, and what the pair means; also every game method our mods hook. Report `analysis\hook-overlaps.md`. Exit 0 = no pair of a kind that clashes (two hooks owning one call, a mod replacing a method we hook). Run at intake, and for the whole pack when the mod list or one of our hooks changes.
+
+#### hooked-boot.ps1
+
+`tools\hooked-boot.ps1 -Mods <dir> [-Also <jar patterns or jars>] [-Name <id>] [-Out <file>]`
+
+**the hooked-mods boot** (D-053, D-057; `docs/guides/mod-intake.md`, step 5b): finds the classes of other mods our hooks go into and the jars of `-Mods` holding them (through `tools\hook-scan.ps1 -Targets`), copies those jars, what they need and what `-Also` names to `.cache\hooked-boot\`, and boots them with our mods under Mixin's injection count, every changed class exported. Report `analysis\hooked-boot.md`. Exit 0 = the boot reached "Done", the count stayed on, and every hooked class a server uses was loaded (so our hooks were counted in it); client-only hooks and classes no jar holds are listed as not checked. Run when a mod our code hooks enters the pack or is updated, and when one of our hooks into another mod changes.
+
+### Running the game
+
+#### server.ps1
+
+`tools\server.ps1 [-Pack <dir> | -ModsFrom <dir> [-ExcludeJars ...] [-KeepStructureTuning]] [-ConfigFrom <instance>] [-ExtraMods <jar>...] [-ExtraConfig <file>...] [-Datapacks <dir>...] [-Commands ...] [-KeepRunning] [-Rcon <cmd> [-RconTimeoutSec <s>]] [-Stop] [-Name <id>] [-Difficulty normal] [-JvmArgs <options>] [-NoHookCheck]`
+
+Headless Forge test server synced from a pack with packwiz-installer (server side, incremental, stray jars removed), or from a raw jar folder plus an instance's configs (config, defaultconfigs, server half of kubejs, its world's serverconfig; its Structurify and Sparse Structures left out unless `-KeepStructureTuning`, T-20); dev-only jars on top, and test config files placed in `config\` before the world first generates (a mod's per-world `NAME-server.toml` in `defaultconfigs\`, which Forge copies into a new world), and test datapacks placed in the world's `datapacks\` before its first start (`-Datapacks`: their structures and other world-generation entries exist from then, which a `/reload` can't add); boot, RCON commands, stop, report (exit 0 = PASS). Fixed seed `divine`; ports 25566 / RCON 25576. Starts the game with Mixin's injection count on (D-053: a hook of ours that expected to apply and didn't stops the boot; when another mod's own hook fails the count, as ModernFix's does in the old instance, the tool says so and boots again without it; `-NoHookCheck` leaves it off); `-JvmArgs`: other Java options (`-Dmixin.debug.export=true`)
+
+#### client-test.ps1
+
+`tools\client-test.ps1 -Name <id> [-ModsFrom <dir>] [-ExtraMods <jar>...] [-ExtraConfig <file>...] -Script <json> [-Timeout 600] [-Memory 4G] [-Keep [-NewWorld]] [-LaunchOnly] [-JvmArgs <options>] [-NoHookCheck] [-NoClouds]`
+
+**automated client test** (`docs/guides/test-tools.md`): starts the installed Forge client by itself (offline player "DivineTest", its own game folder `.cache\client\<id>\`, never the owner's dev client), and the dev-only mod `divine_tools` (its test kit) drives it from a script: new world, server commands, JEI contents, screenshots, frame times, expectations. Opens a game window on this PC. Exit 0 = every expectation held. Scripts live in `tests\client\`. Starts the game with Mixin's injection count on, as the test server does (D-053)
+
+### What a player can get
+
+#### absence-test.ps1
+
+`tools\absence-test.ps1 -Instance <dir> (-Design <yaml> | -Lock <mods>) [-Name <id>] [-Label <id>] [-Stage <id>] [-Worlds rules,yardstick,norules] [-Merchants <mobs>] [-Reload] [-BeforeOnly] [-MapLevels] [-StageJar <jar>] [-UnlocksJar <jar>] [-WorldgenJar <jar>]`
+
+**step 4 test** (`docs/guides/test-tools.md`): the test player rolls every loot table, kills every mob, raises villagers, meets merchants and asks the enchanting table, in a world with the rules (before and after the stage opens), one without the locked mods installed and one with no rules; `tools/Absence.java` compares them (nothing locked before the stage; as much and the same things as without the mods; after the stage, as with no rules) and writes `analysis\core\<Name>-<Label>.md`. Exit 0 = PASS.
+
+#### loot-test.ps1
+
+`tools\loot-test.ps1 [-Design <yaml>] [-Name <id>] [-Instance <dir>] [-Rolls 500] [-Kills 30] [-CheckOnly]`
+
+**loot by stage test** (`docs/guides/test-tools.md`): a design's `loot:` sections on a vanilla server with our mods only (or an instance's mods and settings, `-Instance`); the test player rolls the tables and kills the mobs they change with no rules, with no stage open, after each stage opens, with every stage locked again, reopened in the reverse order and after `/reload`, and every rule is checked against what came out (the stage opened last wins, D-044). Default design `docs\progression\test-design-loot.yaml`; report `analysis\core\loot-<Name>.md`. `-CheckOnly`: the last run's rolls against another design (the negative control `test-design-loot-wrong.yaml` must fail). Exit 0 = PASS.
+
+#### balance.ps1
+
+`tools\balance.ps1 -Name <id> [-Instance <dir> | -Pack <dir>] [-Stages <yaml>] [-AnalyzeOnly] [-Resume] [-Skip <ids>]`
+
+**balance toolkit** (`docs/guides/balance-toolkit.md`): leaves client-only mods out, boots with the configs and the probe (of `divine_tools`), dumps every mob's and item's stats, loot (simulated and real boss kills), recipes, spawns and arena-measured boss hits, then writes `analysis\balance\<id>\` (stats, boss loot and what it crafts into, difficulty curve). Survives mod crashes and server hangs (skips the culprit, resumes; `-Skip <ids>` up front). Raw dump in `.cache\balance\`.
+
+### The land
+
+#### rates-test.ps1
+
+`tools\rates-test.ps1 [-Design <yaml>] [-Name <id>] [-Instance <dir>] [-ExtraMods <jar>...] [-Settle <s>] [-LandRadius 8] [-NetherRadius 5] [-StartsRadius 128] [-Copy <id>] [-StartsIn <dims>] [-WorldgenJar <jar>] [-CheckOnly]`
+
+**rates by stage test** (`divine_worldgen`, step 6; `docs/guides/test-tools.md`): a design's `spawns:`, `structures:` and `features:` on a vanilla server with our mods only (or an instance's mods and settings, `-Instance`); in each phase (no rates, every stage open with no rates, the rates with no stage, each stage, all locked again, all reopened in the reverse order, after `/reload`) a dump of what is in force and fresh land surveyed (the overworld and the Nether in full, structure starts in a large square); `tools/RatesTest.java` works every rate out again from the design and checks the spawn lists exactly, the rates the mod reports, what the rates did, what came out in the land, and the log. Default design `docs\progression\test-design-rates.yaml`; report `analysis\worldgen\rates-<Name>.md`. `-CheckOnly`: the last run against another design (the negative control `test-design-rates-wrong.yaml` must fail). `-ExtraMods`: a mod added to vanilla or the instance (Chaos Persists); `-Settle S`: the land counted S seconds after it is made, once a mod's own generator has decorated it, and the kinds of that generator and every hook into it checked (D-049; design `test-design-chaos-knobs.yaml`). `-Copy <id>`: an overworld copy allowing no mod, its structures checked as the overworld's; `-StartsIn <dims>`: more dimensions checked so (D-079; design `test-design-catchall.yaml`); `-WorldgenJar`: another build of `divine_worldgen` (an older one: the negative control). Every report ends with the sets holding several structures. Exit 0 = PASS.
+
+#### worldgen-test.ps1
+
+`tools\worldgen-test.ps1 [-Instance <dir> | -Pack <dir>] [-Lock <mods>] [-Radius 16] [-Compare [-Biome <id>] [-Distance <n>] [-Fresh]] [-SpawnArea] [-Structures <ids>] [-Copies [-Allow <mods>] [-BiomeMod <mods>]] [-Terrain [-TerrainMods <mods>]] [-Dimension <id>]`
+
+Test `divine_worldgen` (D-022): locks the mods, surveys fresh land, unlocks, surveys again, then a no-rules baseline; counts structures, blocks and mobs by mod, the ids refused, and the time the checks cost. Summary in `analysis\worldgen\<name>.md`. `-Compare` tests spawns: the same land in four fresh worlds (no rules, check after the pick, filter before the pick, mods uninstalled), with the exact spawn list of every biome; finished worlds are saved and reused. Summary in `analysis\worldgen\<name>-spawn-compare.md`. `-SpawnArea` checks a brand-new world's spawn area (generated while the server starts): the locks in place from the first boot vs no rules. Summary in `analysis\worldgen\<name>-spawn-area.md`. `-Structures <ids>`: hidden from `/locate` while locked, refused at their spot, found and generated in new land after the unlock. Summary in `analysis\worldgen\<name>-structures.md`. `-Copies`: three overworld copies (allowing nothing, `-Allow`, and the TerraBlender biome mod `-BiomeMod`) surveyed against the overworld on the same land, plus structures and biomes located in them. Summary in `analysis\worldgen\<name>-copies.md`. `-Terrain`: a copy per worldgen mod in `-TerrainMods` (default Terralith, Tectonic, Environmental, Galosphere), a vanilla copy, and the main overworld blacklisting them; checks what each dimension's terrain mentions and which biomes it can have, finds each mod's biomes in its copy, and checks the vanilla structures YUNG's mods switch off, Tectonic's monument depth and its snow line (also as a structure being built sees it) (the instance's Structurify overrides are emptied for it). Summary in `analysis\worldgen\<name>-terrain.md`.
+
+#### worldgen-1to1.ps1
+
+`tools\worldgen-1to1.ps1 -Instance <dir> -Mods <id> -Jars <patterns> [-ExtraConfig <file>...] [-Name <id>]`
+
+Is a copy allowing one worldgen mod the same world, block for block, as that mod's own overworld on the same seed? Three fresh worlds with only that mod and our mods (`divine_patches` included): its own overworld (snapshots), the same again (how much the game differs from itself), and the copy. `-ExtraConfig`: settings files for all three (a fix switched off). Summary in `analysis\worldgen\<Name>-<mod>.md` (`onetoone-<mod>.md` by default)
+
+#### worldgen-compat.ps1
+
+`tools\worldgen-compat.ps1 -Instance <dir> [-Mods <ids> | -Tier <n>] [-Name <id>] [-Settle 30] [-Redo] [-MatrixOnly]`
+
+Does `divine_worldgen` handle a world-generation mod it has no code for? Each mod alone, with what it needs, on the fixed seed, in three fresh worlds: its own overworld; an overworld that leaves it out beside a copy that allows it (the copy against the first world, the overworld against a world without mods); and the mod locked, then unlocked. Results in `.cache\worldgen\<Name>\<mod>.json`, the table in `analysis\worldgen\compat-matrix.md`. `-Redo` runs mods again that have a result, `-MatrixOnly` only rewrites the table. The plan it carries out: `docs/archive/worldgen-compat-test-plan.md`.
+
+#### pairs-test.ps1
+
+`tools\pairs-test.ps1 [-Mods <dir> | -Instance <dir>] [-Name <id>] [-Allow <mods>] [-Lock <mods>] [-Radius 8] [-JvmArgs <options>]`
+
+**paired-hooks test** (`divine_worldgen`, C-06; `docs/guides/test-tools.md`): a jar folder on vanilla or an instance's mods, two overworld copies and a locked mod; fresh land in the overworld and each copy, more after the stage opens; then `/divineworldgen pairs` must show every hook pair's starts equal to its ends and nothing left open on any thread; last, notes planted on purpose must show (the negative control). Report `analysis\worldgen\pairs-<Name>.md`. Exit 0 = PASS.
+
+### Searches, maps and compasses
+
+#### search-test.ps1
+
+`tools\search-test.ps1 [-Name <id>] [-Design <yaml>] [-Jars <folder>] [-ExtraMods <jar>...] [-InstantSec 5]`
+
+**the search test** (D-080, D-081; `docs/guides/test-tools.md`): vanilla with our mods, YUNG's Better Mineshafts and a copy, design `docs\progression\test-design-search.yaml`. Timed searches: a far search through land never made (its place, its time and the empty region files it left, with `divine_patches`' fix on and off); structures that can't exist answered at once (at 0 and never placed; vanilla's mineshaft where Better Mineshafts switches it off); found where they can be (in the copy, what a stage brings in, one placed before a stage set it to 0); the same after a restart. `-Jars`: an older build's jars (the negative control). Report `analysis\worldgen\search-<Name>.md`. Exit 0 = PASS.
+
+#### background-search-test.ps1
+
+`tools\background-search-test.ps1 [-Name <id>] [-Instance <dir>] [-Jars <folder>] [-AsyncLocator <jar>] [-Memory 4G] [-OnOnly] [-Searches 16] [-Land 14]`
+
+**the background search test** (D-081, D-082; `docs/guides/test-tools.md`): vanilla (or `-Instance`'s mods) with our mods, the test kit and Async Locator, design `docs\progression\test-design-search.yaml`, datapack `tests\background-search\divinetest`, the structure tables' witness on. World A (`divine_patches`' fixes on, Async Locator's settings as the pack sets them): a loot table's name kept, an eye of ender kept in the Nether, no map trade for what can't exist, maps copied mid-search (a hopper, `/loot`) filled when met, no two threads inside the structure tables while new land is made, the server stopping in time while searches run and wait (the test kit holds Async Locator's thread, `testkit holdsearches`, so the step's maps are still waiting at the stop), maps left waiting by the stop filled after the restart when a chest is opened or a trade made. World B (the switches off, Async Locator's own settings): each fault must show. World C (every fix on but the stop; a Nether fortress map's search, "nothing" at once in the overworld, held until the server has stopped): its answer, handed back on Async Locator's thread, is left alone, the map saved whole and answered after the restart. Report `analysis\worldgen\background-<Name>.md`. Exit 0 = PASS.
+
+#### finders-test.ps1
+
+`tools\finders-test.ps1 [-Name <id>] [-Instance <dir>] [-With <jars>] [-Jars <folder>] [-StopAfter 20] [-SearchMinutes 20] [-Memory 3G] [-Setup <commands>] [-OnOnly]`
+
+**the finders test** (D-083; `docs/guides/test-tools.md`; on the old instance: `-StopAfter 180 -Memory 4500M` and `-Setup` with the commands that open its own Nether gate, given in that document): vanilla (or `-Instance`'s mods) with our mods, the test kit, Async Locator and both compasses, design `docs\progression\test-design-finders-reach.yaml`, datapacks `tests\finders\divinefinders` and `tests\finders\divinefinderstest` (a structure never placed, a dimension whose biome map lists a biome it never gives) in the world before its first start. World A (the fixes on): each compass's list in three dimensions holds only what that dimension can hold right now; what can't exist answered at once; the reach against its own control (the same searches without the design's `reach:` part, then with it after `divineworldgen reload`); searches that can never succeed ended by the safety stop, said in the log; a stage opening sends the list again and brings the mansion in; "search for next", a second search, the player's own stop and the compass taken away each end a search on its thread (`testkit threads`); the server stopped while a compass searches and a map's picture still waits (the worker threads held, `testkit holdworkers`), the map whole after the restart and the compass searching again; an overworld copy allowing no mod (the compasses' lists and searches, `/locate` and a treasure map there); and since D-084 the compasses' own faults fixed: two players' searches begun in the same tick (a search per compass), a player leaving and joining and compasses made to say "Searching" (a search begun again), the dimension noted in the compass, and the chest Async Locator fills told that it changed (the world saved while the stand-in waits, `testkit holdsearches`, `testkit unsaved X Z watch`). World B (`divine_patches`' eleven switches for this work off): the same answers and the same map pictures, colour for colour (`testkit map`), and each fault shown (the server thread's time; the first player's search ended; a compass left saying "Searching"; the chest's chunk never marked); a compass on the server thread keeps its own limit. What the player sees of a find in another dimension is the client's: `tests\client\compass-dimension.json`. `-Jars`: an older build (the negative control of `divine_worldgen`'s part). Report `analysis\worldgen\finders-test-<Name>.md`. Exit 0 = PASS.
+
+#### finders-measure.ps1
+
+`tools\finders-measure.ps1 [-Name <id>] [-Instance <dir>] [-With <jars>] [-Without <patterns>] -Parts land|finders [-Jars <folder>] [-Memory 3G] [-SearchMinutes 40]`
+
+**the finders, measured** (D-083; `docs/guides/test-tools.md`); it judges nothing. `land`: fresh land far from everything, a square of structure starts only and a square of whole chunks, each timed inside the game's chunk making, every structure start counted by id (with and without a mod: `-With`, `-Without`). `finders` (a run of its own): vanilla or an instance's mods with Async Locator and both compasses, design `docs\progression\test-design-finders.yaml`, datapack `tests\finders\divinefinders`; treasure maps to a near, a middling and a far structure, a cartographer's map trade, each compass's right-click, Explorer's Compass for three structures and one that can't exist, Nature's Compass for three biomes and one the dimension doesn't have; for each its time, where it pointed, and the server's ticks while it ran (the test kit's `testkit ticks`: the longest, those over 55 ms, the server thread's time in each kind of search work). First an idle stretch and a `/locate` on the server thread on purpose, which the watch must show as one long tick, named (its control). `-Jars`: our mods from a folder (the build before a change, the build after). Report `analysis\worldgen\finders-<Name>.md`.
+
+### Biome values (parked, D-066)
+
+#### biome-test.ps1
+
+`tools\biome-test.ps1 [-Name <id>] [-Instance <dir>] [-Jars <patterns or paths>] [-Late <patterns>] [-Design <yaml> [-DesignB <yaml>]] [-Dimensions <ids>] [-Half 16000] [-Step 64] [-FarHalf 32000] [-FarStep 128] [-Land 6 [-LandAt 'x z']] [-PlacesPerKind 2] [-MaxPlaces 24] [-PlaceRadius 2] [-CopiesFrom <json>] [-LocateStructures <dimension=structure>...] [-UnstableMaps <ids>] [-ExtraConfig <file>...] [-CheckOnly]`
+
+**biome values** (`divine_worldgen`, D-058, D-061 to D-063; `docs/guides/test-tools.md`): a design's wishes (never, times, land, only, heirs) edited into the dimensions' lists, TerraBlender's regions, BCLib's chances and Blueprint's slices when a world is made. An instance's mods with its settings, or only `-Jars`. Every phase is a server start: `a` (a new world with `-Design`), `kept` (the same world with `-DesignB` in the pack: nothing may change), `b` (a new world with `-DesignB`), `none` (a new world with every list as the pack makes it: the yardstick and the negative control), `early`/`late` (`-Late`: a world made without some jars, started with them). In each: the record, two map squares (around 0 0 and around 100000 100000), what the edit did (`biomes plan`, with places where the land changed), ties at the ground; in `a` and `none` real land at the places design A changed (`biomes landties`), `/locate` for the biomes the design names and `-LocateStructures`, timed, with the biome the land holds where it points (`biomes at`), whole chunks timed. `tools/BiomeTest.java` judges every claim in the world with the design and again in `none`, where it must fail. Report `analysis\worldgen\biomes-<Name>.md` and a picture per dimension. `-CheckOnly -Design <wrong>`: the negative control. Exit 0 = PASS.
+
+#### biome-client.ps1
+
+`tools\biome-client.ps1 -Run <biome-test run> [-RunsFrom <dir>] [-Phase a|none] [-PerKind 1] [-MaxPlaces 10] [-Portal <copy>] [-Memory 4G]`
+
+**the client test of biome values** (T-31): from a biome-test run's plan, a client script (`tests\client\biome-lists-<Run>-<Phase>.json`) run with that run's mods and the phase's settings: each changed place seen from above and near the ground (spectator, clouds off), the biome at the ground checked, the searches for what the design takes out; `-Portal`: the copy's portal built, lit and walked through both ways. Exit 0 = every expectation held; look at the screenshots.
+
+#### BiomeCompare.java
+
+`java tools/BiomeCompare.java <dimension folder A> <dimension folder B> [examples]`
+
+Do two saved worlds hold the same biomes? Every chunk fully made in both, compared cell by cell (4 x 4 x 4 blocks) by biome name; the most common differences listed. Exit 0 = every cell the same. Made to prove that biome values switched off leave every biome as a world without our mods has it (D-066)

@@ -3,7 +3,7 @@
 > **Status:** current, a reference always taken into account and weighed below the code principles (D-071) · **Updated:** 2026-12-18
 > **Scope:** the principles a professional modpack builder works by, drawn from every video and short of Lucas Willuweit's YouTube channel "Modpack Engineer" (28 videos and 3 shorts, read in full on 2026-12-18), organized for our pack: performance and memory, crashes and diagnosis, choosing mods, settings, world generation, balance and progression, servers and players, measuring, and keeping a pack healthy through updates. Each principle has the rule, why (his video and the moment, linked), how to check it on our pack, and how it meets what we already have. Then the tools he uses, the mods he praises or warns against, and where his advice agrees with, adds to or conflicts with ours.
 > **Read when:** choosing or evaluating a mod (with `mod-intake.md`), planning or measuring performance (roadmap P2 to P4), designing the progression (P5), preparing a release or an update (P6).
-> **Decisions:** D-071 (how this guide is used), D-072 to D-075 and D-077 (the owner's answers to its questions), D-076 (its proposals approved, in the backlog); section 16. **Related:** `vision.md` (what the pack must be), `workflow.md` part 2 (the S-, E-, T-, R- rules), `code-principles.md` (C-##: how our own code is written), `mod-intake.md`; the notes video by video, with every timestamp: `docs/archive/2026-12-18-modpack-principles.md`.
+> **Decisions:** D-071 (how this guide is used), D-072 to D-075 and D-077 (the owner's answers to its questions), D-076 (its proposals approved, in the backlog); section 16. **Related:** `vision.md` (what the pack must be), the S-, E-, T-, R- rules (`workflow.md`, "Where each rule lives"), `code-principles.md` (C-##: how our own code is written), `mod-intake.md`; the notes video by video, with every timestamp: `docs/archive/2026-12-18-modpack-principles.md`.
 
 ## 1. In short
 In everyday words, what the principles below say:
@@ -239,7 +239,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Check.** Intake, part 1 (upkeep and source): the author, official or port, whose add-on it is, the licence and what it permits (since D-076).
 
-**Meets ours.** Agrees with intake part 1, D-046 (a licence that forbids patches stops our fixes), `CLAUDE.md` rule 10.
+**Meets ours.** Agrees with intake part 1, D-046 (a licence that forbids patches stops our fixes), `CLAUDE.md` ("What can't be taken back").
 
 ### MP-20 · One mod per job; resolve overlaps when a mod comes in
 **Rule.** When two mods do the same job (furniture, block palettes, recipe viewers, tool and armour lines, machines), give each a distinct job, or keep one; don't invent recipes to justify keeping a mod.
@@ -277,7 +277,7 @@ Sources he cites himself (in v28's description): Every Compat's own page (not re
 
 **Check.** Intake, part 8 (data and settings): the settings that change the mod's cost are listed; P2 measures them.
 
-**Meets ours.** Agrees with `CLAUDE.md` rule 8 (a mod's config first).
+**Meets ours.** Agrees with "Least code first" (`CLAUDE.md`: a mod's config first).
 
 ### MP-24 · Tools only when used; dev-only mods never ship
 **Rule.** Scripting mods with no scripts, editing tools, profilers and crash helpers stay out of the release; a scripting mod costs start time even when unused.

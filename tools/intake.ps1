@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Mod intake (docs/guides/mod-intake.md) in one command: fetch mods + their dependencies into a scratch copy of the
+  Mod intake (the intake skill, .claude/skills/intake) in one command: fetch mods + their dependencies into a scratch copy of the
   pack, map their content, decompile them, boot-test them, and write a report skeleton per mod.
 .DESCRIPTION
   Accepts CurseForge or Modrinth links, or "cf:<slug>" / "mr:<slug>". Prefer links or slugs: a bare name
@@ -8,7 +8,7 @@
   .cache\eval\<Batch>\. Reports go to docs\mods\<slug>.md when that file doesn't exist yet; otherwise they're
   written to the batch folder so an existing review is never overwritten.
 
-  Nothing is booted before its malware check (docs\workflow.md, S-03; D-085). The first run fetches, maps and
+  Nothing is booted before its malware check (S-03, D-085: the intake skill, step 0). The first run fetches, maps and
   decompiles, and lists each file's page on Modgrade; once every file has passed (dependencies too), the same command
   with -SafetyChecked "passed, <date>" boots them, and the reports say so.
 .EXAMPLE
@@ -116,7 +116,7 @@ foreach ($j in Get-ChildItem -LiteralPath $newJars -Filter *.jar -File) { $sha1[
 $boot = @('not run (-NoBoot)')
 if (-not $NoBoot -and $checked -notmatch '^pass') {
   $boot = @('not run: the malware check comes first (S-03)')
-  Write-Output '== NOT booted: the malware check comes first (S-03; how: docs\guides\mod-intake.md, step 0). Each file''s page:'
+  Write-Output '== NOT booted: the malware check comes first (S-03; how: the intake skill, step 0). Each file''s page:'
   foreach ($n in ($sha1.Keys | Sort-Object)) { Write-Output "   ${n}: https://modgrade.com/file/$($sha1[$n])" }
   Write-Output '   All passed: the same command again with -SafetyChecked "passed, <date>". One that did not pass goes no further.'
 } elseif (-not $NoBoot) {

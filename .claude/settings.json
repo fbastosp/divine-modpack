@@ -1,13 +1,13 @@
 {
   "hooks": {
-    "PostToolUse": [
+    "SessionStart": [
       {
-        "matcher": "Edit|Write",
+        "matcher": "compact",
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/tools/hooks/principles-reminder.sh\"",
-            "timeout": 10
+            "command": "bash \"$CLAUDE_PROJECT_DIR/tools/hooks/after-compact.sh\"",
+            "timeout": 15
           }
         ]
       }

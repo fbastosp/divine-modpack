@@ -1,0 +1,62 @@
+---
+name: test
+description: Find out whether something of ours works - choose the right test, run it on this PC, and judge whether its result can be believed. Use when the owner asks if something works, still works or was tested, after changing one of our mods, the pack, the progression design or a test tool, when something has to be measured (speed, memory, frames, land), when a run failed or was stopped, and before saying that something works.
+argument-hint: "[what changed, or what to measure]"
+---
+
+# Test: which one, how to run it, when to believe it
+
+How much is enough: the table "How much to test" in `CLAUDE.md` (D-086). It wins over anything here that asks for more. Reading comes first: work out from the code how the thing behaves, then run the few tests that settle what reading can't (S-02).
+
+## You changed this, so run that
+Times are for a small set of mods, then with the old instance's 175. "?" means nobody wrote it down: add it after your run. What each tool does and its options: `docs/guides/tools.md`; what each check means: `docs/guides/test-tools.md`.
+
+| Changed | Run | Small | Old instance |
+|---|---|---|---|
+| any of our mods | `tools\build-mod.ps1 <mod>` (unit tests too), `tools\names-check.ps1` | seconds | |
+| a hook of ours | `tools\hook-scan.ps1`; into another mod, also `tools\hooked-boot.ps1` | 4 s; 2 min | 4 s |
+| does it still start? | `tools\server.ps1`, our jars in `-ExtraMods` | 1 min | 4 min |
+| what a person sees: the recipe viewer, screens, frames | `tools\client-test.ps1` with a script of `tests\client\` | 1 to 2 min | 4 to 8 min |
+| what can be made, found, dropped, traded, enchanted | `tools\absence-test.ps1` (`-Lock <mod>` for one mod) | | 40 min |
+| loot by stage | `tools\loot-test.ps1` | 2 min | 4 min |
+| how often things spawn, generate, appear, by stage | `tools\rates-test.ps1` | 45 min | 1.5 to 2.5 h |
+| what is locked in new land; overworld copies; a structure hidden | `tools\worldgen-test.ps1` (`-Copies`, `-Terrain`, `-Structures`, `-Compare`) | ? | ? |
+| a copy that should equal a mod's own world, block for block | `tools\worldgen-1to1.ps1` | 5 min | |
+| a hook that notes "this thread is doing X" | `tools\pairs-test.ps1` | 3 min | ? |
+| a world-generation mod we have no code for | `tools\worldgen-compat.ps1 -Mods <id>` | | 7 min a mod |
+| a search answers right, fast, without junk files | `tools\search-test.ps1` | 3 min | |
+| map searches in the background, stopping the server mid-search | `tools\background-search-test.ps1` | 17 min | 25 min or more |
+| the compasses, maps, what they list, how far they reach | `tools\finders-test.ps1` | 13 min | 1 h 20 |
+| what a search or new land costs | `tools\finders-measure.ps1` | ? | 30 min or more |
+| the design file | `tools\progression.ps1`, then the tool of what it changed | seconds | |
+| how strong mobs, items and bosses are | `tools\balance.ps1` | | ? |
+| biome values (parked, D-066) | `tools\biome-test.ps1`, `tools\biome-client.ps1` | 20 to 40 min | 1.5 h |
+
+Nothing covers it? A few commands to the test player (`/testkit`) on `tools\server.ps1` often do. A new check: `writing-a-test.md`, beside this file.
+
+## Before a run
+- **One test server or game at a time,** counting those of agents you start: 16 GB, one set of ports, and two at once spoil both results. The tools refuse a second server and warn about the owner's open game, low memory and a full disk (T-09, T-19, T-39).
+- **Tell the owner** what will run and for about how long. A client test opens a game window on his screen.
+- **He isn't asked to run what a tool can check** (T-01).
+- Longer than about ten minutes: `long-runs.md`, beside this file.
+
+## While it runs
+- **Failed or stopped** (memory, a sleeping PC)? Change what stopped it, start it again, say so afterwards. No need to ask: "restart as you want since you have my permission!" (T-09, T-35).
+- **Send nothing by hand** to a server a tool is driving, not even a question: the answers get mixed and the run dies. Its log says what it is doing (T-46).
+
+## Can the result be believed?
+- **A pass counts if the check can fail.** See it fail once on purpose: a false claim, the fix switched off, the older build. A measuring tool is shown a fault it must see (T-15, T-44).
+- **Compare with the same moment without us,** before blaming or clearing our code: the pack does odd things by itself (T-07, T-25).
+- **Look at what came out,** not only how much (T-13); at where it went, not only how much moved (T-38); at the land or the screen, not only the plan (T-31).
+- **What couldn't be judged is listed as "not judged", with why** (T-18). In the report, untested is said as plainly as tested (R-02).
+- **When our counters and the land disagree,** suspect the comparison first (T-16).
+- **It contradicts what was said before?** That goes first in the report (R-04).
+- **Small sets mislead** about cost and scale: they were wrong three times. Numbers and "finished" come from the old instance's mods (T-02, R-03).
+- **An estimate is called one,** and measured before anything relies on it (R-01).
+
+## What each kind of test needs
+- **A stage opening:** in the order a player does things: inventory closed, opened right after, already open, just after joining, after `/reload`; once with a stage that brings every content mod (`tests\client\big-all*.json`). Each with a limit on the longest frame (T-03, T-04, T-05).
+- **Something taken away** (a biome, a structure): `/locate` it and what depends on it. The game may search to its limit for what can't be there (T-28).
+- **A cost:** time before, time after, the difference, where it is paid. Two worlds hold different land, and land has its own cost: add a run where the mechanism is on but changes next to nothing (T-29).
+- **An instance's mods:** the tools leave out the mods that spread structures out (T-20). The "hook check" word in the first lines says whether our optional hooks were counted in that run (T-23).
+- **A kept game folder** (`-Keep`) keeps its world and the stages opened in it: add `-NewWorld` unless the old world is the point (T-22).

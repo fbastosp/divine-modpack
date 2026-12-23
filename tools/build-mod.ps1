@@ -2,7 +2,7 @@
 .SYNOPSIS
   Build one of our Forge mods in mods-src\ with the portable Gradle from tools\setup.ps1.
 .DESCRIPTION
-  Every Gradle and ForgeGradle cache lives in .cache\gradle-home (never %USERPROFILE%\.gradle, CLAUDE.md rule 3).
+  Every Gradle and ForgeGradle cache lives in .cache\gradle-home (never %USERPROFILE%\.gradle: we write only inside this folder).
   The first build of a fresh cache sets up Minecraft for ForgeGradle (download, decompile, patch, recompile):
   expect several minutes. Later builds take seconds. The reobfuscated jar is copied to .cache\mods-build\.
 .EXAMPLE

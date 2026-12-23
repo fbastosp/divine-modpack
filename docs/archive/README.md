@@ -1,6 +1,6 @@
 # Archive: not current
 
-> **Status:** archive · **Updated:** 2026-12-22
+> **Status:** archive · **Updated:** 2026-12-23
 > Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
 > Read the archive for the reason behind a decision, or to check whether something was already tried.
 > Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
@@ -61,6 +61,8 @@
 | `worldgen-biome-rates-plan.md` | the plan for biome rates (D-058, D-059), built 2026-12-11 but for part C | `docs/systems/worldgen.md`, section 18 |
 | `2026-12-14-biome-lists-plan.md` | the plan for biome values in each kind of map's own mechanism (approved D-064), built 2026-12-14 and 15 | `docs/systems/worldgen.md`, section 18 |
 | `2026-12-21-search-plan.md` | the plan that closed the search work, approved by the owner ("go with your picks", D-083): every finder in the pack and how it searched before, what was missing, his decisions, the work in order with its tests; carried out 2026-12-21 and 22 (one step built differently: its worklog, `2026-12-22-search-work-closed.md`) | `docs/systems/patches.md`, `docs/systems/worldgen.md` (section 15, "Every finder") |
+| `2026-12-23-agent-rules-plan.md` | our setup for working with Claude, measured on past sessions, and the plan in eight steps that rebuilt it, with what was built and how each part was seen working (D-085 to D-087) | `docs/workflow.md`, `CLAUDE.md`, `.claude/` |
+| `2026-12-23-rules-with-their-stories.md` | the working rules whole, as they stood before they moved into the skills and folder files: 70 rules, each with what taught it, the checklist, the traps | `docs/workflow.md`, "Where each rule lives" |
 
 ## Writing a worklog, when a round of work ends
 One file, `YYYY-MM-DD-<topic>.md` (the day it ended):
