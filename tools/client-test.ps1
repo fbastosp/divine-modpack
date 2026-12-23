@@ -106,6 +106,8 @@ function Get-Args($list) {
 $jvm = @("-Xmx$Memory", '-Xms1G') + $JvmArgs + (Get-Args $vanilla.arguments.jvm) + (Get-Args $forge.arguments.jvm)
 $game = (Get-Args $vanilla.arguments.game) + (Get-Args $forge.arguments.game) + @('--width', '1280', '--height', '720')
 
+# What could spoil or stop the run is said first; it goes on (D-087)
+& (Join-Path $PSScriptRoot 'run-warnings.ps1') -Memory $Memory -KeptFolder $(if ($Keep -and -not $NewWorld) { $gameDir })
 # ---------------------------------------------------------------- the game folder
 if (-not $Keep -and (Test-Path -LiteralPath $gameDir)) { Remove-Item -LiteralPath $gameDir -Recurse -Force }
 # A kept folder keeps its world, with the stages an earlier run opened in it: a script that expects them closed fails.

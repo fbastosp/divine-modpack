@@ -142,6 +142,7 @@ if ($Rcon) {
 }
 
 # ---------------------------------------------------------------- assemble
+& (Join-Path $PSScriptRoot 'run-warnings.ps1') -Memory $Memory   # what could spoil or stop the run; it goes on (D-087)
 if (-not (Test-Path -LiteralPath (Join-Path $base 'libraries'))) { throw "Forge base missing - run tools\setup.ps1" }
 Stop-TestServer
 if (-not (Test-Path -LiteralPath (Join-Path $dir 'libraries'))) {
