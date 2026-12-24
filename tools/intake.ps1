@@ -44,6 +44,8 @@ function Invoke-Native([scriptblock]$Block) {
   try { $o = & $Block 2>&1 | ForEach-Object { "$_" }; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $old }
   [pscustomobject]@{ Out = ($o -join "`n"); Code = $code }
 }
+# the reports are public: a folder of this PC is written from the repo's own folder on, without the account's name
+function Hide-Folder($text) { "$text" -replace [regex]::Escape("$ws\"), '' }
 function Join-Max($items, [int]$max) {
   $arr = @($items | Where-Object { $_ })
   if ($arr.Count -eq 0) { return '-' }
@@ -144,7 +146,7 @@ if (-not $NoBoot -and $checked -notmatch '^pass') {
     ($r.Out -split "`n" | Where-Object { $_ -match "$p-.*\.jar$" } | Select-Object -Last 1).Trim()
   })
   $r = Invoke-Native { & (Join-Path $PSScriptRoot 'server.ps1') -Name intake -Pack $evalPack -ExtraMods $ours -Memory 4G -Commands $Commands }
-  $boot = @(($r.Out -split "`n") | Where-Object { $_ -notmatch '^booting' })
+  $boot = @(($r.Out -split "`n") | Where-Object { $_ -notmatch '^booting' } | ForEach-Object { Hide-Folder $_ })
   $boot | Select-Object -First 4 | ForEach-Object { "   $_" }
 }
 
@@ -177,7 +179,7 @@ foreach ($a in $meta) {
     $L.Add("| Issue tracker | $($mm.issueTracker) |")
     $L.Add("| Homepage | $($mm.homepage) |")
   }
-  if ($decompiled[$a.File]) { $L.Add("| Decompiled source (local only) | ``$($decompiled[$a.File].Trim())`` |") }
+  if ($decompiled[$a.File]) { $L.Add("| Decompiled source (local only) | ``$((Hide-Folder $decompiled[$a.File]).Trim())`` |") }
   $L.Add('')
   if ($mm -and $mm.description) { $L.Add("_$($mm.description)_"); $L.Add('') }
   if ($e) {

@@ -192,7 +192,7 @@ if (-not $AnalyzeOnly) {
   Get-ChildItem -LiteralPath $probeDir -Filter *.json -File | Where-Object { $_.Name -ne 'status.json' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $raw }
   if ($Instance) { Copy-Item -LiteralPath (Join-Path $work 'sides\sides.json') -Destination $raw }
   $runInfo = [ordered]@{
-    name = $Name; source = $(if ($Instance) { "instance: $Instance" } else { "pack: $(if ($Pack) { $Pack } else { 'pack' })" })
+    name = $Name; source = $(if ($Instance) { "instance: $Instance" } else { "pack: $(if ($Pack) { $Pack } else { 'pack' })" }).Replace("$ws\", '') # public: no folder of this PC
     attempts = $attempt; clientOnly = $exclude; bootFixes = $bootFixes; skippedEntities = @($skip | ForEach-Object { "${_}: $($skipReasons[$_])" }); date = (Get-Date -Format 'yyyy-MM-dd HH:mm')
   }
   [IO.File]::WriteAllText((Join-Path $raw 'run.json'), ($runInfo | ConvertTo-Json -Depth 5), $utf8)
