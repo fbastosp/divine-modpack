@@ -12,6 +12,7 @@ He leads; you bring ideas, facts and trade-offs, and better alternatives where y
 - `docs/vision.md`, both parts: his pitch in his words, and every principle since.
 - What he already said on the topic: `docs/decisions.md` (index by topic), and his prompt for it in `docs/roadmap.md` ("Future prompts", "Ideas for the game"). Don't ask again what is written there.
 - What exists: `docs/progression/README.md`; what can change by stage today: `docs/systems/README.md`, section 4.
+- Where an approved mod goes in the stages: its report in `docs/mods/`, "In the progression" and "Where it could go".
 
 ## In the conversation
 - **The big shape first** (which worlds, which themes, how a player is led), details with the content (D-070).

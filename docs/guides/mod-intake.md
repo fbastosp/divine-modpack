@@ -1,6 +1,6 @@
 # Mod intake: judging a mod's code, and the report
 
-> **Status:** current · **Updated:** 2026-12-23
+> **Status:** current · **Updated:** 2026-12-24
 > **Scope:** the checklist for judging a mod's code (step 3 of the intake) and the report's template (step 8). The steps themselves, 0 to 8, are the `intake` skill: `.claude/skills/intake/SKILL.md` (or type `/intake <link>`).
 > **Read when:** reading a mod's code, or writing its report. Reports go in `docs/mods/`; a rejected mod's report moves to `docs/archive/mods/`.
 > **Related:** `code-principles.md` (the principles the checklist applies, `C-##`), `modpack-principles.md` (a professional pack builder's lessons on choosing mods and what they cost, `MP-##`, taken into account at every intake: D-071; Connector and little-known mods judged one by one: D-074), D-032 (what a mod changes in vanilla).
@@ -8,7 +8,7 @@
 Where another document says "mod intake, step 5b" and the like, the step is in the skill.
 
 ## Judging a mod's code (checklist)
-The intake's step 3 goes through these eight parts, on the mod's source or its decompiled code (`tools\decompile.ps1`). Each points to the principle in `guides/code-principles.md` that says why it matters. A red flag is not a verdict: the report says what it would cost us. The boot test (step 5) catches crashes; this catches what a boot test can't.
+The intake's step 3 goes through these nine parts, on the mod's source or its decompiled code (`tools\decompile.ps1`). Each points to the principle in `guides/code-principles.md` that says why it matters. A red flag is not a verdict: the report says what it would cost us. The boot test (step 5) catches crashes; this catches what a boot test can't.
 
 **1. Upkeep and source** (C-34, C-40)
 - Look at: is the source public and under what licence; last release for 1.20.1 Forge; open crash and compatibility issues; whether its author answers them; whether it has tests; whether it is made with MCreator (its code then comes from a generator: look harder at parts 4 and 5). **Who made this file** (D-076, `guides/modpack-principles.md`): the author's own release, or someone else's port to our version (a port is reviewed as a different mod: MP-19); **whose add-on it is**, if it adds to a bigger mod, and how well that one is kept (community add-ons of big mods are a frequent source of crashes, and a base that stops being updated takes its add-ons with it: MP-17); **the libraries packed inside its jar** (`META-INF/jarjar/`) with their versions, since a removed mod can live on inside another and an old packed copy can override a newer one (MP-43).
@@ -44,13 +44,19 @@ The intake's step 3 goes through these eight parts, on the mod's source or its d
 - Look at: what can be tuned without code: its config (spawn rates, structures, starting items, features), whether its content is data (tags, loot tables, worldgen as datapack files) that a datapack or our design file can adjust, and whether its config is read at the right moment and survives a bad value.
 - Red flags: content and rates hard-coded in Java; starting items or guide books given with no switch (then a fix in `divine_patches`, per the owner's rule of 2026-12-06).
 
+**9. Ways around our stages** (every mod, whatever its kind: D-031, D-088; the owner's prompt 19 in `docs/roadmap.md`)
+- What already holds, for any mod: a locked thing is out of recipes, loot, drops, trades, enchanting, natural spawns and structures, with nets behind them (`docs/systems/unlocks.md`, section 3).
+- Look at everything else that could hand a player something early. **Travel:** waystones, teleport items or commands, portals of its own, into a dimension or an overworld copy past its portal. **Turning one thing into another:** uncrafting, recycling, transmuting, copying; an open item may give back a locked ingredient. **Giving:** gifts, quests, kits, machines, tools that make random items. **Calling:** items or blocks that summon creatures. **Showing:** item lists, maps, finders, bestiaries and recipe screens of its own that name what isn't open yet.
+- Report: each way found, read or tried, whether something locked comes through, and what closes it: its own setting, a recipe or an item left out, or a fix, brought to the owner as options (E-14). "None found" is an answer too, with what was looked at.
+
 ## Report template: `docs/mods/<slug>.md`
 - **Verdict:** recommend / maybe / reject, in one line
 - **Facts:** version, license, last update, downloads, dependencies, side (client / server / both); the safety check (step 0); the author's own release or a port; whose add-on it is; the libraries its jar carries
 - **What it costs** (D-076; MP-02, MP-03), against the budget of D-073 and D-077 (single player on the owner's PC, given about 8 GB, at 60 frames a second on average): **memory and loading** (the blocks, items, models and recipes it registers; the seconds and the megabytes of models it adds to the start), **server time** (its share of the server's tick, playing and generating land), **frame time** (what it takes off the frame rate); each with its number and how it was measured. Until the measuring kit, the standard measurement and the atlas's counting of what each jar registers exist (`docs/backlog.md`, P2), what the atlas shows and what reading the code says, marked as such
-- **What it adds:** every system it adds, explained for the owner (S-04), and its bosses, mobs, dimensions, structures and gear (from the atlas); the **progression mechanics** it offers (summoning, keys, finders, recipes that need a boss's drop: they feed the progression design); the items known to be **overpowered** (what packs often gate, remove or weaken)
-- **Quality:** boot test result, errors, open issues, maintenance, what players say (step 4), and the checklist "Judging a mod's code": each of its eight parts answered in a line or two, with the red flags found and what each would cost us (nothing, a setting, a fix in `divine_patches`, a folder in one of our mods, or a reason to reject)
+- **What it adds:** every system it adds, explained for the owner (S-04), and its bosses, mobs, dimensions, structures and gear (from the atlas)
+- **Quality:** boot test result, errors, open issues, maintenance, what players say (step 4), and the checklist "Judging a mod's code": each of its nine parts answered in a line or two, with the red flags found and what each would cost us (nothing, a setting, a fix in `divine_patches`, a folder in one of our mods, or a reason to reject)
 - **Worldgen, per dimension** (worldgen mods only): how it adds or changes generation, and what `divine_worldgen` can keep out of dimensions that don't allow it (D-025)
 - **Overlaps and conflicts** with mods already in the pack: a second mod doing the same job (MP-20); a material or a gear line another mod already adds, judged case by case, since materials of the same name can belong to different tiers and rarities (D-075)
-- **Fit in the progression:** which act and stage, what gates it, what it unlocks, config changes needed for rarity and scarcity, integration hooks (recipes, loot, quests)
+- **In the progression** (content mods): the three tests' results and the eleven questions of `.claude/skills/intake/content-mods.md`
+- **Where it could go** (content mods): two or three places with their trade-offs, for the owner to choose from; the real progression isn't written yet (`docs/progression/README.md`)
 - **Against the principles:** adventure only, no bloat, integration, rarity, smooth difficulty, minimal convenience

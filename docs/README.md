@@ -1,6 +1,6 @@
 # The docs: start here
 
-> **Status:** current · **Updated:** 2026-12-23
+> **Status:** current · **Updated:** 2026-12-24
 > **Scope:** the index of every document, which ones are current, and where a new piece of information goes.
 > **For an agent or tool picking this project up:** read `CLAUDE.md` first, then what the table says for your task. Everything current is listed there. `archive/` and `reference/` are **not current**: don't read them
 > for how things work today, only for why something was decided or what was tried.
@@ -27,7 +27,7 @@ Each topic has exactly one current document.
 | for mods | [`modlist.md`](modlist.md), [`mods/`](mods/) | the mod list (why each mod earns its place) and one evaluation per mod under consideration |
 | for a tool of ours | [`guides/tools.md`](guides/tools.md) | every tool: what for, when, how long, its options |
 | for our tools in depth | [`guides/test-tools.md`](guides/test-tools.md), [`guides/balance-toolkit.md`](guides/balance-toolkit.md), [`guides/biome-maps-explained.md`](guides/biome-maps-explained.md) | what each test checks, the test player's commands, the client test's script; the balance toolkit; and, in plain words for the owner, how the game places biomes, the four ways mods add theirs, and what our options do with that |
-| for judging a mod | [`guides/mod-intake.md`](guides/mod-intake.md) | the checklist for a mod's code, and the report's template (the steps: the `intake` skill) |
+| for judging a mod | [`guides/mod-intake.md`](guides/mod-intake.md) | the checklist for a mod's code, and the report's template (the steps: the `intake` skill; a content mod's tests and questions: `content-mods.md` beside it) |
 | for packs | [`guides/modpack-principles.md`](guides/modpack-principles.md) | how a professional modpack engineer works, from the 28 videos and 3 shorts of the "Modpack Engineer" channel (`MP-01` to `MP-45`: performance and memory, crashes and diagnosis, choosing mods, settings, world generation, balance and progression, servers and players, measuring, updates), each with its source, how to check it on our pack and how it meets our rules; his tools; the mods he praises or warns against (leads for intake); conflicts with ours and the owner's answers. Always taken into account, weighed below the code principles (D-071) |
 | for code | [`guides/code-principles.md`](guides/code-principles.md) | the principles our mods' code follows (`C-01` to `C-40`: sides and threads, events, data, settings, networking, hooks into other code, performance, compatibility, errors, tests, build, layout), each with its source and how a review checks it; the same principles judge a mod's code at intake |
 | for searches, maps and compasses | [`systems/patches.md`](systems/patches.md), [`systems/worldgen.md`](systems/worldgen.md) (section 15, "Every finder"), [`guides/test-tools.md`](guides/test-tools.md) ("The finders") | every finder in the pack (maps, `/locate`, dolphins, Explorer's and Nature's Compass): its search off the main thread, what its list shows, what can't exist answered at once, how far it reaches (the design file's `reach:`); closed 2026-12-22 (D-080 to D-083; the plan and the worklog: `archive/2026-12-21-search-plan.md`, `archive/2026-12-22-search-work-closed.md`) |

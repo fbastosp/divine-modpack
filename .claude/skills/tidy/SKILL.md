@@ -19,6 +19,6 @@ Rules only grow if nobody looks. The owner starts this at the end of a phase, or
 3. **Sizes.** `CLAUDE.md` under 200 lines; a folder file under 10 KB; a `SKILL.md` under 14 KB, since only its first 5,000 tokens come back after a summary.
 4. **Does it still fit the phase?** The table "What each phase brings" in `docs/roadmap.md`: which tools were built, which procedure was done twice by hand and wants a skill, which skill nobody used.
 5. **Bring the owner one table:** what, why, what you'd do. Change what he says yes to. Small slips (a dead path, a wrong time) are simply fixed.
-6. **Afterwards:** the counts in `docs/workflow.md`, and his page "How we work" updated in place (Claude's memory has the link).
+6. **Afterwards:** the counts in `docs/workflow.md`, and his pages "How we work" and "A content mod's journey" updated in place (Claude's memory has the links).
 
 He can also type `/doctor prompt-audit`: Claude Code's own check of the same files. It changes nothing by itself.

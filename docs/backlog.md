@@ -1,6 +1,6 @@
 # Backlog
 
-> **Status:** current · **Updated:** 2026-12-23
+> **Status:** current · **Updated:** 2026-12-24
 > **Scope:** open work only, by system. **Each item carries its phase** in the roadmap (`docs/roadmap.md`, D-070): `P0` ground rules, `P1` systems (ours, and other people's mods they work through), `P2` performance, `P3` utility, `P4` visual and feel, `P5` content and progression, `P6` polish and release; `alongside` (beside the phases), `parked` (set aside until the owner brings it back), `any` (whenever that code is next touched). Items marked **(you)** are the owner's; everything else is Claude's.
 > **Not here:** the order of the work, the owner's future prompts and ideas not designed yet (`docs/roadmap.md`); finished work (worklogs in `docs/archive/`; the complete backlog up to 2026-12-05, with every measurement, is `docs/archive/2026-12-05-backlog-snapshot.md`); how each system works and where it stands (`docs/systems/<name>.md`; who owns what: `docs/systems/README.md`).
 
@@ -137,7 +137,8 @@ All eleven steps were built on 2026-12-10 and 11 (worklog `docs/archive/2026-12-
 - [ ] `P4` Visual and feel mods (animations, particles, sound, interface; many are in the owner's Fantasia list): candidates through the intake, each measured on the target PC against P2's baseline. Distant Horizons and shaders: probably not used, the owner may try whether they are worth it (2026-12-18: "we probavbly wont use those mods but i can try to see if they are worth it"); the modpack principles' MP-08 says how they are priced. **Each visual mod priced on the owner's PC** (D-076): the standard measurement (P2) against the average of 60 frames a second (D-073, D-077), its light settings recorded in the pack, costly extras off by default or left out.
 
 ## Content and progression (P5, D-070)
-- [ ] `P5` Content mods in batches of at most ten, each through the full intake (the `intake` skill) with its performance measured again; for the design, its bosses (`docs/roadmap.md`, prompt 8f), its progression mechanics (prompt 12), its overpowered items (prompt 17) and its overlaps with what is already in.
+- [ ] `P5` **A skill for putting an approved mod in the stages** (D-088): written while the first real one is placed, with the owner; until then `/brainstorm`, the design file and `/test` carry it (`.claude/skills/intake/content-mods.md`, section 4).
+- [ ] `P5` Content mods in batches of at most ten, each through the full intake (the `intake` skill, with its page for content mods, rehearsed once: `docs/archive/2026-12-24-content-intake.md`) with its performance measured again; for the design, its bosses (`docs/roadmap.md`, prompt 8f), its progression mechanics (prompt 12), its overpowered items (prompt 17) and its overlaps with what is already in.
 - [ ] `P5` **(you)** The design, with Claude: the worlds by theme (prompt 15), the themes and questlines (`docs/roadmap.md`, "Ideas for the game"), the stages; then `divine_scaling`'s real values; then the hints, books and bestiary entries. Each stage and questline goes through the modpack principles' progression checklist (`docs/guides/modpack-principles.md`, section 17; D-076); repeats of a material or gear line across mods are judged case by case (D-075).
 - [ ] `P5` The ports and changes to other mods of the owner's first roadmap (`docs/vision.md`, part 1: AoA, DawnCraft's mobs, Eternal Starlight; Dungeons Combat, Epic Fight), and the world built by hand (prompt 15), here or later.
 

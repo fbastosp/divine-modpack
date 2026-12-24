@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** current · **Updated:** 2026-12-23
+> **Status:** current · **Updated:** 2026-12-24
 > **Scope:** the order of the work: seven phases, why in this order, what each needs from the owner, and what each brings to our tools and rules; the owner's future prompts in his own words, each with an enhanced version; ideas for the game not designed yet.
 > **Read when:** starting a session (what comes next, and why), planning work, or before giving Claude one of the future prompts.
 > **Not here:** the open items themselves (`backlog.md`, each tagged with its phase); decisions (`decisions.md`); principles (`vision.md`, part 2); how each of our mods works (`systems/`).
@@ -41,9 +41,9 @@ Asked for by the owner, 2026-12-23: "i think a lot is yet to come". The items th
 | **P0** (now) | none left: this setup, with the tools' warnings and the counting tool | | the skills, the folder files, the list of tools |
 | **P1** systems | the checker (typos, mods in no stage, what leaks past a lock, ways around a portal); the generator writing copies, portals and dimensions; a test of settings changed in a world being played; the tool for recipes | how hints reach the player and how he senses the world opening; JEI or EMI; which recipe tool; a notice from the compasses; what an overworld copy inherits | the checker: a row in `/test` and a step of `/intake`; the recipe tool's rules: `.claude/rules/the-pack.md`; `/brainstorm` gets its first real use |
 | **P2** performance | the standard measurement (memory, frames, ticks, new land); profilers for tests only; a profiler of new land by mod; frame dips and time by mod; what each jar registers; a client that joins a dedicated server; performance mods scanned against each other | the budget as measured numbers; which performance mods pay for themselves; how large the ready-made area around the spawn is | **a new skill, `/measure`**; the cost lines of `/intake` filled with numbers, and its step 7 done by a tool |
-| **P3** utility | settings changed in the game brought back into `pack/` | coordinates; how much convenience for travel, inventory and death | `.claude/rules/the-pack.md` |
+| **P3** utility | settings changed in the game brought back into `pack/` | coordinates; how much convenience for travel, inventory and death | `.claude/rules/the-pack.md`; each mod asked at its intake whether it opens a way around the stages (D-088) |
 | **P4** visual and feel | none of its own | what a visual mod may cost, and which extras are off at first | `/measure` |
-| **P5** content | the balance toolkit's second version; a game start without a window; `divine_scaling` and its tests | the design itself: worlds, questlines, stages; what is too strong; repeats across mods | `/brainstorm` and `/intake`, most days; a row in `/test` for `divine_scaling`; the catalogue of progression mechanics grown by each intake |
+| **P5** content | the balance toolkit's second version; a game start without a window; `divine_scaling` and its tests | the design itself: worlds, questlines, stages; what is too strong; repeats across mods | `/brainstorm` and `/intake`, most days, with its page for content mods (written and rehearsed 2026-12-24, D-088); **a new skill for putting a mod in the stages**, written with the first real one; a row in `/test` for `divine_scaling`; the catalogue of progression mechanics grown by each intake |
 | **P6** release | overlaps and exploits over the whole pack; a tool that tries an update on a copy of a played world; a test with two players | when an update is safe; a release in steps | **new skills, `/update-mod` and `/release`**; the second code audit |
 
 At each phase's end the owner types `/tidy`: what was built is compared with this table, and rules nobody needed go.

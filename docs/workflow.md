@@ -1,9 +1,9 @@
 # How we work
 
-> **Status:** current · **Updated:** 2026-12-23
+> **Status:** current · **Updated:** 2026-12-24
 > **Scope:** who does what, the way a piece of work goes, how our setup with Claude works and grows, sessions, what Claude can reach, and where each rule lives.
 > **Read when:** you want the whole picture, meet a rule's number (`S-`, `E-`, `T-`, `R-`), or are about to add a rule, a skill or a tool. For everyday work `CLAUDE.md` and the skills are enough.
-> **Decisions:** D-086 (how rules are read), D-087 (this setup). The owner's plain-language page of all this: "How we work", private to him.
+> **Decisions:** D-086 (how rules are read), D-087 (this setup), D-088 (the intake, by kind of mod). The owner's plain-language pages of all this, private to him: "How we work", and "A content mod's journey", every step of one from his first word to his playtest.
 
 ## Roles
 - **Francisco (owner, creative director):** vision, progression, the feel of the game, the final say on every decision, playtests.
@@ -17,7 +17,7 @@ Vague is fine to start with. A small thing skips most of this; `CLAUDE.md`, "How
 | 1. The wish | the owner says what he wants, or a test or a playtest turns something up | |
 | 2. Thinking | the design is talked through, options side by side | `/brainstorm` |
 | 3. Looking | which mods exist for it, what is known | `/find-mods` |
-| 4. Judging | a mod is checked for safety, read in full, booted, reported on | `/intake` |
+| 4. Judging | a mod is checked for safety, read in full, booted, reported on; one that adds content is also tested behind a stage | `/intake` |
 | 5. Choosing | the owner picks; it is logged in his words | |
 | 6. Building | the checklist, small steps, the code principles | `/build` |
 | 7. Testing | the test that covers the change, and whether to believe it | `/test` |
@@ -33,7 +33,7 @@ Claude only knows what has been read in the conversation at hand, and a long con
 |---|---|---|---|
 | `CLAUDE.md` | in every session | comes back | what matters, what the pack is, what can't be taken back, where to start, how much to test, how the owner works |
 | `.claude/rules/` (4 files) | when a file of that folder is opened with the file tools: `mods-src/`; `pack/` with the mod list and reports; `tools/` with `tests/`; `docs/` | the last folder's come back (seen in a trial); the others at the next file opened there | what applies to that kind of file |
-| `.claude/skills/` (8) | its name and one line always; the rest when it is used, by Claude or by the owner typing `/name` | the start of it comes back | a procedure, from start to end |
+| `.claude/skills/` (8) | its name and one line always; the rest when it is used, by Claude or by the owner typing `/name`; a page beside it (`content-mods.md`, `long-runs.md`) only when the case comes up | the start of it comes back | a procedure, from start to end |
 | `tools/hooks/after-compact.sh` | right after a summary | | what is gone, where it is, what is in progress |
 | `tools/git-hooks/` | at a commit | | a reminder about the code principles; a refusal, only for jars, keys and invite links |
 | the tools' own warnings | when a run starts | | the owner's game open, low memory, a full disk, an old world |
