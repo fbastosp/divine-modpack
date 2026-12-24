@@ -25,7 +25,8 @@ He leads; you bring ideas, facts and trade-offs, and better alternatives where y
 Say it when an idea bends one, and let him decide:
 - Does the player ever see a lock, or learn that stages exist? A gate needs a reason inside the world, such as an ingredient that doesn't exist yet, not a refusal (D-031).
 - Does each stage change what the player can do, and is the next one wanted (MP-30)? No forced detours (MP-31); what was built early stays useful (MP-32); no early power, no chores (MP-33).
-- Can everything the progression asks for be found without luck (D-069)?
+- Which bosses does the progression need, and which does it leave out? Almost every one is mandatory, without an order to go (D-090).
+- Can everything the progression asks for be found without luck (D-069), and does the game itself say enough, without a wiki?
 - Does it stay simple: adventure only, no bloat, few things at once?
 - Does it hold on a weak PC, and with mods coming and going?
 

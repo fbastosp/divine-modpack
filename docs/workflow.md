@@ -3,7 +3,7 @@
 > **Status:** current · **Updated:** 2026-12-24
 > **Scope:** who does what, the way a piece of work goes, how our setup with Claude works and grows, sessions, what Claude can reach, and where each rule lives.
 > **Read when:** you want the whole picture, meet a rule's number (`S-`, `E-`, `T-`, `R-`), or are about to add a rule, a skill or a tool. For everyday work `CLAUDE.md` and the skills are enough.
-> **Decisions:** D-086 (how rules are read), D-087 (this setup), D-088 (the intake, by kind of mod). The owner's plain-language pages of all this, private to him: "How we work", and "A content mod's journey", every step of one from his first word to his playtest.
+> **Decisions:** D-086 (how rules are read), D-087 (this setup), D-088 (the intake, by kind of mod), D-090 (its bosses, and what the game tells the player). The owner's plain-language pages of all this, private to him: "How we work", and "A content mod's journey", every step of one from his first word to his playtest.
 
 ## Roles
 - **Francisco (owner, creative director):** vision, progression, the feel of the game, the final say on every decision, playtests.

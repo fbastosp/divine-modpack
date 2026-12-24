@@ -195,13 +195,18 @@ foreach ($a in $meta) {
     if ($e.armor.Count) { $L.Add("- **Armor ($($e.armor.Count)):** $(Join-Max $e.armor 40)") }
     $ench = @($e.enchantments.PSObject.Properties | ForEach-Object { $_.Value }); if ($ench.Count) { $L.Add("- **Enchantments:** $(Join-Max $ench 30)") }
     $eff = @($e.effects.PSObject.Properties | ForEach-Object { $_.Value }); if ($eff.Count) { $L.Add("- **Effects:** $(Join-Max $eff 30)") }
+    $help = @(if (@($e.guideBooks).Count) { "guide books $(Join-Max $e.guideBooks 10)" } else { 'no guide book in the usual folders (its code may draw one)' })
+    if (@($e.thingsToRead).Count) { $help += "to read, by name: $(Join-Max $e.thingsToRead 12)" }
+    $L.Add("- **Explains itself with:** $($help -join '; '); $($e.shownAdvancements) advancements the player sees")
     if (@($e.nestedJars).Count) { $L.Add("- **Bundled libraries:** $(Join-Max $e.nestedJars 20)") }
     $L.Add('')
   }
   $L.Add('## Boot test (whole batch, headless server)'); $L.Add('```'); $boot | ForEach-Object { $L.Add($_) }; $L.Add('```'); $L.Add('')
   $L.Add('## Code review'); $L.Add('_pending: the nine parts of docs/guides/mod-intake.md, a line or two each; every change it makes to vanilla (D-032), and whether it opens a way around our stages_'); $L.Add('')
+  $L.Add('## How a player learns it'); $L.Add('_pending: what the game tells the player, what still needs a wiki, what shows too early (the intake skill, step 4b)_'); $L.Add('')
   if ($mm -and $content -contains $mm.modId) {
-    $L.Add('## In the progression'); $L.Add('_pending: the questions of .claude/skills/intake/content-mods.md, each with where its answer comes from_'); $L.Add('')
+    $L.Add('## Bosses and encounters'); $L.Add('_pending: every one, a row each, with what the progression could need from it and whether it is mandatory (.claude/skills/intake/content-mods.md, section 2)_'); $L.Add('')
+    $L.Add('## In the progression'); $L.Add('_pending: the questions of the same page, section 4, each with where its answer comes from_'); $L.Add('')
     $L.Add('## Where it could go'); $L.Add('_pending: two or three places, for the owner to choose from_'); $L.Add('')
   }
   $L.Add('## Against the principles'); $L.Add('_pending: docs/vision.md_')
@@ -210,5 +215,5 @@ foreach ($a in $meta) {
   [IO.File]::WriteAllText($target, ($L -join "`n") + "`n", $utf8)
   Write-Output "== report: $target"
 }
-if ($content.Count -and $checked -match '^pass') { Write-Output "== next, for its content: tools\content-tests.ps1 -Batch $Batch (three tests, in the background), then the questions of .claude\skills\intake\content-mods.md" }
+if ($content.Count -and $checked -match '^pass') { Write-Output "== next, for its content: tools\content-tests.ps1 -Batch $Batch (three tests, in the background), then .claude\skills\intake\content-mods.md: its bosses, what it tells the player, the questions" }
 Write-Output "== done: batch $Batch ($root)"

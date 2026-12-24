@@ -1,6 +1,6 @@
 # Vision and principles
 
-> **Status:** current · **Updated:** 2026-12-18
+> **Status:** current · **Updated:** 2026-12-24
 > **Scope:** what the pack is and must be. Part 1 is the owner's pitch, verbatim. Part 2 is every principle he has
 > stated while we built, one line each, with its source.
 > **Read when:** before designing, reviewing a mod, or building anything a player will meet. Every design, mod
@@ -85,9 +85,9 @@ its decision (`decisions.md`).
 ## What the player meets
 | Principle | In short | Source |
 |---|---|---|
-| **A disguised boss hunt** | "our pack is essentially a disguised boss hunt": the player fights every boss every mod offers ("yes we will need to list them all"), "in a natural and disguised manner". | owner's notes, 2026-12-18 (D-069) |
+| **A disguised boss hunt** | "our pack is essentially a disguised boss hunt": the player fights every boss every mod offers ("yes we will need to list them all"), "in a natural and disguised manner". **"almost all bosses should be mandatory"**: the progression needs something from each, and nobody is told to go. | owner's notes, 2026-12-18 (D-069); owner, 2026-12-24 (D-090) |
 | **Hints, not quests** | Quests serve "only as hints and shouldnt be too obvious"; "i dont want to force the progression upon the player". No separate quest screen like FTB Quests': "it takes away from the immersion and its almost like we are making a new game inside minecraft", and "it also makes players hypre focused on progression instead of the normal minecraft experience". | owner's notes, 2026-12-18 (D-069) |
-| **The pack speaks for itself** | "players should not have to rely on wikies and information outside the pack or in the internet. the pack should inform": recipes in the recipe viewer, books, hints. The player is never completely lost, though "getting lost from time to time is ok". | owner's notes, 2026-12-18 (D-069) |
+| **The pack speaks for itself** | "players should not have to rely on wikies and information outside the pack or in the internet. the pack should inform": recipes in the recipe viewer, books, hints. The player is never completely lost, though "getting lost from time to time is ok". Every mod's own book and in-game help are looked at when it is judged. | owner's notes, 2026-12-18 (D-069); owner, 2026-12-24 (D-090) |
 | **What the progression needs can be found** | Every encounter a step of the progression requires (structures, biomes, mobs, bosses) has a way to be found (a map, a compass, a finder like the eye of ender), "without the player having to always being mindlessly exploring and looking for things and relying on generation luck to find them". | owner's notes, 2026-12-18 (D-069) |
 
 ## Vanilla

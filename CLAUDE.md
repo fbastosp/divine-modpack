@@ -12,7 +12,7 @@ A Forge 1.20.1 adventure pack (codename "Divine"; the final name is open). Franc
 ## What the pack is
 The owner's principles, in short. In full, with his words: `docs/vision.md`.
 - An adventure that feels simple: no magic or tech systems, no bloat. Every mod earns its place and works with the others.
-- A boss hunt in disguise, opening in stages. The player never sees a lock or learns that stages exist: what isn't open yet isn't there (D-031).
+- A boss hunt in disguise, opening in stages: almost every boss is needed on the way, and nobody is told to go (D-090). The player never sees a lock or learns that stages exist: what isn't open yet isn't there (D-031).
 - Locked things are taken out of what the game picks from, before the pick. Refusing afterwards is only an unseen safety net (D-033).
 - Vanilla stays as players know it. What a mod or a design changes in it is always said (D-032).
 - Things get harder and richer by stage only, never by distance or time played (D-039).

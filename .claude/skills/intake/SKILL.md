@@ -21,11 +21,13 @@ Anything other than "Passed" stops here, and he is told. A file Modgrade hasn't 
 
 **1. Fetch.** The 1.20.1 Forge file and what it needs, into a scratch copy of the pack (packwiz).
 
-**2. Inspect.** The map of what is inside: bosses, mobs, dimensions, structures and their spacing, gear, licence, dependencies (`tools\scan.ps1`). It decides the kind: the tool says when the mod adds content.
+**2. Inspect.** The map of what is inside: bosses, mobs, dimensions, structures and their spacing, gear, what it explains itself with, licence, dependencies (`tools\scan.ps1`). It decides the kind: the tool says when the mod adds content.
 
 **3. Read the code in full** (S-02): its source repo, or decompiled with readable names. Work out how it behaves in the cases that matter to us before any test. Go through "Judging a mod's code", nine parts. Part 7 is what it changes in vanilla, one line each, for him to judge (D-032). Part 9 is for every mod too: **can it be used to get around our stages?** A world-generation mod: note how it adds its land (data, TerraBlender, Blueprint, code), and any change in code that reaches every dimension (D-025).
 
 **4. What players say, and known bugs.** Its issue tracker; the comments on its CurseForge page (the owner's Chrome); forums by its name and by what it does. Reddit and Discord: he looks.
+
+**4b. What the game tells the player,** for every mod with something to use or to meet: the pack should explain itself, without a wiki (D-069, D-090). Read its book, tooltips, advancements and viewer pages; say what a player would still have to look up, what shows too early, and the cheapest way to fill the gap. For a content mod in full: `content-mods.md`, section 3.
 
 **5. Boot.** Our mods and this one on a fresh world: crashes, missing dependencies, errors (`tools\server.ps1`).
 
@@ -33,11 +35,11 @@ Anything other than "Passed" stops here, and he is told. A file Modgrade hasn't 
 
 **6. Targeted checks.** `/locate` its structures, summon its bosses, try a way around the stages found in step 3 (`-Commands`).
 
-**6b. Only for a mod that adds content:** its three tests and eleven questions, `content-mods.md`, beside this file.
+**6b. Only for a mod that adds content:** `content-mods.md`, beside this file: its three tests, every boss and encounter with the job it could have (almost all are mandatory, D-090), and eleven questions.
 
 **7. In the game.** What it looks and feels like: the automated client first, then the owner (the `playtest` skill). To come in P2: a server with the mod and a client that joins, visits every dimension, leaves and joins again.
 
-**8. Report,** `docs/mods/<slug>.md`, from the template: the verdict first, what it costs with each number's source, what it adds for the player, what it changes in vanilla, any way around our stages; for a content mod, two or three places it could go.
+**8. Report,** `docs/mods/<slug>.md`, from the template: the verdict first, what it costs with each number's source, what it adds for the player, what it changes in vanilla, any way around our stages, how a player learns it; for a content mod, its bosses in a table and two or three places it could go.
 
 ## What each kind adds
 | Kind | On top of the steps |
