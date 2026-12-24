@@ -63,6 +63,7 @@
 | `2026-12-21-search-plan.md` | the plan that closed the search work, approved by the owner ("go with your picks", D-083): every finder in the pack and how it searched before, what was missing, his decisions, the work in order with its tests; carried out 2026-12-21 and 22 (one step built differently: its worklog, `2026-12-22-search-work-closed.md`) | `docs/systems/patches.md`, `docs/systems/worldgen.md` (section 15, "Every finder") |
 | `2026-12-23-agent-rules-plan.md` | our setup for working with Claude, measured on past sessions, and the plan in eight steps that rebuilt it, with what was built and how each part was seen working (D-085 to D-087) | `docs/workflow.md`, `CLAUDE.md`, `.claude/` |
 | `2026-12-24-content-intake.md` | the intake's page for content mods (D-088): the trial conversations before and after, the new tool, and the rehearsal on Born in Chaos with its answers to the eleven questions |
+| `2026-12-24-other-packs-first-look.md` | eight other modpacks' own files, read for how they balance their progression: what opens each step, what makes it harder, the same bosses tuned four ways, how to get and read a pack | the study itself: `docs/roadmap.md`, prompt 17 |
 | `2026-12-23-rules-with-their-stories.md` | the working rules whole, as they stood before they moved into the skills and folder files: 70 rules, each with what taught it, the checklist, the traps | `docs/workflow.md`, "Where each rule lives" |
 
 ## Writing a worklog, when a round of work ends
