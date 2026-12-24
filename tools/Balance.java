@@ -5,7 +5,7 @@
 // Reads the probe's JSON (meta, items, entities, loot_sim, loot_tables, recipes, kills) and writes:
 //   README.md        what was measured, how, and the run's facts (mods, client-only jars, errors)
 //   mobs.csv         every living entity: health, armor, melee damage, speed, xp, loot table
-//   bosses.md        boss table (boss tag or boss bar) with their top drops
+//   bosses.md        boss table (boss tag or boss bar) with their top drops, and every other creature with 30+ health
 //   weapons.csv      every melee weapon: player damage per hit, attack speed, DPS, durability, tier
 //   armor.csv        every armor piece: armor, toughness, knockback resistance, durability
 //   gear.md          best weapon and armor set per mod, vanilla reference tiers
@@ -457,10 +457,15 @@ public class Balance {
                 .append(" | ").append(fmt(x.tough)).append(" | ").append(Double.isNaN(x.melee()) ? "?" : fmt(x.melee())).append(" | ")
                 .append(x.measured() ? fmt(x.hitMedian) + " / " + fmt(x.hitMax) : x.hits == 0 ? "no hits" : "-").append(" | ").append(x.hitTypes.isEmpty() ? "" : x.hitTypes)
                 .append(x.summoned.isEmpty() ? "" : "; summons " + x.summoned).append(" | ").append(topDrops(x.id, 4)).append(" |\n");
-        List<Mob> elites = mobs.values().stream().filter(x -> x.living && !x.boss() && x.hp >= 100).sorted(Comparator.comparingDouble((Mob x) -> -x.hp)).collect(Collectors.toList());
+        // a boss bar isn't what makes an encounter: of 83 creatures other packs' quests send players after, 17 strong ones had
+        // neither a bar nor 100 health (dragons, elder guardian), and all 17 have 30 or more (measured 2026-12-24, D-090)
+        List<Mob> elites = mobs.values().stream().filter(x -> x.living && !x.boss() && x.hp >= 30).sorted(Comparator.comparingDouble((Mob x) -> -x.hp)).collect(Collectors.toList());
         if (!elites.isEmpty()) {
-            md.append("\n## Big mobs without a boss bar (100+ HP)\n| Mob | Mod | HP | Armor | Melee |\n|---|---|---:|---:|---:|\n");
-            for (Mob x : elites) md.append("| ").append(x.label()).append(" `").append(x.id).append("` | ").append(modName(x.ns)).append(" | ").append(fmt(x.hp)).append(" | ").append(fmt(x.armor)).append(" | ").append(Double.isNaN(x.melee()) ? "?" : fmt(x.melee())).append(" |\n");
+            md.append("\n## Strong creatures without a boss bar (30+ HP)\nSome of these are bosses in all but name. **Never** in the wild is the best sign of one: it is summoned, guards a place or comes with an event (so do some harmless ones: read its code). ")
+              .append("A creature that grows (a dragon) is measured at the size it spawns with.\n\n| Mob | Mod | HP | Armor | Melee | XP | In the wild | Top drops |\n|---|---|---:|---:|---:|---:|---|---|\n");
+            for (Mob x : elites) md.append("| ").append(x.label()).append(" `").append(x.id).append("` | ").append(modName(x.ns)).append(" | ").append(fmt(x.hp)).append(" | ").append(fmt(x.armor)).append(" | ").append(Double.isNaN(x.melee()) ? "?" : fmt(x.melee()))
+                    .append(" | ").append(fmt(x.xp)).append(" | ").append(mobDims.isEmpty() ? "?" : !mobDims.containsKey(x.id) ? "**never**" : mobDims.get(x.id).stream().limit(3).map(q -> q.replace("minecraft:", "")).collect(Collectors.joining(", ")) + (mobDims.get(x.id).size() > 3 ? ", ..." : ""))
+                    .append(" | ").append(topDrops(x.id, 3)).append(" |\n");
         }
         write(out.resolve("bosses.md"), md);
 
@@ -1056,7 +1061,7 @@ public class Balance {
         Map<String, Long> errs = l(summary.get("errors")).stream().map(Balance::m).collect(Collectors.groupingBy(e -> s(e.get("kind")), TreeMap::new, Collectors.counting()));
         md.append("| Probe errors | ").append(errs.isEmpty() ? "none" : errs.toString()).append(" (details in the raw `summary.json`) |\n");
         md.append("| Dump time | ").append(fmt(d(summary.get("totalSec"), 0))).append(" s |\n\n");
-        md.append("## Files\n- `bosses.md`: every boss with its stats and top drops\n- `boss-loot.md`: each boss's drops, and what those drops craft into\n");
+        md.append("## Files\n- `bosses.md`: every boss with its stats and top drops; then the strong creatures without a boss bar, and whether they are ever met in the wild\n- `boss-loot.md`: each boss's drops, and what those drops craft into\n");
         md.append("- `gear.md`: vanilla reference tiers, best weapon and armor set per mod, top weapons\n- `mobs.csv`, `weapons.csv`, `armor.csv`: the full tables (open in Excel or LibreOffice)\n");
         md.append("- `progression-items.md`: eyes, keys, compasses and summons: how to get each, and which bosses' drops feed it\n");
         if (curveSummary != null) md.append("- `curve.md`: the difficulty curve per stage (gear available vs the bosses there)\n\n").append(curveSummary);

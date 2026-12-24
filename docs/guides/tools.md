@@ -24,7 +24,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 |---|---|---|---|
 | `intake.ps1` | fetch, map, decompile and boot a candidate; says when it adds content | the owner names a mod (the `intake` skill) | about 2 min |
 | `content-tests.ps1` | the three tests of a mod that adds content, on the files the intake fetched: how strong it is, whether it is gone from the land and from the items before its stage | step 6b of the `intake` skill, in the background | about 20 min a mod (Born in Chaos, 352 items and blocks: 3, 11 and 8) |
-| `scan.ps1` | what a folder of jars holds: bosses, mobs, dimensions, structures, gear, licences | a quick look at a set of mods | not timed |
+| `scan.ps1` | what a folder of jars holds: bosses, mobs, dimensions, structures, gear, what each mod explains itself with, licences | a quick look at a set of mods | 5 s on 180 jars |
 | `decompile.ps1`, `Deobf.java` | a mod's code with readable names | its source isn't public. Otherwise clone it into `.cache\src\repos\` | not timed |
 | `Sides.java` | which jars are for the client only | a server is built from a folder of jars | not timed |
 
@@ -116,7 +116,7 @@ The three tests a content mod gets at its intake (D-088), one after another: `ba
 
 `tools\scan.ps1 -Mods <dir> [-Out <dir>]`
 
-Static content atlas of a mods folder (bosses, mobs, dimensions, structures + spacing, gear, licenses)
+Static content atlas of a mods folder (bosses, mobs, dimensions, structures + spacing, gear, licenses). "Explains itself with" lists guide books in the usual folders (Patchouli, Modonomicon, Citadel, GuideME), items whose name says there is something to read, and the advancements a player sees (D-090); a guide drawn by the mod's own code isn't found this way.
 
 #### decompile.ps1
 

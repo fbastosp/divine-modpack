@@ -9,6 +9,9 @@
 //   - datapack content: dimensions, biomes, structures + structure_set spacing, advancements,
 //     loot tables, recipes, boss entity tags, forge biome_modifier spawn rules
 //   - en_us lang: entity / item / biome / enchantment / effect display names
+//   - what it explains itself with (D-090): guide books in the usual folders (Patchouli, Modonomicon, Citadel, GuideME),
+//     items whose name says there is something to read, how many advancements show on the player's screen.
+//     A guide drawn by the mod's own code is in none of these: "nothing found" is not "nothing there"
 //   - bytecode: class hierarchy -> concrete living-entity classes, and boss candidates
 //     (entity classes that reference ServerBossEvent directly or through a parent class)
 
@@ -32,7 +35,8 @@ public class ModScan {
         List<Map<String, Object>> structureSets = new ArrayList<>();
         List<Map<String, Object>> spawnModifiers = new ArrayList<>();
         Map<String, Object> bossTags = new TreeMap<>();
-        int lootTables, recipes, classes, structureTemplates, blockNames;
+        TreeSet<String> guideBooks = new TreeSet<>();
+        int lootTables, recipes, classes, structureTemplates, blockNames, shownAdvancements;
         TreeMap<String, String> entityNames = new TreeMap<>(), itemNames = new TreeMap<>(), biomeNames = new TreeMap<>(),
                 enchantNames = new TreeMap<>(), effectNames = new TreeMap<>();
         List<String> classList = new ArrayList<>();
@@ -87,6 +91,8 @@ public class ModScan {
 
     static final Pattern DATA = Pattern.compile("^data/([^/]+)/(.+)$");
     static final Pattern LANG = Pattern.compile("^assets/([^/]+)/lang/en_us\\.json$");
+    static final Pattern GUIDE = Pattern.compile("^(?:data|assets)/([^/]+)/(patchouli_books|modonomicon/books|guideme_guides|ae2guide|book|books|guidebook|bestiary)/([^/]+)/");
+    static final Pattern READ = Pattern.compile("(?i)\\b(guide|guidebook|journal|dictionary|bestiary|manual|lexicon|compendium|codex|almanac|encyclopa?edia|handbook|tome|diary|notebook|book)\\b");
 
     static void handle(ModInfo mi, String name, Bytes data) throws IOException {
         if (name.endsWith(".class")) {
@@ -120,6 +126,8 @@ public class ModScan {
         }
         Matcher lm = LANG.matcher(name);
         if (lm.matches()) { parseLang(new String(data.get(), StandardCharsets.UTF_8), mi); return; }
+        Matcher gm = GUIDE.matcher(name);
+        if (gm.find()) mi.guideBooks.add(gm.group(1) + ":" + gm.group(3) + " (" + gm.group(2) + ")");
         Matcher dm = DATA.matcher(name);
         if (!dm.matches()) return;
         String ns = dm.group(1), rest = dm.group(2);
@@ -167,7 +175,10 @@ public class ModScan {
                 if (parts.length > 1 && parts[1].equals("entities")) mi.entityLoot.add(ns + ":" + noExt.substring("loot_tables/entities/".length()));
             }
             else if (cat.equals("recipes") && name.endsWith(".json")) mi.recipes++;
-            else if (cat.equals("advancements") && name.endsWith(".json")) mi.advancements.add(ns + ":" + noExt.substring("advancements/".length()));
+            else if (cat.equals("advancements") && name.endsWith(".json")) {
+                mi.advancements.add(ns + ":" + noExt.substring("advancements/".length()));
+                if (new String(data.get(), StandardCharsets.UTF_8).contains("\"display\"")) mi.shownAdvancements++; // the rest only unlock recipes
+            }
             else if (cat.equals("tags") && parts.length > 2 && (parts[1].equals("entity_types") || parts[1].equals("entity_type"))
                     && noExt.toLowerCase(Locale.ROOT).contains("boss")) {
                 Object j = Json.parse(new String(data.get(), StandardCharsets.UTF_8));
@@ -453,6 +464,9 @@ public class ModScan {
         m.put("structureSets", mi.structureSets);
         m.put("structureTemplates", mi.structureTemplates);
         m.put("advancements", new ArrayList<>(mi.advancements));
+        m.put("shownAdvancements", mi.shownAdvancements);
+        m.put("guideBooks", new ArrayList<>(mi.guideBooks));
+        m.put("thingsToRead", gear(mi, READ));
         m.put("lootTables", mi.lootTables);
         m.put("entityLootTables", new ArrayList<>(mi.entityLoot));
         m.put("recipes", mi.recipes);
@@ -595,6 +609,10 @@ public class ModScan {
             List<String> w = gear(mi, WEAPON), a = gear(mi, ARMOR);
             if (!w.isEmpty()) sb.append("- **Weapons/tools (").append(w.size()).append("):** ").append(join(w, 80)).append("\n");
             if (!a.isEmpty()) sb.append("- **Armor (").append(a.size()).append("):** ").append(join(a, 80)).append("\n");
+            List<String> read = gear(mi, READ);
+            if (!mi.guideBooks.isEmpty() || !read.isEmpty() || mi.shownAdvancements > 0)
+                sb.append("- **Explains itself with:** ").append(mi.guideBooks.isEmpty() ? "no guide book found" : "guide books " + join(mi.guideBooks, 10))
+                  .append(read.isEmpty() ? "" : "; to read, by name: " + join(read, 12)).append("; ").append(mi.shownAdvancements).append(" advancements the player sees\n");
             if (!mi.enchantNames.isEmpty()) sb.append("- **Enchantments:** ").append(join(mi.enchantNames.values(), 60)).append("\n");
             if (!mi.effectNames.isEmpty()) sb.append("- **Effects:** ").append(join(mi.effectNames.values(), 60)).append("\n");
             if (!mi.spawnModifiers.isEmpty()) {

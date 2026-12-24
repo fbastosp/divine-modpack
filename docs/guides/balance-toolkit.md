@@ -29,7 +29,7 @@ What the probe records:
 | File | Contents |
 |---|---|
 | `README.md` | run facts: mods, client-only jars, boot fixes, skipped entities, probe errors |
-| `bosses.md` | every boss: health, armor, melee stat, measured hit (typical / biggest), hit types, top drops |
+| `bosses.md` | every boss (a boss bar or the boss tag): health, armor, melee stat, measured hit (typical / biggest), hit types, top drops. Then every other creature with 30 health or more, with its experience, whether it is ever met in the wild, and its top drops: some are bosses in all but name (D-090) |
 | `boss-loot.md` | each boss's drops (loot table chance and kill test) and what each drop crafts into |
 | `gear.md` | vanilla reference tiers, best weapon and armor set per mod, top weapons |
 | `mobs.csv`, `weapons.csv`, `armor.csv` | the full tables, with each item's source (crafted, loot, dropped by, or none: creative or debug) |
