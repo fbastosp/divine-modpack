@@ -35,6 +35,7 @@ param(
   [string]$StageJar,               # a divine_stage jar to test instead of building mods-src\divine_stage
   [string]$UnlocksJar,             # a divine_unlocks jar instead of building mods-src\divine_unlocks
   [string]$WorldgenJar,            # a divine_worldgen jar instead of building mods-src\divine_worldgen
+  [string]$PatchesJar,             # a divine_patches jar instead of building mods-src\divine_patches
   [string[]]$Worlds = @('rules', 'yardstick', 'norules'),
   [int]$Rolls = 100,
   [int]$Kills = 20,
@@ -75,6 +76,7 @@ Write-Output '== builds'
 if (-not $StageJar) { $StageJar = Build 'divine_stage' } # first: the others compile against it
 if (-not $UnlocksJar) { $UnlocksJar = Build 'divine_unlocks' }
 if (-not $WorldgenJar) { $WorldgenJar = Build 'divine_worldgen' }
+if (-not $PatchesJar) { $PatchesJar = Build 'divine_patches' } # as they ship; without it a map search of Async Locator's keeps a stopping server alive (D-082)
 $toolsJar = Build 'divine_tools'
 Write-Output "   stage: $StageJar`n   unlocks: $UnlocksJar`n   worldgen: $WorldgenJar`n   tools: $toolsJar"
 
@@ -116,7 +118,7 @@ $lockedJars = @($sides | Where-Object { @($_.modIds | Where-Object { $lockedMods
 
 foreach ($w in $Worlds) {
   Write-Output "== world '$w'"
-  $args1 = @{ Name = $srvName; ModsFrom = (Join-Path $inst 'mods'); ConfigFrom = $inst; ExtraMods = @($StageJar, $UnlocksJar, $WorldgenJar, $toolsJar); KeepRunning = $true; Memory = $Memory; ExcludeJars = $clientJars }
+  $args1 = @{ Name = $srvName; ModsFrom = (Join-Path $inst 'mods'); ConfigFrom = $inst; ExtraMods = @($StageJar, $UnlocksJar, $WorldgenJar, $PatchesJar, $toolsJar); KeepRunning = $true; Memory = $Memory; ExcludeJars = $clientJars }
   if ($w -eq 'rules') { $args1.ExtraConfig = @($stageCfg) }
   if ($w -eq 'yardstick') { $args1.ExcludeJars = $clientJars + $lockedJars; Write-Output "   not installed: $($lockedJars.Count) jars" }
   for ($attempt = 1; $attempt -le 6; $attempt++) {

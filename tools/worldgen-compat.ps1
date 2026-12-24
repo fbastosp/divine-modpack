@@ -217,7 +217,10 @@ $script:jar = @((& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_stage | Sele
   (& (Join-Path $PSScriptRoot 'build-mod.ps1') divine_patches | Select-Object -Last 1))
 $none = '{"dimensions": {}, "copies": []}'
 $vanFile = Join-Path $work '_vanilla.json'
-if (-not (Test-Path $vanFile)) {
+# the saved blocks of that world live in the server's folder and go with it when finished runs are cleaned up (T-39);
+# without them the overworld that leaves a mod out would be compared with nothing, and pass
+$vanSaved = @(Get-ChildItem -Path (Join-Path $srvDir 'divine_worldgen\snapshot-van*.bin') -File -ErrorAction SilentlyContinue).Count -ge $Places.Count
+if (-not (Test-Path $vanFile) -or -not $vanSaved) {
   Write-Output '== a world without mods, twice'
   Remove-Item -Path (Join-Path $srvDir 'divine_worldgen\snapshot-van*.bin') -Force -ErrorAction SilentlyContinue
   $b = Boot $none @(); if (-not $b.ok) { throw 'the server without mods did not boot' }

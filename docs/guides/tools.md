@@ -1,6 +1,6 @@
 # Our tools
 
-> **Status:** current · **Updated:** 2026-12-23
+> **Status:** current · **Updated:** 2026-12-24
 > **Scope:** every tool of ours: what it is for, when to run it, how long it takes; then each one's options.
 > **Read when:** you need a tool's options, or wonder whether one exists. Which test covers which change: the `test` skill (`.claude/skills/test/SKILL.md`), the only place that table is kept.
 > **Related:** `test-tools.md` (what each test checks, the test player's commands, the client test's script), `balance-toolkit.md`, `.claude/rules/tools-and-tests.md` (writing a tool, the traps). What is planned: `docs/roadmap.md`, "What each phase brings to our tools and rules".
@@ -22,7 +22,8 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 
 | Tool | For | Run it when | Takes |
 |---|---|---|---|
-| `intake.ps1` | fetch, map, decompile and boot a candidate | the owner names a mod (the `intake` skill) | 1 to 2 min |
+| `intake.ps1` | fetch, map, decompile and boot a candidate; says when it adds content | the owner names a mod (the `intake` skill) | about 2 min |
+| `content-tests.ps1` | the three tests of a mod that adds content, on the files the intake fetched: how strong it is, whether it is gone from the land and from the items before its stage | step 6b of the `intake` skill, in the background | about 20 min a mod (Born in Chaos, 352 items and blocks: 3, 11 and 8) |
 | `scan.ps1` | what a folder of jars holds: bosses, mobs, dimensions, structures, gear, licences | a quick look at a set of mods | not timed |
 | `decompile.ps1`, `Deobf.java` | a mod's code with readable names | its source isn't public. Otherwise clone it into `.cache\src\repos\` | not timed |
 | `Sides.java` | which jars are for the client only | a server is built from a folder of jars | not timed |
@@ -103,7 +104,13 @@ GitHub CLI (portable). Remote `origin` = public repo `divine-modpack` (D-018)
 
 `tools\intake.ps1 <link|cf:slug|mr:slug>... [-Batch <name>] [-SafetyChecked "passed, <date>"] [-Commands ...]`
 
-Mod intake (`docs/guides/mod-intake.md`): fetch with dependencies into a scratch pack, atlas, decompile, report skeleton in `docs\mods\<slug>.md`; the boot test only once it is told that the malware check passed (S-03, D-085: the first run lists each file's page to check)
+Mod intake (`docs/guides/mod-intake.md`): fetch with dependencies into a scratch pack, atlas, decompile, report skeleton in `docs\mods\<slug>.md`; the boot test, the pack and our four mods with the new one, only once it is told that the malware check passed (S-03, D-085: the first run lists each file's page to check). A mod that adds creatures, places, worlds or ten or more items and blocks is named as content (D-088): the intake skill's `content-mods.md` applies to it. What it fetched stays in `.cache\eval\<Batch>\` for the content tests, with the word on the malware check (`intake.json`).
+
+#### content-tests.ps1
+
+`tools\content-tests.ps1 -Batch <the intake's batch> [-Mod <mod id>] [-Only strength,land,items] [-Memory 4G]`
+
+The three tests a content mod gets at its intake (D-088), one after another: `balance.ps1` (strength), `worldgen-compat.ps1` (land), `absence-test.ps1` (items), each on the batch's own files. It refuses a batch whose malware check wasn't passed (S-03). One that fails or stops doesn't keep the next from running; the end lists all three with their time. Reports: `analysis\balance\<mod id>\`, the mod's row in `analysis\worldgen\compat-matrix.md`, `analysis\core\<mod id>-intake.md`; what each printed: `.cache\eval\<Batch>\test-<name>.log`. Exit 0 = all ran and found nothing.
 
 #### scan.ps1
 

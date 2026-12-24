@@ -15,21 +15,22 @@ Times are for a small set of mods, then with the old instance's 175. "?" means n
 |---|---|---|---|
 | any of our mods | `tools\build-mod.ps1 <mod>` (unit tests too), `tools\names-check.ps1` | seconds | |
 | a hook of ours | `tools\hook-scan.ps1`; into another mod, also `tools\hooked-boot.ps1` | 4 s; 2 min | 4 s |
+| nothing of ours: a new content mod is judged | `tools\content-tests.ps1` (the `intake` skill, step 6b) | about 20 min a mod | |
 | does it still start? | `tools\server.ps1`, our jars in `-ExtraMods` | 1 min | 4 min |
 | what a person sees: the recipe viewer, screens, frames | `tools\client-test.ps1` with a script of `tests\client\` | 1 to 2 min | 4 to 8 min |
-| what can be made, found, dropped, traded, enchanted | `tools\absence-test.ps1` (`-Lock <mod>` for one mod) | | 40 min |
+| what can be made, found, dropped, traded, enchanted | `tools\absence-test.ps1` (`-Lock <mod>` for one mod) | 8 min | 40 min |
 | loot by stage | `tools\loot-test.ps1` | 2 min | 4 min |
 | how often things spawn, generate, appear, by stage | `tools\rates-test.ps1` | 45 min | 1.5 to 2.5 h |
 | what is locked in new land; overworld copies; a structure hidden | `tools\worldgen-test.ps1` (`-Copies`, `-Terrain`, `-Structures`, `-Compare`) | ? | ? |
 | a copy that should equal a mod's own world, block for block | `tools\worldgen-1to1.ps1` | 5 min | |
 | a hook that notes "this thread is doing X" | `tools\pairs-test.ps1` | 3 min | ? |
-| a world-generation mod we have no code for | `tools\worldgen-compat.ps1 -Mods <id>` | | 7 min a mod |
+| a world-generation mod we have no code for | `tools\worldgen-compat.ps1 -Mods <id>` | | 7 min a mod, 4 more when its worlds without mods are gone |
 | a search answers right, fast, without junk files | `tools\search-test.ps1` | 3 min | |
 | map searches in the background, stopping the server mid-search | `tools\background-search-test.ps1` | 17 min | 25 min or more |
 | the compasses, maps, what they list, how far they reach | `tools\finders-test.ps1` | 13 min | 1 h 20 |
 | what a search or new land costs | `tools\finders-measure.ps1` | ? | 30 min or more |
 | the design file | `tools\progression.ps1`, then the tool of what it changed | seconds | |
-| how strong mobs, items and bosses are | `tools\balance.ps1` | | ? |
+| how strong mobs, items and bosses are | `tools\balance.ps1` | 3 min | ? |
 | biome values (parked, D-066) | `tools\biome-test.ps1`, `tools\biome-client.ps1` | 20 to 40 min | 1.5 h |
 
 Nothing covers it? A few commands to the test player (`/testkit`) on `tools\server.ps1` often do. A new check: `writing-a-test.md`, beside this file.

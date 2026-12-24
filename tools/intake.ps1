@@ -11,6 +11,10 @@
   Nothing is booted before its malware check (S-03, D-085: the intake skill, step 0). The first run fetches, maps and
   decompiles, and lists each file's page on Modgrade; once every file has passed (dependencies too), the same command
   with -SafetyChecked "passed, <date>" boots them, and the reports say so.
+
+  A mod that adds content (creatures, places, worlds, more than a few items) is named as such: the content page of the
+  intake skill applies to it (.claude\skills\intake\content-mods.md), and its three tests are one command more,
+  tools\content-tests.ps1 -Batch <Batch>.
 .EXAMPLE
   tools\intake.ps1 mr:history-stages -Batch history-stages
   tools\intake.ps1 mr:history-stages -Batch history-stages -SafetyChecked 'passed, 2026-12-23'
@@ -99,6 +103,18 @@ $r = Invoke-Native { & java -Xmx4g (Join-Path $PSScriptRoot 'ModScan.java') $new
 if ($r.Code -ne 0) { throw "ModScan failed:`n$($r.Out)" }
 $atlas = Get-Content -LiteralPath (Join-Path $root 'atlas.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 
+# which of the mods asked for add content: creatures, places, worlds, or more than a few things to hold or build with
+$content = @()
+foreach ($a in $meta | Where-Object { $requested -contains $_.Slug.ToLower() }) {
+  $e = $atlas | Where-Object { $_.file -eq $a.File -and -not $_.nestedIn } | Select-Object -First 1
+  if (-not $e -or @($e.mods).Count -eq 0) { continue }
+  $creatures = @($e.entityNames.PSObject.Properties).Count; $places = @($e.structures).Count
+  $worlds = @($e.dimensions).Count + @($e.biomes).Count; $things = [int]$e.itemCount + [int]$e.blockCount
+  if ($creatures + $places + $worlds -eq 0 -and $things -lt 10) { continue }
+  $id = @($e.mods)[0].modId; $content += $id
+  Write-Output "== $id adds content ($creatures creatures and the like, $places places, $worlds worlds and biomes, $things items and blocks): read .claude\skills\intake\content-mods.md too"
+}
+
 # ---- 5. decompile --------------------------------------------------------------------------------
 $decompiled = @{}
 if (-not $NoDecompile) {
@@ -120,11 +136,20 @@ if (-not $NoBoot -and $checked -notmatch '^pass') {
   foreach ($n in ($sha1.Keys | Sort-Object)) { Write-Output "   ${n}: https://modgrade.com/file/$($sha1[$n])" }
   Write-Output '   All passed: the same command again with -SafetyChecked "passed, <date>". One that did not pass goes no further.'
 } elseif (-not $NoBoot) {
-  Write-Output '== boot test (headless server, fresh world)'
-  $r = Invoke-Native { & (Join-Path $PSScriptRoot 'server.ps1') -Name intake -Pack $evalPack -Memory 4G -Commands $Commands }
+  Write-Output '== boot test (headless server, fresh world, our own mods in it)'
+  # our four beside it: they aren't in pack\ yet, and a mod that takes a place our hooks need shows here, by stopping the start
+  $ours = @(foreach ($p in 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_patches') {
+    $r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') $p }
+    if ($r.Code -ne 0) { throw "build of $p failed:`n$($r.Out)" }
+    ($r.Out -split "`n" | Where-Object { $_ -match "$p-.*\.jar$" } | Select-Object -Last 1).Trim()
+  })
+  $r = Invoke-Native { & (Join-Path $PSScriptRoot 'server.ps1') -Name intake -Pack $evalPack -ExtraMods $ours -Memory 4G -Commands $Commands }
   $boot = @(($r.Out -split "`n") | Where-Object { $_ -notmatch '^booting' })
   $boot | Select-Object -First 4 | ForEach-Object { "   $_" }
 }
+
+# what tools\content-tests.ps1 asks of this batch: the word on the malware check, and which mods add content
+[IO.File]::WriteAllText((Join-Path $root 'intake.json'), ([ordered]@{ safetyChecked = $checked; content = @($content) } | ConvertTo-Json), $utf8)
 
 # ---- 7. report skeletons -------------------------------------------------------------------------
 $docs = Join-Path $ws 'docs\mods'
@@ -172,11 +197,16 @@ foreach ($a in $meta) {
     $L.Add('')
   }
   $L.Add('## Boot test (whole batch, headless server)'); $L.Add('```'); $boot | ForEach-Object { $L.Add($_) }; $L.Add('```'); $L.Add('')
-  $L.Add('## Code review'); $L.Add('_pending: what it changes in vanilla (D-032: mixins, rewritten vanilla files, recipes, loot, mobs), configs, risky patterns, open issues_'); $L.Add('')
-  $L.Add('## Fit in the progression'); $L.Add('_pending: act and stage, gates, unlocks, rarity config, integration hooks, principles check_')
+  $L.Add('## Code review'); $L.Add('_pending: the nine parts of docs/guides/mod-intake.md, a line or two each; every change it makes to vanilla (D-032), and whether it opens a way around our stages_'); $L.Add('')
+  if ($mm -and $content -contains $mm.modId) {
+    $L.Add('## In the progression'); $L.Add('_pending: the questions of .claude/skills/intake/content-mods.md, each with where its answer comes from_'); $L.Add('')
+    $L.Add('## Where it could go'); $L.Add('_pending: two or three places, for the owner to choose from_'); $L.Add('')
+  }
+  $L.Add('## Against the principles'); $L.Add('_pending: docs/vision.md_')
   $target = Join-Path $docs "$($a.Slug).md"
   if (Test-Path -LiteralPath $target) { $target = Join-Path $root "reports\$($a.Slug).md"; Write-Output "   existing review kept; new facts in $target" }
   [IO.File]::WriteAllText($target, ($L -join "`n") + "`n", $utf8)
   Write-Output "== report: $target"
 }
+if ($content.Count -and $checked -match '^pass') { Write-Output "== next, for its content: tools\content-tests.ps1 -Batch $Batch (three tests, in the background), then the questions of .claude\skills\intake\content-mods.md" }
 Write-Output "== done: batch $Batch ($root)"
