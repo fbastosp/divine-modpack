@@ -1,6 +1,6 @@
 # Archive: not current
 
-> **Status:** archive · **Updated:** 2026-12-24
+> **Status:** archive · **Updated:** 2026-12-28
 > Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
 > Read the archive for the reason behind a decision, or to check whether something was already tried.
 > Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
@@ -54,6 +54,7 @@
 | `2026-12-21-async-locator-fixes.md` | Async Locator's fixes and the game's own search made safe off the server thread, built after the owner chose them (D-082): the checklist, what was built, what the runs found (a flaw in the test's own witness, corrected), the final runs |
 | `2026-12-22-search-work-closed.md` | the search work closed (D-083): the measurements before and after on vanilla and on the old instance, the three intakes, searches and new maps moved off the main thread, the compasses following the stages and the design's reach, the finders test; the one departure from the plan, what was found on the way, what is left for the owner |
 | `2026-12-22-compass-fixes.md` | after the owner's playtest of the search work (D-084): both compasses into the pack; their own faults fixed in `divine_patches` (a search per compass, a search begun again when its player joins, a find kept to its dimension) and Async Locator's chest told it changed; the compasses tested in an overworld copy; what the tests found on the way (T-47, T-48); the steps of his second playtest |
+| `2026-12-28-copies-portals.md` | the copies' portals (D-091): the missing swirl, the arrivals in the sea and the sizes reproduced in the real game beside a nether portal, their causes in the portal library, how far dry land is and what finding and making it costs, what was proposed to the owner |
 
 ## Plans carried out
 | File | What | Replaced by |
