@@ -53,6 +53,17 @@ class OpeningTest {
         assertNull(find(2, 1, "####", "#..#", "#..#", "#..#", "#.##"));
     }
 
+    /** Land that isn't there reads as air: an opening is only ever found when all of it was read (OtherSide asks for more land until then). */
+    @Test void aPortalCutOffByMissingLandIsNone() {
+        String[] whole = frame(21, 5, 'p');
+        for (int there = 2; there < 23; there++) {
+            String[] cut = new String[whole.length];
+            for (int i = 0; i < cut.length; i++) cut[i] = whole[i].substring(0, there);
+            assertNull(find(1, 1, cut), there + " columns there");
+        }
+        assertEquals(21, find(1, 1, whole).width());
+    }
+
     @Test void somethingInsideIsNone() {
         assertNull(find(1, 1, "####", "#..#", "#.x#", "#..#", "####"));
         assertNull(find(2, 2, "####", "#..#", "#.x#", "#..#", "####"));

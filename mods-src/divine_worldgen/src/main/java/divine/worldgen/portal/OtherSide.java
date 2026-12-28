@@ -9,11 +9,15 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.material.FluidState;
 
 import java.util.Comparator;
 import java.util.concurrent.CompletableFuture;
@@ -43,6 +47,8 @@ final class OtherSide {
     private static final int TRIES = 6;
     /** How far from where a broken portal stood another one still counts as the same (vanilla's own reach for a new one). */
     static final int NEAR = 16;
+    /** Chunks on each side that hold the widest portal whose nearest block is that far away. */
+    private static final int FURTHEST = 3;
 
     private final ServerLevel to;
     private final Portals.Kind kind;
@@ -65,6 +71,11 @@ final class OtherSide {
     private BlockPos at;
     private Why why;
     private int askedAt;
+    /**
+     * How many chunks on each side of it are asked for: the next ones, which hold any new portal and nearly every one that
+     * stands; more only once the one that stands there turns out to reach further. Under heavy terrain each ring takes long.
+     */
+    private int around;
 
     /** ready: a portal that stands there, or room for a new one */
     private Opening stands;
@@ -113,7 +124,14 @@ final class OtherSide {
         ask(now); // also when all is ready: whoever stands there may wait on
         if (ready() || !landThere()) return;
         if (why == Why.PARTNER) {
-            stands = partnerNow();
+            LandThere seen = new LandThere(to);
+            Opening there = partnerNow(seen);
+            if (seen.missed && around < FURTHEST) { // a portal here may reach into land not asked for yet: judged once it is there
+                around++;
+                askedAt = 0;
+                return;
+            }
+            stands = there;
             if (stands != null || !mayBuild) return;
             from = partner; // broken for good: a new one goes where it stood, or as near as there is room
             partner = null;
@@ -154,6 +172,7 @@ final class OtherSide {
     private boolean look(BlockPos place, Why reason) {
         at = place;
         why = reason;
+        around = 1;
         return true;
     }
 
@@ -162,20 +181,39 @@ final class OtherSide {
         if (askedAt != 0 && now - askedAt < ASK_AGAIN) return;
         askedAt = Math.max(1, now);
         ChunkPos c = new ChunkPos(at);
-        to.getChunkSource().addRegionTicket(LAND, c, around(), c);
+        to.getChunkSource().addRegionTicket(LAND, c, around, c);
     }
 
-    /** Chunks needed on each side: a portal that stands there may reach 21 blocks from its corner, a new one stays within the next chunk. */
-    private int around() { return why == Why.PARTNER ? 2 : 1; }
-
     private boolean landThere() {
-        int cx = at.getX() >> 4, cz = at.getZ() >> 4, r = around();
-        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) if (to.getChunkSource().getChunkNow(cx + dx, cz + dz) == null) return false;
+        int cx = at.getX() >> 4, cz = at.getZ() >> 4;
+        for (int dx = -around; dx <= around; dx++) for (int dz = -around; dz <= around; dz++) if (to.getChunkSource().getChunkNow(cx + dx, cz + dz) == null) return false;
         return true;
     }
 
+    /**
+     * A level's land as far as it is there. Asking the level itself for a block of a chunk that isn't would have it made
+     * while the server waits; here it reads as nothing, which closes no frame, and is noted.
+     */
+    private static final class LandThere implements BlockGetter {
+        private final ServerLevel level;
+        boolean missed;
+
+        LandThere(ServerLevel level) { this.level = level; }
+
+        @Override public BlockState getBlockState(BlockPos p) {
+            LevelChunk chunk = level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
+            missed |= chunk == null;
+            return chunk == null ? Blocks.VOID_AIR.defaultBlockState() : chunk.getBlockState(p);
+        }
+
+        @Override public FluidState getFluidState(BlockPos p) { return getBlockState(p).getFluidState(); }
+        @Override public BlockEntity getBlockEntity(BlockPos p) { return null; }
+        @Override public int getHeight() { return level.getHeight(); }
+        @Override public int getMinBuildHeight() { return level.getMinBuildHeight(); }
+    }
+
     /** The portal's opening at this place in a level: lit or not, in either direction; null when its frame doesn't stand. */
-    private Opening openingAt(ServerLevel level, BlockPos corner) {
+    private Opening openingAt(BlockGetter level, BlockPos corner) {
         BlockState s = level.getBlockState(corner);
         Direction.Axis first = s.getBlock() instanceof CopyPortalBlock ? s.getValue(CopyPortalBlock.AXIS) : axis;
         Opening o = Opening.at(level, corner, first, kind.frame());
@@ -183,8 +221,8 @@ final class OtherSide {
     }
 
     /** The partner as it stands now; or the nearest lit portal of this copy around it that leads nowhere yet, which then takes its place. */
-    private Opening partnerNow() {
-        Opening o = openingAt(to, partner);
+    private Opening partnerNow(LandThere land) {
+        Opening o = openingAt(land, partner);
         if (o != null) return o;
         Opening best = null;
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
@@ -199,7 +237,7 @@ final class OtherSide {
                     if (!(s.getBlock() instanceof CopyPortalBlock)) continue;
                     BlockPos p = new BlockPos(chunk.getPos().getMinBlockX() + (n & 15), bottom + (n >> 8), chunk.getPos().getMinBlockZ() + (n >> 4 & 15));
                     if (!near(p) || best != null && best.contains(p)) continue;
-                    Opening other = Opening.at(to, p, s.getValue(CopyPortalBlock.AXIS), kind.frame());
+                    Opening other = Opening.at(land, p, s.getValue(CopyPortalBlock.AXIS), kind.frame());
                     if (other == null || partners.of(Partners.End.of(to.dimension(), other.corner())) != null) continue;
                     if (best == null || other.corner().distSqr(partner) < best.corner().distSqr(partner)) best = other;
                 }

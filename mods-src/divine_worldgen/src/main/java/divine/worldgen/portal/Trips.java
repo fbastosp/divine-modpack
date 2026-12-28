@@ -15,6 +15,7 @@ import net.minecraftforge.common.util.ITeleporter;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.StringJoiner;
 import java.util.UUID;
 import java.util.function.Function;
@@ -130,6 +131,11 @@ public final class Trips {
         if (entity instanceof LivingEntity) inOpening = LivingEntity.resetForwardDirectionOfRelativePortalPosition(inOpening); // in the middle of its depth, as in vanilla
         PortalInfo place = PortalShape.createPortalInfo(side.to(), there.rectangle(), from.axis(), inOpening, entity, entity.getDeltaMovement(), entity.getYRot(), entity.getXRot());
         entity.setPortalCooldown(); // before the trip: the player's game is told it on the way
+        // the game remembers the block a player stands on through the trip, and right after it looks it up at the old
+        // coordinates in the new dimension: far from the arrival, so land would be made for it while the server waits (1 to 2
+        // seconds on vanilla's terrain, up to 20 with heavy terrain mods). A flaw of the game's own, which the nether portal's
+        // trip has too (docs/backlog.md, P2)
+        entity.mainSupportingBlockPos = Optional.empty();
         entity.changeDimension(side.to(), new Through(place));
         return true;
     }
