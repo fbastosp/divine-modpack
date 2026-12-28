@@ -1,0 +1,32 @@
+{
+  "_about": "A copy's portal built over a place that is open sea in the copy (the owner, 2026-12-28: \"no portal in the ocean ... I should arrive on dry land, in both directions, and going back should bring me to the portal I came from\"). In the copy \"copy\" (its own seed, from the world's seed \"divine\"), 8173 533 is the farthest from land that tools' landsearch met among 190 places at sea: 730 blocks. A portal is built there in the overworld at y 70, walked through, walked back through; then one is lit inside the copy over a place that is sea in the overworld, for the other direction. What it expects: under the open sky with little water around at each arrival; back at the very portal used; no server tick over half a second. Its negative control is the build before the fix. Screenshots for a person: each arrival, seen from the portal and from outside.",
+  "world": {"seed": "divine", "mode": "survival"},
+  "timeoutTicks": 9000,
+  "steps": [
+    {"wait": 40},
+    {"command": "gamerule doMobSpawning false"}, {"command": "gamerule doDaylightCycle false"}, {"command": "time set noon"}, {"command": "weather clear"}, {"command": "difficulty peaceful"},
+    {"command": "give @s minecraft:flint_and_steel"},
+    {"command": "effect give @s minecraft:slow_falling infinite 0 true"},
+    {"command": "tp @s 8175.0 120 541.5 180 0"}, {"wait": 160},
+    {"command": "fill 8165 69 525 8185 69 545 minecraft:glass"}, {"command": "fill 8165 70 525 8185 82 545 minecraft:air"},
+    {"command": "fill 8173 70 533 8176 74 533 minecraft:mossy_cobblestone"}, {"command": "fill 8174 71 533 8175 73 533 minecraft:air"},
+    {"command": "tp @s 8175.0 70 535.5 180 0"}, {"wait": 20},
+    {"use": [8174, 70, 533], "face": "up"}, {"wait": 10},
+    {"command": "execute unless block 8175 73 533 minecraft:air", "expect": "Test passed"},
+
+    {"trip": "start", "name": "over the sea, there"},
+    {"command": "tp @s 8175.0 71 533.5 180 0"},
+    {"waitFor": "dimension:divine_worldgen:copy", "timeout": 1500}, {"wait": 60},
+    {"trip": "stop", "expect": {"arrived": "divine_worldgen:copy", "endSeesSky": ">=8", "endWaterAround": "<0.5", "longestServerTickMs": "<500"}},
+    {"screenshot": "1-sea-arrived-looking-out"},
+    {"command": "execute as @s at @s run summon minecraft:marker ~ ~ ~ {Tags:[\"arrived\"]}"},
+    {"command": "execute as @s at @s run tp @s ~ ~2 ~9 180 10"}, {"wait": 40}, {"screenshot": "2-sea-arrival-from-outside"},
+
+    {"trip": "start", "name": "over the sea, back"},
+    {"command": "execute as @s at @s run tp @s @e[type=minecraft:marker,tag=arrived,limit=1]"},
+    {"waitFor": "dimension:minecraft:overworld", "timeout": 1500}, {"wait": 40},
+    {"trip": "stop", "expect": {"arrived": "minecraft:overworld", "longestServerTickMs": "<500"}},
+    {"command": "execute if entity @s[x=8173,y=70,z=532,dx=4,dy=5,dz=3]", "expect": "Test passed"},
+    {"screenshot": "3-sea-back-at-the-portal"}
+  ]
+}

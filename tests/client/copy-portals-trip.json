@@ -1,0 +1,48 @@
+{
+  "_about": "A copy's portal as a player lives it, beside a nether portal in the same world (the owner, 2026-12-28: \"in survival, standing in a copy's portal should show the same swirl as a nether portal, in the portal's own colour, and stepping out should cancel the trip\"). Survival, mobs off, both portals on a glass floor high over the spawn, lit by the player's own click with flint and steel. Every trip is watched tick by tick (TripWatch): the swirl's strength on the player's screen, the server's ticks, where the player ends up. What it expects is what a nether portal does: the swirl full at the 80th tick; out before that, no trip. The step-out while the copy's land is still being made is asked twice, each at a place whose land nobody has made yet. Its negative control is the build before the fix: the swirl never comes there, and stepping out late doesn't stop the trip. Screenshots for a person: the swirl of each portal, and the first moment after each arrival.",
+  "world": {"seed": "divine", "mode": "survival"},
+  "timeoutTicks": 9000,
+  "steps": [
+    {"wait": 40},
+    {"command": "gamerule doMobSpawning false"}, {"command": "gamerule doDaylightCycle false"}, {"command": "time set noon"}, {"command": "weather clear"}, {"command": "difficulty peaceful"},
+    {"command": "fill -4 149 -8 30 149 10 minecraft:glass"},
+    {"command": "tp @s 2.0 150 2.5 180 0"},
+    {"command": "give @s minecraft:flint_and_steel"},
+    {"command": "fill 0 150 0 3 154 0 minecraft:obsidian"}, {"command": "fill 1 151 0 2 153 0 minecraft:air"},
+    {"command": "fill 20 150 0 23 154 0 minecraft:mossy_cobblestone"}, {"command": "fill 21 151 0 22 153 0 minecraft:air"},
+    {"wait": 40},
+
+    {"use": [1, 150, 0], "face": "up"}, {"wait": 10},
+    {"command": "execute if block 1 152 0 minecraft:nether_portal", "expect": "Test passed"},
+    {"command": "tp @s 22.0 150 2.5 180 0"}, {"wait": 10},
+    {"use": [21, 150, 0], "face": "up"}, {"wait": 10},
+    {"command": "execute unless block 21 152 0 minecraft:air", "expect": "Test passed"},
+    {"command": "tp @s 11.5 150 7.5 180 0"}, {"wait": 30},
+    {"screenshot": "1-both-portals"},
+
+    {"trip": "start", "name": "nether, out after 3 s"},
+    {"command": "tp @s 2.0 151 0.5 180 0"}, {"wait": 60}, {"screenshot": "2-nether-swirl-at-3s"}, {"walk": "forward", "ticks": 12}, {"wait": 80},
+    {"trip": "stop", "expect": {"arrived": "nowhere", "swirlMax": ">=0.7", "endSwirl": "=0"}},
+
+    {"trip": "start", "name": "copy, out after 3 s"},
+    {"command": "tp @s 22.0 151 0.5 180 0"}, {"wait": 60}, {"screenshot": "3-copy-swirl-at-3s"}, {"walk": "forward", "ticks": 12}, {"wait": 80},
+    {"trip": "stop", "expect": {"arrived": "nowhere", "swirlMax": ">=0.7", "endSwirl": "=0"}},
+
+    {"trip": "start", "name": "nether, the whole trip"},
+    {"command": "tp @s 2.0 151 0.5 180 0"}, {"waitFor": "swirl:0.95", "timeout": 100}, {"screenshot": "4-nether-swirl-full"},
+    {"waitFor": "dimension:minecraft:the_nether", "timeout": 600}, {"screenshot": "5-nether-first-moment"}, {"wait": 60},
+    {"trip": "stop", "expect": {"arrived": "minecraft:the_nether", "swirlMax": ">=0.95", "endFeet": "minecraft:nether_portal"}},
+    {"command": "execute in minecraft:overworld run tp @s 11.5 150 4.5 180 0"}, {"wait": 100},
+
+    {"trip": "start", "name": "copy, out while its land is made"},
+    {"command": "tp @s 22.0 151 0.5 180 0"}, {"wait": 84}, {"walk": "forward", "ticks": 12}, {"wait": 200},
+    {"trip": "stop", "expect": {"swirlMax": ">=0.95", "longestServerTickMs": "<500"}},
+    {"command": "execute in minecraft:overworld run tp @s 11.5 150 4.5 180 0"}, {"wait": 100},
+
+    {"trip": "start", "name": "copy, the whole trip, its land already made"},
+    {"command": "tp @s 22.0 151 0.5 180 0"}, {"wait": 76}, {"screenshot": "6-copy-swirl-full"},
+    {"waitFor": "dimension:divine_worldgen:copy", "timeout": 600}, {"screenshot": "7-copy-first-moment"}, {"wait": 60},
+    {"trip": "stop", "expect": {"arrived": "divine_worldgen:copy", "swirlMax": ">=0.95", "longestServerTickMs": "<500"}},
+    {"screenshot": "8-copy-arrived"}
+  ]
+}

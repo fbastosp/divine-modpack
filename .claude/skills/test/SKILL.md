@@ -18,6 +18,7 @@ Times are for a small set of mods, then with the old instance's 175. "?" means n
 | nothing of ours: a new content mod is judged | `tools\content-tests.ps1` (the `intake` skill, step 6b) | about 20 min a mod | |
 | does it still start? | `tools\server.ps1`, our jars in `-ExtraMods` | 1 min | 4 min |
 | what a person sees: the recipe viewer, screens, frames | `tools\client-test.ps1` with a script of `tests\client\` | 1 to 2 min | 4 to 8 min |
+| the copies' portals: the swirl, where they lead, their sizes | `tools\client-test.ps1` with `tests\client\copy-portals-*.json` (four scripts) | 1.5 min each | |
 | what can be made, found, dropped, traded, enchanted | `tools\absence-test.ps1` (`-Lock <mod>` for one mod) | 8 min | 40 min |
 | loot by stage | `tools\loot-test.ps1` | 2 min | 4 min |
 | how often things spawn, generate, appear, by stage | `tools\rates-test.ps1` | 45 min | 1.5 to 2.5 h |

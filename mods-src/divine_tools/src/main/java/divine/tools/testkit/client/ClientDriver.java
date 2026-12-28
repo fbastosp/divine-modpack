@@ -46,13 +46,18 @@ import java.util.concurrent.CompletableFuture;
  * The steps (each a JSON object with one of these keys):
  * <ul>
  * <li>"wait": ticks</li>
- * <li>"waitFor": "jei" (until JEI is running) or "jeiRestart" (until JEI has started again since the last command step began: after a "reload"), with "timeout": ticks</li>
+ * <li>"waitFor": "jei" (until JEI is running) or "jeiRestart" (until JEI has started again since the last command step began: after a "reload"),
+ * "dimension:ID" (until the player is in that dimension with no screen in the way) or "swirl:0.9" (until a portal's swirl is that strong), with "timeout": ticks</li>
  * <li>"command": a server command, run with full rights at the player's place; its answer goes to the report. With
  * "expect": text the answer must contain, and "expectNot": text it must not. The test player commands work for the
  * person too ("testkit kill - minecraft:zombie").</li>
  * <li>"mark": a label; frame times are summed up from each mark to the next. With "maxFrameMs" on a later
  * "expectFrames": {"mark": label, "maxFrameMs": n}, the longest frame after that mark must not exceed n.</li>
- * <li>"screenshot": a name (saved as screenshots/NAME.png)</li>
+ * <li>"trip": "start" with "name", then "trip": "stop" with "expect": a trip through a portal watched tick by tick, on the player's screen and
+ * on the server (TripWatch): the swirl, freezes, how long it took, where it ended.</li>
+ * <li>"walk": "forward" (or back, left, right, jump, sneak; two joined by +) for "ticks": the key held down.</li>
+ * <li>"use": [x, y, z] with "face": the held item used on that face of that block, through the client's own click.</li>
+ * <li>"screenshot": a name (saved as screenshots/NAME.png); the report gives its mean colour</li>
  * <li>"open": "inventory", and "close": true</li>
  * <li>"jeiSearch": text typed in JEI's search box</li>
  * <li>"jei": a name; everything JEI shows is written to divine_testkit/jei-NAME.json and summed up in the report.
@@ -73,6 +78,7 @@ public final class ClientDriver {
     private static final List<String> REPORT = new ArrayList<>(), FAILURES = new ArrayList<>(), SCREENSHOTS = new ArrayList<>();
     private static boolean worldAsked;
     private static int startsBefore;
+    private static String tripName = "trip";
 
     private ClientDriver() { }
 
@@ -91,6 +97,7 @@ public final class ClientDriver {
         DivineTestkit.LOG.info("divine_testkit: a scripted run: {} step(s)", steps.size());
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> { if (e.phase == TickEvent.Phase.END) tick(); });
         MinecraftForge.EVENT_BUS.addListener((TickEvent.RenderTickEvent e) -> { if (e.phase == TickEvent.Phase.START) Frames.frame(); });
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent e) -> TripWatch.serverTick(e)); // the server thread
     }
 
     private static void tick() {
@@ -100,6 +107,7 @@ public final class ClientDriver {
         int limit = script.has("timeoutTicks") ? script.get("timeoutTicks").getAsInt() : 20 * 60 * 8;
         if (ticks > limit) { fail("the script did not finish in " + limit + " ticks (stopped in phase " + phase + ", step " + index + ")"); finish("timed out"); return; }
         Minecraft mc = Minecraft.getInstance();
+        TripWatch.clientTick(mc);
         try {
             switch (phase) {
                 case BOOT -> boot(mc);
@@ -160,6 +168,10 @@ public final class ClientDriver {
         if (step.has("waitFor")) {
             String what = step.get("waitFor").getAsString();
             int timeout = step.has("timeout") ? step.get("timeout").getAsInt() : 20 * 120;
+            // "dimension:ID": the player is there and no screen is in the way; "swirl:0.9": a portal's swirl is at least that strong
+            boolean seen = mc.player != null && mc.level != null && (what.startsWith("dimension:") ? mc.screen == null && mc.level.dimension().location().toString().equals(what.substring(10))
+                    : what.startsWith("swirl:") && mc.player.spinningEffectIntensity >= Float.parseFloat(what.substring(6)));
+            if (seen) { REPORT.add(what + " after " + stepTicks + " ticks"); return true; }
             boolean hasJei = ModList.get().isLoaded("jei");
             // "jei": JEI is running. "jeiRestart": JEI has started again since the last command step began, and is running
             // (a reload command only returns when the server has finished reloading, and JEI may restart before the next tick)
@@ -177,6 +189,9 @@ public final class ClientDriver {
             if (step.has("expectNot") && saw.contains(step.get("expectNot").getAsString())) fail("the compass should not show \"" + step.get("expectNot").getAsString() + "\"; it showed: " + saw);
             return true;
         }
+        if (step.has("trip")) return trip(step);
+        if (step.has("walk")) return walk(mc, step);
+        if (step.has("use")) { useOnBlock(mc, step); return true; }
         if (step.has("mark")) { Frames.mark(step.get("mark").getAsString()); return true; }
         if (step.has("expectFrames")) {
             JsonObject e = step.getAsJsonObject("expectFrames");
@@ -189,6 +204,7 @@ public final class ClientDriver {
         if (step.has("screenshot")) {
             String name = step.get("screenshot").getAsString().replaceAll("[^A-Za-z0-9_.-]", "_") + ".png";
             Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), c -> { });
+            REPORT.add("screenshot " + name + ": " + meanColour(mc));
             SCREENSHOTS.add("screenshots/" + name);
             return true;
         }
@@ -207,6 +223,78 @@ public final class ClientDriver {
         }
         fail("step " + index + " has nothing this version understands: " + step);
         return true;
+    }
+
+    /**
+     * "trip": "start" with "name" begins watching a trip through a portal (TripWatch); "trip": "stop" ends it, writes
+     * divine_testkit/trip-NAME.json (every tick) and reports it. With "expect": {"swirlMax": ">=0.99", "arrived": "minecraft:the_nether"
+     * (or "nowhere"), "longestServerTickMs": "<200", ...}: a number with an optional comparison, or a text to equal.
+     */
+    private static boolean trip(JsonObject step) {
+        if (step.get("trip").getAsString().equals("start")) {
+            tripName = step.has("name") ? step.get("name").getAsString() : "trip";
+            TripWatch.start(tripName);
+            return true;
+        }
+        TripWatch.Result r = TripWatch.stop();
+        if (r == null) { fail("no trip was being watched"); return true; }
+        REPORT.add(r.line());
+        try { Files.writeString(dir.resolve("trip-" + tripName.replaceAll("[^A-Za-z0-9_.-]", "_") + ".json"), GSON.toJson(r.record()), StandardCharsets.UTF_8); }
+        catch (Exception ex) { fail("could not write the trip " + tripName + ": " + ex); }
+        if (!step.has("expect")) return true;
+        for (Map.Entry<String, JsonElement> e : step.getAsJsonObject("expect").entrySet()) {
+            String wanted = e.getValue().getAsString();
+            if (!r.numbers().has(e.getKey())) { fail("trip \"" + tripName + "\" has no \"" + e.getKey() + "\""); continue; }
+            var got = r.numbers().getAsJsonPrimitive(e.getKey());
+            boolean ok = got.isNumber() ? holds(got.getAsDouble(), wanted) : got.getAsString().equals(wanted);
+            if (!ok) fail("trip \"" + tripName + "\": " + e.getKey() + " is " + got.getAsString() + ", expected " + wanted);
+        }
+        return true;
+    }
+
+    /** "walk": "forward", "back", "left", "right", "jump" or "sneak" for "ticks": the key held down, as a player's finger would. */
+    private static boolean walk(Minecraft mc, JsonObject step) {
+        int ticks = step.has("ticks") ? step.get("ticks").getAsInt() : 10;
+        boolean down = stepTicks <= ticks;
+        for (String way : step.get("walk").getAsString().split("\\+")) {
+            net.minecraft.client.KeyMapping key = switch (way.trim()) {
+                case "back" -> mc.options.keyDown;
+                case "left" -> mc.options.keyLeft;
+                case "right" -> mc.options.keyRight;
+                case "jump" -> mc.options.keyJump;
+                case "sneak" -> mc.options.keyShift;
+                default -> mc.options.keyUp;
+            };
+            key.setDown(down);
+        }
+        return !down;
+    }
+
+    /**
+     * "use": [x, y, z] with "face": the player right-clicks that face of that block with what it holds, through the
+     * client's own click (so both sides' click events run, as for a person). The block must be within reach.
+     */
+    private static void useOnBlock(Minecraft mc, JsonObject step) {
+        JsonArray at = step.getAsJsonArray("use");
+        net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(at.get(0).getAsInt(), at.get(1).getAsInt(), at.get(2).getAsInt());
+        net.minecraft.core.Direction face = net.minecraft.core.Direction.byName(step.has("face") ? step.get("face").getAsString() : "up");
+        if (mc.player == null || mc.gameMode == null || face == null) { fail("nobody to click, or no such face: " + step); return; }
+        var spot = net.minecraft.world.phys.Vec3.atCenterOf(pos).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
+        var answer = mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(spot, face, pos, false));
+        REPORT.add("clicked " + pos.toShortString() + " (" + face + ") with " + mc.player.getMainHandItem() + ": " + answer);
+    }
+
+    /** The mean colour of what the screen shows now, the interface included: for a colour laid over everything (a portal's swirl at its strongest). */
+    private static String meanColour(Minecraft mc) {
+        try (com.mojang.blaze3d.platform.NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            long r = 0, g = 0, b = 0, count = 0;
+            for (int y = 0; y < image.getHeight(); y += 4) for (int x = 0; x < image.getWidth(); x += 4) {
+                int abgr = image.getPixelRGBA(x, y);
+                r += abgr & 0xFF; g += (abgr >> 8) & 0xFF; b += (abgr >> 16) & 0xFF;
+                count++;
+            }
+            return count == 0 ? "empty" : String.format(java.util.Locale.ROOT, "mean colour red %d, green %d, blue %d", r / count, g / count, b / count);
+        }
     }
 
     private static boolean jei() {

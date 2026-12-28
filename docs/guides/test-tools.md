@@ -1,6 +1,6 @@
 # Test tools: a player and a game client that test by themselves
 
-> **Status:** current · **Updated:** 2026-12-23
+> **Status:** current · **Updated:** 2026-12-28
 > **Scope:** how to use the test player (`/testkit`) and the automated client test (`tools\client-test.ps1`), the script format, their limits.
 > **Read when:** you need what a test checks, a command of the test player or a step of a client script. Which test to run, how, and when to believe it: the `test` skill (`.claude/skills/test/SKILL.md`). Longer than one read: open the part you need (`grep -n '^##'`).
 
@@ -43,6 +43,9 @@ tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\di
 | `testkit player remove NAME` | the test player leaves as a person does (marked as disconnected, then taken off the list): what a player's leaving ends, ends |
 | `testkit holdworkers SECONDS` / `release` | keeps every one of the game's worker threads busy with a wait, so what is handed to them (new land; a map's picture, with `divine_patches`' fix) waits: the finders test's way to have a picture still waiting when the server stops |
 | `testkit threads PREFIX` | the live threads whose name starts so, how many are at work and how many wait for work (`divine_patches-search`: the threads our fix runs the compasses' searches on) |
+| `testkit landsearch NAME PLACES REACH STEP WIDTH` | in the dimension of whoever asks: from places picked at random that lie under the sea, how far the nearest dry ground level over `WIDTH` blocks is, and how long finding it takes, asked of the dimension's own generator with no land made. Writes `divine_testkit/land-NAME.json` |
+| `testkit landready start PLACES` / `landready result` | how long the land around such a place (3 by 3 chunks) takes to be made while the game goes on; run it beside `testkit ticks`, which says whether the game did |
+| `testkit arrivals NAME PLACES FRAME` | where Custom Portal API Reforged puts the portal a trip comes out of, for places picked at random: dry land under the sky, the water, or underground; and how long the server stood still each time. Its own method, by reflection (written for 1.0.2). Writes `divine_testkit/arrivals-NAME.json` |
 
 `PLAYER` is a test player's name, a person's name, or `-` for whoever is online (the person, in a client test).
 
@@ -288,12 +291,18 @@ A JSON file: `{"steps": [ ... ]}`, optionally `"world": {"seed": "divine", "mode
 | `"waitFor": "jei"`, `"timeout": N` | waits until JEI is running |
 | `"command": "..."`, with optional `"expect": "text"`, `"expectNot": "text"` | runs a server command with full rights at the player's place; its answer goes to the report and can be checked |
 | `"mark": "label"` | starts a new stretch of the frame timeline |
+| `"trip": "start"`, `"name": "..."`, later `"trip": "stop"` with optional `"expect": {...}` | watches a trip through a portal tick by tick, on the player's screen and on the game's own server, and reports it in a line: when the swirl came and how strong it got, when and where the player arrived, the server's longest tick (a freeze), what surrounds the arrival. It reads only the game's own numbers, so any mod's portal can be judged. Every tick goes to `divine_testkit\trip-NAME.json` |
+| `"walk": "forward"` (or `back`, `left`, `right`, `jump`, `sneak`; two joined by `+`), `"ticks": N` | the key held down |
+| `"use": [x, y, z]`, `"face": "up"` | the held item used on that face of that block, through the client's own click |
+| `"waitFor": "dimension:ID"` or `"swirl:0.9"`, `"timeout": N` | waits until the player is in that dimension with no screen in the way, or until a portal's swirl is that strong |
 | `"compass": "explorer"` or `"nature"`, with optional `"expect"`, `"expectNot"` | what the compass in the player's main hand shows on the client, watched for three seconds: its needle (the direction the compass's own item property gives, once a tick: `needle steady` when it settles, `needle wandering` when it keeps moving; judged on the last half of the samples) and whether its screen text would show coordinates and a distance (`numbers shown` or `numbers hidden`). Written for Explorer's Compass 1.4.0 and Nature's Compass 1.12.0 |
 | `"expectFrames": {"mark": "label", "maxFrameMs": N}` | the longest frame after that mark must not exceed N ms |
-| `"screenshot": "name"` | saves `screenshots\name.png` |
+| `"screenshot": "name"` | saves `screenshots\name.png`; the report gives its mean colour |
 | `"open": "inventory"`, `"close": true` | opens the inventory (with JEI beside it), closes any screen |
 | `"jeiSearch": "text"` | types in JEI's search box |
 | `"jei": "name"`, with optional `"expect": {...}` | writes everything JEI shows to `divine_testkit\jei-name.json` and checks it |
+
+What a trip's `"expect"` can name, each a number with an optional comparison or a text to equal: `swirlMax` (0 to 1), `swirlFirstTick`, `swirlFullTick`, `arrived` (a dimension, or `nowhere`), `arrivedMs`, `longestServerTickMs`, `serverLateMs` (all the time over 50 ms), `screenTicks` (a loading screen in the way), and at the end `endDim`, `endX`, `endY`, `endZ`, `endFeet` (the block there), `endInPortal` (0 or 1), `endSeesSky` (of 25 places around, how many see the sky), `endWaterAround` (0 to 1: the share of the land within 8 blocks under water).
 
 JEI expectations, each a number with an optional `=`, `<`, `<=`, `>`, `>=` in front:
 
@@ -305,6 +314,18 @@ JEI expectations, each a number with an optional `=`, `<`, `<=`, `>`, `>=` in fr
 | `hidden.CATEGORY` | pages hidden in a category |
 | `blank`, `blank.CATEGORY` | pages shown with a hole: a slot whose every entry JEI has hidden |
 | `starts` | how many times JEI has started in this run (it goes up when JEI restarts) |
+
+### The copies' portals
+Four scripts for `tools\client-test.ps1`, each in a new survival world on the seed `divine`, about a minute and a half each with a small set (`-NoOwnMods -ExtraMods <our built jars>` skips rebuilding our mods, a minute less). They need a copy named `copy` with a portal of mossy cobblestone lit with flint and steel (`"copies": [{"id": "copy", "allow": [], "portal": {"frame": "minecraft:mossy_cobblestone", "igniter": "minecraft:flint_and_steel", "color": "#C4A484"}}]`).
+
+| Script (`tests\client\`) | Asks |
+|---|---|
+| `copy-portals-trip.json` | the swirl beside a nether portal's, tick by tick; stepping out after 3 seconds and just after 4; no freeze |
+| `copy-portals-sea.json` | a portal over a place that is open sea on the other side: dry land there, and back at the portal used |
+| `copy-portals-sizes.json` | openings from 2x3 to 21x21 lit by a click, the sizes vanilla refuses refused, the widest walked through both ways |
+| `copy-portals-look.json` | for a person: the colour and the specks, beside a nether portal; run it also with a renderer that replaces the game's own |
+
+Seen to fail (2026-12-28, the build on Custom Portal API Reforged): the first three each on what the owner had reported (`docs/archive/2026-12-28-copies-portals.md`).
 
 ### The hook check (D-053)
 Both `tools\server.ps1` (so every test that boots a server) and `tools\client-test.ps1` start the game with `-Dmixin.debug.countInjections=true`. With it, Mixin treats a hook that expected to apply and didn't as an error and the game stops at that class, naming the hook; without it (a player's game) an optional hook that no longer finds its target is skipped without a word. So a hook of ours into another mod (`require = 0, expect = 1`) that an update of that mod broke fails our tests instead of going unnoticed. A hook whose mod isn't installed is never looked at, and doesn't fail. **The count is Mixin's own and concerns every mod's hooks, not only ours**, and Mixin expects every hook to apply once unless it says otherwise. A pack can hold a mod with a hook of its own that doesn't apply: the old instance's ModernFix 5.25.1 has one (`perf.fast_registry_validation.ForgeRegistryMixin`), which stops the boot under the count. So when a start stops on a hook that isn't ours, the tool says so, remembers it for that set of jars (`.cache\hookcheck-off\`) and starts again without the count; its summary line says "hook check: on" or why it is off. A hook of ours never falls back: it fails the test. **The pack's own set is such a set too** (since 2026-12-21, when the five search mods entered): one of ModernFix 5.28.14's own hooks fails the count (`perf.reduce_blockstate_cache_rebuilds.BlocksMixin`: Forge removed the call it targets, `docs/mods/modernfix.md`), and so does one of Radium's in any set with it (`entity.collisions.fluid.EntityMixin`). With the old instance's whole mod set the count is therefore off, and our hooks into other mods are proved there by their own counters and logs (`divine_worldgen: hook NAME applies in DIM`, `/divineworldgen cost`, the checks of the rates test) and, under the count, by **the hooked-mods boot** (D-057, below). `-NoHookCheck` leaves the count off from the start. `-JvmArgs` passes other Java options (`-Dmixin.debug.export=true` writes every class as the hooks left it to `.mixin.out\`; `-Dmixin.dumpTargetOnFailure=true`). The owner's dev client (`tools\sync-client.ps1`) is a player's game and starts without it.

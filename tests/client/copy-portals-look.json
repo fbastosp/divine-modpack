@@ -1,0 +1,16 @@
+{
+  "_about": "What a copy's portal looks like beside a nether portal, seen from the front in daylight: its colour (the copy's setting, light brown), its specks. Run it once with the portals alone and once with a renderer that replaces the game's own (Embeddium's kind: every pack for weak PCs has one), since a portal library's colour can be lost there. For a person to look at; it only checks that both are lit.",
+  "world": {"seed": "divine", "mode": "survival"},
+  "timeoutTicks": 3000,
+  "steps": [
+    {"wait": 40},
+    {"command": "gamerule doMobSpawning false"}, {"command": "gamerule doDaylightCycle false"}, {"command": "time set noon"}, {"command": "weather clear"}, {"command": "difficulty peaceful"},
+    {"command": "fill -4 149 -8 20 149 10 minecraft:glass"}, {"command": "fill -4 150 -6 20 158 -6 minecraft:white_concrete"},
+    {"command": "tp @s 2.0 150 2.5 180 0"}, {"command": "give @s minecraft:flint_and_steel"},
+    {"command": "fill 0 150 0 3 154 0 minecraft:obsidian"}, {"command": "fill 1 151 0 2 153 0 minecraft:air"},
+    {"command": "fill 7 150 0 10 154 0 minecraft:mossy_cobblestone"}, {"command": "fill 8 151 0 9 153 0 minecraft:air"}, {"wait": 40},
+    {"use": [1, 150, 0], "face": "up"}, {"wait": 10}, {"command": "execute if block 1 152 0 minecraft:nether_portal", "expect": "Test passed"},
+    {"command": "tp @s 9.0 150 2.5 180 0"}, {"wait": 10}, {"use": [8, 150, 0], "face": "up"}, {"wait": 10}, {"command": "execute unless block 8 152 0 minecraft:air", "expect": "Test passed"},
+    {"command": "tp @s 5.5 150.0 6.5 180 -5"}, {"wait": 60}, {"screenshot": "both-from-the-front"}
+  ]
+}

@@ -77,6 +77,7 @@ public final class DivineTestkit {
             TestPlayers.tick();
             AuditChecks.tick();
             CompassSearches.tick();
+            LandReady.tick();
         }
     }
 
@@ -100,6 +101,7 @@ public final class DivineTestkit {
         AuditChecks.forget();
         SearchHold.release(SearchHold.Until.STOPPED);
         CompassSearches.forget();
+        LandReady.forget();
         TickWatch.forget();
         MapChecks.releaseWorkers();
         MapChecks.forget();
@@ -147,6 +149,22 @@ public final class DivineTestkit {
                         .then(Commands.literal("stopping").executes(c -> say(c, SearchHold.hold(SearchHold.Until.STOPPING))))
                         .then(Commands.literal("stopped").executes(c -> say(c, SearchHold.hold(SearchHold.Until.STOPPED))))
                         .then(Commands.literal("release").executes(c -> say(c, SearchHold.releaseNow()))))
+                // how far dry land is from a place at sea in this dimension, and what finding it costs, with no land made (LandSearch)
+                .then(Commands.literal("landsearch").then(Commands.argument("name", StringArgumentType.word())
+                        .then(Commands.argument("places", IntegerArgumentType.integer(1, 5000)).then(Commands.argument("reach", IntegerArgumentType.integer(16, 20000))
+                                .then(Commands.argument("step", IntegerArgumentType.integer(4, 512)).then(Commands.argument("width", IntegerArgumentType.integer(4, 23))
+                                        .executes(c -> say(c, LandSearch.measure(c.getSource().getLevel(), StringArgumentType.getString(c, "name"), IntegerArgumentType.getInteger(c, "places"),
+                                                IntegerArgumentType.getInteger(c, "reach"), IntegerArgumentType.getInteger(c, "step"), IntegerArgumentType.getInteger(c, "width"))))))))))
+                // how long that land takes to be made while the game goes on (LandReady)
+                .then(Commands.literal("landready")
+                        .then(Commands.literal("start").then(Commands.argument("places", IntegerArgumentType.integer(1, 500))
+                                .executes(c -> say(c, LandReady.start(c.getSource().getLevel(), IntegerArgumentType.getInteger(c, "places"))))))
+                        .then(Commands.literal("result").executes(c -> say(c, LandReady.result()))))
+                // where the portal library puts the portal a trip comes out of: dry land, water or a cave (customportalapi/Arrivals)
+                .then(Commands.literal("arrivals").then(Commands.argument("name", StringArgumentType.word())
+                        .then(Commands.argument("places", IntegerArgumentType.integer(1, 500)).then(Commands.argument("frame", ResourceLocationArgument.id())
+                                .executes(c -> say(c, divine.tools.testkit.customportalapi.Arrivals.measure(c.getSource().getLevel(), StringArgumentType.getString(c, "name"),
+                                        IntegerArgumentType.getInteger(c, "places"), ResourceLocationArgument.getId(c, "frame"))))))))
                 // the server's ticks watched: how long each took, and what the server thread did in the time over 50 ms (TickWatch)
                 .then(Commands.literal("threads").then(Commands.argument("prefix", StringArgumentType.word())
                         .executes(c -> say(c, ThreadChecks.named(StringArgumentType.getString(c, "prefix"))))))
