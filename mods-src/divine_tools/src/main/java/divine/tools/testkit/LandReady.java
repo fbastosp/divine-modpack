@@ -35,6 +35,8 @@ final class LandReady {
         CompletableFuture<LandSearch.Found> search;
         long searchStarted, landStarted;
         ChunkPos at;
+        BlockPos pos;
+        int waited;
 
         Run(ServerLevel level, int places) { this.level = level; this.places = places; }
     }
@@ -60,18 +62,23 @@ final class LandReady {
         if (r.at == null) {
             LandSearch.Found f = r.search.join();
             r.searchMs.add((System.nanoTime() - r.searchStarted) / 1e6);
-            BlockPos pos = new BlockPos(f.toX(), f.ground(), f.toZ());
-            r.at = new ChunkPos(pos);
+            r.pos = new BlockPos(f.toX(), f.ground(), f.toZ());
+            r.at = new ChunkPos(r.pos);
             r.landStarted = System.nanoTime();
-            r.level.getChunkSource().addRegionTicket(TicketType.PORTAL, r.at, 3, pos);
+            r.waited = 0;
+            ask(r);
             return;
         }
+        if (++r.waited % 100 == 0) ask(r); // the game drops such a request after 300 ticks: land that takes longer would never come
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
             if (r.level.getChunkSource().getChunkNow(r.at.x + dx, r.at.z + dz) == null) return;
         r.landMs.add((System.nanoTime() - r.landStarted) / 1e6);
         r.search = null;
         r.at = null;
     }
+
+    /** Asks for the 3 by 3 chunks around the place, whole and no more: the game's own request around a portal asks for 7 by 7. */
+    private static void ask(Run r) { r.level.getChunkSource().addRegionTicket(TicketType.PORTAL, r.at, 1, r.pos); }
 
     static String result() {
         Run r = run;

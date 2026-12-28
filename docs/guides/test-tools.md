@@ -302,7 +302,7 @@ A JSON file: `{"steps": [ ... ]}`, optionally `"world": {"seed": "divine", "mode
 | `"jeiSearch": "text"` | types in JEI's search box |
 | `"jei": "name"`, with optional `"expect": {...}` | writes everything JEI shows to `divine_testkit\jei-name.json` and checks it |
 
-What a trip's `"expect"` can name, each a number with an optional comparison or a text to equal: `swirlMax` (0 to 1), `swirlFirstTick`, `swirlFullTick`, `arrived` (a dimension, or `nowhere`), `arrivedMs`, `longestServerTickMs`, `serverLateMs` (all the time over 50 ms), `screenTicks` (a loading screen in the way), and at the end `endDim`, `endX`, `endY`, `endZ`, `endFeet` (the block there), `endInPortal` (0 or 1), `endSeesSky` (of 25 places around, how many see the sky), `endWaterAround` (0 to 1: the share of the land within 8 blocks under water).
+What a trip's `"expect"` can name, each a number with an optional comparison or a text to equal: `swirlMax` (0 to 1), `swirlFirstTick`, `swirlFullTick`, `arrived` (a dimension, or `nowhere`), `arrivedMs`, `arrivedInPortal` (1 when the player's first place there is in the portal, not in its frame or beside it), `longestServerTickMs`, `serverLateMs` (all the time over 50 ms), `screenTicks` (a loading screen in the way), and at the end `endDim`, `endX`, `endY`, `endZ`, `endFeet` (the block there), `endInPortal` (0 or 1), `endSeesSky` (of 25 places around, how many see the sky), `endWaterAround` (0 to 1: the share of the land within 8 blocks under water).
 
 JEI expectations, each a number with an optional `=`, `<`, `<=`, `>`, `>=` in front:
 

@@ -1,5 +1,5 @@
 {
-  "_about": "Copies' portals of every size a nether portal can have (the owner, 2026-12-18: \"i want the ability to make portals of different sizes just like we can in vanilla with the nether portal\"; 2026-12-28: \"whatever size I build should light and work both ways\"). On a glass floor high over the spawn, each frame lit by the player's own click on its inner floor: openings of 2x3, 3x3, 5x5, 2x21, 21x3 and 21x21, one along the other axis, one without its corners; and the two that vanilla refuses, 22x22 and 1x3, beside the same 21x21 and 22x22 in obsidian. Then trips through the 5 wide and the widest from their right end, and back from the right end of the portal on the other side: the player must stand in a portal at both ends, and still be there six seconds later (not pushed out of a frame and sent back). Its negative control is the build before the fix. Screenshots for a person.",
+  "_about": "Copies' portals of every size a nether portal can have (the owner, 2026-12-18: \"i want the ability to make portals of different sizes just like we can in vanilla with the nether portal\"; 2026-12-28: \"whatever size I build should light and work both ways\"). On a glass floor high over the spawn, each frame lit by the player's own click on its inner floor: openings of 2x3, 3x3, 5x5, 2x21, 21x3 and 21x21, one along the other axis, one without its corners; and the two that vanilla refuses, 22x22 and 1x3, beside the same 21x21 and 22x22 in obsidian. Then trips through the 5 wide and the widest from their right end, and back from the right end of the portal on the other side: the player must appear in the opening, not in the frame, at both ends, be back in the very portal used, and still be there six seconds later (not pushed out of a frame and sent back). Its negative control is the build before the fix. Screenshots for a person.",
   "world": {"seed": "divine", "mode": "survival"},
   "timeoutTicks": 9000,
   "steps": [
@@ -43,13 +43,13 @@
     {"trip": "start", "name": "5 wide, in at its right end"},
     {"command": "tp @s 19.7 151 0.5 180 0"},
     {"waitFor": "dimension:divine_worldgen:copy", "timeout": 1500}, {"wait": 120},
-    {"trip": "stop", "expect": {"arrived": "divine_worldgen:copy", "endDim": "divine_worldgen:copy", "endInPortal": "=1"}},
+    {"trip": "stop", "expect": {"arrived": "divine_worldgen:copy", "endDim": "divine_worldgen:copy", "arrivedInPortal": "=1", "endInPortal": "=1"}},
     {"command": "execute as @s at @s align xyz run summon minecraft:marker ~0.7 ~ ~0.5 {Tags:[\"five\"]}"},
     {"command": "execute as @s at @s run tp @s ~ ~1 ~6 180 10"}, {"wait": 40},
     {"trip": "start", "name": "back, in at the small one's right end, to the 5 wide"},
     {"command": "execute as @s at @s run tp @s @e[type=minecraft:marker,tag=five,limit=1]"},
     {"waitFor": "dimension:minecraft:overworld", "timeout": 1500}, {"wait": 120},
-    {"trip": "stop", "expect": {"arrived": "minecraft:overworld", "endDim": "minecraft:overworld", "endInPortal": "=1"}},
+    {"trip": "stop", "expect": {"arrived": "minecraft:overworld", "endDim": "minecraft:overworld", "arrivedInPortal": "=1", "endInPortal": "=1"}},
     {"command": "execute if entity @s[x=15,y=151,z=0,dx=4,dy=3,dz=0]", "expect": "Test passed"},
     {"screenshot": "5-back-at-the-five-wide"},
 
@@ -57,14 +57,15 @@
     {"trip": "start", "name": "21 wide, in at its right end"},
     {"command": "tp @s 77.7 151 0.5 180 0"},
     {"waitFor": "dimension:divine_worldgen:copy", "timeout": 1500}, {"wait": 120},
-    {"trip": "stop", "expect": {"arrived": "divine_worldgen:copy", "endDim": "divine_worldgen:copy", "endInPortal": "=1"}},
+    {"trip": "stop", "expect": {"arrived": "divine_worldgen:copy", "endDim": "divine_worldgen:copy", "arrivedInPortal": "=1", "endInPortal": "=1"}},
     {"screenshot": "2-from-the-widest-arrived"},
     {"command": "execute as @s at @s align xyz run summon minecraft:marker ~0.7 ~ ~0.5 {Tags:[\"arrived\"]}"},
     {"command": "execute as @s at @s run tp @s ~ ~1 ~6 180 10"}, {"wait": 40}, {"screenshot": "3-the-portal-on-the-other-side"},
     {"trip": "start", "name": "back, in at the small one's right end"},
     {"command": "execute as @s at @s run tp @s @e[type=minecraft:marker,tag=arrived,limit=1]"},
     {"waitFor": "dimension:minecraft:overworld", "timeout": 1500}, {"wait": 40},
-    {"trip": "stop", "expect": {"arrived": "minecraft:overworld", "endInPortal": "=1"}},
+    {"trip": "stop", "expect": {"arrived": "minecraft:overworld", "arrivedInPortal": "=1", "endInPortal": "=1"}},
+    {"command": "execute if entity @s[x=57,y=151,z=0,dx=20,dy=20,dz=0]", "expect": "Test passed"},
     {"screenshot": "4-back-at-the-widest"}
   ]
 }

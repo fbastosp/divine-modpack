@@ -110,7 +110,7 @@ final class TripWatch {
         String from = seen.isEmpty() ? "" : seen.get(0).dim;
         float max = 0;
         int first = -1, full = -1, screenTicks = 0;
-        Seen arrived = null;
+        Seen arrived = null, landed = null;
         for (int i = 0; i < seen.size(); i++) {
             Seen s = seen.get(i);
             if (s.swirl > 0 && first < 0) first = i;
@@ -118,6 +118,7 @@ final class TripWatch {
             max = Math.max(max, s.swirl);
             if (!s.screen.isEmpty()) screenTicks++;
             if (arrived == null && !s.dim.equals(from)) arrived = s;
+            if (landed == null && arrived != null && !s.feet.endsWith("void_air")) landed = s; // the first tick the player's game has the land there
         }
         // where the player stands once everything has settled: the last look, in the dimension the trip ended in
         Seen end = seen.isEmpty() ? null : seen.get(seen.size() - 1);
@@ -132,6 +133,7 @@ final class TripWatch {
         n.addProperty("swirlFullTick", full);
         n.addProperty("arrived", arrived == null ? "nowhere" : arrived.dim);
         n.addProperty("arrivedMs", arrived == null ? -1 : round(arrived.ms));
+        n.addProperty("arrivedInPortal", landed != null && landed.feet.contains("portal") ? 1 : 0); // or in its frame, or beside it
         n.addProperty("longestServerTickMs", round(longest));
         n.addProperty("serverLateMs", round(slowSum));
         n.addProperty("screenTicks", screenTicks);
