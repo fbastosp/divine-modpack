@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "axis=x": { "model": "divine_worldgen:block/copy_portal_ns" },
+    "axis=z": { "model": "divine_worldgen:block/copy_portal_ew" }
+  }
+}

@@ -33,6 +33,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | Tool | For | Run it when | Takes |
 |---|---|---|---|
 | `names-check.ps1` | our general code names no other mod | any change in `mods-src/` | 4 s |
+| `PortalTexture.java` | draws the picture of the copies' portals, in greys the copy's colour is laid over | their look is to change; then build `divine_worldgen` | 1 s |
 | `hook-scan.ps1` | which mods hook the same places as ours | a hook of ours changes; a mod is judged; the mod list changes | 4 s on 173 jars |
 | `hooked-boot.ps1` | our hooks into other mods still apply | such a hook changes; a mod we hook enters or is updated | 2 min |
 
@@ -129,6 +130,10 @@ Decompile a mod with readable Mojang names into `.cache\src\decompiled\<jar>\`.
 `tools\Deobf.java`
 
 SRG → official name table (`build-map`) and source rewriting (`apply`)
+
+#### PortalTexture.java
+
+`java tools/PortalTexture.java mods-src/divine_worldgen/src/main/resources/assets/divine_worldgen/textures/block/copy_portal.png`
 
 #### Sides.java
 

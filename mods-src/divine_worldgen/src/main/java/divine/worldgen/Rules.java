@@ -198,6 +198,7 @@ public final class Rules {
             }
             JsonObject root;
             try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) { root = JsonParser.parseReader(r).getAsJsonObject(); }
+            String portals = Portals.load(root); // how far a copy's portal looks for dry land (D-092); first: a bad value there changes nothing else
             // what belongs to each stage moved to divine_stage (D-040): an old file's own list is no longer read
             boolean oldLocks = root.has("locks") && !root.getAsJsonArray("locks").isEmpty();
             if (oldLocks) DivineWorldgen.LOG.warn("divine_worldgen: {} still has \"locks\"; they are no longer read: what belongs to each stage is in divine_stage.json (D-040)", file.getFileName());
@@ -220,7 +221,7 @@ public final class Rules {
             String reach = Reach.load(root); // how far searches look (D-083), from the same file
             return divine.stage.Content.rules().size() + " rule(s) on what belongs to a stage (divine_stage), " + dims.size() + " dimension filter(s) ("
                     + copies.size() + " for overworld copies), spawns " + (filter ? "filtered before the pick" : "checked after the pick")
-                    + "; " + rates + "; " + biomes + "; " + reach + (oldLocks ? "; the old \"locks\" in this file are no longer read" : "");
+                    + "; " + rates + "; " + biomes + "; " + reach + "; " + portals + (oldLocks ? "; the old \"locks\" in this file are no longer read" : "");
         } catch (Exception ex) {
             DivineWorldgen.LOG.error("divine_worldgen: could not read {}; keeping the previous rules", file, ex);
             return "error: " + ex.getMessage() + " (previous rules kept)";
@@ -272,7 +273,8 @@ public final class Rules {
                 "copies: plain vanilla overworlds, each its own dimension divine_worldgen:ID with its own seed; allow = the mods",
                 "  that may generate there, e.g. {\\"id\\": \\"dragon_lands\\", \\"allow\\": [\\"iceandfire\\"]}; optional \\"seed\\": a number.",
                 "  \\"portal\\": {\\"frame\\": \\"minecraft:dirt\\", \\"igniter\\": \\"minecraft:flint_and_steel\\", \\"color\\": \\"#C4A484\\"}: built like a",
-                "  nether portal, in any dimension; each copy needs its own frame block; color is optional (light brown).",
+                "  nether portal, in any dimension and any size it can have; each copy needs its own frame block; color is optional (light brown).",
+                "portal_reach: a portal whose other side would be in the sea comes out on the nearest dry land, up to this many blocks away (6000).",
                 "  Copies and portals are added or removed at restart; the allow lists reload with the rules.",
                 "rates: how often mobs spawn, how many of their spots structures take, how many times features are placed,",
                 "  from the world's start and from each stage on; written by the generator from the design file (step 6).",

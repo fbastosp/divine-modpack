@@ -8,8 +8,8 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
 description='''${mod_description}'''
-# prototype: server-side only for now (the chunk-era hint will add a client part)
-displayTest="IGNORE_ALL_VERSION"
+# on both sides, the same version: the copies' portal is a block of this mod's (D-092)
+displayTest="MATCH_VERSION"
 
 [[dependencies.${mod_id}]]
     modId="forge"

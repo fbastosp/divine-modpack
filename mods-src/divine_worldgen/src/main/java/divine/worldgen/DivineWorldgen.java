@@ -19,6 +19,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.world.level.levelgen.Heightmap;
+import divine.worldgen.portal.Trips;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddPackFindersEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -74,7 +75,8 @@ public final class DivineWorldgen {
         // biome values in the dimensions' lists (D-061 to D-063): at "about to start", after every mod's usual handlers (mods add their
         // entries to the lists then) and before TerraBlender's, at the lowest priority, copies a list into its own trees (its folder edits those)
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOW, ListValues::onAboutToStart);
-        // the copies' portals (D-023), registered at mod setup on both sides
+        // the copies' portals (D-023, D-092): their block, and which portals there are, at mod setup on both sides
+        divine.worldgen.portal.CopyPortalBlock.BLOCKS.register(FMLJavaModLoadingContext.get().getModEventBus());
         FMLJavaModLoadingContext.get().getModEventBus().addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(Portals::register));
     }
 
@@ -88,6 +90,7 @@ public final class DivineWorldgen {
     @SubscribeEvent
     public void onServerStopped(ServerStoppedEvent e) {
         BiomeValues.forget(); // C-08: the stopped server and its world's record of biome values aren't held until the next world
+        Trips.forgetAll();
     }
 
     @SubscribeEvent
@@ -125,14 +128,19 @@ public final class DivineWorldgen {
         Placed.detach(l);
     }
 
-    /** The F3 era line: the client hears about the era of the chunk its player is in, when that changes. */
+    /** The F3 era line: the client hears about the era of the chunk its player is in, when that changes. And the player's trip through a copy's portal. */
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent e) {
-        if (e.phase == TickEvent.Phase.END && e.player instanceof ServerPlayer p) EraNetwork.update(p);
+        if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
+        Trips.tick(p);
+        EraNetwork.update(p);
     }
 
     @SubscribeEvent
-    public void onLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) { EraNetwork.forget(e.getEntity().getUUID()); }
+    public void onLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) {
+        EraNetwork.forget(e.getEntity().getUUID());
+        Trips.forget(e.getEntity().getUUID());
+    }
 
     /** A player joined: their game is told the server's portal settings, to compare with its own (C-13). */
     @SubscribeEvent
@@ -205,6 +213,7 @@ public final class DivineWorldgen {
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent e) {
         if (e.phase == TickEvent.Phase.START) ModScope.newTick();
+        else Trips.serverTick(e.getServer());
         if (e.phase != TickEvent.Phase.END || SURVEYS.isEmpty()) return;
         Survey s = SURVEYS.get(0);
         s.tick();
@@ -233,6 +242,7 @@ public final class DivineWorldgen {
                             return say(c, "portal to " + name + ": " + Portals.test(c.getSource().getLevel(), copy.get(),
                                     net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(c, "pos")));
                         }))))
+                .then(Commands.literal("portals").executes(c -> say(c, Trips.summary(c.getSource().getServer()))))
                 .then(Commands.literal("terrain").executes(DivineWorldgen::terrainInfo))
                 .then(Commands.literal("pairs").executes(c -> say(c, Pairs.summary(true))))
                 .then(Commands.literal("cost").executes(c -> say(c, ModScope.cost() + "; " + ModScope.benchmark(c.getSource().getLevel().getChunkAt(BlockPos.containing(c.getSource().getPosition())), BlockPos.containing(c.getSource().getPosition()))

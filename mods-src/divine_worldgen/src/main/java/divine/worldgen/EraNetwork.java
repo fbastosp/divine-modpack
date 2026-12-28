@@ -17,8 +17,9 @@ import java.util.function.Supplier;
 
 /**
  * Tells a player's client the era of the chunk they're in, when it changes, for the F3 line (client/EraClient), and the mods the
- * dimension they're in leaves out, among those a folder watches (LeftOut). The channel is optional on both sides: a
- * client without the mod joins as usual, it just has no F3 line (and draws rain and snow as the mods themselves do).
+ * dimension they're in leaves out, among those a folder watches (LeftOut). The channel itself
+ * refuses only another version; a game without this mod is turned away by Forge, since the copies' portal is a block of
+ * ours (D-092).
  */
 public final class EraNetwork {
     /**

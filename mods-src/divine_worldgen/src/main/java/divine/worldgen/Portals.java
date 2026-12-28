@@ -1,71 +1,105 @@
 package divine.worldgen;
 
+import divine.worldgen.portal.CopyPortalBlock;
+import divine.worldgen.portal.Opening;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Portals to the overworld copies (D-023): one nether-style portal per copy, a frame of the copy's own block lit with
- * its item, in any dimension, tinted the copy's colour (light brown unless set). The settings are the copies' (Copies);
- * the portals themselves are built on a portal library, whose folder (compat/) sets itself here when that library is
- * installed (D-050): without one, copies are reached with /divineworldgen tp. Registered at mod setup, on the server and
- * on each client (both read the same config, which ships with the pack). Portals are added or removed at restart. This
- * class names no mod.
+ * Portals to the overworld copies (D-023, D-092): one nether-style portal per copy, a frame of the copy's own block lit
+ * with its item, in any dimension, filled in the copy's colour (light brown unless set). This class holds which portals
+ * there are (the copies' settings, read at mod setup on the server and on each client: both ship the same file) and the
+ * igniter's click; what a portal is and does is in portal/ (its block, its opening, the trip and its other side), what a
+ * player's game draws in client/. Portals are added or removed at restart.
  */
 public final class Portals {
-    /** The library the portals are built on. */
-    public interface Library {
-        /** The mod id its own blocks carry: what a portal is made of belongs in every dimension a portal can lead to, whatever that dimension's rules leave out. */
-        String mod();
-
-        /** Its name, for the log. */
-        String name();
-
-        /** Registers a portal: a frame of this block, lit with this item, leading to this dimension, tinted this colour. */
-        void register(ResourceLocation frame, Item igniter, ResourceLocation destination, int color) throws Exception;
-
-        /** Lights a portal in the space next to a clicked block, as its igniter would: true if one was lit. */
-        boolean light(Level level, BlockPos inside, Item igniter);
+    /** One copy's portal: the block its frame is made of, the item that lights it, the copy it leads to, its colour. */
+    public record Kind(Block frame, Item igniter, ResourceKey<Level> copy, int color) {
+        /** Where it leads from this dimension: into its copy, and from inside the copy back to the overworld. */
+        public ResourceKey<Level> leadsTo(ResourceKey<Level> from) { return from.equals(copy) ? Level.OVERWORLD : copy; }
     }
 
-    private static volatile Library library;
+    /** every portal by its frame's block; replaced in one write at mod setup, read on any thread (C-04) */
+    private static volatile Map<Block, Kind> byFrame = Map.of();
+    private static final int DEFAULT_REACH = 6000;
+    /** how far from the matching place a portal looks for dry land, in blocks (D-092); read with the rules */
+    private static volatile int reach = DEFAULT_REACH;
 
     private Portals() { }
 
-    /** A portal library's folder, when that library is installed. */
-    public static void setLibrary(Library l) { library = l; }
+    /** The portal whose frame is made of this block, or null. Any thread. */
+    public static Kind of(Block frame) { return byFrame.get(frame); }
 
-    static boolean available() { return library != null; }
+    /** How far a portal looks for dry land, in blocks. */
+    public static int reach() { return reach; }
 
     /**
-     * True for a block or creature of the portals' library: never kept out of a dimension by its rules. A copy lists the
-     * mods that may generate there, and the library its own portal is made of isn't one of them: on 2026-12-13 a player
-     * arrived in a copy at a frame the rules had emptied of its portal blocks.
+     * The portal a portal block belongs to, by the frame it stands in: the first block that isn't portal below it, or
+     * failing that above it or to its sides (its frame is being broken). Null when none of them is a frame's. Any thread
+     * that may read the level.
      */
-    static boolean isLibrarys(String namespace) {
-        Library l = library;
-        return l != null && l.mod().equals(namespace);
+    public static Kind around(BlockGetter level, BlockPos pos, Direction.Axis axis) {
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (Direction d : new Direction[] { Direction.DOWN, Direction.UP, Direction.fromAxisAndDirection(axis, Direction.AxisDirection.NEGATIVE), Direction.fromAxisAndDirection(axis, Direction.AxisDirection.POSITIVE) }) {
+            at.set(pos);
+            for (int i = 0; i < 22; i++) {
+                BlockState s = level.getBlockState(at.move(d));
+                if (s.getBlock() instanceof CopyPortalBlock) continue;
+                Kind kind = of(s.getBlock());
+                if (kind != null) return kind;
+                break;
+            }
+        }
+        return null;
     }
 
-    /** the items that light some copy's portal */
-    private static final java.util.Set<Item> IGNITERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** True for a block of this mod's: never kept out of a dimension by its rules (a copy lists the mods that may generate there, and this one isn't among them). */
+    static boolean isOurs(String namespace) { return DivineWorldgen.MOD_ID.equals(namespace); }
 
-    static boolean isIgniter(Item item) { return IGNITERS.contains(item); }
+    static boolean isIgniter(Item item) {
+        for (Kind k : byFrame.values()) if (k.igniter() == item) return true;
+        return false;
+    }
 
     /**
-     * The igniter item is used on a block: tries to light a portal in the space next to the clicked face. True if a
-     * portal was lit (the click ends there).
+     * The igniter item is used on a block: lights the portal around the place next to the clicked face, if it lies in the
+     * whole and unlit frame of a portal this item lights. True if a portal was lit (the click ends there). Server thread.
      */
     static boolean light(Level level, BlockPos inside, Item igniter) {
-        Library l = library;
-        return l != null && l.light(level, inside, igniter);
+        for (Direction d : Direction.values()) {
+            Kind kind = of(level.getBlockState(inside.relative(d)).getBlock());
+            if (kind == null || kind.igniter() != igniter) continue;
+            for (Direction.Axis axis : new Direction.Axis[] { Direction.Axis.X, Direction.Axis.Z }) { // vanilla's order
+                Opening o = Opening.at(level, inside, axis, kind.frame());
+                if (o == null || o.lit() != 0) continue;
+                o.light(level);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Reads what this mod's file says of the portals beside the copies' own settings: "portal_reach". With the rules, server thread. */
+    static String load(com.google.gson.JsonObject root) {
+        int r = root.has("portal_reach") ? root.get("portal_reach").getAsInt() : DEFAULT_REACH;
+        if (r < 0 || r > 20000) throw new IllegalArgumentException("portal_reach is " + r + ": it must be from 0 to 20000 blocks");
+        reach = r;
+        return "portals look for dry land " + r + " blocks around";
     }
 
     /**
@@ -99,30 +133,23 @@ public final class Portals {
         if (difference != null) DivineWorldgen.LOG.warn("divine_worldgen: {}", difference);
     }
 
-    /** At mod setup: one portal per copy that has one in the config. */
+    /** At mod setup, on the game's own thread: one portal per copy that has one in the config. */
     static void register() {
-        List<Copies.Copy> withPortal = Copies.fromConfigFile().stream().filter(c -> c.portal() != null).toList();
-        if (withPortal.isEmpty()) return;
-        Library l = library;
-        if (l == null) {
-            DivineWorldgen.LOG.warn("divine_worldgen: {} cop{} have a portal set, but no portal library is installed; use /divineworldgen tp",
-                    withPortal.size(), withPortal.size() == 1 ? "y" : "ies");
-            return;
-        }
-        for (Copies.Copy c : withPortal) {
+        Map<Block, Kind> portals = new IdentityHashMap<>();
+        for (Copies.Copy c : Copies.fromConfigFile()) {
             Copies.Portal p = c.portal();
+            if (p == null) continue;
             Item igniter = ForgeRegistries.ITEMS.getValue(p.igniter());
+            Block frame = ForgeRegistries.BLOCKS.getValue(p.frame());
             if (igniter == null || igniter == Items.AIR) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}': no item {} to light its portal; no portal", c.id(), p.igniter()); continue; }
-            if (!ForgeRegistries.BLOCKS.containsKey(p.frame())) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}': no block {} for its portal frame; no portal", c.id(), p.frame()); continue; }
-            try {
-                l.register(p.frame(), igniter, c.key().location(), p.color());
-            } catch (Exception ex) {
-                DivineWorldgen.LOG.error("divine_worldgen: could not register the portal to {} with {}", c.key().location(), l.name(), ex);
-                continue;
-            }
-            IGNITERS.add(igniter);
-            DivineWorldgen.LOG.info("divine_worldgen: portal to {}: frame {}, lit with {}, colour #{} ({})", c.key().location(), p.frame(), p.igniter(), String.format("%06X", p.color()), l.name());
+            if (frame == null || frame == Blocks.AIR) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}': no block {} for its portal frame; no portal", c.id(), p.frame()); continue; }
+            if (frame == Blocks.OBSIDIAN) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}': an obsidian frame is the nether portal's; no portal", c.id()); continue; }
+            Kind taken = portals.get(frame);
+            if (taken != null) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}': the portal to {} already has a frame of {}, and portals are told apart by it; no portal", c.id(), taken.copy().location(), p.frame()); continue; }
+            portals.put(frame, new Kind(frame, igniter, c.key(), p.color()));
+            DivineWorldgen.LOG.info("divine_worldgen: portal to {}: frame {}, lit with {}, colour #{}", c.key().location(), p.frame(), p.igniter(), String.format("%06X", p.color()));
         }
+        byFrame = java.util.Collections.unmodifiableMap(portals);
     }
 
     /**
@@ -131,12 +158,11 @@ public final class Portals {
      */
     static String test(ServerLevel level, Copies.Copy copy, BlockPos pos) {
         if (copy.portal() == null) return "copy " + copy.id() + " has no portal set";
-        if (!available()) return "no portal library is installed";
         level.getChunk(pos.getX() >> 4, pos.getZ() >> 4); // load (or generate) it: a copy has nothing loaded until someone goes there
         BlockState frame = ForgeRegistries.BLOCKS.getValue(copy.portal().frame()).defaultBlockState();
         for (int dx = 0; dx < 4; dx++) for (int dy = 0; dy < 5; dy++) {
             boolean edge = dx == 0 || dx == 3 || dy == 0 || dy == 4;
-            level.setBlockAndUpdate(pos.offset(dx, dy, 0), edge ? frame : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(pos.offset(dx, dy, 0), edge ? frame : Blocks.AIR.defaultBlockState());
         }
         BlockPos inside = pos.offset(1, 1, 0);
         boolean lit = light(level, inside, ForgeRegistries.ITEMS.getValue(copy.portal().igniter()));

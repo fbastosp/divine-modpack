@@ -1,6 +1,6 @@
 # Worklog: the copies' portals: the swirl, the sea, any size (begun 2026-12-28)
 
-> **Archive, not current.** How things are today: `docs/systems/worldgen.md`, section 10; the portal library's review: `docs/mods/custom-portal-api-reforged.md`; the tests: `docs/guides/test-tools.md`, "The copies' portals". The decisions behind it: D-023, D-091.
+> **Archive, not current.** How things are today: `docs/systems/worldgen.md`, section 10; the portal library's review: `docs/archive/mods/custom-portal-api-reforged.md`; the tests: `docs/guides/test-tools.md`, "The copies' portals". The decisions behind it: D-023, D-091.
 > **State:** each problem reproduced in the real game, the causes found, the land search measured. What to build is with the owner (`docs/backlog.md`, "Next session first", item 1). Nothing of the feature is built.
 
 ## What the owner asked (2026-12-28)
@@ -29,7 +29,7 @@ Survival, single player, our four mods and Custom Portal API Reforged 1.0.2, the
 So of the three: the swirl is missing outright; stepping out works until the 4 seconds are up, and what the owner met is the time after them, when the server is busy making land and nothing says so; any size already lights, and it is the trip back that breaks, for the widest.
 
 ## The causes
-In the library's code (1.0.2; `docs/mods/custom-portal-api-reforged.md` lists every fault with its place):
+In the library's code (1.0.2; `docs/archive/mods/custom-portal-api-reforged.md` lists every fault with its place):
 - **The swirl:** the port's own copy of vanilla's method asks "am I in a nether portal?" in the branch it only enters when the answer is no.
 - **The trip that can't be stopped:** vanilla tells the player's game of the trip (the loading screen) and then makes the land; the library makes the land first. Both do it inside one server tick, so the game stands still.
 - **The sea:** it looks 16 blocks around for room anywhere in a column, from the top down to y 3, and with none builds at the height the player left from. Over the sea that means in the air above it, or in a cave under its bed.
