@@ -1,0 +1,42 @@
+{
+  "_about": "Portals far from the world's start, where nothing stays loaded (most of the other scripts' portals stand near the start, whose land the game never puts away): the widest portal there is, across three chunks, in at its last column; its land put away while the player is on the other side; and back at it, not at a second one. The server's ticks are watched on every trip (divine_testkit\\ticks-far-*.json says who asked for what the server waited for): a trip of ours has no standstill. Last, the nether portal's trip from the same place, reported and not judged: what vanilla's costs there.",
+  "world": {"seed": "divine", "mode": "survival"},
+  "timeoutTicks": 9000,
+  "steps": [
+    {"wait": 60},
+    {"command": "gamerule doMobSpawning false"}, {"command": "gamerule doDaylightCycle false"}, {"command": "time set noon"}, {"command": "weather clear"}, {"command": "difficulty peaceful"},
+    {"command": "effect give @s minecraft:slow_falling infinite 0 true"},
+    {"command": "tp @s 6025.5 152 6006.5 180 0"}, {"wait": 200},
+    {"command": "clear @s"}, {"command": "give @s minecraft:flint_and_steel"},
+    {"command": "fill 6010 149 5996 6048 149 6010 minecraft:glass"},
+    {"command": "fill 6014 150 6000 6036 172 6000 minecraft:mossy_cobblestone"}, {"command": "fill 6015 151 6000 6035 171 6000 minecraft:air"},
+    {"command": "fill 6040 150 6000 6043 154 6000 minecraft:obsidian"}, {"command": "fill 6041 151 6000 6042 153 6000 minecraft:air"},
+    {"command": "tp @s 6041.5 150 6002.5 180 0"}, {"wait": 40}, {"use": [6041, 150, 6000], "face": "up"}, {"wait": 10}, {"command": "execute if block 6042 153 6000 minecraft:nether_portal", "expect": "Test passed"},
+    {"command": "tp @s 6016.5 150 6002.5 180 0"}, {"wait": 20}, {"use": [6016, 150, 6000], "face": "up"}, {"wait": 10}, {"command": "execute if block 6035 171 6000 divine_worldgen:copy_portal", "expect": "Test passed"},
+    {"wait": 200},
+
+    {"command": "testkit ticks start far-copy-there"},
+    {"trip": "start", "name": "far: there, in at the widest one's last column"},
+    {"command": "tp @s 6035.7 151 6000.5 180 0"}, {"waitFor": "dimension:divine_worldgen:copy", "timeout": 1500}, {"wait": 120},
+    {"trip": "stop", "expect": {"arrived": "divine_worldgen:copy", "arrivedInPortal": "=1", "endInPortal": "=1", "endSeesSky": ">=8", "endWaterAround": "<0.5", "longestServerTickMs": "<500"}},
+    {"command": "testkit ticks stop"},
+    {"command": "execute as @s at @s run summon minecraft:marker ~ ~ ~ {Tags:[\"a\"]}"}, {"command": "execute as @s at @s run tp @s ~ ~2 ~5 180 5"}, {"wait": 100},
+    {"command": "execute in minecraft:overworld if loaded 6015 150 6000", "expect": "Test failed"},
+    {"command": "execute in minecraft:overworld if loaded 6035 150 6000", "expect": "Test failed"},
+
+    {"command": "testkit ticks start far-copy-back"},
+    {"trip": "start", "name": "far: back, its land put away meanwhile"},
+    {"command": "tp @s @e[type=minecraft:marker,tag=a,limit=1]"}, {"waitFor": "dimension:minecraft:overworld", "timeout": 1500}, {"wait": 120},
+    {"trip": "stop", "expect": {"arrived": "minecraft:overworld", "arrivedInPortal": "=1", "endInPortal": "=1", "longestServerTickMs": "<500"}},
+    {"command": "testkit ticks stop"},
+    {"command": "execute if entity @s[x=6015,y=151,z=6000,dx=20,dy=20,dz=0]", "expect": "Test passed"},
+    {"command": "divineworldgen portals", "expect": "1 pair(s) of portals"},
+    {"command": "tp @s 6038.5 150 6006.5 180 0"}, {"wait": 60},
+
+    {"command": "testkit ticks start far-nether-there"},
+    {"trip": "start", "name": "far: the nether portal's trip, as vanilla has it"},
+    {"command": "tp @s 6042.0 151 6000.5 180 0"}, {"waitFor": "dimension:minecraft:the_nether", "timeout": 1500}, {"wait": 120},
+    {"trip": "stop", "expect": {"arrived": "minecraft:the_nether"}},
+    {"command": "testkit ticks stop"}
+  ]
+}

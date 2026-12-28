@@ -1,7 +1,7 @@
 {
-  "_about": "The settings of tests\\client\\copy-portals-big.json (the old instance's mods): a copy that allows no mod, and one shaped by Terralith and Tectonic, each with its portal.",
+  "_about": "The settings of tests\\client\\copy-portals-big.json (the old instance's mods): a copy that allows no mod, its portal framed in a block of a mod it leaves out (the rules must let the portal on the other side be built all the same), and one shaped by Terralith and Tectonic.",
   "copies": [
-    { "id": "copy", "allow": [], "portal": { "frame": "minecraft:mossy_cobblestone", "igniter": "minecraft:flint_and_steel", "color": "#C4A484" } },
+    { "id": "copy", "allow": [], "portal": { "frame": "quark:polished_jasper", "igniter": "minecraft:flint_and_steel", "color": "#C4A484" } },
     { "id": "both", "allow": ["terralith", "tectonic"], "portal": { "frame": "minecraft:prismarine_bricks", "igniter": "minecraft:flint_and_steel", "color": "#3FBFA8" } }
   ]
 }

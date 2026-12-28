@@ -27,6 +27,7 @@ For a new check, a new test tool, a script for the test client. Each line is a w
   - an instance's own scripts can send the player back out of a dimension: read where it is after each move;
   - in the old instance TerraBlender fills any dimension of the overworld's type, and mods switch off vanilla kinds of structure: bring your own kinds.
 - **The same spot in every world,** on a floor of its own: drops and loot follow the biome under the player, and the spawn moves with the mods (T-14).
+- **Not only at the world's start:** the land around it is never put away, so nothing there has to be loaded again, and two worlds' coordinates lie close together. What makes or fetches land is also tried far off (T-50).
 - **Don't do what opens the stage under test:** leave its trigger mob, item or place out (T-11).
 - **A step put in the middle leaves things as it found them:** the player's place, its hands, the settings (T-48).
 - **A stand-in for a person takes every step the game takes for one:** a player removed without being marked as gone kept its search running (T-48).
@@ -34,6 +35,7 @@ For a new check, a new test tool, a script for the test client. Each line is a w
 
 ## Reading what came out
 - **Keep the test's own work out of the measure:** put a mark before it inspects anything (T-06).
+- **A freeze is counted from one tick's start to the next one's, and asked whom it waits for** (`testkit ticks`): a watch that timed only the inside of each tick missed what came between two, and only the kept stack told that a wait of up to 20 s was the game's own, not ours (T-49).
 - **Two pieces of land are compared part by part:** one biome, one height band, against the rock there. Totals differ by more than the effect (T-16).
 - **A climate map is read at the ground too:** from the sky, ties between biomes never show (T-32).
 - **Look for our loggers and our messages in a log,** not for our name: the project's folder is called Divine, so every path has it (T-41).

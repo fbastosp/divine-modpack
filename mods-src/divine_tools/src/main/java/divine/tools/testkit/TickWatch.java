@@ -44,6 +44,8 @@ public final class TickWatch {
      *  server at rest measured 50 to 52 ms); its time "over" is still what it ran past 50 ms. */
     private static final long SLOW_NANOS = 55_000_000L;
     private static final long SAMPLE_MILLIS = 4;
+    /** A tick this far past its time (two ticks lost) is worth an explanation: who asked for it is kept (asker). */
+    private static final long VERY_LONG_NANOS = 100_000_000L;
     /** How many whole stacks are kept for a person to read: the first of each kind of work, and of each unnamed top frame. */
     private static final int KEPT_STACKS = 24;
 
@@ -81,6 +83,19 @@ public final class TickWatch {
         if (w != null) DivineTestkit.LOG.info("divine_testkit: {}", w.end(true));
     }
 
+    /**
+     * Who asked for what the server thread waits for in a very long tick: the first frame below the waiting itself (the
+     * game's own chunk cache and event loop, Java's). "The game's wait for the next tick" when nobody did.
+     */
+    private static String asker(StackTraceElement[] stack) {
+        for (StackTraceElement f : stack) {
+            String c = f.getClassName();
+            if (c.startsWith("java.") || c.startsWith("jdk.") || c.startsWith("sun.") || c.endsWith("BlockableEventLoop") || c.contains("ServerChunkCache") || c.equals("net.minecraft.world.level.Level") || c.endsWith("LevelReader")) continue;
+            return c.startsWith("net.minecraft.server.MinecraftServer") ? "the game's wait for the next tick" : c + "." + f.getMethodName();
+        }
+        return "?";
+    }
+
     private static final class Watch {
         final String name;
         final Thread serverThread;
@@ -99,6 +114,9 @@ public final class TickWatch {
         final Map<String, Long> allNanosByKind = new TreeMap<>();
         final Map<String, Long> nanosByUnnamedTop = new TreeMap<>();
         final Map<String, String[]> keptStacks = new LinkedHashMap<>();
+        /** the same for ticks two ticks past their time: who asked for what the server waits for, and one whole stack of each that took a tenth of a second in all */
+        final Map<String, Long> nanosByAsker = new TreeMap<>();
+        final Map<String, String[]> longStacks = new LinkedHashMap<>();
         long sampledNanos;
         int samples;
 
@@ -143,6 +161,11 @@ public final class TickWatch {
                     nanosByUnnamedTop.merge(top(stack), share, Long::sum);
                 }
                 if (keptStacks.size() < KEPT_STACKS && !keptStacks.containsKey(key)) keptStacks.put(key, frames(stack, 40));
+                if (over <= VERY_LONG_NANOS) continue;
+                String asker = asker(stack);
+                long inAll = nanosByAsker.merge(asker, share, Long::sum);
+                // only for who took real time: the many who took a few milliseconds would fill the room there is
+                if (inAll >= VERY_LONG_NANOS && longStacks.size() < KEPT_STACKS) longStacks.putIfAbsent(asker, frames(stack, 70));
             }
         }
 
@@ -211,6 +234,12 @@ public final class TickWatch {
             JsonObject kinds = new JsonObject();
             sortedByValue(nanosByKind).forEach((k, v) -> kinds.addProperty(k, ms(v)));
             o.add("overMsByKind", kinds);
+            JsonObject askers = new JsonObject();
+            sortedByValue(nanosByAsker).forEach((k, v) -> askers.addProperty(k, ms(v)));
+            o.add("standstillMsByWhoAsked", askers);
+            JsonObject longOnes = new JsonObject();
+            longStacks.forEach((k, v) -> { JsonArray a = new JsonArray(); for (String line : v) a.add(line); longOnes.add(k, a); });
+            o.add("standstillStacks", longOnes);
             JsonObject all = new JsonObject();
             sortedByValue(allNanosByKind).forEach((k, v) -> all.addProperty(k, ms(v)));
             o.add("msByKind", all);

@@ -48,7 +48,7 @@ Claude only knows what has been read in the conversation at hand, and a long con
 The roadmap's table "What each phase brings to our tools and rules" says what is coming. Where each new thing goes:
 - **A tool:** a row in `docs/guides/tools.md` (for what, when, how long); if it tests a feature, a row in the `test` skill. Not in `CLAUDE.md`.
 - **A principle the owner states:** a decision, and a line in `docs/vision.md`, part 2. In `CLAUDE.md`'s short list only if it changes what every session does.
-- **A lesson from a mistake:** one or two sentences with the reason, in the file that is open at the moment it's needed, under the next free number (S-05, E-15, T-49, R-05). Its story goes in the worklog. One rule, one place.
+- **A lesson from a mistake:** one or two sentences with the reason, in the file that is open at the moment it's needed, under the next free number (S-05, E-15, T-52, R-05). Its story goes in the worklog. One rule, one place.
 - **A procedure:** a skill, once it was done by hand twice and will be done again. Its description decides whether it starts: try it with a sentence or two as the owner writes (`tools/skill-trial.sh`).
 - **At the end of a phase:** `/tidy`, started by the owner: count, compare, drop what nobody needs. Sizes to stay under: `CLAUDE.md` 200 lines, a folder file 10 KB, a skill 14 KB (what comes back after a summary).
 
@@ -106,8 +106,8 @@ Every number keeps its meaning. To find one: `git grep -n "T-16" .claude`. The s
 | E-11 (whose is it), E-14 (ask before a sizeable fix) | the `build` skill, points 1 and 2 |
 | E-12, E-13 (scripts, backslashes) | `.claude/rules/tools-and-tests.md` |
 | T-01 to T-05, T-07, T-09, T-13, T-15, T-16, T-18 to T-20, T-22, T-23, T-25, T-28, T-29, T-38, T-44, T-46 (choosing, running, believing a test) | the `test` skill |
-| T-21, T-27, T-33, T-35, T-39 (long runs) | `long-runs.md` in the `test` skill |
-| T-06, T-08, T-10 to T-12, T-14, T-17, T-30, T-32, T-34, T-40 to T-43, T-47, T-48 (writing a test) | `writing-a-test.md` in the `test` skill |
+| T-21, T-27, T-33, T-35, T-39, T-51 (long runs) | `long-runs.md` in the `test` skill |
+| T-06, T-08, T-10 to T-12, T-14, T-17, T-30, T-32, T-34, T-40 to T-43, T-47 to T-50 (writing a test) | `writing-a-test.md` in the `test` skill |
 | T-31 (look at it in the game first) | the `playtest` skill; also `test` |
 | R-01, R-02 (estimates, what wasn't tested), R-03 (finished means the large pack), R-04 (contradictions first) | the `test` skill; R-03 also `playtest`, R-04 also `wrap` |
 | the 11-point checklist | the `build` skill |

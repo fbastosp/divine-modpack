@@ -26,8 +26,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * <li><b>The player's side</b>, once a client tick: the dimension, the place, the swirl's strength (the game's own number,
  * 0 to 1, for any portal: it draws both the spin and the colour over the screen), the block at the feet, the screen in the
  * way (the "loading terrain" one).</li>
- * <li><b>The server's side</b>, once a server tick: how long the tick's work took (a freeze is one long tick), and where
- * the server has the player.</li>
+ * <li><b>The server's side</b>, once a server tick: when it began and how long its work took (a freeze is one long tick, or
+ * a long wait before the next), and where the server has the player.</li>
  * </ul>
  * It names no portal mod: everything is read from the game itself, so one script judges vanilla's portal, a library's and
  * ours alike. One trip at a time. Threads: the client's side on the client thread, the server's on the server thread, each
@@ -122,10 +122,16 @@ final class TripWatch {
         }
         // where the player stands once everything has settled: the last look, in the dimension the trip ended in
         Seen end = seen.isEmpty() ? null : seen.get(seen.size() - 1);
-        double longest = 0, longestAt = 0, slowSum = 0;
-        for (ServerTick t : server) {
-            if (t.workMs > longest) { longest = t.workMs; longestAt = t.ms; }
-            if (t.workMs > 50) slowSum += t.workMs - 50;
+        double longest = 0, longestAt = 0, slowSum = 0, stopped = (System.nanoTime() - start) / 1e6;
+        // from one tick's start to the next one's: a wait between ticks (a player's packet asking for land that isn't there)
+        // stands the server still as much as one inside a tick. The last one runs to the watch's end: a server still
+        // standing still by then has no next tick to say so
+        List<ServerTick> ticks = new ArrayList<>(server);
+        for (int i = 0; i < ticks.size(); i++) {
+            ServerTick t = ticks.get(i);
+            double took = Math.max(t.workMs, (i + 1 < ticks.size() ? ticks.get(i + 1).ms : stopped) - t.ms);
+            if (took > longest) { longest = took; longestAt = t.ms; }
+            if (took > 55) slowSum += took - 50;
         }
         JsonObject n = new JsonObject();
         n.addProperty("swirlMax", round(max));

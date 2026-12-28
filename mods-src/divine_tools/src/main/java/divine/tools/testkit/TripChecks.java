@@ -61,6 +61,7 @@ final class TripChecks {
     private long since;
     private long tickStart;
     private double longestTick;
+    private String longestWhen = "";
 
     private int dry, water, cave, air, back;
     private final List<Double> there = new ArrayList<>(), andBack = new ArrayList<>(), far = new ArrayList<>();
@@ -91,7 +92,8 @@ final class TripChecks {
     static void tick() {
         TripChecks r = run;
         if (r == null || r.done >= r.places) return;
-        if (r.tickStart != 0 && r.step != Step.BUILD) r.longestTick = Math.max(r.longestTick, (System.nanoTime() - r.tickStart) / 1e6);
+        double took = r.tickStart == 0 || r.step == Step.BUILD ? 0 : (System.nanoTime() - r.tickStart) / 1e6;
+        if (took > r.longestTick) { r.longestTick = took; r.longestWhen = r.step + (r.corner == null ? "" : " of the trip from " + r.corner.toShortString()); }
         r.go();
         if (r.done >= r.places) r.end();
     }
@@ -125,7 +127,7 @@ final class TripChecks {
                     player.teleportTo(home, corner.getX() + 1, corner.getY(), corner.getZ() + 2.5, 180, 0);
                     return;
                 }
-                if (waited < 5) return;
+                if (waited < 15) return; // out of the last portal for longer than the 10 ticks nobody may go back in
                 ItemStack held = igniter.copy();
                 player.setItemInHand(InteractionHand.MAIN_HAND, held);
                 BlockPos under = corner.below();
@@ -179,23 +181,25 @@ final class TripChecks {
         boolean in = portal(s), alongX = !in || s.getValue(BlockStateProperties.HORIZONTAL_AXIS) == Direction.Axis.X;
         BlockPos low = at;
         while (portal(level.getBlockState(low.below()))) low = low.below();
-        boolean sky = false;
-        for (int side : new int[] { -2, 2 }) {
-            BlockPos out = alongX ? low.offset(0, 0, side) : low.offset(side, 0, 0);
-            if (level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, out.getX(), out.getZ()) <= out.getY() + 1) sky = true;
+        // open sky over a place somebody can step to, within three blocks before or behind the portal; and something to step on
+        boolean sky = false, ground = false;
+        for (int out = -3; out <= 3; out++) for (int along = -1; along <= 2; along++) {
+            if (out == 0) continue;
+            BlockPos p = alongX ? low.offset(along, 0, out) : low.offset(out, 0, along);
+            sky |= level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) <= p.getY() + 1;
+            ground |= Math.abs(out) == 2 && level.getBlockState(p.below()).isSolid();
         }
         int wet = 0;
         for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) {
             int x = low.getX() + dx, z = low.getZ() + dz;
             if (!level.getBlockState(new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z)).getFluidState().isEmpty()) wet++;
         }
-        BlockState under = level.getBlockState(low.below(2));
         double distance = Math.hypot(low.getX() - corner.getX(), low.getZ() - corner.getZ());
         far.add(distance);
         String what;
         if (!in) { what = "beside its portal"; wrong.add("from " + corner.toShortString() + ": arrived beside the portal at " + at.toShortString()); }
         else if (!sky) { what = "underground"; cave++; }
-        else if (under.isAir() || !under.getFluidState().isEmpty()) { what = wet > 144 ? "in the air over water" : "in the air"; air++; }
+        else if (!ground) { what = wet > 144 ? "in the air over water" : "in the air"; air++; }
         else if (wet > 144) { what = "with water around"; water++; }
         else { what = "dry"; dry++; }
         lines.add(String.format(Locale.ROOT, "from %s to %s: %s (%.0f blocks from the matching place, on %s, water on %d of 289 columns around, %.1f s)", corner.toShortString(), low.toShortString(), what, distance,
@@ -227,8 +231,8 @@ final class TripChecks {
 
     private String summary() {
         return String.format(Locale.ROOT, "%d of %d trips done: %d on dry land under the sky, %d with water around, %d in the air, %d underground; %d back in the very portal used; from the matching place %.0f blocks (median), %.0f at the farthest; "
-                        + "there %.1f s (median), %.1f at the longest; back %.1f s (median), %.1f at the longest; the server's longest tick %.0f ms; wrong: %d%s", done, places, dry, water, air, cave, back, at(far, 0.5), at(far, 1),
-                at(there, 0.5) / 1000, at(there, 1) / 1000, at(andBack, 0.5) / 1000, at(andBack, 1) / 1000, longestTick, wrong.size(), wrong.isEmpty() ? "" : " (" + String.join("; ", wrong) + ")");
+                        + "there %.1f s (median), %.1f at the longest; back %.1f s (median), %.1f at the longest; the server's longest tick %.0f ms (%s); wrong: %d%s", done, places, dry, water, air, cave, back, at(far, 0.5), at(far, 1),
+                at(there, 0.5) / 1000, at(there, 1) / 1000, at(andBack, 0.5) / 1000, at(andBack, 1) / 1000, longestTick, longestWhen, wrong.size(), wrong.isEmpty() ? "" : " (" + String.join("; ", wrong) + ")");
     }
 
     static String result() { return run == null ? "no trips were started" : run.summary(); }
