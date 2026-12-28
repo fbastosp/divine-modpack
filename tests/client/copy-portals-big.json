@@ -1,0 +1,48 @@
+{
+  "_about": "The copies' portals with the old instance's 175 mods (R-03), in survival: the nether portal's swirl and trip as the yardstick, then a copy that allows no mod and one shaped by Terralith and Tectonic, there and back, each portal lit by a click. What it expects is what a player sees: the swirl, stepping out, dry land under the sky, back at the portal used. The server's longest tick is reported and not judged: with this many mods, arriving in new land has long ticks of its own (docs\\backlog.md, the performance phase). Screenshots for a person: each swirl and arrival. Run it with tools\\client-test.ps1 -ModsFrom <the old instance's mods> -Memory 6G -Timeout 1800 and tests\\client\\copy-portals-big\\divine_worldgen.json.",
+  "world": {"seed": "divine", "mode": "survival"},
+  "timeoutTicks": 24000,
+  "steps": [
+    {"wait": 200},
+    {"command": "gamerule doMobSpawning false"}, {"command": "gamerule doDaylightCycle false"}, {"command": "time set noon"}, {"command": "weather clear"}, {"command": "difficulty peaceful"},
+    {"command": "effect give @s minecraft:slow_falling infinite 0 true"},
+    {"command": "tp @s 12.5 260 6.5 180 0"}, {"wait": 300},
+    {"command": "clear @s"}, {"command": "give @s minecraft:flint_and_steel"},
+    {"command": "fill -4 249 -8 30 249 10 minecraft:glass"},
+    {"command": "fill 0 250 0 3 254 0 minecraft:obsidian"}, {"command": "fill 1 251 0 2 253 0 minecraft:air"},
+    {"command": "fill 10 250 0 13 254 0 minecraft:mossy_cobblestone"}, {"command": "fill 11 251 0 12 253 0 minecraft:air"},
+    {"command": "fill 20 250 0 26 256 0 minecraft:prismarine_bricks"}, {"command": "fill 21 251 0 25 255 0 minecraft:air"},
+    {"command": "tp @s 1.5 250 2.5 180 0"}, {"wait": 40}, {"use": [1, 250, 0], "face": "up"}, {"wait": 10}, {"command": "execute if block 2 253 0 minecraft:nether_portal", "expect": "Test passed"},
+    {"command": "tp @s 11.5 250 2.5 180 0"}, {"wait": 20}, {"use": [11, 250, 0], "face": "up"}, {"wait": 10}, {"command": "execute if block 12 253 0 divine_worldgen:copy_portal", "expect": "Test passed"},
+    {"command": "tp @s 22.5 250 2.5 180 0"}, {"wait": 20}, {"use": [22, 250, 0], "face": "up"}, {"wait": 10}, {"command": "execute if block 25 255 0 divine_worldgen:copy_portal", "expect": "Test passed"},
+    {"command": "tp @s 12.5 250 8.5 180 0"}, {"wait": 60}, {"screenshot": "1-the-three-portals"},
+
+    {"trip": "start", "name": "big: copy, out after 3 s"},
+    {"command": "tp @s 12.0 251 0.5 180 0"}, {"wait": 60}, {"screenshot": "2-copy-swirl-at-3s"}, {"walk": "forward", "ticks": 14}, {"wait": 100},
+    {"trip": "stop", "expect": {"arrived": "nowhere", "swirlMax": ">=0.7", "endSwirl": "=0"}},
+
+    {"trip": "start", "name": "big: copy, the whole trip"},
+    {"command": "tp @s 12.0 251 0.5 180 0"}, {"waitFor": "dimension:divine_worldgen:copy", "timeout": 3000}, {"wait": 100},
+    {"trip": "stop", "expect": {"arrived": "divine_worldgen:copy", "swirlMax": ">=0.95", "endInPortal": "=1", "endSeesSky": ">=8", "endWaterAround": "<0.5"}},
+    {"screenshot": "3-copy-arrived"},
+    {"command": "execute as @s at @s run summon minecraft:marker ~ ~ ~ {Tags:[\"a\"]}"}, {"command": "execute as @s at @s run tp @s ~ ~2 ~5 180 5"}, {"wait": 60}, {"screenshot": "4-copy-from-outside"},
+    {"trip": "start", "name": "big: copy, back"},
+    {"command": "tp @s @e[type=minecraft:marker,tag=a,limit=1]"}, {"waitFor": "dimension:minecraft:overworld", "timeout": 3000}, {"wait": 60},
+    {"trip": "stop", "expect": {"arrived": "minecraft:overworld", "endInPortal": "=1"}},
+    {"command": "execute if entity @s[x=11,y=251,z=0,dx=1,dy=2,dz=0]", "expect": "Test passed"},
+
+    {"trip": "start", "name": "big: Terralith and Tectonic, the whole trip"},
+    {"command": "tp @s 25.7 251 0.5 180 0"}, {"wait": 76}, {"screenshot": "5-both-swirl"}, {"waitFor": "dimension:divine_worldgen:both", "timeout": 3000}, {"wait": 100},
+    {"trip": "stop", "expect": {"arrived": "divine_worldgen:both", "swirlMax": ">=0.95", "endInPortal": "=1", "endSeesSky": ">=8", "endWaterAround": "<0.5"}},
+    {"screenshot": "6-both-arrived"},
+    {"command": "execute as @s at @s run summon minecraft:marker ~ ~ ~ {Tags:[\"b\"]}"}, {"command": "execute as @s at @s run tp @s ~ ~2 ~5 180 5"}, {"wait": 60}, {"screenshot": "7-both-from-outside"},
+    {"trip": "start", "name": "big: Terralith and Tectonic, back"},
+    {"command": "tp @s @e[type=minecraft:marker,tag=b,limit=1]"}, {"waitFor": "dimension:minecraft:overworld", "timeout": 3000}, {"wait": 60},
+    {"trip": "stop", "expect": {"arrived": "minecraft:overworld", "endInPortal": "=1"}},
+    {"command": "execute if entity @s[x=21,y=251,z=0,dx=4,dy=4,dz=0]", "expect": "Test passed"},
+
+    {"trip": "start", "name": "big: nether, the whole trip"},
+    {"command": "tp @s 2.0 251 0.5 180 0"}, {"wait": 76}, {"screenshot": "8-nether-swirl"}, {"waitFor": "dimension:minecraft:the_nether", "timeout": 6000}, {"screenshot": "9-nether-first-moment"}, {"wait": 60},
+    {"trip": "stop", "expect": {"arrived": "minecraft:the_nether", "swirlMax": ">=0.95"}}
+  ]
+}

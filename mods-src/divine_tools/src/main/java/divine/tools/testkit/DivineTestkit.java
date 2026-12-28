@@ -78,6 +78,7 @@ public final class DivineTestkit {
             AuditChecks.tick();
             CompassSearches.tick();
             LandReady.tick();
+            TripChecks.tick();
         }
     }
 
@@ -86,6 +87,7 @@ public final class DivineTestkit {
     public void onServerTickStarts(TickEvent.ServerTickEvent e) {
         if (e.phase == TickEvent.Phase.START) {
             TickWatch.tickStarts();
+            TripChecks.tickStarts();
             MapChecks.tickStarts();
         }
     }
@@ -102,6 +104,7 @@ public final class DivineTestkit {
         SearchHold.release(SearchHold.Until.STOPPED);
         CompassSearches.forget();
         LandReady.forget();
+        TripChecks.forget();
         TickWatch.forget();
         MapChecks.releaseWorkers();
         MapChecks.forget();
@@ -160,11 +163,17 @@ public final class DivineTestkit {
                         .then(Commands.literal("start").then(Commands.argument("places", IntegerArgumentType.integer(1, 500))
                                 .executes(c -> say(c, LandReady.start(c.getSource().getLevel(), IntegerArgumentType.getInteger(c, "places"))))))
                         .then(Commands.literal("result").executes(c -> say(c, LandReady.result()))))
-                // where the portal library puts the portal a trip comes out of: dry land, water or a cave (customportalapi/Arrivals)
-                .then(Commands.literal("arrivals").then(Commands.argument("name", StringArgumentType.word())
-                        .then(Commands.argument("places", IntegerArgumentType.integer(1, 500)).then(Commands.argument("frame", ResourceLocationArgument.id())
-                                .executes(c -> say(c, divine.tools.testkit.customportalapi.Arrivals.measure(c.getSource().getLevel(), StringArgumentType.getString(c, "name"),
-                                        IntegerArgumentType.getInteger(c, "places"), ResourceLocationArgument.getId(c, "frame"))))))))
+                // trips through portals there and back, by a test player: where they come out, whether they lead back (TripChecks)
+                .then(Commands.literal("trips")
+                        .then(Commands.literal("start").then(Commands.argument("player", StringArgumentType.word())
+                                .then(Commands.argument("frame", ResourceLocationArgument.id()).then(Commands.argument("igniter", ItemArgument.item(e.getBuildContext()))
+                                        .then(Commands.argument("places", IntegerArgumentType.integer(1, 500)).then(Commands.argument("name", StringArgumentType.word())
+                                                .executes(c -> {
+                                                    var igniter = ItemArgument.getItem(c, "igniter").createItemStack(1, false);
+                                                    var frame = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(ResourceLocationArgument.getId(c, "frame"));
+                                                    return with(c, p -> TripChecks.start(p, frame, igniter, IntegerArgumentType.getInteger(c, "places"), StringArgumentType.getString(c, "name")));
+                                                })))))))
+                        .then(Commands.literal("result").executes(c -> say(c, TripChecks.result()))))
                 // the server's ticks watched: how long each took, and what the server thread did in the time over 50 ms (TickWatch)
                 .then(Commands.literal("threads").then(Commands.argument("prefix", StringArgumentType.word())
                         .executes(c -> say(c, ThreadChecks.named(StringArgumentType.getString(c, "prefix"))))))

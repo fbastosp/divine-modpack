@@ -1,0 +1,5 @@
+{
+  "_about": "The settings of tests\\client\\copy-portals-no-land.json: as copy-portals, but a portal doesn't look for land beyond the matching place, so over the sea it finds none.",
+  "copies": [ { "id": "copy", "allow": [], "portal": { "frame": "minecraft:mossy_cobblestone", "igniter": "minecraft:flint_and_steel", "color": "#C4A484" } } ],
+  "portal_reach": 0
+}

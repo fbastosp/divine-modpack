@@ -1,5 +1,5 @@
 {
-  "_about": "A copy's portal as a player lives it, beside a nether portal in the same world (the owner, 2026-12-28: \"in survival, standing in a copy's portal should show the same swirl as a nether portal, in the portal's own colour, and stepping out should cancel the trip\"). Survival, mobs off, both portals on a glass floor high over the spawn, lit by the player's own click with flint and steel. Every trip is watched tick by tick (TripWatch): the swirl's strength on the player's screen, the server's ticks, where the player ends up. What it expects is what a nether portal does: the swirl full at the 80th tick; out before that, no trip. The step-out while the copy's land is still being made is asked twice, each at a place whose land nobody has made yet. Its negative control is the build before the fix: the swirl never comes there, and stepping out late doesn't stop the trip. Screenshots for a person: the swirl of each portal, and the first moment after each arrival.",
+  "_about": "A copy's portal as a player lives it, beside a nether portal in the same world (the owner, 2026-12-28: \"in survival, standing in a copy's portal should show the same swirl as a nether portal, in the portal's own colour, and stepping out should cancel the trip\"). Survival, mobs off, both portals on a glass floor high over the spawn, lit by the player's own click with flint and steel. Every trip is watched tick by tick (TripWatch): the swirl's strength on the player's screen, the server's ticks, where the player ends up. What it expects is what a nether portal does: the swirl full at the 80th tick; out before that, no trip. The land the copy's portal needs is held back twice (the test kit keeps the game's workers busy): stepping out during that wait, past the 4 seconds, must still stop the trip; staying in must end in the copy, the swirl full until then and the game never standing still. Its negative control is the build before the fix: the swirl never comes there, and stepping out late doesn't stop the trip. Screenshots for a person: the swirl of each portal, and the first moment after each arrival.",
   "world": {"seed": "divine", "mode": "survival"},
   "timeoutTicks": 9000,
   "steps": [
@@ -34,15 +34,22 @@
     {"trip": "stop", "expect": {"arrived": "minecraft:the_nether", "swirlMax": ">=0.95", "endFeet": "minecraft:nether_portal"}},
     {"command": "execute in minecraft:overworld run tp @s 11.5 150 4.5 180 0"}, {"wait": 100},
 
-    {"trip": "start", "name": "copy, out while its land is made"},
-    {"command": "tp @s 22.0 151 0.5 180 0"}, {"wait": 84}, {"walk": "forward", "ticks": 12}, {"wait": 200},
-    {"trip": "stop", "expect": {"swirlMax": ">=0.95", "longestServerTickMs": "<500"}},
+    {"command": "testkit holdworkers 9", "expect": "holding the game"},
+    {"trip": "start", "name": "copy, out while its land can't be made yet"},
+    {"command": "tp @s 22.0 151 0.5 180 0"}, {"wait": 110}, {"screenshot": "6-copy-waiting-at-5.5s"}, {"walk": "forward", "ticks": 12}, {"wait": 160},
+    {"trip": "stop", "expect": {"arrived": "nowhere", "swirlMax": ">=0.95", "endSwirl": "=0", "longestServerTickMs": "<500"}},
+    {"command": "testkit holdworkers release"}, {"command": "tp @s 11.5 150 4.5 180 0"}, {"wait": 40},
+
+    {"command": "testkit holdworkers 7", "expect": "holding the game"},
+    {"trip": "start", "name": "copy, waiting for its land past the 4 seconds"},
+    {"command": "tp @s 22.0 151 0.5 180 0"}, {"waitFor": "dimension:divine_worldgen:copy", "timeout": 900}, {"wait": 60},
+    {"trip": "stop", "expect": {"arrived": "divine_worldgen:copy", "arrivedMs": ">=6500", "swirlMax": ">=0.95", "longestServerTickMs": "<500", "endInPortal": "=1"}},
     {"command": "execute in minecraft:overworld run tp @s 11.5 150 4.5 180 0"}, {"wait": 100},
 
     {"trip": "start", "name": "copy, the whole trip, its land already made"},
-    {"command": "tp @s 22.0 151 0.5 180 0"}, {"wait": 76}, {"screenshot": "6-copy-swirl-full"},
-    {"waitFor": "dimension:divine_worldgen:copy", "timeout": 600}, {"screenshot": "7-copy-first-moment"}, {"wait": 60},
+    {"command": "tp @s 22.0 151 0.5 180 0"}, {"wait": 76}, {"screenshot": "7-copy-swirl-full"},
+    {"waitFor": "dimension:divine_worldgen:copy", "timeout": 600}, {"screenshot": "8-copy-first-moment"}, {"wait": 60},
     {"trip": "stop", "expect": {"arrived": "divine_worldgen:copy", "swirlMax": ">=0.95", "longestServerTickMs": "<500"}},
-    {"screenshot": "8-copy-arrived"}
+    {"screenshot": "9-copy-arrived"}
   ]
 }

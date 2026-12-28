@@ -45,7 +45,7 @@ tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\di
 | `testkit threads PREFIX` | the live threads whose name starts so, how many are at work and how many wait for work (`divine_patches-search`: the threads our fix runs the compasses' searches on) |
 | `testkit landsearch NAME PLACES REACH STEP WIDTH` | in the dimension of whoever asks: from places picked at random that lie under the sea, how far the nearest dry ground level over `WIDTH` blocks is, and how long finding it takes, asked of the dimension's own generator with no land made. Writes `divine_testkit/land-NAME.json` |
 | `testkit landready start PLACES` / `landready result` | how long the land around such a place (3 by 3 chunks) takes to be made while the game goes on; run it beside `testkit ticks`, which says whether the game did |
-| `testkit arrivals NAME PLACES FRAME` | where Custom Portal API Reforged puts the portal a trip comes out of, for places picked at random: dry land under the sky, the water, or underground; and how long the server stood still each time. Its own method, by reflection (written for 1.0.2). Writes `divine_testkit/arrivals-NAME.json` |
+| `testkit trips start PLAYER FRAME IGNITER PLACES NAME` / `trips result` | a test player goes through portals there and back, many times over: for places picked at random it builds a frame of that block in the air of its dimension, lights it by a click with that item, walks in, looks where it came out (dry land under the sky, water around, in the air, underground; how far from the matching place; how long it took) and walks back, which must end in the very portal used; with the server's longest tick meanwhile. In creative, so without the 4 seconds each time. Knows no portal mod. Writes `divine_testkit/trips-NAME.json` |
 
 `PLAYER` is a test player's name, a person's name, or `-` for whoever is online (the person, in a client test).
 
@@ -316,16 +316,24 @@ JEI expectations, each a number with an optional `=`, `<`, `<=`, `>`, `>=` in fr
 | `starts` | how many times JEI has started in this run (it goes up when JEI restarts) |
 
 ### The copies' portals
-Four scripts for `tools\client-test.ps1`, each in a new survival world on the seed `divine`, about a minute and a half each with a small set (`-NoOwnMods -ExtraMods <our built jars>` skips rebuilding our mods, a minute less). They need a copy named `copy` with a portal of mossy cobblestone lit with flint and steel (`"copies": [{"id": "copy", "allow": [], "portal": {"frame": "minecraft:mossy_cobblestone", "igniter": "minecraft:flint_and_steel", "color": "#C4A484"}}]`).
+Scripts for `tools\client-test.ps1`, each in a new survival world on the seed `divine`, one and a half to two and a half minutes each with a small set. Their settings are in the repo (`-ExtraConfig`), and `-NoOwnMods -ExtraMods <our built jars>` skips rebuilding our mods, a minute less:
+
+```
+tools\client-test.ps1 -Name portals-trip -ExtraConfig tests\client\copy-portals\divine_worldgen.json -Script tests\client\copy-portals-trip.json -Memory 3G
+```
 
 | Script (`tests\client\`) | Asks |
 |---|---|
-| `copy-portals-trip.json` | the swirl beside a nether portal's, tick by tick; stepping out after 3 seconds and just after 4; no freeze |
+| `copy-portals-trip.json` | the swirl beside a nether portal's, tick by tick; stepping out after 3 seconds, and past the 4 while the land can't be made yet; staying in until it can; no freeze; the nether portal's own arrival |
 | `copy-portals-sea.json` | a portal over a place that is open sea on the other side: dry land there, and back at the portal used |
-| `copy-portals-sizes.json` | openings from 2x3 to 21x21 lit by a click, the sizes vanilla refuses refused, the widest walked through both ways |
+| `copy-portals-sizes.json` | openings from 2x3 to 21x21 lit by a click, the sizes vanilla refuses refused, the 5 wide and the widest walked through both ways from their far edge |
+| `copy-portals-changes.json` | a portal built anew in another size, the other side destroyed, a thrown item, a pig, a boat, one lit in the Nether, water, a broken frame |
+| `copy-portals-no-land.json` (with `tests\client\copy-portals-no-land\divine_worldgen.json`) | no dry land within reach: vanilla's place in the air, with its ledge |
 | `copy-portals-look.json` | for a person: the colour and the specks, beside a nether portal; run it also with a renderer that replaces the game's own |
 
-Seen to fail (2026-12-28, the build on Custom Portal API Reforged): the first three each on what the owner had reported (`docs/archive/2026-12-28-copies-portals.md`).
+**Many trips at once, on a server:** `testkit trips` (above), 30 of them in about two minutes on vanilla's terrain.
+
+Seen to fail (2026-12-28, on the portal library used until then): the trip, the sea and the sizes, each on what the owner had reported (`docs/archive/2026-12-28-copies-portals.md`).
 
 ### The hook check (D-053)
 Both `tools\server.ps1` (so every test that boots a server) and `tools\client-test.ps1` start the game with `-Dmixin.debug.countInjections=true`. With it, Mixin treats a hook that expected to apply and didn't as an error and the game stops at that class, naming the hook; without it (a player's game) an optional hook that no longer finds its target is skipped without a word. So a hook of ours into another mod (`require = 0, expect = 1`) that an update of that mod broke fails our tests instead of going unnoticed. A hook whose mod isn't installed is never looked at, and doesn't fail. **The count is Mixin's own and concerns every mod's hooks, not only ours**, and Mixin expects every hook to apply once unless it says otherwise. A pack can hold a mod with a hook of its own that doesn't apply: the old instance's ModernFix 5.25.1 has one (`perf.fast_registry_validation.ForgeRegistryMixin`), which stops the boot under the count. So when a start stops on a hook that isn't ours, the tool says so, remembers it for that set of jars (`.cache\hookcheck-off\`) and starts again without the count; its summary line says "hook check: on" or why it is off. A hook of ours never falls back: it fails the test. **The pack's own set is such a set too** (since 2026-12-21, when the five search mods entered): one of ModernFix 5.28.14's own hooks fails the count (`perf.reduce_blockstate_cache_rebuilds.BlocksMixin`: Forge removed the call it targets, `docs/mods/modernfix.md`), and so does one of Radium's in any set with it (`entity.collisions.fluid.EntityMixin`). With the old instance's whole mod set the count is therefore off, and our hooks into other mods are proved there by their own counters and logs (`divine_worldgen: hook NAME applies in DIM`, `/divineworldgen cost`, the checks of the rates test) and, under the count, by **the hooked-mods boot** (D-057, below). `-NoHookCheck` leaves the count off from the start. `-JvmArgs` passes other Java options (`-Dmixin.debug.export=true` writes every class as the hooks left it to `.mixin.out\`; `-Dmixin.dumpTargetOnFailure=true`). The owner's dev client (`tools\sync-client.ps1`) is a player's game and starts without it.

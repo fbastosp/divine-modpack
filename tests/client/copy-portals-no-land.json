@@ -1,0 +1,31 @@
+{
+  "_about": "No dry land within reach (D-092: \"the portal would appear as usual in the ocean with no platform\", as vanilla does where it finds no room): the reach is set to 0 (tests\\client\\copy-portals-no-land\\divine_worldgen.json) and the portal built over open sea, at y 64. The one on the other side must hang in the air at vanilla's least height, 70, with vanilla's ledge: the frame's block one step out on each side and nothing further. And back at the portal used. A screenshot for a person.",
+  "world": {"seed": "divine", "mode": "survival"},
+  "timeoutTicks": 6000,
+  "steps": [
+    {"wait": 40},
+    {"command": "gamerule doMobSpawning false"}, {"command": "time set noon"}, {"command": "weather clear"}, {"command": "difficulty peaceful"},
+    {"command": "give @s minecraft:flint_and_steel"}, {"command": "effect give @s minecraft:slow_falling infinite 0 true"},
+    {"command": "tp @s 8175.0 120 541.5 180 0"}, {"wait": 160},
+    {"command": "fill 8165 63 525 8185 63 545 minecraft:glass"}, {"command": "fill 8165 64 525 8185 76 545 minecraft:air"},
+    {"command": "fill 8173 63 533 8176 67 533 minecraft:mossy_cobblestone"}, {"command": "fill 8174 64 533 8175 66 533 minecraft:air"},
+    {"command": "tp @s 8175.0 64 535.5 180 0"}, {"wait": 20},
+    {"use": [8174, 63, 533], "face": "up"}, {"wait": 10},
+    {"trip": "start", "name": "no land within reach"},
+    {"command": "tp @s 8175.0 64 533.5 180 0"},
+    {"waitFor": "dimension:divine_worldgen:copy", "timeout": 1500}, {"wait": 60},
+    {"trip": "stop", "expect": {"arrived": "divine_worldgen:copy", "endInPortal": "=1", "endY": "=70", "endWaterAround": ">=0.9", "longestServerTickMs": "<500"}},
+    {"command": "execute in divine_worldgen:copy if block 8174 69 534 minecraft:mossy_cobblestone", "expect": "Test passed"},
+    {"command": "execute in divine_worldgen:copy if block 8175 69 532 minecraft:mossy_cobblestone", "expect": "Test passed"},
+    {"command": "execute in divine_worldgen:copy if block 8174 69 535 minecraft:air", "expect": "Test passed"},
+    {"command": "execute in divine_worldgen:copy if block 8173 69 534 minecraft:air", "expect": "Test passed"},
+    {"command": "execute as @s at @s run summon minecraft:marker ~ ~ ~ {Tags:[\"arrived\"]}"},
+    {"command": "gamemode spectator @s"}, {"command": "execute as @s at @s run tp @s ~5 ~3 ~9 150 20"}, {"wait": 40}, {"screenshot": "1-no-land-from-outside"},
+    {"command": "gamemode survival @s"},
+    {"trip": "start", "name": "no land within reach, back"},
+    {"command": "execute as @s at @s run tp @s @e[type=minecraft:marker,tag=arrived,limit=1]"},
+    {"waitFor": "dimension:minecraft:overworld", "timeout": 1500}, {"wait": 40},
+    {"trip": "stop", "expect": {"arrived": "minecraft:overworld", "endInPortal": "=1"}},
+    {"command": "execute if entity @s[x=8173,y=63,z=532,dx=4,dy=5,dz=3]", "expect": "Test passed"}
+  ]
+}

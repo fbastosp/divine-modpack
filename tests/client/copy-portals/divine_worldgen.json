@@ -1,0 +1,4 @@
+{
+  "_about": "The settings of the tests\\client\\copy-portals-*.json scripts (given with -ExtraConfig): one overworld copy that allows no mod, its portal of mossy cobblestone lit with flint and steel, light brown.",
+  "copies": [ { "id": "copy", "allow": [], "portal": { "frame": "minecraft:mossy_cobblestone", "igniter": "minecraft:flint_and_steel", "color": "#C4A484" } } ]
+}
