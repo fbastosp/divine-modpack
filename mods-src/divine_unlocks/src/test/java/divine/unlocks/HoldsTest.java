@@ -41,6 +41,21 @@ class HoldsTest {
         assertEquals(List.of(Set.of("a")), b.ways());
     }
 
+    /** A mod's object that fails when it is looked into: what was found stands, and the failure is kept for the log (C-33). */
+    @Test
+    void whatCannotBeLookedIntoIsSaid() {
+        Holds.Builder b = needs("a");
+        Holds.search(new Object() {
+            final java.util.Collection<String> breaks = new java.util.AbstractList<>() {
+                @Override public String get(int i) { throw new IllegalStateException("not here"); }
+                @Override public int size() { throw new IllegalStateException("not here"); }
+            };
+        }, b, null, null);
+        assertEquals("not here", b.unread == null ? null : b.unread.getMessage());
+        assertEquals(List.of(Set.of("a")), b.ways());
+        assertEquals(null, needs("a").unread);
+    }
+
     /** Two hundred blocks of one mod are one way, not two hundred. */
     @Test
     void manyThingsOfOneStageAreOneWay() {

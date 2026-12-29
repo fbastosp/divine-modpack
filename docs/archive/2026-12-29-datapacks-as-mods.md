@@ -28,21 +28,32 @@ The last two weren't in anybody's list. Locking the second name would have taken
 | **The game's own mod files, read by `divine_stage`** (chosen for the names) | always the files really installed; nothing to know, nothing to write |
 | The whole datapack switched off until its stage | its structures are fixed as the world loads: they couldn't come back without a restart; and a full reload stops the game for seconds |
 | Its functions taken out of the game's list of what runs on every tick | not enough: an advancement, a timer and another function can run one too |
-| **One gate where the game runs any function** (chosen for the commands) | every way passes there; one lookup per call |
+| One gate where the game runs any function (chosen first for the commands, replaced the same evening: "Checked against the principles", below) | every way passes there, but it asks at every call, while people play |
+| **The functions themselves emptied while their stage is closed** (what stayed) | every way reaches the same object; nothing asked during play, no hook |
 
 ## The way there
 1. The names, by one rule: a name in a mod file's `data` folder, with more than tags under it, that no installed mod has as its id and that only this file brings. Tried by reading the 173 files of the old modpack first: it finds Ultris and Towns and Towers. (By the same rule three recipes BetterNether brings for Tech Reborn, one the Aether brings for Supplementaries and a function Incendium brings under `load` are those mods' own: right, and without effect.)
-2. The gate, and an advancement that would run a held function can't be earned: datapacks use them as switches that their own function sets back.
+2. The gate (since replaced), and an advancement that would run a held function can't be earned: datapacks use them as switches that their own function sets back.
 3. What a datapack runs on loading, run once when its stage opens. The first version did it at once, inside the stage's opening. Two things were wrong with that, both found by reading Ultris' functions after the test had passed: its loading writes "Successfully loaded Ultris: Boss Expansion" in everybody's chat, which would tell what opened; and it gives its own advancements from inside its functions, so a stage tied to one would open in the middle of them. Now it runs at the start of the next tick, where the game does it at every start, and nothing it writes reaches a player. Both are in the test.
 
 ## Where it ended
-All 24 checks of the new test pass, in about a minute. Unit tests: six for the names, two for the lists of `divine_worldgen` (a dimension's mods, rates, reach go by all of a mod's names too). The overlap scan: none of the old modpack's 173 mods hooks the same places. `divine_stage` 1.2.0, `divine_unlocks` 1.3.0, `divine_worldgen` 1.5.0.
+All 30 checks of the new test pass (24 at first; the greetings, and closing the stage and opening it again, came with the check against the principles, below), in about a minute. Unit tests: six for the names, two for the lists of `divine_worldgen` (a dimension's mods, rates, reach go by all of a mod's names too). The overlap scan: none of the old modpack's 173 mods hooks the same places. `divine_stage` 1.2.0, `divine_unlocks` 1.3.0, `divine_worldgen` 1.5.0.
 
 **The test of step 8 had a blind spot:** asked whether anything of `ultris_mr` showed, it looked for that name only, and passed. It goes by every name of a mod now, read from the files, not asked of our mod.
 
 **With the whole old modpack in the game window,** the same evening, in 220 seconds: at the start 78 of the mods' 932 advancements are there instead of 113, the 35 that went being Ultris'; everything earned while locked, still nothing of it. The zombie killed, all of it is there; its loading functions ran and the chat said nothing. The longest frame as the 65 mods opened: 216 ms (189 ms in the run before this fix, 226 and 299 ms in December's).
 
-**What it costs:** 11 billionths of a second each time a function is called while something is locked, 2 once everything is open (a throwaway timing with 69 rules); the names, 30 ms once for the old modpack's 250 mod files.
+**What it cost, with the gate:** 11 billionths of a second each time a function was called while something is locked, 2 once everything is open (a throwaway timing with 69 rules). Now nothing during play: 13 ms as the world loads and 3.8 ms as a stage opens (3,283 functions, 959 of them locked, the old instance in the game window). The names: 30 ms once for the old modpack's 250 mod files.
+
+## Checked against the principles
+The owner, before the next step: "where does the advancement logic tha we just built lives and does it follow our principles?". The code was read again, line by line, against the vision's principles and the review card. Where it lives: `divine_unlocks` (`Advancements`, `AdvancementTree`, `Functions`, and `Holds`, which the loot and trade rules use too); which names belong to a mod: `divine_stage` (`ModNames`). The advancements held but for one line of log. The datapack part, from that same afternoon, departed in two places, one of them the owner's own principle. All fixed the same evening:
+- **"Decide from the beginning, don't check as you go"** (the owner, 2026-12-04). The gate asked "is this locked?" each time a function was called. It was cheap (11 billionths of a second), but it was a check during play, with three hooks. The advancements already showed the better way: change the game's own object when the world loads or a stage changes. So a function whose stage is closed has nothing in it, and an advancement that runs one asks for nothing, which the game then doesn't even watch for. Three of the four hooks went; what loads as a stage opens is started from Forge's own event at the start of a tick.
+- **D-031, the player never learns that something opened.** Only what a datapack runs on loading was kept out of the chat. The two ways such packs greet a player they haven't met (by what they run on every tick, or by an advancement) would have spoken in the very instant a stage opened. Seen in the test, with a datapack that does both; now nothing is written in a player's chat in that whole tick.
+- **C-33, a failure is recorded.** When a goal of an advancement couldn't be read to the end, the code went on with what it had found, as it should, and said nothing: one shown too early would have been found by nobody. It names them in the log now. In the old modpack none of the 932 has such a goal.
+
+Told to the owner that evening: that what a datapack does by commands went into `divine_unlocks` was decided without asking him (E-11 asks unless it is obvious).
+
+The overlap scan was run again on the final build: none of the old modpack's 173 mods hooks the place of the one hook left (a line for a player's chat).
 
 ## Left open
 A title or a sound played on loading would still reach the players in the world as the stage opens (none of the old modpack's three datapacks with a loading function plays one).

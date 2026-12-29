@@ -60,14 +60,15 @@ public final class DivineUnlocks {
             if (server == null) return;
             if (change.stages()) Recipes.restoreBooks(server); // what goes into each player's recipe book
             absence(server, change.why());                     // step 4: loot, trades, enchantments
+            commands(server, change.why());                    // before the advancements, which some of them run by
             advancements(server, change.why(), true);          // step 8
-            Functions.stagesChanged();                         // what an opened mod runs on loading runs at the next tick
         });
         // a datapack reload: a new recipe list with everything in it, sent to the players right after; ours is rebuilt
         // in between. New loot tables and modifiers; what each thing waits for may have changed with the tags
         Stages.onDatapackReload(server -> {
             Recipes.apply(server, false);
             absence(server, "datapack reload");
+            commands(server, "datapack reload");
             advancements(server, "datapack reload", false);     // the game tells the players itself, right after
         });
         // step 4, E-10: loot entries mods build while they load record whose code built them; nothing after that
@@ -102,6 +103,18 @@ public final class DivineUnlocks {
     private static void advancements(MinecraftServer server, String why, boolean tell) {
         try { Advancements.apply(server, why, tell); }
         catch (RuntimeException | LinkageError ex) { LOG.error("divine_unlocks: advancements could not follow the stages (a locked mod's may show)", ex); }
+    }
+
+    /** What a mod does by commands. If it fails, a locked datapack's may run as they would without us; nothing else is touched. */
+    private static void commands(MinecraftServer server, String why) {
+        try { Functions.apply(server, why); }
+        catch (RuntimeException | LinkageError ex) { LOG.error("divine_unlocks: commands could not follow the stages (a locked mod's may run)", ex); }
+    }
+
+    /** Before anything of the tick, the game's own functions included: what a stage just brought loads first. A look at an empty set in every other tick. */
+    @SubscribeEvent
+    public void onServerTick(net.minecraftforge.event.TickEvent.ServerTickEvent e) {
+        if (e.phase == net.minecraftforge.event.TickEvent.Phase.START) Functions.tickStarts(e.getServer());
     }
 
     @SubscribeEvent

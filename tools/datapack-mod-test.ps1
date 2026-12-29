@@ -6,14 +6,15 @@
   A datapack offered as a mod has two names: its file's ("ultris_mr", given by the site that wrapped it) and its things'
   ("1_splatus:..."). It also acts by commands: functions the game runs on loading, 20 times a second, or when an
   advancement is earned. This test makes a tiny one of its own (mod "probe_mr", things "0_probe:...") with one of each: a
-  recipe, a structure, an advancement with a tab, a function on loading, one on every tick, and an advancement that runs a
-  function and takes itself back, as such packs do to react to a player. It boots a small headless server with it behind a stage and asks the
+  recipe, a structure, an advancement with a tab, a function on loading, one on every tick, an advancement that runs a
+  function and takes itself back, as such packs do to react to a player, and the two ways such packs greet one in the chat. It boots a small headless server with it behind a stage and asks the
   game itself (scores, /locate, what the test player's game shows), never our mod:
     locked       nothing of it: no recipe, no structure, no tab, no command has run
     open         all of it, its loading function run once, its ticks counting, its trigger still working for a player who
                  had done the deed while it was locked
     reloaded     the loading function run once more, by the game itself
-    closed       its ticks stand still again
+    closed       its ticks stand still again, and its trigger is asleep
+    opened again everything of the first opening, once more
   -Mods: a folder with real ones beside it (the old instance's Ultris; Towns and Towers with Cristel Lib): they go behind the same
   stage, and are asked for their own: Ultris' Giant, made of a zombie by a strength potion, and a structure of each.
   Exit 0 = everything as expected. About a minute and a half, our mods already built.
@@ -52,7 +53,10 @@ $files = [ordered]@{
   'data/minecraft/tags/functions/load.json' = '{"values":["0_probe:load"]}'
   'data/minecraft/tags/functions/tick.json' = '{"values":["0_probe:tick"]}'
   'data/0_probe/functions/load.mcfunction' = "scoreboard objectives add probe dummy`nscoreboard players add #loaded probe 1`ntellraw @a {`"text`":`"Probe loaded`"}`n"
-  'data/0_probe/functions/tick.mcfunction' = "scoreboard players add #ticks probe 1`n"
+  'data/0_probe/functions/tick.mcfunction' = "scoreboard players add #ticks probe 1`nexecute as @a[tag=!probe_greeted] run function 0_probe:greet`n"
+  'data/0_probe/functions/greet.mcfunction' = "tellraw @s {`"text`":`"Probe greets by ticks`"}`ntag @s add probe_greeted`n"
+  'data/0_probe/functions/new_player.mcfunction' = "tellraw @s {`"text`":`"Probe greets a new player`"}`ntag @s add probe_new`n"
+  'data/0_probe/advancements/new_player.json' = '{"criteria":{"here":{"trigger":"minecraft:tick"}},"rewards":{"function":"0_probe:new_player"}}'
   'data/0_probe/functions/reward.mcfunction' = "scoreboard players add #rewards probe 1`nadvancement revoke @s only 0_probe:trigger`n"
   'data/0_probe/advancements/trigger.json' = '{"criteria":{"stick":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":["minecraft:stick"]}]}}},"rewards":{"function":"0_probe:reward"}}'
   'data/0_probe/advancements/root.json' = '{"display":{"icon":{"item":"minecraft:stick"},"title":"Probe","description":"Its tab","background":"minecraft:textures/block/stone.png"},"criteria":{"here":{"trigger":"minecraft:tick"}}}'
@@ -113,6 +117,7 @@ try {
   Write-Output 'locked:'
   Expect 'its loading function has not run' 'scoreboard players get #loaded probe' 'has \d+' -Not
   Send 'give Tester minecraft:stick' | Out-Null; Start-Sleep -Seconds 1
+  Expect 'picking up a stick set nothing off' 'execute if entity @a[advancements={0_probe:trigger=true}]' 'passed' -Not
   Expect 'its recipe is not there' 'recipe give Tester 0_probe:made' 'Unlocked' -Not
   Expect 'its structure is nowhere' 'locate structure 0_probe:hut' 'nearest' -Not
   Expect 'its tab does not show' 'testkit look Tester locked shown.0_probe=0' 'AS EXPECTED'
@@ -130,7 +135,8 @@ try {
   Start-Sleep -Seconds 2
   Write-Output 'open:'
   Expect 'its loading function ran once' 'scoreboard players get #loaded probe' 'has 1 '
-  Expect 'nothing in the chat tells what opened' 'testkit heard Tester' 'loaded' -Not
+  Expect 'nothing in the chat tells what opened: not its loading, nor its two ways of greeting a player' 'testkit heard Tester' 'loaded|greets' -Not
+  Expect 'and both greetings did run' 'execute if entity @a[tag=probe_greeted,tag=probe_new]' 'passed'
   $a = Ticks; Start-Sleep -Seconds 1; $b = Ticks
   if ($a -gt 0 -and $b -gt $a) { Write-Output "   ok    its ticks count ($a, then $b)" } else { $bad++; Write-Output "   WRONG its ticks don't count ($a, then $b)" }
   Send 'clear Tester' | Out-Null; Send 'give Tester minecraft:stick' | Out-Null; Start-Sleep -Seconds 1
@@ -160,6 +166,18 @@ try {
   Write-Output 'closed again:'
   $a = Ticks; Start-Sleep -Seconds 1; $b = Ticks
   if ($a -eq $b) { Write-Output "   ok    its ticks stand still ($b)" } else { $bad++; Write-Output "   WRONG its ticks go on ($a, then $b)" }
+
+  $had = [int]([regex]::Match((Send 'scoreboard players get #rewards probe'), 'has (\d+)').Groups[1].Value)
+  Send 'clear Tester' | Out-Null; Send 'give Tester minecraft:stick' | Out-Null; Start-Sleep -Seconds 1
+  Expect 'its trigger is asleep again' 'scoreboard players get #rewards probe' "has $had "
+  Send 'divine stage unlock later' | Out-Null
+  Start-Sleep -Seconds 1
+  Write-Output 'opened again:'
+  Expect 'its loading function ran once more' 'scoreboard players get #loaded probe' 'has 3 '
+  Send 'clear Tester' | Out-Null; Send 'give Tester minecraft:stick' | Out-Null; Start-Sleep -Seconds 1
+  Expect 'its trigger works again' 'scoreboard players get #rewards probe' "has $had " -Not
+  $c = Ticks
+  if ($c -gt $b) { Write-Output "   ok    its ticks count again ($b, then $c)" } else { $bad++; Write-Output "   WRONG its ticks don't count again ($b, then $c)" }
 
   $log = Get-Content -LiteralPath (Join-Path $srvDir 'logs\latest.log') -Encoding UTF8 -ErrorAction SilentlyContinue
   $errs = @($log | Where-Object { $_ -match '(ERROR|FATAL)\]' -and $_ -match '\[divine\.' })

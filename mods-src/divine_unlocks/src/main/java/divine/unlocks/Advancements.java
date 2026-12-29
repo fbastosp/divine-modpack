@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
@@ -87,8 +88,12 @@ final class Advancements {
         ServerAdvancementManager manager = server.getAdvancements();
         if (readFrom != manager) { tabs = read(server, manager); readFrom = manager; judgedAt = -1; }
         if (judgedAt != Content.epoch()) {
-            for (Piece t : tabs) judge(t, server.registryAccess());
+            Map<String, Throwable> unread = new TreeMap<>();
+            for (Piece t : tabs) judge(t, server.registryAccess(), unread);
             judgedAt = Content.epoch();
+            // a gap here could show one too early, and nobody would know (C-33): said once per load, with the first cause
+            if (!unread.isEmpty()) DivineUnlocks.LOG.warn("divine_unlocks: advancements: a goal of {} of them couldn't be read to the end; each goes by what was found: {}. The first cause:",
+                    unread.size(), unread.keySet(), unread.values().iterator().next());
         }
         long t1 = System.nanoTime();
         List<Piece> changed = new ArrayList<>();
@@ -151,8 +156,11 @@ final class Advancements {
                 && (vanilla == null || vanilla.getResource(PackType.SERVER_DATA, id.withPath(path -> "advancements/" + path + ".json")) != null);
     }
 
-    /** What an advancement and those below it wait for: what its picture shows, what it asks for, and its own id where the design names it. */
-    private static void judge(Piece p, RegistryAccess registries) {
+    /**
+     * What an advancement and those below it wait for: what its picture shows, what it asks for, and its own id where the
+     * design names it. `unread`: gets those with a goal that couldn't be read to the end, and why.
+     */
+    private static void judge(Piece p, RegistryAccess registries, Map<String, Throwable> unread) {
         if (!p.always) {
             Set<String> picture = new TreeSet<>();
             Content.stagesOf(p.face.getIcon(), picture);
@@ -161,12 +169,13 @@ final class Advancements {
             if (named && rule.stage() != null) picture.add(rule.stage());
             List<List<Set<String>>> goals = new ArrayList<>();
             boolean ofItsMod = false;
-            for (String[] goal : p.adv.getRequirements()) {
+            for (String[] goal : Functions.requirements(p.adv)) {
                 List<Set<String>> ofMod = new ArrayList<>(), others = new ArrayList<>();
                 for (String way : goal) {
-                    Criterion c = p.adv.getCriteria().get(way);
+                    Criterion c = Functions.criteria(p.adv).get(way);
                     Holds.Builder asks = Holds.goal(c == null ? null : c.getTrigger(), p.mod, registries);
                     (asks.namesOwn ? ofMod : others).addAll(asks.ways());
+                    if (asks.unread != null) unread.putIfAbsent(p.id, asks.unread);
                 }
                 if (!ofMod.isEmpty()) { // beside a way that names its mod's things, one that names none is its mod's doing too
                     ofItsMod = true;
@@ -180,7 +189,7 @@ final class Advancements {
             p.goals = goals;
             p.byItself = named || ofItsMod;
         }
-        for (AdvancementTree.Node b : p.below) judge((Piece) b, registries);
+        for (AdvancementTree.Node b : p.below) judge((Piece) b, registries, unread);
     }
 
     // ------------------------------------------------------------------ putting it in place

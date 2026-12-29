@@ -91,6 +91,8 @@ final class Holds {
         private ResourceLocation trigger;
         /** A goal: whether it can't be met without something of the advancement's own mod. */
         boolean namesOwn;
+        /** The first thing met that failed when it was looked into: what it holds is missing from what was found. Null when all could be read. */
+        Throwable unread;
 
         Builder(RegistryAccess registries) { this.registries = registries; }
 
@@ -267,6 +269,7 @@ final class Holds {
             walk(x, one, depth + 1, new IdentityHashMap<>(), null, null, false);
             options.addAll(one.ways());
             allOwn &= one.namesOwn;
+            if (b.unread == null) b.unread = one.unread;
         }
         b.choice(options, allOwn);
     }
@@ -344,7 +347,8 @@ final class Holds {
             int below = b.goalOf != null && ofTheGamesConditions(c) ? depth : depth + 1;
             for (Field f : FIELDS.get(c)) walk(f.get(o), b, below, seen, stop, nested, false);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
-            // something that can't be looked into: what was found so far stands
+            // something that can't be looked into: what was found so far stands, and whoever asked can say so
+            if (b.unread == null) b.unread = ex;
         }
     }
 

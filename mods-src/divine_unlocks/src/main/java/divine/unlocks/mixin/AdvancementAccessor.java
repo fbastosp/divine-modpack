@@ -1,11 +1,13 @@
 package divine.unlocks.mixin;
 
 import net.minecraft.advancements.Advancement;
+import net.minecraft.advancements.Criterion;
 import net.minecraft.advancements.DisplayInfo;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -23,4 +25,11 @@ public interface AdvancementAccessor {
 
     @Accessor("children")
     Set<Advancement> divine$children();
+
+    /** What it asks for (Functions, rule 2): nothing while the function it runs has nothing in it. */
+    @Mutable @Accessor("criteria")
+    void divine$setCriteria(Map<String, Criterion> criteria);
+
+    @Mutable @Accessor("requirements")
+    void divine$setRequirements(String[][] requirements);
 }

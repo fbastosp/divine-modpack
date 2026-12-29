@@ -5,7 +5,7 @@ import net.minecraft.commands.CommandFunction;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** The function an advancement runs when it is earned (Functions.waits); the game keeps it to itself. */
+/** The function an advancement runs when it is earned (Functions.apply); the game keeps it to itself. */
 @Mixin(AdvancementRewards.class)
 public interface AdvancementRewardsAccessor {
     @Accessor("function")

@@ -120,6 +120,7 @@ Built 2026-12-29. What the owner asked, in his words: D-103.
 Limits:
 - **What a title or a description says isn't read:** an open advancement that names something locked shows the name (Twilight Forest's for killing the Naga names "the Lich's tower"). It takes a mod opened in parts; about 60 of the old instance's 936 could. Left so (D-104).
 - **One given by a mod's own code says nothing of what it is about,** so it goes with the one above it (257 of the old instance's 936). Where that isn't right in a mod opened in parts, the design names it with a pattern (`born_in_chaos_v1:*pumpkinhead*` reaches the creature, its drops and its advancement).
+- **A goal that can't be read to the end** (a mod's own object that fails when it is looked into) goes by what was found, and the log names it once per load. None of the old instance's 932 (2026-12-29).
 - **A mod whose data goes by another name than its id** is reached by its id all the same (since D-105: `docs/systems/stage.md`, section 5). Until then Ultris' tab was there from the start in that window test, although the design locks it.
 - **A file that a locked mod replaced stays that mod's version** (Ancient Aether replaces some of the Aether's; YUNG's mods two of Minecraft's, which look the same and are met the same way).
 - **What an advancement gives comes when it is earned,** locked or not: a book given by one at joining would come out empty while its mod is locked, and never again. None in the old instance gives one that way.
@@ -127,14 +128,14 @@ Limits:
 - **The Statistics screen** (Esc, Statistics) lists a locked mod's own counters, at zero ("Blue Skies Bosses Defeated"; five of the old instance's mods; read in their files, not seen in the game). Left so (D-104).
 
 ### 3.4 What a mod does by commands (D-105)
-A datapack has no code: it acts through **functions**, lists of commands that the game runs when it loads, 20 times a second, or when an advancement is earned. With those alone Ultris makes its Giant of any zombie that a strength potion hits, and every five minutes gives each player's surroundings a small chance of one of its bosses. Taking its recipes, loot, dungeons and advancements away leaves all of that running. So (`Functions`):
-1. **A function of something that doesn't exist yet isn't run,** whoever asks: the game's own lists, another function, a timer, an advancement, an operator. It goes by the function's own name, as every rule does.
-2. **An advancement that would run such a function can't be earned yet.** Datapacks use hidden ones to notice what a player does, and their function takes the advancement back so that it can happen again: earned with the function held back, it would never work again for that player. (Every other advancement of a locked mod can be earned, section 3.3.)
-3. **When its stage opens, what it runs on loading is run once,** at the start of the next tick, before anything of it that runs on every tick: where the game itself does it at each start and `/reload`. At a start nobody is in the world yet, so what such functions write in the chat ("Successfully loaded Ultris: Boss Expansion") is never read; here nothing they write reaches a player, so nothing tells what opened.
+A datapack has no code: it acts through **functions**, lists of commands that the game runs when it loads, 20 times a second, or when an advancement is earned. With those alone Ultris makes its Giant of any zombie that a strength potion hits, and every five minutes gives each player's surroundings a small chance of one of its bosses. Taking its recipes, loot, dungeons and advancements away leaves all of that running. So (`Functions`), when the world loads and when a stage changes, in the game's own objects, with nothing asked while anybody plays:
+1. **A function of something that doesn't exist yet has nothing in it.** Whoever runs it (the game's own lists, another function, a timer, an advancement, an operator) runs zero commands. It goes by the function's own name, as every rule does.
+2. **An advancement that runs such a function asks for nothing,** so the game doesn't watch for it and nobody can earn it yet. Datapacks use hidden ones to notice what a player does, and their function takes the advancement back so that it can happen again: earned while the function does nothing, it would never work again for that player. (Every other advancement of a locked mod can be earned, section 3.3.)
+3. **When its stage opens both are put back, and what it runs on loading is run once,** at the start of the next tick, before anything of it that runs on every tick: where the game itself does it at each start and `/reload`. At a start nobody is in the world yet, so what such functions write in the chat ("Successfully loaded Ultris: Boss Expansion") is never read. Here no system line reaches a player's chat in that one tick, so nothing tells what opened: neither the loading, nor the greeting many packs give a player they haven't met yet, by what they run on every tick or by an advancement.
 
-**Tested** (`tools\datapack-mod-test.ps1`, 2026-12-29): with a tiny datapack in a mod file made for it, and with the real Ultris and Towns and Towers. On the build before, all ten checks with the stage closed were wrong; now none. Then with the old instance's whole set in the game window (`tests/client/big-advancements.json`, which asks for Ultris too since then).
+**Tested** (`tools\datapack-mod-test.ps1`, 2026-12-29): with a tiny datapack in a mod file made for it, and with the real Ultris and Towns and Towers. On the build before, all the checks with the stage closed were wrong; now none, also after closing the stage and opening it again. Then with the old instance's whole set in the game window (`tests/client/big-advancements.json`, which asks for Ultris too since then).
 
-Limits: a title or a sound that a datapack plays on loading would reach the players in the world as its stage opens (none of the old instance's three datapacks with such a function plays one). What a datapack had already put into a world while its stage was open (a boss, a score) stays if an admin closes the stage again.
+Limits: a title or a sound that a datapack plays on loading would reach the players in the world as its stage opens (none of the old instance's three datapacks with such a function plays one). Any other system line of that twentieth of a second is lost too (a death message, somebody joining), only when the stage brings something that runs commands. What a datapack had already put into a world while its stage was open (a boss, a score) stays if an admin closes the stage again.
 
 ## 4. The recipe viewer: the "quiet viewer" (D-034)
 The problem: JEI rebuilds itself whenever the recipe list changes, which froze the game for 4.2 s at every stage opening in a 175-mod pack.
@@ -171,7 +172,7 @@ Rejected, with measurements (`docs/archive/core-recipe-viewer-options.md`): rest
 | `/divine trades [PROFESSION LEVEL]` | possible trades left out now, by profession; how they were judged; villagers that picked again (D-038). With a profession and level: each possible trade, what it waits for, in or out |
 | `/divine brewing` | the potion recipes in the game's lists now, how many of them are of things that don't exist yet, and how many times the lists were rewritten from outside the server thread while this game's own server ran (single player, C-02; a test expects none: `docs/guides/test-tools.md`); and in how many ticks a brewing stand was kept from starting on something that doesn't exist yet (D-056) |
 | `/divine advancements` | how many of mods' advancements are there now, tabs there for a part of their mod, and what the last change took |
-| `/divine functions` | which functions were asked for and not run, their stage being closed |
+| `/divine functions` | how many functions have nothing in them now, how many advancements that run one ask for nothing, and what the last change took |
 | `/divine nets`, `/divine nets reset` | what the safety nets caught (where, what, how often) |
 | planned: `/divine leaks`, `/divine cost` | with the checker |
 
@@ -194,7 +195,7 @@ Its hooks on Minecraft and Forge (`mixin/`) must apply, or the game doesn't star
 | `Villagers`, mixins `VillagerMixin`, `AbstractVillagerMixin` | villagers whose trades no player has seen pick again after a stage opens (D-038) |
 | `Enchants`, mixins `EnchantmentHelperMixin`, `EnchantRandomlyFunctionMixin`, `EnchantBookForEmeraldsMixin` | the three enchantment picks |
 | `Advancements`, `AdvancementTree`, mixins `AdvancementAccessor`, `PlayerAdvancementsAccessor` | step 8: advancements that don't exist yet have nothing to show; the two mixins only open fields of the game's, they hook nothing |
-| `Functions`, mixins `ServerFunctionManagerMixin`, `PlayerAdvancementsMixin`, `ServerPlayerMixin` (its second hook), `AdvancementRewardsAccessor` | what a mod does by commands (section 3.4) |
+| `Functions`, mixins `CommandFunctionAccessor`, `AdvancementRewardsAccessor`, `AdvancementAccessor`, `PlayerAdvancementsAccessor`, and one hook, `ServerPlayerMixin`'s second (the silence of rule 3) | what a mod does by commands (section 3.4) |
 | `Nets`, mixins `ServerPlayerMixin`, `BrewingStandBlockEntityMixin` | the safety nets: after a roll, drops, equipment, a merchant's offers, the end of a brew (D-055); and a brewing stand kept from starting on what doesn't exist yet (D-056) |
 
 Dev-only companion: `mods-src/divine_tools` (the test kit: the test player and the client driver; `docs/guides/test-tools.md`).
@@ -239,7 +240,7 @@ Step 8 (advancements), the old instance with 65 mods locked and every advancemen
 | The player's game | 3.6 ms to take in all 1,045 at once (a message of 435 KB), in the real window with the whole set; 0.4 ms for 81 (36 KB). The longest frame as those 65 mods open: 189 ms, nearly all of it the recipe lists (226 ms before step 8) |
 | The owner's own game, the same day (the pack's seven mods and three content mods, 55 advancements; from its log) | 1.8 to 2.5 ms at each of his three stages; 10 ms as the world loaded |
 | During play | nothing: no hook, nothing asked |
-| A datapack's functions (section 3.4) | 11 ns for each function called while something is locked, 2 ns once everything is open: under 0.01 ms a tick for a datapack that calls some hundreds |
+| A datapack's functions (section 3.4) | 13 ms as the world loads and 3.8 ms as a stage opens (3,283 functions, 959 of them locked, the old instance in the game window); nothing during play |
 
 ## 9. What it touches in vanilla (D-032)
 | Hook | Effect on vanilla content |

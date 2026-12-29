@@ -9,6 +9,7 @@
     "AdvancementAccessor",
     "AdvancementRewardsAccessor",
     "BrewingStandBlockEntityMixin",
+    "CommandFunctionAccessor",
     "CompositeEntryBaseMixin",
     "EnchantBookForEmeraldsMixin",
     "EnchantRandomlyFunctionMixin",
@@ -21,8 +22,6 @@
     "LootPoolSingletonContainerMixin",
     "LootTableMixin",
     "PlayerAdvancementsAccessor",
-    "PlayerAdvancementsMixin",
-    "ServerFunctionManagerMixin",
     "ServerPlayerMixin",
     "TagEntryMixin",
     "VillagerMixin"

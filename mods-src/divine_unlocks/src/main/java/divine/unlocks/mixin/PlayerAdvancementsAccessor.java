@@ -5,6 +5,7 @@ import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.server.PlayerAdvancements;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
+import org.spongepowered.asm.mixin.gen.Invoker;
 
 import java.util.Map;
 import java.util.Set;
@@ -29,4 +30,8 @@ public interface PlayerAdvancementsAccessor {
 
     @Accessor("lastSelectedTab")
     Advancement divine$lastSelectedTab();
+
+    /** Watches this player for what the advancement asks and the player hasn't done yet (Functions.ask); the game does it for each when a player joins. */
+    @Invoker("registerListeners")
+    void divine$watch(Advancement advancement);
 }
