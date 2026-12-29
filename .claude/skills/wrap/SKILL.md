@@ -32,7 +32,7 @@ One logical change each, pushed (D-009). The message says what changed and why, 
 ## The message to the owner
 He isn't a programmer, and he reads this message, not the diff.
 1. **The result first,** in a sentence: what is different for the pack or for him.
-2. **What was tested, and what wasn't.** What was assumed. A number says what it measured; a cost is time before, time after, and where it is paid.
+2. **What was tested, and what wasn't,** said as what was done: "I didn't run X, because...", never as something that can't be run. What was assumed. A number says what it measured; a cost is time before, time after, and where it is paid.
 3. **What was done differently** from our rules or from what he asked, and why. The checklist isn't recited.
 4. **If something now contradicts what was said before,** it goes first (R-04).
 5. **What he can try,** if anything, with the steps (the `playtest` skill).

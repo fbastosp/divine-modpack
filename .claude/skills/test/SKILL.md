@@ -20,6 +20,7 @@ Times are for a small set of mods, then with the old instance's 175. "?" means n
 | what a person sees: the recipe viewer, screens, frames | `tools\client-test.ps1` with a script of `tests\client\` | 1 to 2 min | 4 to 8 min |
 | the copies' portals: the swirl, where they lead, their sizes | `tools\client-test.ps1` with `tests\client\copy-portals-*.json` (what each asks: `docs/guides/test-tools.md`, "The copies' portals"); many trips at once: `testkit trips` | 2 min each | 14 min for trips on a server with all its mods; 6 min in the window with 43 of them (`long-runs.md`, Memory) |
 | what a copy has of the overworld beyond its land: phantoms, patrols, cats, sieges, the trader, sleep, nether portals | `tools\copy-life-test.ps1`; on the screen: `tools\client-test.ps1` with `tests\client\copy-life.json` | 3 min; 2 min | 8 min |
+| a mod's lock reaches all it brings, whatever the name, and its commands (a datapack offered as a mod) | `tools\datapack-mod-test.ps1` | 1 min | |
 | what can be made, found, dropped, traded, enchanted | `tools\absence-test.ps1` (`-Lock <mod>` for one mod) | 8 min | 40 min |
 | what shows in the advancements | `tools\advancements-test.ps1` (`-Lock <mod>` for one mod); on the screen: `tools\client-test.ps1` with `tests\client\advancements.json` | 2 min; 1.5 min | 3 min |
 | loot by stage | `tools\loot-test.ps1` | 2 min | 4 min |
@@ -42,6 +43,7 @@ Nothing covers it? A few commands to the test player (`/testkit`) on `tools\serv
 - **One test server or game at a time,** counting those of agents you start: 16 GB, one set of ports, and two at once spoil both results. The tools refuse a second server and warn about the owner's open game, low memory and a full disk (T-09, T-19, T-39).
 - **Tell the owner** what will run and for about how long. A client test opens a game window on his screen.
 - **He isn't asked to run what a tool can check** (T-01).
+- **A run we usually do is never dropped quietly.** Try it before saying that it can't be done. If it still isn't run, that is said first, as what it is: "I didn't run it, because...". On 2026-12-29 the old modpack's window test was skipped on a guess about memory and reported as if his PC couldn't do it: "we have ran the old instance so many times and all of a sudden you put a stop on it and i had to call your attention, please do not to that again, if so be transparent".
 - Longer than about ten minutes: `long-runs.md`, beside this file.
 
 ## While it runs
