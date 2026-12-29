@@ -1,6 +1,6 @@
 # Worklog: the roadmap checked against what is built, and its order revised (2026-12-29)
 
-> **Archive, not current.** How things are: `docs/roadmap.md`, `docs/backlog.md`. The decisions: D-096 (the order), D-097 (JEI), D-098 (the old modpack's second copy). The backlog and the roadmap's phases as they stood before: `2026-12-29-backlog-snapshot.md`.
+> **Archive, not current.** How things are: `docs/roadmap.md`, `docs/backlog.md`. The decisions: D-096 (the order), D-097 (JEI), D-098 (the old modpack's second copy), D-099 (the design talk out of P1; the tables below are as of that). The backlog and the roadmap's phases as they stood before: `2026-12-29-backlog-snapshot.md`.
 > Nothing was built: documents, one copy of the old modpack, and a page for the owner to read it all on (private to him: "The new roadmap").
 
 ## What the owner asked
@@ -33,12 +33,14 @@ Read: the three documents, every system's document, the decisions, the worklogs 
 | Two playtests | drop or keep | dropped |
 
 **The order before:** step 7 or 8, then the rest of P1 (the design file writing copies, other people's system mods, settings in a played world), P2, P3, P4, P5, P6; talks about the design alongside.
-**The order now:** step 8; the big shape of the design; the design file writes the copies and refuses mistakes; a design changed in a played world (P1 ends); P2; P3 with other people's system mods; P4; P5 with leaks and step 5; P6.
+**The order now:** step 8; the design file writes the copies and refuses mistakes; a design changed in a played world (P1 ends); P2; P3 with other people's system mods; P4; P5 with leaks and step 5; P6. Beside them, a shortlist of content mods by theme, then the first sketch of the progression (D-099).
 
 **Against his note of 2026-12-18:** the order of the phases is still his (systems, performance, utility, visual, content). One part differs, and he was told: "progression/system mods like our divine ones and other candidates" came first in it, and the other candidates now follow performance.
 
+**Changed the same day, after he read the page.** The proposal had put a talk about "the big shape of the design" in P1, right after step 8. He asked what it was and why it was there, and then: "but those depend on content mods no? my vision is still blured because i still am not sure what joins the pack". He was right: nothing before P5 needs it, and the reason given (the design file's step) didn't hold, since that step can be built on a made-up design as the others were. So the mods come first, as a shortlist by theme that he marks, and the sketch follows from it (D-099: "yes that makes sense!").
+
 ## His first goals, and where each is now
-Every place was looked up by a script on the day: 30 goals, 42 places, none missing. `docs/vision.md` was not touched.
+Every place was looked up by a script on the day: 30 goals, 43 places, none missing. `docs/vision.md` was not touched.
 
 **The first roadmap, as he wrote it (`docs/vision.md`, part 1):**
 
@@ -51,7 +53,7 @@ Every place was looked up by a script on the day: 30 goals, 42 places, none miss
 | Alternate dimension mod | done | built: the overworld copies and their portals; you approved them on 29 December |
 | Porting mods (AoA, DawnCraft's mobs, Eternal Starlight) | ahead | P5, or later |
 | Changing mods (Dungeons Combat, Epic Fight) | ahead | P5, or later, in the same item |
-| Tweak progression and scaling | ahead | the big shape in P1, the detail in P5 with the mod for how strong things are |
+| Tweak progression and scaling | ahead | a first sketch from the shortlist of mods, then the detail in P5, with the mod for how strong things are |
 
 **His notes of 2026-12-18 (20 paragraphs; all 45 notes one by one: `2026-12-18-roadmap.md`):**
 
@@ -66,14 +68,14 @@ Every place was looked up by a script on the day: 30 goals, 42 places, none miss
 | No coordinates; travel, inventory, a kinder death | ahead | P3 (prompt 6) |
 | Sparse Structures, or our own | done | our own (decided 20 December) |
 | Hints, not quests | ahead | P3 (prompt 8a), with a talk about how they should feel |
-| A boss hunt in disguise, with every boss | ahead | P1 in the big shape, P5 boss by boss (prompt 8f) |
+| A boss hunt in disguise, with every boss | ahead | in the first sketch, then boss by boss in P5 (prompt 8f) |
 | Portals of any size | done | built 28 December |
 | The pack speaks for itself: books, a bestiary | ahead | P3 (prompt 10) |
-| Many stages, themed questlines that cross | ahead | P1 in the big shape, P5 in detail |
+| Many stages, themed questlines that cross | ahead | in the first sketch, then P5 in detail |
 | A list of the ways mods move a player forward | alongside | research between builds (prompt 12) |
 | Editing recipes, everywhere at once | ahead | P3 (prompt 13) |
 | Everything the progression needs can be found | half done | maps and compasses done; the notice P3; new finders P5 (prompt 14) |
-| Worlds by theme, and one built by hand | moved up | P1 in the big shape (prompt 15), built in P5 |
+| Worlds by theme, and one built by hand | ahead | the shortlist of mods by theme comes first (prompt 15), built in P5 |
 | The vision shapes the tools | kept | it is why finding leaks now waits for your design |
 | Learn balance from other packs | ahead | P5, its first step (prompt 17) |
 | Change settings in a world already being played | ahead | P1, the last step |
@@ -81,7 +83,7 @@ Every place was looked up by a script on the day: 30 goals, 42 places, none miss
 | Agents should read the documents | done | how we work, rebuilt on 23 December |
 
 ## Where each of the 111 items went
-65 stay as they were, 14 are in another phase or list, 18 were joined with others about the same thing, 5 were split in two, 5 were finished, 2 are covered elsewhere, 2 were dropped. A script built the new backlog from the old one and stopped unless each item had its place; 63 of them are there word for word (three with a pointer to a renamed section put right). "Was" is the phase it carried.
+67 stay as they were, 12 are in another phase or list, 18 were joined with others about the same thing, 5 were split in two, 5 were finished, 2 are covered elsewhere, 2 were dropped. A script built the new backlog from the old one and stopped unless each item had its place; 63 of them are there word for word (three with a pointer to a renamed section put right). "Was" is the phase it carried.
 
 | # | The item, in short | Was | What happened | Where it is now | Why |
 |---|---|---|---|---|---|
@@ -101,7 +103,7 @@ Every place was looked up by a script on the day: 30 goals, 42 places, none miss
 | 014 | Villagers picking their trades again (D-038), open to change | P1 | another phase or list | Waiting on the owner, P5 |  |
 | 015 | Vanilla's local difficulty | parked | joined with others | Waiting on the owner, P5, one item with 050 | from parked: it goes with step 5 |
 | 016 | The talk about hints | P1 | joined with others | The mods our systems work through, P3, one item with 057 | it waited on research, not on the owner |
-| 017 | Progression sessions with the owner | alongside | another phase or list | Next session first, 2: the big shape | from "alongside" to a place of its own |
+| 017 | Progression sessions with the owner | alongside | stays | Alongside: the first sketch of the progression | now with a shortlist of content mods before it (D-099) |
 | 018 | ProbeJS | P1 | joined with others | The mods our systems work through, P3, one item with 061 and 106 |  |
 | 019 | JEI or EMI, and which version | P1 | joined with others | The mods our systems work through, P3, one item with 034, 060, 062 and 068 | JEI decided: "yes jei is good" (D-097); the version stays open |
 | 020 | Which tool edits recipes | P1 | another phase or list | Waiting on the owner, P3 |  |
@@ -120,7 +122,7 @@ Every place was looked up by a script on the day: 30 goals, 42 places, none miss
 | 033 | Recipe memory on a dedicated server | P6 | stays | `divine_unlocks`, P6 |  |
 | 034 | Our viewer code tied to JEI 15.20 | P1 | joined with others | The mods our systems work through, P3, with 019 |  |
 | 035 | Operator items in JEI | P6 | stays | `divine_unlocks`, P6 |  |
-| 036 | Biome mods and stages | alongside | another phase or list | `divine_worldgen`, P1: talked about with the big shape |  |
+| 036 | Biome mods and stages | alongside | stays | `divine_worldgen`, alongside | talked about with the first sketch |
 | 037 | Biome values, open ends | parked | joined with others | `divine_worldgen`, parked, one item with 008 |  |
 | 038 | How often things appear, open ends | P5 | stays | `divine_worldgen`, P5 |  |
 | 039 | The Chaos Persists tests | parked | joined with others | `divine_worldgen`, parked, one item with 005 |  |
@@ -183,7 +185,7 @@ Every place was looked up by a script on the day: 30 goals, 42 places, none miss
 | 096 | Every boss with a job | P5 | stays | Content and progression, P5 |  |
 | 097 | A skill for putting a mod in the stages | P5 | stays | Content and progression, P5 |  |
 | 098 | Content mods in batches of ten | P5 | stays | Content and progression, P5 |  |
-| 099 | The design in detail | P5 | stays | Content and progression, P5 | its big shape comes first, in P1 |
+| 099 | The design in detail | P5 | stays | Content and progression, P5 | its first sketch comes before, from the shortlist of mods |
 | 100 | Ports and changes to other mods; the world built by hand | P5 | stays | Content and progression, P5 |  |
 | 101 | Updating a world being played | P6 | stays | Polish and release, P6 |  |
 | 102 | A release in steps | P6 | stays | Polish and release, P6 |  |
@@ -233,4 +235,4 @@ Given to the owner with this work; the item itself: `docs/backlog.md`, `divine_u
 >
 > See the problem happen in the automated game first. Then fix it, and test it on the small set and with the old modpack's mods. Tell me what it costs when a stage opens, and what you didn't test.
 >
-> When it's done: update the documents, commit, tell me what I can look at myself in the game, and give me the prompt for the next step, the big shape of the design.
+> When it's done: update the documents, commit, tell me what I can look at myself in the game, and give me the prompt for the next step, the design file.
