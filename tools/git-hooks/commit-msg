@@ -1,7 +1,9 @@
 #!/bin/sh
-# git hook (commit-msg), D-067, D-068: when a commit changes our mods (mods-src/) and its message doesn't name the code
-# principles it touches (a line "Principles: C-## (how it holds), ..."), a reminder of them is printed. A reminder
-# only: the commit always goes through (the owner: the principles are kept in mind through development, not enforced).
+# git hook (commit-msg), D-067, D-068: when a commit changes our mods (mods-src/), its message says two things, and a
+# reminder is printed for the one that is missing: the code principles it touches (a line "Principles: C-## (how it holds),
+# ...") and what it departs from (a line "Departs: nothing", or "Departs: D-033 (why)"). The second since 2026-12-29: a new
+# mechanism that broke two of the owner's principles went through with a line of the seven it kept.
+# A reminder only: the commit always goes through (the owner: the principles are kept in mind through development, not enforced).
 # Active once per clone: git config core.hooksPath tools/git-hooks (tools\setup.ps1 sets it). Pure ASCII, POSIX sh
 # (Git for Windows runs it with its own sh).
 msg="$1"
@@ -10,11 +12,19 @@ gitdir=$(git rev-parse --git-dir) || exit 0
 head -n 1 "$msg" | grep -q '^Revert "' && exit 0        # a revert brings back code as it was
 changed=$(git diff --cached --name-only -- mods-src)
 [ -z "$changed" ] && exit 0
-grep -Eq '^Principles:.*C-[0-9][0-9]' "$msg" && exit 0
 {
-  echo "reminder (D-068): this commit changes our mods' code and doesn't name the code principles it touches."
-  echo "The review card (.claude/rules/our-mods.md) lists which ones a change like this meets."
-  echo "The habit is a line such as: Principles: C-08 (cleared when the server stops), C-34 (a test seen failing first)"
-  echo "The commit goes ahead."
+  if ! grep -Eq '^Principles:.*C-[0-9][0-9]' "$msg"; then
+    echo "reminder (D-068): this commit changes our mods' code and doesn't name the code principles it touches."
+    echo "The review card (.claude/rules/our-mods.md) lists which ones a change like this meets."
+    echo "The habit is a line such as: Principles: C-08 (cleared when the server stops), C-34 (a test seen failing first)"
+  fi
+  if ! grep -Eq '^Departs:' "$msg"; then
+    echo "reminder: it doesn't say what it departs from. Read the final diff against these, then add a line \"Departs: nothing\" or"
+    echo "\"Departs: <principle> (why)\". Whatever departs is told to the owner in the report, before what went well."
+    echo "  1. Is everything decided when the world loads or a stage changes, with nothing checked while people play?"
+    echo "  2. Does the player notice nothing, whatever mod it meets, not only the one at hand?"
+    echo "  3. Whose is it, and was the owner asked where that isn't obvious? A new mechanism: did he get options first?"
+    echo "  4. Did every scan and test run on this very build, after the last change?"
+  fi
 } >&2
 exit 0

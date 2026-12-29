@@ -52,7 +52,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | Piece | Does | Set in |
 |---|---|---|
 | `git-hooks\pre-commit` | refuses a commit with a mod jar, a secret or an invite link (D-085) | `git config core.hooksPath tools/git-hooks`, done by `setup.ps1` |
-| `git-hooks\commit-msg` | reminds when a commit that changes `mods-src/` names no principle (D-068) | the same |
+| `git-hooks\commit-msg` | reminds when a commit that changes `mods-src/` names no principle (D-068), or doesn't say what it departs from | the same |
 | `hooks\after-compact.sh` | after a long conversation is summarized, tells Claude what is gone and where it is (D-087) | `.claude/settings.json` |
 | `run-warnings.ps1` | the warnings `server.ps1` and `client-test.ps1` start with: the owner's game open, low memory, a full disk | called by them |
 | `session-stats.pl` | counts how sessions used our rules, skills and documents | by hand: the `tidy` skill |

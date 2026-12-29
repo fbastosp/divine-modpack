@@ -55,5 +55,14 @@ Told to the owner that evening: that what a datapack does by commands went into 
 
 The overlap scan was run again on the final build: none of the old modpack's 173 mods hooks the place of the one hook left (a line for a player's chat).
 
+## How it got through
+The owner: "why did i had to ask for you to make these changes? ... i have a robust well though workflow to trust agents on this. how did this pass?". The workflow asked the right questions; they were skipped:
+- The checklist of the `build` skill has "Whose is it?", "Is it decided early?" and "Will the player notice nothing?": the three things that were missed. For step 8, built that same day, it was gone through point by point (`2026-12-29-locked-advancements.md`), and that part held. For this one it wasn't: it came up as a fix in the middle of a conversation and was treated as one, though it was a new mechanism with four hooks, which our own table sends to the owner with options first.
+- That it asks at every call was noticed while writing, judged cheap enough, written in this worklog and not told to him.
+- The tests ask whether it works, and it did. None asks how it is built. The one for the chat knew only Ultris.
+- The commit's line named the seven principles it kept. Nothing asked which it broke.
+
+Changed for it: the `build` skill says that what a change adds decides how much it needs, not how it came up, with the checklist in writing before a new mechanism; the reminder at a commit asks what it departs from.
+
 ## Left open
 A title or a sound played on loading would still reach the players in the world as the stage opens (none of the old modpack's three datapacks with a loading function plays one).

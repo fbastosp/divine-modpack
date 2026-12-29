@@ -58,7 +58,7 @@ C-05, C-10, C-25, C-29, C-35, C-36, C-38 and C-39 are followed where they apply,
 2. `tools\names-check.ps1`, 4 seconds: our general code names no other mod.
 3. When a hook changed: `tools\hook-scan.ps1 -Mods <the large set>`, 4 seconds, before its first run there. It says whether another mod replaces the method (T-45; what to do then: C-19). `tools\hooked-boot.ps1`, 2 minutes, when the hook goes into another mod.
 4. The test that covers the feature: the `test` skill.
-5. The commit says which principles it touches: `Principles: C-08 (cleared when the server stops), C-34 (a test seen failing first)`. A reminder comes up without it; the commit goes ahead.
+5. The commit says which principles it touches: `Principles: C-08 (cleared when the server stops), C-34 (a test seen failing first)`. And what it departs from: `Departs: nothing`, or which and why, read on the final diff, after the last change. A reminder comes up without them; the commit goes ahead.
 
 ## Traps we fell into
 - A partial recompile empties Mixin's name table, and the game then doesn't start: the `build.gradle` of every mod with hooks sets `options.incremental = false`. `divine_stage` and `divine_tools` have no hooks and don't set it: add it with their first one.
