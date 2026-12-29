@@ -45,7 +45,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | `server.ps1` | a test server: boot, commands, report | any check on a server | 1 min small, 4 min with the old instance's mods |
 | `client-test.ps1` | the real game, driven by a script | what a person sees or feels | 1 to 2 min small, 4 to 8 min large |
 
-**Testing a feature, measuring:** `absence-test`, `loot-test`, `rates-test`, `worldgen-test`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
+**Testing a feature, measuring:** `absence-test`, `loot-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
 
 **What runs by itself, and what looks after the setup**
 
@@ -155,6 +155,12 @@ The D-050 search: every mod id in the jars of `-Mods` (and the libraries our cod
 `tools\hook-scan.ps1 -Mods <dir or jars> [-Out <file>] [-Targets <file>]`
 
 **the overlap scan** (C-17, C-19; `docs/guides/mod-intake.md`): reads the hooks (mixins) of our four shipping mods and of every jar given, from the jars (`tools\HookScan.java`, each jar's refmap read so that readable and runtime names meet), and lists each game method both sides hook, with every hook's kind, where it sits and whether it can cancel, and what the pair means; also every game method our mods hook. Report `analysis\hook-overlaps.md`. Exit 0 = no pair of a kind that clashes (two hooks owning one call, a mod replacing a method we hook). Run at intake, and for the whole pack when the mod list or one of our hooks changes.
+
+#### copy-life-test.ps1
+
+`tools\copy-life-test.ps1 [-Name <id>] [-Mods <dir> | -Instance <dir>] [-Worldgen <an older jar>] [-Memory 3G] [-NoBuild]`
+
+What an overworld copy has of the overworld beyond its land (D-094; what it asks: `docs/guides/test-tools.md`, "What a copy has of the overworld beyond its land"): the same moments in the overworld, in a copy and in a copy with it all off. Report `analysis\worldgen\copy-life-<Name>.md`; exit 0 = all of it in the first two, none in the third. `-Worldgen` judges another build of `divine_worldgen` (the restart and the settings are then left out): to see it fail.
 
 #### hooked-boot.ps1
 

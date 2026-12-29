@@ -1,0 +1,7 @@
+{
+  "_about": "The settings of tests\\client\\copy-life.json and tools\\copy-life-test.ps1: a copy with everything the overworld has beyond its land (the default), and one with all of it off, the control.",
+  "copies": [
+    { "id": "copy", "allow": [], "portal": { "frame": "minecraft:mossy_cobblestone", "igniter": "minecraft:flint_and_steel", "color": "#C4A484" } },
+    { "id": "quiet", "allow": [], "seed": 77, "as_overworld": { "sleep": false, "cats": false, "sieges": false, "phantoms": false, "patrols": false, "wandering_trader": false, "nether_portals": false } }
+  ]
+}

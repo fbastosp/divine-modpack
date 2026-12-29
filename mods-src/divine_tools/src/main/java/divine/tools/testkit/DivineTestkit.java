@@ -89,8 +89,13 @@ public final class DivineTestkit {
             TickWatch.tickStarts();
             TripChecks.tickStarts();
             MapChecks.tickStarts();
+            SpawnerChecks.tickStarts(e.getServer());
         }
     }
+
+    /** Last in line: what another mod keeps out isn't counted. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent e) { SpawnerChecks.joined(e); }
 
     @SubscribeEvent
     public void onServerStopping(ServerStoppingEvent e) {
@@ -105,6 +110,7 @@ public final class DivineTestkit {
         CompassSearches.forget();
         LandReady.forget();
         TripChecks.forget();
+        SpawnerChecks.forget();
         TickWatch.forget();
         MapChecks.releaseWorkers();
         MapChecks.forget();
@@ -152,6 +158,15 @@ public final class DivineTestkit {
                         .then(Commands.literal("stopping").executes(c -> say(c, SearchHold.hold(SearchHold.Until.STOPPING))))
                         .then(Commands.literal("stopped").executes(c -> say(c, SearchHold.hold(SearchHold.Until.STOPPED))))
                         .then(Commands.literal("release").executes(c -> say(c, SearchHold.releaseNow()))))
+                // the mobs that come by themselves, their waiting cut (SpawnerChecks); how tired a player is; the clock and the weather
+                .then(Commands.literal("spawners")
+                        .then(Commands.literal("hurry").then(Commands.argument("ticks", IntegerArgumentType.integer(0, 24000))
+                                .executes(c -> say(c, SpawnerChecks.hurry(IntegerArgumentType.getInteger(c, "ticks"))))))
+                        .then(Commands.literal("counts").executes(c -> say(c, SpawnerChecks.counts())))
+                        .then(Commands.literal("cost").executes(c -> say(c, SpawnerChecks.cost(c.getSource().getServer())))))
+                .then(Commands.literal("tired").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("ticks", IntegerArgumentType.integer(0))
+                        .executes(c -> with(c, p -> SpawnerChecks.tired(p, IntegerArgumentType.getInteger(c, "ticks")))))))
+                .then(Commands.literal("sky").executes(c -> say(c, SpawnerChecks.sky(c.getSource().getServer()))))
                 // how far dry land is from a place at sea in this dimension, and what finding it costs, with no land made (LandSearch)
                 .then(Commands.literal("landsearch").then(Commands.argument("name", StringArgumentType.word())
                         .then(Commands.argument("places", IntegerArgumentType.integer(1, 5000)).then(Commands.argument("reach", IntegerArgumentType.integer(16, 20000))

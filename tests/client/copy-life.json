@@ -1,0 +1,39 @@
+{
+  "_about": "What a copy has in common with the overworld beyond its land (D-094), as a person meets it: a night slept through in a copy is over in every world, and a nether portal lit in a copy works, leading back to the overworld as vanilla's always does. In the copy with it all off (\"quiet\"), neither happens: the control. The mobs that come by themselves (phantoms, patrols, cats, sieges, the trader) are tools\\copy-life-test.ps1's.",
+  "world": {"seed": "divine", "mode": "survival"},
+  "timeoutTicks": 9000,
+  "steps": [
+    {"wait": 40},
+    {"command": "difficulty peaceful"}, {"command": "effect give @s minecraft:slow_falling infinite 0 true"},
+    {"command": "execute in divine_worldgen:copy run tp @s 0.5 200 0.5 180 0"}, {"waitFor": "dimension:divine_worldgen:copy", "timeout": 1500}, {"wait": 100},
+    {"command": "fill -6 199 -6 12 199 8 minecraft:glass"}, {"command": "tp @s 0.5 200 2.5 180 0"},
+    {"command": "setblock 0 200 0 minecraft:red_bed[facing=north,part=foot]"}, {"command": "setblock 0 200 -1 minecraft:red_bed[facing=north,part=head]"},
+    {"command": "time set 14000"}, {"command": "weather thunder"}, {"wait": 60},
+    {"command": "time query day", "expect": "The time is 0"},
+
+    {"mark": "asleep in the copy"},
+    {"use": [0, 200, 0], "face": "up"}, {"wait": 60}, {"screenshot": "1-asleep-in-the-copy"}, {"wait": 80},
+    {"command": "time query day", "expect": "The time is 1"},
+    {"command": "execute in minecraft:overworld run time query day", "expect": "The time is 1"},
+    {"wait": 40}, {"screenshot": "2-morning-in-the-copy"},
+
+    {"mark": "a nether portal in the copy"},
+    {"command": "fill 6 200 0 9 204 0 minecraft:obsidian"}, {"command": "fill 7 201 0 8 203 0 minecraft:air"}, {"command": "give @s minecraft:flint_and_steel"},
+    {"command": "tp @s 7.5 200 2.5 180 0"}, {"wait": 20}, {"use": [7, 200, 0], "face": "up"}, {"wait": 20},
+    {"command": "execute if block 8 203 0 minecraft:nether_portal", "expect": "Test passed"}, {"screenshot": "3-a-nether-portal-in-the-copy"},
+    {"command": "tp @s 8.0 201 0.5 180 0"}, {"waitFor": "dimension:minecraft:the_nether", "timeout": 1200}, {"wait": 60},
+    {"command": "execute as @s at @s run tp @s ~ ~ ~3"}, {"wait": 40},
+    {"command": "execute as @s at @s run tp @s ~ ~ ~-3"}, {"waitFor": "dimension:minecraft:overworld", "timeout": 1200}, {"wait": 20},
+
+    {"mark": "the copy with it all off"},
+    {"command": "execute in divine_worldgen:quiet run tp @s 0.5 200 0.5 180 0"}, {"waitFor": "dimension:divine_worldgen:quiet", "timeout": 1500}, {"wait": 100},
+    {"command": "fill -6 199 -6 12 199 8 minecraft:glass"}, {"command": "tp @s 0.5 200 2.5 180 0"},
+    {"command": "setblock 0 200 0 minecraft:red_bed[facing=north,part=foot]"}, {"command": "setblock 0 200 -1 minecraft:red_bed[facing=north,part=head]"},
+    {"command": "time set 38000"}, {"wait": 60}, {"command": "time query day", "expect": "The time is 1"},
+    {"command": "clear @s"}, {"use": [0, 200, 0], "face": "up"}, {"wait": 140},
+    {"command": "time query day", "expect": "The time is 1"},
+    {"command": "fill 6 200 0 9 204 0 minecraft:obsidian"}, {"command": "fill 7 201 0 8 203 0 minecraft:air"}, {"command": "give @s minecraft:flint_and_steel"},
+    {"command": "tp @s 7.5 200 2.5 180 0"}, {"wait": 20}, {"use": [7, 200, 0], "face": "up"}, {"wait": 20},
+    {"command": "execute if block 8 203 0 minecraft:nether_portal", "expect": "Test failed"}
+  ]
+}
