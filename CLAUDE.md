@@ -21,6 +21,7 @@ The owner's principles, in short. In full, with his words: `docs/vision.md`.
 - The simplest rule that does the job. One that needs more rules for its own side effects is reconsidered, not extended (D-066).
 - A mod the owner likes is made to fit: its faults are fixed, not held against it.
 - The vision shapes the tools, never the reverse, and the progression stays open to change.
+- First see whether a system can be done, then build or plan on the idea: that way the scope is known (D-100; the list: `docs/systems/README.md`, section 5.1).
 
 ## What can't be taken back
 - **The GitHub repo is public.** Mod jars, decompiled code, keys (`.secrets/`, never printed either) and invite links stay out of it: most mods are All Rights Reserved, and a pushed secret can't be called back. A commit hook refuses the ones it can recognise.

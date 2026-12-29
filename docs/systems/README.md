@@ -69,7 +69,7 @@ Every value below must be tweakable per stage when the progression is traced; sc
 | Vanilla's local difficulty | `divine_scaling` | open: tie it to the stages or keep vanilla's |
 | Item stats | `divine_scaling`, fixed (not by stage) | to build |
 
-**Decided (D-043): every value by stage gets our own mechanism,** built now as a tool and proved with test designs, like trades and world generation; the real values come with the progression design. Order: loot by stage (built 2026-12-06), then step 6 (built 2026-12-06), then step 5 (in P5 since D-096). Existing mods can still serve for fixed, pack-wide tuning; read for step 6 (`docs/mods/featurify.md`; Sparse Structures, not used since D-078: `docs/archive/mods/sparsestructures.md`; Structurify, not used since D-048: `docs/archive/mods/structurify.md`): none reaches the buildings mods place as features (why Structurify missed the MCreator mods), none works by dimension or stage, and none clashes with ours. The comparison that led here, read in their source on 2026-12-02 (not tested in game):
+**Decided (D-043): every value by stage gets our own mechanism,** built now as a tool and proved with test designs, like trades and world generation; the real values come with the progression design. Order: loot by stage (built 2026-12-06), then step 6 (built 2026-12-06), then step 5 (in P1, D-101). Existing mods can still serve for fixed, pack-wide tuning; read for step 6 (`docs/mods/featurify.md`; Sparse Structures, not used since D-078: `docs/archive/mods/sparsestructures.md`; Structurify, not used since D-048: `docs/archive/mods/structurify.md`): none reaches the buildings mods place as features (why Structurify missed the MCreator mods), none works by dimension or stage, and none clashes with ours. The comparison that led here, read in their source on 2026-12-02 (not tested in game):
 
 | Job | Existing mod | What it does, and its limits | Ours |
 |---|---|---|---|
@@ -98,12 +98,52 @@ The owner's list ("full control of the pack", 2026-12-02).
 | 9 | Knowledge hidden: advancements, guide books, item lists | `divine_unlocks`; guide books: mods' configs, then `divine_patches` | item lists done; advancements step 8; guide books open |
 | 10 | Nothing visible about a lock | all | by design |
 | 11-13 | Rates of mob spawns, structures, ores and features, by stage and dimension | `divine_worldgen` | built (step 6, 2026-12-06), tested with a test design |
-| 14-16 | Mob attributes, item properties, the player's own power, by stage | `divine_scaling` | step 5 and after |
+| 14-16 | Mob attributes, item properties, the player's own power, by stage | `divine_scaling` | step 5, in P1 (D-101) |
 | 17 | Every kind of loot, able to change with the stage | `divine_unlocks` | locked loot absent: done (step 4); loot by stage: done (tested with a test design) |
 | 18 | One design file, generated into each tool's format, with a checker | the generator, `divine_tools` | generator done but for the copies and dimensions (P1); checker: step 7, mistakes in P1, leaks in P5 (D-096) |
 | 19 | Each control's cost measured | all | done for what is built |
 | 20 | Changes to other mods' code kept apart from progression | `divine_patches` for fixes and tweaks; code that makes our features work with other mods in a folder per mod inside the feature's mod (D-050) | built 2026-12-07 (18 fixes by 2026-12-29); every piece listed in section 6 |
 | 21 | A very minimalist guidance system: hints, not quests (D-069) | an existing hint mod reading `divine_stage` (Questlog is the candidate) | to pick in the roadmap's phase 3 |
+
+### 5.1 Can it be done? What the vision needs and isn't built
+The owner, 2026-12-29: "we need to see if a system is doable before executing the idea, that way we know our scope and what we are dealing with" (D-100). Everything the vision, his notes and the roadmap ask for beyond what the table above has done, checked on paper that day: our code, the game's, the numbers measured on the old instance, other mods' own pages. **"Yes" is from reading, not from running it.** "Not tried" gets a small trial before anything is built on it; the five that would change the plan come first (`docs/backlog.md`, "Trials"). A new idea that needs a system gets its row here before it gets a place in the roadmap; a trial or a build corrects its row.
+
+| # | What | Can it be done? | Why we think so | Size | When |
+|---|---|---|---|---|---|
+| 1 | A locked mod shows nothing in the advancements (step 8) | yes | The game decides in one place what a player is sent | small | P1 |
+| 2 | The design file writes the copies, their portals and the dimensions | yes | `divine_worldgen` already reads all of it; only the writing is missing | small | P1 |
+| 3 | Refusing mistakes in the design | yes | The names to check against are in the mods' own files, which our tools already read | small | P1 |
+| 4 | Mob strength by stage | yes, with limits | Health, armour and speed: each of the 1,056 mobs in the old modpack has the stat. Damage: of 93 strong creatures measured, only 39 hit for what their damage stat says, so it has to be changed as a hit lands, which the game allows for any hit. A boss with rules of its own (forms, a limit on the damage it takes) may need care | medium | P1 |
+| 5 | Item stats | yes, with limits | The game asks for an item's damage and armour in one place and its durability in another, so all 413 weapons and 442 armour pieces of the old modpack are reached. A special power written in an item's code isn't | medium | P1 |
+| 6 | The player's own power by stage | yes | The same stats as a mob's | small | P1 |
+| 7 | Vanilla's own rising difficulty, tied to the stages | yes | The game works it out in one place | small | P1, if the owner wants it |
+| 8 | Changing the design in a world being played | **not tried** | Each part should follow by how it is built; never tried on a played world | small | P1 |
+| 9 | Speed: 60 frames a second and 8 GB with a lot of content | **not tried** | Never measured. On 2026-12-28 the old modpack was stopped for low memory as its world opened in the game window, with 6 GB for the game | a trial, then P2 | trial P1 |
+| 10 | Hints that wait for a stage | **not tried** | Questlog is kept up for our version (3.6.0, December 2026), has hidden quests, and a quest can wait for an advancement, which our stages are. It needs a small addition of ours: today only the player who opens a stage gets its advancement, so the others would miss the hint | small | trial P1, built P3 |
+| 11 | Guide books that follow the stages | **not tried** | Books made with Patchouli: its guide says an entry can wait for an advancement and stay invisible until then (the same small addition). Books drawn by a mod's own code have no general way | small to medium | trial P1, built P3 |
+| 12 | A bestiary | **not tried** | Nobody has looked at which mods exist, or whether they can hide what isn't open yet | unknown | P3 |
+| 13 | Changed recipes that respect the stages and JEI | **not tried** | KubeJS and CraftTweaker both exist for our version, and KubeJS ran in the old modpack during our tests. A changed recipe behind a stage was never tried | small | trial P1, built P3 |
+| 14 | Items of our own: keys, eyes, trophies | yes | `divine_worldgen` already adds a block of ours. Until this check nobody had planned who makes them | small each | P5, with the recipe tool of P3 |
+| 15 | Finders of our own, like an eye of ender | yes | Searches already run without stopping the game and follow the design's reach; the item that asks is small | small | P5 |
+| 16 | A boss called with another mod's item | yes, with limits | Where a recipe makes the thing that calls it, yes. Where an altar has the item written in its code, a patch for that mod | per mod | P5 |
+| 17 | A world built by hand | **not tried** | Each extra world has a folder of its own, so a finished map could be put there when a world is made | unknown | trial P1, built P5 |
+| 18 | A copy of the Nether (the old "crazy nether" idea) | **not tried** | Our copies are made from the overworld only | unknown | only if the owner still wants it |
+| 19 | A mod's own events in one extra world, such as invasions | case by case | Each mod does it its own way: looked at when it is judged (D-093) | per mod | P5 |
+| 20 | Mods that get harder by days played or distance | case by case | A setting where there is one, else a fix of ours (D-039) | per mod | at each intake |
+| 21 | Structures more common from a stage on | yes, with limits | Today a stage can bring them back to normal, not above it. An idea for more is written down, not built | medium | only if a design needs it |
+| 22 | Biomes that appear with a stage | no | It leaves a visible line where new land meets old (D-035). A world reached later does the job instead | - | - |
+| 23 | Questlines in the design file | yes | A stage can already wait for several things at once; naming the lines is small | small | P5 |
+| 24 | A sign without words when a stage opens | yes | A stage can already run any game command, such as a sound | none | P3 |
+| 25 | Taking an item out of the game for good | yes | It works today: put it in a stage that nothing opens | none | P5 |
+| 26 | Coordinates hidden from players | yes | A game rule of vanilla's, and the compasses' own settings | small | P3 |
+| 27 | Sleep counted over the overworld and its copies | yes | A small addition of ours, if no mod does it (D-095) | small | P3 |
+| 28 | Several real players on a server | **not tried** | Our tests run on a server, with test players. A real game joining one was never tried | small | P2 |
+| 29 | The same material from several mods made one | **not tried** | A mod for it exists for our version (Almost Unified); never tried with our locks | unknown | P5, P6 |
+| 30 | Updating mods in a world being played | **not tried** | A tool of its own is planned (D-076) | medium | P6 |
+| 31 | Finding leaks in a real design (step 7, second half) | yes | The tests that count what comes out exist; what is new is reading a design for what it forgot | medium | P5 |
+| 32 | The ports: AoA, Eternal Starlight, DawnCraft's mobs | case by case | AoA exists for Forge 1.20.1 today: nothing to port. Eternal Starlight exists only for 1.21 and 1.21.1, under an open licence: bringing it back would be large. DawnCraft's mobs weren't found as a mod of their own on Modrinth | none to large | P5 or later |
+
+**Found by the check, in nobody's list before:** a stage's hidden advancement reaches only the player who sets the stage off, and hints and guide books go by it (`docs/backlog.md`, `divine_stage`); items of our own had no maker (row 14); more than half of the strong mobs don't hit for what their damage stat says (row 4; `scaling.md`, section 3).
 
 ## 6. Code for other mods (the index)
 Every piece of code in our mods written for one particular mod (D-050), found by searching the code of the four mods that ship on 2026-12-08 (YUNG's mods added the same day, when `tools\names-check.ps1` found them; once every piece was in its folder, the tool found no code outside the folders naming a mod: `analysis/names-check.md`). When a mod updates or leaves the pack, its rows are the checklist. The test kit (`divine_tools`) never ships and isn't listed: its client driver reads JEI's contents to check the viewer, and `testkit holdsearches` holds Async Locator's search thread through its private executor field (`testkit/asynclocator/SearchHold`, written for 1.3.0: re-test it with Async Locator's fixes), and `testkit compass` searches, stops and lists with the two compasses through their own methods, by reflection (`testkit/compasses/CompassSearches`, written for Explorer's Compass 1.4.0 and 1.3.3 and Nature's Compass 1.12.0: re-test it with the compasses' fixes).

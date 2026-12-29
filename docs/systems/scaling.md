@@ -23,7 +23,13 @@ The same everywhere a value changes with the stage (here, in `divine_worldgen` a
 - **Who owns mob stats: ours** (D-043, 2026-12-06), like every value by stage: built now as a tool and proved with a test design, after loot by stage and step 6. Weighed and set aside: In Control! (world-wide "phases" our stages could switch), Majrusz's Progressive Difficulty (its own Normal, Expert and Master stages, against "stages only", D-039) and L2Hostility (the earlier backlog's third candidate); the comparison is in `docs/systems/README.md`, "Values by stage".
 - **Vanilla's local difficulty:** keep it, or tie it to the stages. Claude's pick: tie it to the stages (D-039). Open.
 - Order within this mod: mob stats first (step 5), then the player's power, then item stats.
-- **When:** in P5 (D-096), once the study of other packs gives numbers (D-089) and the first real mods stand in stages. The owner had set it aside on 2026-12-12.
+- **When:** in P1 (D-101; the owner: "we need the system itself first"), after the design file writes the copies and before the test of a design changed in a played world. Built and proved on a made-up design. The real numbers come in P5: from the study of other packs (D-089) and the pack's own mods.
+- **Checked on paper, 2026-12-29** (nothing run; the old instance's numbers: `analysis/balance/eyes-of-divine/`):
+  - **Health, armour, speed and the other stats:** all 1,056 mobs have them, so one mechanism reaches every mob. 60 have health, damage or armour changed by their own mod as they spawn: ours has to come after.
+  - **Damage is the hard part.** Of 93 strong creatures whose real hits were measured, 39 hit for what their damage stat says (within 15%) and 54 don't: spells, projectiles and numbers written in the mod's code. Changing the stat would miss more than half. Forge asks about every hit as it lands (`LivingHurtEvent`), whoever dealt it and however, so damage is changed there, by who dealt it. The stat itself is then left alone, or a plain hit would be changed twice.
+  - **Items:** the game asks for a stack's damage, attack speed and armour in one place (`ItemStack.getAttributeModifiers`, with Forge's event) and for its durability in one other (`ItemStack.getMaxDamage`): all 413 weapons and 442 armour pieces with such stats, and their tooltips with them. A special power written in an item's code isn't reached.
+  - **Vanilla's local difficulty:** worked out in one place (`Level.getCurrentDifficultyAt`).
+  - **To see while building:** bosses with rules of their own (several forms, a limit on the damage they take, health set again by their code).
 
 ## 4. Requirements this system will answer
 From the owner's list ("full control of the pack", 2026-12-02; the whole list is in `docs/systems/README.md`): 14 to 16, mob attributes, item properties and the player's own power.

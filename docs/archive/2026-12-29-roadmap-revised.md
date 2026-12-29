@@ -1,6 +1,6 @@
 # Worklog: the roadmap checked against what is built, and its order revised (2026-12-29)
 
-> **Archive, not current.** How things are: `docs/roadmap.md`, `docs/backlog.md`. The decisions: D-096 (the order), D-097 (JEI), D-098 (the old modpack's second copy), D-099 (the design talk out of P1; the tables below are as of that). The backlog and the roadmap's phases as they stood before: `2026-12-29-backlog-snapshot.md`.
+> **Archive, not current.** How things are: `docs/roadmap.md`, `docs/backlog.md`. The decisions: D-096 (the order), D-097 (JEI), D-098 (the old modpack's second copy), D-099 (the design talk out of P1), D-100 (first see whether it can be done), D-101 (mob and item stats in P1). The tables below are as of the last. The backlog and the roadmap's phases as they stood before: `2026-12-29-backlog-snapshot.md`.
 > Nothing was built: documents, one copy of the old modpack, and a page for the owner to read it all on (private to him: "The new roadmap").
 
 ## What the owner asked
@@ -33,14 +33,25 @@ Read: the three documents, every system's document, the decisions, the worklogs 
 | Two playtests | drop or keep | dropped |
 
 **The order before:** step 7 or 8, then the rest of P1 (the design file writing copies, other people's system mods, settings in a played world), P2, P3, P4, P5, P6; talks about the design alongside.
-**The order now:** step 8; the design file writes the copies and refuses mistakes; a design changed in a played world (P1 ends); P2; P3 with other people's system mods; P4; P5 with leaks and step 5; P6. Beside them, a shortlist of content mods by theme, then the first sketch of the progression (D-099).
+**The order now:** step 8; five small trials; the design file writes the copies and refuses mistakes; mob and item stats (step 5); a design changed in a played world (P1 ends); P2; P3 with other people's system mods; P4; P5 with leaks and the real numbers; P6. Beside them, a shortlist of content mods by theme, then the first sketch of the progression (D-099).
 
 **Against his note of 2026-12-18:** the order of the phases is still his (systems, performance, utility, visual, content). One part differs, and he was told: "progression/system mods like our divine ones and other candidates" came first in it, and the other candidates now follow performance.
 
 **Changed the same day, after he read the page.** The proposal had put a talk about "the big shape of the design" in P1, right after step 8. He asked what it was and why it was there, and then: "but those depend on content mods no? my vision is still blured because i still am not sure what joins the pack". He was right: nothing before P5 needs it, and the reason given (the design file's step) didn't hold, since that step can be built on a made-up design as the others were. So the mods come first, as a shortlist by theme that he marks, and the sketch follows from it (D-099: "yes that makes sense!").
 
+**Changed once more, the same day: a missing system.** "now do we already have the system for tweaking mobs and itesm stats? i dont remeber if its in place or not and dont see it in the roadmap either". It wasn't built; the proposal had put it in P5, and the page named it without items. To the offer of P1: "yes move it to p1 we need the system itself first. you should have spotted this earlier, i wanted you to take everything into consideration... we need to see if a system is doable before executing the idea, that way we know our scope and what we are dealing with" (D-100, D-101).
+
+**What had gone wrong:** the first check started from the backlog's 111 items and asked of each where it belongs. It never started from the vision and asked of each system it needs whether it exists, or could. So a system set aside since 2026-12-12 was moved with a reason that sounded right and wasn't, and systems in nobody's list stayed unseen. The roadmap now says to go through the list of systems first ("How it is kept").
+
+**What the second check did,** on paper, nothing run: 32 systems beyond what is done, each with whether it can be done and why (`docs/systems/README.md`, section 5.1): 13 yes, 4 with limits, 11 not tried, 3 case by case, 1 no. What it turned up:
+- **Mob damage:** of 93 strong creatures whose real hits were measured on the old instance, 39 hit for what their damage stat says. The obvious mechanism would have missed the other 54 (`docs/systems/scaling.md`, section 3).
+- **A stage's hidden advancement reaches one player only,** the one who sets the stage off (`Triggers`: nothing gives it to the others). Hints and guide books go by it.
+- **Items of our own** (keys, eyes) had no maker in any list.
+- **AoA exists for Forge 1.20.1,** so one of the three ports isn't needed. Eternal Starlight only for 1.21 (Modrinth, that day).
+- **Guide books:** Patchouli's documentation has entries tied to an advancement that don't show at all until then (`secret`). **Hints:** Questlog 3.6.0 has hidden quests and a requirement on an advancement (its source and documentation). Neither was run.
+
 ## His first goals, and where each is now
-Every place was looked up by a script on the day: 30 goals, 43 places, none missing. `docs/vision.md` was not touched.
+Every place was looked up by a script on the day: 30 goals, 44 places, none missing. `docs/vision.md` was not touched.
 
 **The first roadmap, as he wrote it (`docs/vision.md`, part 1):**
 
@@ -51,9 +62,9 @@ Every place was looked up by a script on the day: 30 goals, 43 places, none miss
 | Mod list for progression and tweaking | ahead | P3 (recipes, hints, books) and P5 (content mods) |
 | A mod for structures and mods appearing with the progression | done | built: the stages, and what generates by stage (`divine_stage`, `divine_worldgen`) |
 | Alternate dimension mod | done | built: the overworld copies and their portals; you approved them on 29 December |
-| Porting mods (AoA, DawnCraft's mobs, Eternal Starlight) | ahead | P5, or later |
+| Porting mods (AoA, DawnCraft's mobs, Eternal Starlight) | ahead | AoA no longer needs it: it exists for our version now. The others P5, or later |
 | Changing mods (Dungeons Combat, Epic Fight) | ahead | P5, or later, in the same item |
-| Tweak progression and scaling | ahead | a first sketch from the shortlist of mods, then the detail in P5, with the mod for how strong things are |
+| Tweak progression and scaling | ahead | the system for mob and item stats in P1; a first sketch from the shortlist of mods; the real numbers in P5 |
 
 **His notes of 2026-12-18 (20 paragraphs; all 45 notes one by one: `2026-12-18-roadmap.md`):**
 
@@ -101,7 +112,7 @@ Every place was looked up by a script on the day: 30 goals, 43 places, none miss
 | 012 | The "experimental settings" warning | P6 | stays | Waiting on the owner, P6 |  |
 | 013 | The compasses' settings that are design | P3 | stays | Waiting on the owner, P3 |  |
 | 014 | Villagers picking their trades again (D-038), open to change | P1 | another phase or list | Waiting on the owner, P5 |  |
-| 015 | Vanilla's local difficulty | parked | joined with others | Waiting on the owner, P5, one item with 050 | from parked: it goes with step 5 |
+| 015 | Vanilla's local difficulty | parked | joined with others | Waiting on the owner, P1, one item with 050 | asked when step 5 is built |
 | 016 | The talk about hints | P1 | joined with others | The mods our systems work through, P3, one item with 057 | it waited on research, not on the owner |
 | 017 | Progression sessions with the owner | alongside | stays | Alongside: the first sketch of the progression | now with a shortlist of content mods before it (D-099) |
 | 018 | ProbeJS | P1 | joined with others | The mods our systems work through, P3, one item with 061 and 106 |  |
@@ -135,8 +146,8 @@ Every place was looked up by a script on the day: 30 goals, 43 places, none miss
 | 046 | Maps and `/locate` in a copy that allows mods | P1 | another phase or list | `divine_worldgen`, P5 | with the first such copy |
 | 047 | A design changed in a world being played | P1 | stays | `divine_worldgen`, P1 |  |
 | 048 | A test tool that can fail by chance | P1 | another phase or list | `divine_worldgen`, any time | when that tool is next used |
-| 049 | Step 5: mob strength by stage | parked | another phase or list | `divine_scaling`, P5 | from parked |
-| 050 | Vanilla's local difficulty | parked | joined with others | Waiting on the owner, P5, one item with 015 |  |
+| 049 | Step 5: mob and item stats, and the player's power | parked | another phase or list | `divine_scaling`, P1 | from parked: "we need the system itself first" (D-101) |
+| 050 | Vanilla's local difficulty | parked | joined with others | Waiting on the owner, P1, one item with 015 |  |
 | 051 | Guide books given at joining | P5 | stays | `divine_patches`, P5 |  |
 | 052 | What a search still costs, and slow new land | P2 | stays | `divine_patches`, P2 |  |
 | 053 | A mod's behaviour kept out of one dimension | P5 | stays | `divine_patches`, P5 |  |
@@ -158,7 +169,7 @@ Every place was looked up by a script on the day: 30 goals, 43 places, none miss
 | 069 | A waiting brewing stand with Radium | parked | stays | Our code against the code principles, parked | comes back if Radium is picked in P2 |
 | 070 | Notes on threads | any | stays | Our code against the code principles, any time |  |
 | 071 | Unit tests | any | stays | Our code against the code principles, any time |  |
-| 072 | The design file writes the copies; later mob strength | P1 | in two | The generator, P1; `divine_scaling`, P5 |  |
+| 072 | The design file writes the copies; and mob strength | P1 | in two | The generator, P1; `divine_scaling`, P1 |  |
 | 073 | Technical switches in the design file | P1 | stays | The generator, P1 |  |
 | 074 | A note when a rate is below the smallest share | P1 | stays | The generator, P1 |  |
 | 075 | Step 7: mistakes in the design, and leaks | P1 | in two | The checker: mistakes P1, leaks P5 |  |
@@ -235,4 +246,4 @@ Given to the owner with this work; the item itself: `docs/backlog.md`, `divine_u
 >
 > See the problem happen in the automated game first. Then fix it, and test it on the small set and with the old modpack's mods. Tell me what it costs when a stage opens, and what you didn't test.
 >
-> When it's done: update the documents, commit, tell me what I can look at myself in the game, and give me the prompt for the next step, the design file.
+> When it's done: update the documents, commit, tell me what I can look at myself in the game, and give me the prompt for the next step, the five small trials.

@@ -1,6 +1,6 @@
 # Vision and principles
 
-> **Status:** current · **Updated:** 2026-12-24
+> **Status:** current · **Updated:** 2026-12-29
 > **Scope:** what the pack is and must be. Part 1 is the owner's pitch, verbatim. Part 2 is every principle he has
 > stated while we built, one line each, with its source.
 > **Read when:** before designing, reviewing a mod, or building anything a player will meet. Every design, mod
@@ -109,6 +109,7 @@ its decision (`decisions.md`).
 | **A mod the owner likes is made to fit** | "Usually when i see a mod that i like i will do everything for it to become compatible and to stay", once it is safe (`workflow.md`, S-03) and known (S-04): its problems are fixed, not held against it. | owner's notes, 2026-12-18 (D-069) |
 | **Least code first** | config → datapack → KubeJS → custom mod, unless performance or capability demands otherwise. | `CLAUDE.md` |
 | **Simple rules that intervene as little as possible** | A system of ours should be a simple heuristic: the less it changes in the game, the better. When a mechanism needs more and more rules to handle its own side effects, or costs the player time (a world taking minutes longer to create), that is a reason to stop and reconsider it, not to add another rule. | owner, 2026-12-18 (biome values parked, D-066) |
+| **First see whether it can be done** | An idea that needs a system is checked, and tried small where nobody knows, before anything is built or planned on it: "we need to see if a system is doable before executing the idea, that way we know our scope and what we are dealing with". The list of systems and what is known of each: `systems/README.md`, section 5.1. | owner, 2026-12-29 (D-100) |
 | **The vision shapes the tools, never the reverse** | "make sure our tools are compatible with our vision. not the other way around, where the tools shape the vision. our vision will always shape our tools." | owner's notes, 2026-12-18 (D-069) |
 | **Progression is always open to change** | "we will also have plenty of differetn iterations and content mods will constatly be removed and added, progression will always be up to change": the design file and our tools take mods coming and going in their stride, and the progression's settings can change in a world already being played ("it needs to be"); biome values excepted, fixed when a world is made (D-058). | owner's notes, 2026-12-18 (D-069) |
 | **Design belongs to the owner** | Claude proposes with trade-offs; nothing about progression, theme or mod choice is settled silently. | D-013, `CLAUDE.md` |
