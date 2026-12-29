@@ -49,3 +49,8 @@ In the dev client, about 5 minutes; any world that has the copy (a copy's settin
 3. `/give @s red_bed`, `/time set night`, place the bed and sleep in it: morning comes.
 4. `/give @s obsidian 14` and `/give @s flint_and_steel`: build a nether portal in the copy and light it. Through it to the Nether; the way back leads to the overworld.
 5. If he likes, `/divineworldgen copies`: what each copy has, and when its trader is next due.
+
+## What the owner said (2026-12-29)
+"just played testes it also, its working however the morning looks weird, its like it jumps to day ... the f3 always told me it was day 1 even though i slept plenty of times, is this normal?"
+- **Day 1 every time:** his log has `/time set night` before each sleep (our own steps asked for it), and that command sets the clock to the night of day 0. For the next steps written: `/time add`, which keeps the count.
+- **The jump:** timed on the screen with his mods, four nights in the overworld and four in a copy, the clock never set back. The same in both: 100 ticks in bed (99 once), then 3 to 20 ticks of night after waking (the game tells players the time once a second), then morning in one step (3 to 16 in the overworld, 8 to 20 in the copy). The days counted on, 0 to 8.

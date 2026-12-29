@@ -25,7 +25,7 @@ Anything other than "Passed" stops here, and he is told. A file Modgrade hasn't 
 
 **3. Read the code in full** (S-02): its source repo, or decompiled with readable names. Work out how it behaves in the cases that matter to us before any test. Go through "Judging a mod's code", nine parts. Part 7 is what it changes in vanilla, one line each, for him to judge (D-032). Part 9 is for every mod too: **can it be used to get around our stages?** A world-generation mod: note how it adds its land (data, TerraBlender, Blueprint, code), and any change in code that reaches every dimension (D-025). **What it ties to the overworld** (D-093): start from `java tools\OverworldScan.java <folder>`, then its settings; list each behaviour in plain words with where it would happen by the rule (where the mod lives), for him to confirm one by one. Where it only keeps saved data there, leave it.
 
-**4. What players say, and known bugs.** Its issue tracker; the comments on its CurseForge page (the owner's Chrome); forums by its name and by what it does. Reddit and Discord: he looks.
+**4. What players say, and known bugs.** What we met ourselves already: `docs/mods/README.md`. Its issue tracker; the comments on its CurseForge page (the owner's Chrome); forums by its name and by what it does. Reddit and Discord: he looks.
 
 **4b. What the game tells the player,** for every mod with something to use or to meet: the pack should explain itself, without a wiki (D-069, D-090). Read its book, tooltips, advancements and viewer pages; say what a player would still have to look up, what shows too early, and the cheapest way to fill the gap. For a content mod in full: `content-mods.md`, section 3.
 

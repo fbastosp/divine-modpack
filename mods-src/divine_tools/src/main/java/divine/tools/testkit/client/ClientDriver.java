@@ -53,6 +53,7 @@ import java.util.concurrent.CompletableFuture;
  * person too ("testkit kill - minecraft:zombie").</li>
  * <li>"mark": a label; frame times are summed up from each mark to the next. With "maxFrameMs" on a later
  * "expectFrames": {"mark": label, "maxFrameMs": n}, the longest frame after that mark must not exceed n.</li>
+ * <li>"sleep": "start", then "sleep": "stop" with "name": a night slept through, watched tick by tick (SleepWatch).</li>
  * <li>"trip": "start" with "name", then "trip": "stop" with "expect": a trip through a portal watched tick by tick, on the player's screen and
  * on the server (TripWatch): the swirl, freezes, how long it took, where it ended.</li>
  * <li>"walk": "forward" (or back, left, right, jump, sneak; two joined by +) for "ticks": the key held down.</li>
@@ -108,6 +109,7 @@ public final class ClientDriver {
         if (ticks > limit) { fail("the script did not finish in " + limit + " ticks (stopped in phase " + phase + ", step " + index + ")"); finish("timed out"); return; }
         Minecraft mc = Minecraft.getInstance();
         TripWatch.clientTick(mc);
+        SleepWatch.clientTick(mc);
         try {
             switch (phase) {
                 case BOOT -> boot(mc);
@@ -190,6 +192,11 @@ public final class ClientDriver {
             return true;
         }
         if (step.has("trip")) return trip(step);
+        if (step.has("sleep")) {
+            if (step.get("sleep").getAsString().equals("start")) SleepWatch.start();
+            else REPORT.add(SleepWatch.stop(step.has("name") ? step.get("name").getAsString() : "sleep"));
+            return true;
+        }
         if (step.has("walk")) return walk(mc, step);
         if (step.has("use")) { useOnBlock(mc, step); return true; }
         if (step.has("mark")) { Frames.mark(step.get("mark").getAsString()); return true; }

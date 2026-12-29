@@ -294,6 +294,7 @@ A JSON file: `{"steps": [ ... ]}`, optionally `"world": {"seed": "divine", "mode
 | `"command": "..."`, with optional `"expect": "text"`, `"expectNot": "text"` | runs a server command with full rights at the player's place; its answer goes to the report and can be checked |
 | `"mark": "label"` | starts a new stretch of the frame timeline |
 | `"trip": "start"`, `"name": "..."`, later `"trip": "stop"` with optional `"expect": {...}` | watches a trip through a portal tick by tick, on the player's screen and on the game's own server, and reports it in a line: when the swirl came and how strong it got, when and where the player arrived, the server's longest tick (a freeze), what surrounds the arrival. It reads only the game's own numbers, so any mod's portal can be judged. Every tick goes to `divine_testkit\trip-NAME.json` |
+| `"sleep": "start"`, later `"sleep": "stop"`, `"name": "..."` | watches a night slept through on the player's screen: ticks in bed, how long after waking the sky turned to morning, the day before and after |
 | `"walk": "forward"` (or `back`, `left`, `right`, `jump`, `sneak`; two joined by `+`), `"ticks": N` | the key held down |
 | `"use": [x, y, z]`, `"face": "up"` | the held item used on that face of that block, through the client's own click |
 | `"waitFor": "dimension:ID"` or `"swirl:0.9"`, `"timeout": N` | waits until the player is in that dimension with no screen in the way, or until a portal's swirl is that strong |
