@@ -61,6 +61,7 @@
 | `2026-12-29-backlog-snapshot.md` | the complete backlog, and the roadmap's phases, as they stood that day before the order was revised |
 | `2026-12-29-locked-advancements.md` | step 8 (D-103): what 936 advancements of the old modpack ask for, the three ways considered, before and after, the reading check that found two faults, what was found and not done |
 | `2026-12-29-datapacks-as-mods.md` | a lock reaches a datapack offered as a mod (D-105): Ultris and Towns and Towers seen getting past a lock, the ways considered, the names and the commands, what the first version got wrong |
+| `2026-12-29-mob-and-item-powers.md` | step 5 before any code: what every mob, boss and item of the old modpack does beyond its stats, read from the code by `tools\powers.ps1`; what the program got wrong and how it was checked against the arena; the numbers |
 
 ## Plans carried out
 | File | What | Replaced by |
