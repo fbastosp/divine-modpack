@@ -3,7 +3,7 @@
 > **Status:** current, the one document for this system · **Updated:** 2026-12-29
 > **Scope:** what `divine_unlocks` is, how it works as built, what is planned, what is measured, its limits, what is next.
 > **Read when:** working on recipes, brewing, the recipe book, the recipe viewer (JEI), loot, loot by stage, trades, enchantments, the safety nets, advancements.
-> **Code:** `mods-src/divine_unlocks` · **Decisions:** D-031, D-032, D-033, D-034, D-036, D-038, D-040, D-041, D-042, D-043, D-052, D-053, D-055, D-056, D-103 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
+> **Code:** `mods-src/divine_unlocks` · **Decisions:** D-031, D-032, D-033, D-034, D-036, D-038, D-040, D-041, D-042, D-043, D-052, D-053, D-055, D-056, D-103, D-104 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
 > **Not here:** the stages and what belongs to them (`docs/systems/stage.md`), world generation (`docs/systems/worldgen.md`), open work (`docs/backlog.md`). Until 2026-12-06 this was part of `divine_core` (`docs/archive/2026-12-06-core.md`); superseded research is listed at the end.
 
 ## 1. What it is
@@ -114,15 +114,17 @@ Built 2026-12-29. What the owner asked, in his words: D-103.
 **Tested** (2026-12-29; `docs/guides/test-tools.md`, "Advancements"; the first two seen failing on the build before):
 - **In the game window,** a small set (`tests/client/advancements.json`): joining, earning while locked, `/reload`, the hippogryph alone opened out of Ice and Fire, whole mods opened, dragons opened with the screen open, a stage locked again; also with the old instance's mods that touch that screen or the pop-ups (Better Advancements, Immersive UI, Bad Optimizations, Bookshelf), and with the pack's own seven mods.
 - **On a server with the old instance's mods,** 65 of them locked (`analysis/core/advancements-old-instance.md`): with every advancement of every mod earned while they were locked, nothing of theirs showed, popped up or was written; Minecraft's 110 were all there, each where the game's own files have it. After the kill all of them were there, ticked, with nothing announced; the same after leaving and joining.
+- **In the game window with the old instance's whole set** (`tests/client/big-advancements.json`: 172 mods with their own settings, 65 of them behind one kill, everything of every mod and of Minecraft's earned at once while they were locked): nothing of the 37 that have advancements showed, popped up or was written; after the kill all of it was there, ticked, with nothing announced.
 - **What each one asks for, read right?** A made-up design with a stage of its own for each of the 1,955 things the 936 name, and what the mod says each waits for beside what the files say: 893 of the 932 loaded the same, the other 39 looked at one by one and right (files another mod replaces, one in an old format that the game itself reads as "anything", things named in a picture's data). With everything locked, none of the 932 is there. It found two faults that every other test had passed (the worklog, `docs/archive/2026-12-29-locked-advancements.md`).
 
 Limits:
-- **What a title or a description says isn't read:** an open advancement that names something locked shows the name. Twilight Forest's for killing the Naga says that its scale gets past the magic around "the Lich's tower": with the Naga in one stage and the Lich in a later one, the player reads of the Lich early. It takes a mod opened in parts. About 60 of the old instance's 936 name a creature of their own mod that they don't ask for (their texts searched for the creatures' names, 2026-12-29; places and items weren't). Where it matters, the design puts that one advancement in the later stage, by its id.
+- **What a title or a description says isn't read:** an open advancement that names something locked shows the name (Twilight Forest's for killing the Naga names "the Lich's tower"). It takes a mod opened in parts; about 60 of the old instance's 936 could. Left so (D-104).
 - **One given by a mod's own code says nothing of what it is about,** so it goes with the one above it (257 of the old instance's 936). Where that isn't right in a mod opened in parts, the design names it with a pattern (`born_in_chaos_v1:*pumpkinhead*` reaches the creature, its drops and its advancement).
-- **A mod whose data goes by another name than its id** isn't reached by its id: Ultris is `ultris_mr`, its data `1_splatus`. True of every lock, not only here: the design writes both.
+- **A mod whose data goes by another name than its id** isn't reached by its id. Two of the old instance's 172 do this: Ultris (`ultris_mr`, its things `1_splatus`), whose tab was there from the start in that window test although the design locks it, and Towns and Towers (`t_and_t`, its things `kaisyn` and `towns_and_towers`). True of every lock, its dungeons and chests too: until the generator adds the other names by itself (`docs/backlog.md`, "The checker"), the design writes them.
 - **A file that a locked mod replaced stays that mod's version** (Ancient Aether replaces some of the Aether's; YUNG's mods two of Minecraft's, which look the same and are met the same way).
 - **What an advancement gives comes when it is earned,** locked or not: a book given by one at joining would come out empty while its mod is locked, and never again. None in the old instance gives one that way.
-- **Mods that add goals to Minecraft's own** (Quark and the mods built on Blueprint: more creatures in Monsters Hunted, more food in A Balanced Diet) add them while locked too: such an advancement can't be finished until that mod opens (`docs/backlog.md`).
+- **Mods that add goals to Minecraft's own** (Quark and the mods built on Blueprint: more creatures in Monsters Hunted, more food in A Balanced Diet) add them while locked too: such an advancement can't be finished until that mod opens. Left so (D-104).
+- **The Statistics screen** (Esc, Statistics) lists a locked mod's own counters, at zero ("Blue Skies Bosses Defeated"; five of the old instance's mods; read in their files, not seen in the game). Left so (D-104).
 
 ## 4. The recipe viewer: the "quiet viewer" (D-034)
 The problem: JEI rebuilds itself whenever the recipe list changes, which froze the game for 4.2 s at every stage opening in a 175-mod pack.
@@ -220,9 +222,9 @@ Step 8 (advancements), the old instance with 65 mods locked and every advancemen
 
 | Moment | Cost |
 |---|---:|
-| World load, `/reload` | 75 to 90 ms to read and judge mods' 932 advancements, once (10 ms), and 4 ms to put it in place |
-| A stage opening | 5 ms on the server: 2 ms for 32 tabs changed and laid out anew, 3 ms to tell one player everything (2.5 ms); each other player online adds their own 3 ms (by how it works; measured with one) |
-| The player's game | 1 to 3 ms to take it all in, some 1,050 advancements at once (the game's own code, run on what the test player was sent); in the real window 0.4 ms for 81, and no longer frame than on the build before. Between two computers the message is as large as the one at joining (36 KB for 81) |
+| World load, `/reload` | 75 to 90 ms to read and judge mods' 932 advancements, once (10 ms), and 4 ms to put it in place; 132 ms in the game window, which loads everything else at the same time |
+| A stage opening | 5 ms on the server: 2 ms for 32 tabs changed and laid out anew, 3 ms to tell one player everything (2.5 ms); each other player online adds their own 3 ms (by how it works; measured with one). In the game window with the whole set 3.4 ms: 1.4 and 2.0 |
+| The player's game | 3.6 ms to take in all 1,045 at once (a message of 435 KB), in the real window with the whole set; 0.4 ms for 81 (36 KB). The longest frame as those 65 mods open: 189 ms, nearly all of it the recipe lists (226 ms before step 8) |
 | The owner's own game, the same day (the pack's seven mods and three content mods, 55 advancements; from its log) | 1.8 to 2.5 ms at each of his three stages; 10 ms as the world loaded |
 | During play | nothing: no hook, nothing asked |
 

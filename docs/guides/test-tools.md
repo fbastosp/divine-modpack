@@ -102,7 +102,7 @@ What is expected never comes from our mod: whether an advancement has something 
 - **On a server, with any set of mods:** `tools\advancements-test.ps1` (what it looks at, and when: its header). With `-UnlocksJar` an older build, to see it fail.
 - **In the game window:** `tests\client\advancements.json`, design `docs\progression\test-design-advancements.yaml`, with Ice and Fire, Citadel, Unearthed Journey, Caverns and Chasms, Environmental and Blueprint: joining, earning while locked, `/reload`, a part of a mod opening, whole mods opening, a stage opening with the screen open, a stage locked again. Its controls: what is earned while open must announce itself, one of them by the very kill that opens a stage.
 
-- **The old instance's whole set in the window:** `tests\client\big-advancements.json` (config `.cache\progression\all`, `-Memory 6G -Timeout 1800`). **Not run yet:** on 2026-12-29 the PC had 8.5 GB free, too little for it; the same set was checked on a server instead.
+- **The old instance's whole set in the window:** `tests\client\big-advancements.json` (config `.cache\progression\all`, `-Memory 6G -Timeout 1800`, the old pack's own `config\` and `defaultconfigs\` put in the game folder first, then `-Keep -NewWorld`; Structurify left out). Passed on 2026-12-29 in 223 s.
 
 Seen to fail (2026-12-29, on the build before): 30 of the client script's expectations, the owner's two chat lines among them; every look of the server test.
 
