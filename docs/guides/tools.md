@@ -46,7 +46,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | `server.ps1` | a test server: boot, commands, report | any check on a server | 1 min small, 4 min with the old instance's mods |
 | `client-test.ps1` | the real game, driven by a script | what a person sees or feels | 1 to 2 min small, 4 to 8 min large |
 
-**Testing a feature, measuring:** `absence-test`, `advancements-test`, `datapack-mod-test`, `loot-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
+**Testing a feature, measuring:** `absence-test`, `advancements-test`, `datapack-mod-test`, `loot-test`, `strength-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
 
 **What runs by itself, and what looks after the setup**
 
@@ -214,6 +214,12 @@ Whether locking a mod locks all it brings, whatever name its things carry, and k
 `tools\loot-test.ps1 [-Design <yaml>] [-Name <id>] [-Instance <dir>] [-Rolls 500] [-Kills 30] [-CheckOnly]`
 
 **loot by stage test** (`docs/guides/test-tools.md`): a design's `loot:` sections on a vanilla server with our mods only (or an instance's mods and settings, `-Instance`); the test player rolls the tables and kills the mobs they change with no rules, with no stage open, after each stage opens, with every stage locked again, reopened in the reverse order and after `/reload`, and every rule is checked against what came out (the stage opened last wins, D-044). Default design `docs\progression\test-design-loot.yaml`; report `analysis\core\loot-<Name>.md`. `-CheckOnly`: the last run's rolls against another design (the negative control `test-design-loot-wrong.yaml` must fail). Exit 0 = PASS.
+
+#### strength-test.ps1
+
+`tools\strength-test.ps1 [-Design <yaml>] [-Name <id>] [-Instance <dir>] [-NoRestart] [-CheckOnly] [-GeneratorOnly]`
+
+**how strong mobs are** (`divine_scaling`, step 5; `docs/guides/test-tools.md`): a design's `mobs:` on a vanilla server with our mods only (or an instance's mods and settings, `-Instance`); in each phase (no lines, the lines with no stage, each stage, all locked again, after a restart, all reopened in the reverse order, after `/reload`) every kind of living creature is spawned and its stats read as it joins and half a second later; `tools/StrengthTest.java` works out by itself what each should have. Also creatures that stay (through every stage, a portal and the restart), the Wither from blocks, a raid's count, from how far a husk notices a player. First, a design with a mistake on every line must be refused, each with its reason (`-GeneratorOnly`: that alone, 2 s). Default design `docs\progression\test-design-strength.yaml`; report `analysis\scaling\strength-<Name>.md`. `-CheckOnly`: the last run against another design (the negative control `test-design-strength-lies.yaml` must fail). Exit 0 = PASS.
 
 #### balance.ps1
 

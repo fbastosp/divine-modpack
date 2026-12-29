@@ -58,6 +58,8 @@ import java.util.function.Function;
  * INGREDIENT ROUNDS (a real stand placed beside whoever gives the command: whether its arrow runs, and what its tick
  * costs); plant unended (notes left open on purpose, the negative control of
  * /divineworldgen pairs).</li>
+ * <li><b>How strong creatures are</b> (StrengthChecks, step 5, divine_scaling): strength dump LABEL [DIMENSION] | keep | kept LABEL |
+ * wither LABEL | raid LABEL | gear LABEL COUNT | sight PLAYER MOB DISTANCE LABEL | status. Each writes divine_testkit/strength-LABEL-WHAT.json.</li>
  * <li><b>The client driver</b> (client/ClientDriver): on a game client started by tools\client-test.ps1, runs the
  * script in divine_testkit/script.json and writes divine_testkit/result.json.</li>
  * </ul>
@@ -80,6 +82,7 @@ public final class DivineTestkit {
             CompassSearches.tick();
             LandReady.tick();
             TripChecks.tick();
+            StrengthChecks.tick(e.getServer());
         }
     }
 
@@ -96,7 +99,10 @@ public final class DivineTestkit {
 
     /** Last in line: what another mod keeps out isn't counted. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public void onJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent e) { SpawnerChecks.joined(e); }
+    public void onJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent e) {
+        SpawnerChecks.joined(e);
+        StrengthChecks.joined(e.getEntity());
+    }
 
     @SubscribeEvent
     public void onServerStopping(ServerStoppingEvent e) {
@@ -113,6 +119,7 @@ public final class DivineTestkit {
         LandReady.forget();
         TripChecks.forget();
         SpawnerChecks.forget();
+        StrengthChecks.forget();
         TickWatch.forget();
         MapChecks.releaseWorkers();
         MapChecks.forget();
@@ -313,6 +320,29 @@ public final class DivineTestkit {
                                                         IntegerArgumentType.getInteger(c, "rounds")));
                                             } catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) { return say(c, "can't make that item: " + ex.getMessage()); }
                                         }))))))
+                // how strong creatures are as the game has them (StrengthChecks; step 5, divine_scaling)
+                .then(Commands.literal("strength")
+                        .then(Commands.literal("dump").then(Commands.argument("label", StringArgumentType.word())
+                                .executes(c -> say(c, StrengthChecks.dump(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"))))
+                                .then(Commands.argument("dimension", DimensionArgument.dimension())
+                                        .executes(c -> say(c, StrengthChecks.dump(DimensionArgument.getDimension(c, "dimension"), StringArgumentType.getString(c, "label")))))))
+                        .then(Commands.literal("keep").executes(c -> say(c, StrengthChecks.keep(c.getSource().getServer().overworld()))))
+                        .then(Commands.literal("kept").then(Commands.argument("label", StringArgumentType.word())
+                                .executes(c -> say(c, StrengthChecks.kept(c.getSource().getServer(), StringArgumentType.getString(c, "label"))))))
+                        .then(Commands.literal("wither").then(Commands.argument("label", StringArgumentType.word())
+                                .executes(c -> say(c, StrengthChecks.wither(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"))))))
+                        .then(Commands.literal("gear").then(Commands.argument("label", StringArgumentType.word()).then(Commands.argument("count", IntegerArgumentType.integer(1, 100000))
+                                .executes(c -> say(c, StrengthChecks.gear(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"), IntegerArgumentType.getInteger(c, "count")))))))
+                        .then(Commands.literal("raid").then(Commands.argument("label", StringArgumentType.word())
+                                .executes(c -> say(c, StrengthChecks.raid(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"))))))
+                        .then(Commands.literal("sight").then(Commands.argument("player", StringArgumentType.word())
+                                .then(Commands.argument("mob", ResourceArgument.resource(e.getBuildContext(), Registries.ENTITY_TYPE))
+                                        .then(Commands.argument("distance", IntegerArgumentType.integer(1, 120)).then(Commands.argument("label", StringArgumentType.word())
+                                                .executes(c -> {
+                                                    EntityType<?> type = ResourceArgument.getEntityType(c, "mob").value();
+                                                    return with(c, p -> StrengthChecks.sight(p, type, IntegerArgumentType.getInteger(c, "distance"), StringArgumentType.getString(c, "label")));
+                                                }))))))
+                        .then(Commands.literal("status").executes(c -> say(c, StrengthChecks.status()))))
                 .then(Commands.literal("plant").then(Commands.literal("unended").executes(c -> say(c, AuditChecks.plantUnended()))))
                 .then(Commands.literal("bench").then(Commands.argument("player", StringArgumentType.word())
                         .then(Commands.argument("rounds", IntegerArgumentType.integer(1, 10000))

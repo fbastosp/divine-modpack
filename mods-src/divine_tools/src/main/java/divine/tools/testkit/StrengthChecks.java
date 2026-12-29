@@ -1,0 +1,412 @@
+package divine.tools.testkit;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
+import net.minecraft.world.entity.ai.attributes.RangedAttribute;
+import net.minecraft.world.entity.ai.goal.WrappedGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.ai.targeting.TargetingConditions;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.raid.Raid;
+import net.minecraft.world.entity.raid.Raider;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.WitherSkullBlock;
+import net.minecraft.world.level.block.entity.SkullBlockEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * How strong creatures are as the game has them (step 5, divine_scaling), written down for tools\StrengthTest.java, which
+ * works out by itself what they should be. Nothing here asks the mod under test: only the creature's own stats are read.
+ * Each writes divine_testkit/strength-LABEL-WHAT.json; `status` says whether it is done.
+ * <ul>
+ * <li>dump LABEL [DIMENSION]: every kind of living creature, spawned as a command does it, a batch at a time high above the
+ * world's spawn, each in its own place; read as it joins, and again half a second later (some change their own stats once
+ * they live), then taken away with whatever it brought.</li>
+ * <li>keep: a few kinds that stay, still and unharmed; kept LABEL reads them again, wherever they are now: after a stage, a
+ * restart of the server, a portal, their strength must be what it was.</li>
+ * <li>wither LABEL: one summoned from soul sand and skulls, read when it is born and when it is done charging.</li>
+ * <li>raid LABEL: three raiders joining a raid the way the game does it: what the raid counts, and what they have.</li>
+ * <li>gear LABEL COUNT: what the game makes of its local difficulty (D-109) at a place, and how many of so many zombies made
+ * ready there wear armour or lead others.</li>
+ * <li>sight PLAYER MOB DISTANCE LABEL: whether a creature notices that player from that far, within ten seconds.</li>
+ * </ul>
+ * Server thread.
+ */
+final class StrengthChecks {
+    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().serializeSpecialFloatingPointValues().create();
+    private static final int BATCH = 24, SETTLE = 10, HEIGHT = 200;
+    private static final String KEPT = "divine_strength_kept";
+    private static final List<String> STAY = List.of("minecraft:zombie", "minecraft:cow", "minecraft:husk", "minecraft:enderman", "minecraft:skeleton", "minecraft:sheep", "minecraft:iron_golem", "minecraft:pillager", "minecraft:goat");
+
+    private record One(JsonObject record, LivingEntity mob) { }
+
+    private static String job;                     // what runs now, or null
+    private static String said = "nothing asked";  // what the last one said when it was done
+    // dump
+    private static ServerLevel level;
+    private static String label;
+    private static List<EntityType<?>> kinds;
+    private static int next, wait;
+    private static final List<One> batch = new ArrayList<>();
+    private static final List<Entity> brought = new ArrayList<>();
+    private static JsonArray out;
+    // wither, sight
+    private static WitherBoss wither;
+    private static JsonObject record;
+    private static Mob watcher;
+    private static ServerPlayer watched;
+
+    private StrengthChecks() { }
+
+    static String status() { return job == null ? "idle; " + said : job + (kinds == null ? "" : " " + next + "/" + kinds.size()); }
+
+    static void forget() {
+        job = null; level = null; kinds = null; out = null; wither = null; record = null; watcher = null; watched = null;
+        batch.clear();
+        brought.clear();
+    }
+
+    /** Whatever joins while a batch is alive goes away with it. */
+    static void joined(Entity e) { if (kinds != null && !(e instanceof ServerPlayer) && !e.level().isClientSide) brought.add(e); }
+
+    static void tick(MinecraftServer server) {
+        if (job == null) return;
+        try {
+            if (kinds != null) dumpTick();
+            else if (wither != null) witherTick();
+            else if (watcher != null) sightTick();
+        } catch (RuntimeException | LinkageError ex) {
+            DivineTestkit.LOG.error("divine_testkit: strength {} failed", job, ex);
+            done("FAILED: " + ex);
+        }
+    }
+
+    private static void done(String what) {
+        said = job + ": " + what;
+        forget();
+    }
+
+    // ------------------------------------------------------------------ every kind
+    static String dump(ServerLevel in, String name) {
+        if (job != null) return "busy: " + status();
+        job = "dump";
+        level = in;
+        label = name;
+        kinds = new ArrayList<>();
+        for (EntityType<?> t : ForgeRegistries.ENTITY_TYPES) if (DefaultAttributes.hasSupplier(t) && t != EntityType.PLAYER) kinds.add(t);
+        kinds.sort(Comparator.comparing(t -> EntityType.getKey(t).toString()));
+        next = 0;
+        out = new JsonArray();
+        for (int i = 0; i < BATCH; i++) hold(spot(i));
+        return "reading " + kinds.size() + " kinds of living creature in " + in.dimension().location();
+    }
+
+    private static BlockPos spot(int i) {
+        BlockPos spawn = level.getSharedSpawnPos();
+        return new BlockPos(spawn.getX() + (i % 6) * 32 - 80, HEIGHT, spawn.getZ() + (i / 6) * 32 - 48);
+    }
+
+    /**
+     * The place's land is kept loaded, so that what is put there lives. Asked once a place: asked again, the game marks its
+     * list of such places as saved when it isn't (ServerLevel.setChunkForced), and after a restart nothing is loaded.
+     */
+    private static void hold(BlockPos at) {
+        if (!level.getForcedChunks().contains(new ChunkPos(at).toLong())) level.setChunkForced(at.getX() >> 4, at.getZ() >> 4, true);
+        level.getChunk(at);
+    }
+
+    private static void dumpTick() {
+        if (!batch.isEmpty()) {
+            if (--wait > 0) return;
+            for (One o : batch) {
+                o.record().add("later", read(o.mob()));
+                o.record().addProperty("alive", o.mob().isAlive());
+                o.record().addProperty("hurt", o.mob().getLastDamageSource() != null);
+            }
+            for (Entity e : List.copyOf(brought)) if (!e.isRemoved()) try { e.discard(); } catch (RuntimeException | LinkageError ex) { DivineTestkit.LOG.warn("divine_testkit: could not take {} away", e, ex); }
+            batch.clear();
+            brought.clear();
+            return;
+        }
+        if (next >= kinds.size()) {
+            JsonObject root = new JsonObject();
+            root.addProperty("dimension", level.dimension().location().toString());
+            root.add("limits", limits());
+            root.add("mobs", out);
+            done(write(label + "-mobs", root, out.size() + " kinds"));
+            return;
+        }
+        for (int i = 0; i < BATCH && next < kinds.size(); i++) {
+            EntityType<?> kind = kinds.get(next++);
+            JsonObject o = new JsonObject();
+            o.addProperty("id", EntityType.getKey(kind).toString());
+            JsonArray tags = new JsonArray();
+            kind.builtInRegistryHolder().tags().forEach(t -> tags.add(t.location().toString()));
+            o.add("tags", tags);
+            out.add(o);
+            try {
+                LivingEntity mob = put(level, kind, spot(i));
+                if (mob == null) { o.addProperty("error", "not let into the world, or not a living thing"); continue; }
+                o.add("spawned", read(mob));
+                batch.add(new One(o, mob));
+            } catch (RuntimeException | LinkageError ex) { o.addProperty("error", ex.toString()); }
+        }
+        wait = SETTLE;
+        if (batch.isEmpty()) brought.clear();
+    }
+
+    /** One creature the way a command spawns it: made ready (its variant, what it wears), then let into the world. */
+    private static LivingEntity put(ServerLevel in, EntityType<?> kind, BlockPos at) {
+        Entity e = kind.create(in);
+        if (!(e instanceof LivingEntity mob)) return null;
+        mob.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        if (mob instanceof Mob m) ForgeEventFactory.onFinalizeSpawn(m, in, in.getCurrentDifficultyAt(at), MobSpawnType.COMMAND, null, null);
+        return in.addFreshEntity(mob) ? mob : null;
+    }
+
+    /** What the game itself allows each stat: a mod may have lifted it. */
+    private static JsonObject limits() {
+        JsonObject o = new JsonObject();
+        for (Attribute a : ForgeRegistries.ATTRIBUTES) if (a instanceof RangedAttribute r) {
+            JsonArray l = new JsonArray();
+            l.add(r.getMinValue());
+            l.add(r.getMaxValue());
+            o.add(String.valueOf(ForgeRegistries.ATTRIBUTES.getKey(a)), l);
+        }
+        return o;
+    }
+
+    /** A creature's health and every stat it has: the base, what is on it, what it comes to; and how far its hunting looks. */
+    private static JsonObject read(LivingEntity mob) {
+        JsonObject o = new JsonObject();
+        o.addProperty("health", mob.getHealth());
+        o.addProperty("maxHealth", mob.getMaxHealth());
+        JsonObject stats = new JsonObject();
+        for (Attribute a : ForgeRegistries.ATTRIBUTES) {
+            if (!mob.getAttributes().hasAttribute(a)) continue;
+            AttributeInstance s = mob.getAttribute(a);
+            if (s == null) continue;
+            JsonObject v = new JsonObject();
+            v.addProperty("base", s.getBaseValue());
+            v.addProperty("value", s.getValue());
+            JsonArray on = new JsonArray();
+            for (AttributeModifier m : s.getModifiers()) {
+                JsonArray x = new JsonArray();
+                x.add(m.getName());
+                x.add(m.getOperation().name());
+                x.add(m.getAmount());
+                on.add(x);
+            }
+            if (on.size() > 0) v.add("on", on);
+            stats.add(String.valueOf(ForgeRegistries.ATTRIBUTES.getKey(a)), v);
+        }
+        o.add("stats", stats);
+        if (mob instanceof Mob m) {
+            JsonArray hunts = new JsonArray();
+            for (WrappedGoal g : m.targetSelector.getAvailableGoals())
+                if (g.getGoal() instanceof NearestAttackableTargetGoal<?> hunt) {
+                    TargetingConditions c = ObfuscationReflectionHelper.getPrivateValue(NearestAttackableTargetGoal.class, hunt, "f_26051_"); // targetConditions
+                    Double range = c == null ? null : ObfuscationReflectionHelper.<Double, TargetingConditions>getPrivateValue(TargetingConditions.class, c, "f_26873_"); // range
+                    hunts.add(range);
+                }
+            if (hunts.size() > 0) o.add("hunts", hunts);
+        }
+        return o;
+    }
+
+    // ------------------------------------------------------------------ some that stay
+    static String keep(ServerLevel in) {
+        level = in;
+        int n = 0;
+        for (String id : STAY) {
+            BlockPos at = spot(n).above(20);
+            hold(at);
+            LivingEntity mob = put(in, ForgeRegistries.ENTITY_TYPES.getValue(ResourceLocation.tryParse(id)), at);
+            if (mob == null) continue;
+            mob.addTag(KEPT);
+            mob.setInvulnerable(true);
+            if (mob instanceof Mob m) { m.setNoAi(true); m.setPersistenceRequired(); }
+            n++;
+        }
+        return n + " creatures stay, high above the spawn (tag " + KEPT + ")";
+    }
+
+    static String kept(MinecraftServer server, String name) {
+        JsonArray list = new JsonArray();
+        for (ServerLevel in : server.getAllLevels())
+            for (Entity e : in.getAllEntities())
+                if (e instanceof LivingEntity mob && e.getTags().contains(KEPT)) {
+                    JsonObject o = new JsonObject();
+                    o.addProperty("id", EntityType.getKey(e.getType()).toString());
+                    o.addProperty("uuid", e.getStringUUID());
+                    o.addProperty("dimension", in.dimension().location().toString());
+                    o.add("spawned", read(mob));
+                    list.add(o);
+                }
+        JsonObject root = new JsonObject();
+        root.add("limits", limits());
+        root.add("mobs", list);
+        return "kept: " + write(name + "-kept", root, list.size() + " creatures");
+    }
+
+    // ------------------------------------------------------------------ the Wither, from blocks
+    static String wither(ServerLevel in, String name) {
+        if (job != null) return "busy: " + status();
+        level = in;
+        BlockPos foot = spot(0).above(40);
+        hold(foot);
+        in.setBlockAndUpdate(foot, Blocks.SOUL_SAND.defaultBlockState());
+        for (int dx = -1; dx <= 1; dx++) in.setBlockAndUpdate(foot.offset(dx, 1, 0), Blocks.SOUL_SAND.defaultBlockState());
+        for (int dx = -1; dx <= 1; dx++) in.setBlockAndUpdate(foot.offset(dx, 2, 0), Blocks.WITHER_SKELETON_SKULL.defaultBlockState());
+        BlockPos last = foot.offset(1, 2, 0);
+        if (!(in.getBlockEntity(last) instanceof SkullBlockEntity skull)) return "no skull was placed";
+        WitherSkullBlock.checkSpawn(in, last, skull);
+        List<WitherBoss> born = in.getEntitiesOfClass(WitherBoss.class, new AABB(foot).inflate(8));
+        if (born.isEmpty()) return "no Wither came of the blocks";
+        job = "wither";
+        label = name;
+        wither = born.get(0);
+        record = new JsonObject();
+        record.add("limits", limits());
+        record.add("born", read(wither));
+        return "a Wither was summoned from blocks: " + wither.getHealth() + " of " + wither.getMaxHealth();
+    }
+
+    private static void witherTick() {
+        if (wither.isAlive() && wither.getInvulnerableTicks() > 0) return;
+        record.add("ready", read(wither));
+        String what = wither.getHealth() + " of " + wither.getMaxHealth() + " when it is done charging";
+        wither.discard();
+        done(write(label + "-wither", record, what));
+    }
+
+    // ------------------------------------------------------------------ a raid's count
+    static String raid(ServerLevel in, String name) {
+        level = in;
+        BlockPos at = spot(1).above(40);
+        hold(at);
+        Raid raid = new Raid(990099, in, at);
+        List<Raider> raiders = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            Raider r = EntityType.PILLAGER.create(in);
+            if (r == null) continue;
+            raid.joinRaid(1, r, at, false);
+            raiders.add(r);
+        }
+        JsonObject o = new JsonObject();
+        float have = 0;
+        for (Raider r : raiders) have += r.getHealth();
+        o.addProperty("counted", raid.getTotalHealth());
+        o.addProperty("have", have);
+        o.addProperty("raiders", raiders.size());
+        raiders.forEach(Entity::discard);
+        return "raid: " + write(name + "-raid", o, "counted " + raid.getTotalHealth() + ", they have " + have);
+    }
+
+    // ------------------------------------------------------------------ vanilla's local difficulty, and what zombies wear by it
+    static String gear(ServerLevel in, String name, int count) {
+        level = in;
+        BlockPos at = spot(2);
+        hold(at);
+        DifficultyInstance d = in.getCurrentDifficultyAt(at);
+        int armour = 0, leaders = 0;
+        for (int i = 0; i < count; i++) {
+            Zombie z = EntityType.ZOMBIE.create(in);
+            if (z == null) return "no zombie can be made here";
+            z.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+            ForgeEventFactory.onFinalizeSpawn(z, in, in.getCurrentDifficultyAt(at), MobSpawnType.COMMAND, null, null);
+            for (EquipmentSlot s : EquipmentSlot.values()) if (s.isArmor() && !z.getItemBySlot(s).isEmpty()) { armour++; break; }
+            AttributeInstance health = z.getAttribute(Attributes.MAX_HEALTH);
+            if (health != null && health.getModifiers().stream().anyMatch(m -> m.getName().equals("Leader zombie bonus"))) leaders++;
+        }
+        JsonObject o = new JsonObject();
+        o.addProperty("difficulty", in.getDifficulty().getId());
+        o.addProperty("days", in.getDayTime());
+        o.addProperty("lived", in.getChunkAt(at).getInhabitedTime());
+        o.addProperty("moon", in.getMoonBrightness());
+        o.addProperty("effective", d.getEffectiveDifficulty());
+        o.addProperty("zombies", count);
+        o.addProperty("armour", armour);
+        o.addProperty("leaders", leaders);
+        return "gear: " + write(name + "-gear", o, "local difficulty " + d.getEffectiveDifficulty() + "; of " + count + " zombies " + armour + " wear armour, " + leaders + " lead");
+    }
+
+    // ------------------------------------------------------------------ from how far it notices
+    static String sight(ServerPlayer player, EntityType<?> kind, int distance, String name) {
+        if (job != null) return "busy: " + status();
+        level = player.serverLevel();
+        BlockPos a = spot(0).above(60), b = a.relative(Direction.EAST, distance);
+        for (BlockPos p : List.of(a, b)) {
+            hold(p);
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) level.setBlockAndUpdate(p.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+        }
+        TestPlayers.teleport(player, level, b.getX() + 0.5, b.getY(), b.getZ() + 0.5);
+        if (!(put(level, kind, a) instanceof Mob mob)) return "that can't be put there";
+        mob.setPersistenceRequired();
+        job = "sight";
+        label = name;
+        watcher = mob;
+        watched = player;
+        wait = 200;
+        record = new JsonObject();
+        record.addProperty("id", EntityType.getKey(kind).toString());
+        record.addProperty("distance", distance);
+        return EntityType.getKey(kind) + " looks for " + player.getGameProfile().getName() + " " + distance + " blocks away";
+    }
+
+    private static void sightTick() {
+        boolean noticed = watcher.getTarget() == watched;
+        if (!noticed && --wait > 0) return;
+        record.addProperty("noticed", noticed);
+        record.addProperty("ticks", 200 - wait);
+        String what = noticed ? "noticed after " + (200 - wait) + " ticks" : "not noticed in 200 ticks";
+        watcher.discard();
+        done(write(label + "-sight", record, what));
+    }
+
+    private static String write(String file, JsonObject o, String what) {
+        Path path = FMLPaths.GAMEDIR.get().resolve(DivineTestkit.NAME).resolve("strength-" + file + ".json");
+        try {
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, GSON.toJson(o), StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            DivineTestkit.LOG.error("divine_testkit: could not write {}", path, ex);
+            return "FAILED: could not write " + path;
+        }
+        return what + " -> " + path.getFileName();
+    }
+}

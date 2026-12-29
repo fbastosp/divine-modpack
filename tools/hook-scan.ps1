@@ -29,7 +29,7 @@ $cp = @((Join-Path $libs 'asm\9.6\asm-9.6.jar'), (Join-Path $libs 'asm-tree\9.6\
 foreach ($j in $cp) { if (-not (Test-Path -LiteralPath $j)) { throw "ASM is missing ($j): tools\setup.ps1 installs the test server's libraries" } }
 
 $ours = @()
-foreach ($m in 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_patches') {
+foreach ($m in 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_scaling', 'divine_patches') {
   $jar = Get-ChildItem -LiteralPath (Join-Path $ws '.cache\mods-build') -Filter "$m-*.jar" -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
   if (-not $jar) {
     $built = & (Join-Path $PSScriptRoot 'build-mod.ps1') $m | Select-Object -Last 1

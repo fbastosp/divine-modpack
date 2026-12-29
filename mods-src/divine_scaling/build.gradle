@@ -1,0 +1,130 @@
+// Divine Scaling: how strong mobs, items and the player are, from the design file (D-040; step 5, docs/systems/scaling.md).
+// Needs divine_stage. The same build as our other mods (trimmed from the Forge 47.4.28 MDK).
+plugins {
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+    id 'org.spongepowered.mixin' version '0.7.38'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    copyIdeResources = true
+
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'info'
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
+        }
+        server {
+            args '--nogui'
+        }
+    }
+}
+
+// Mixin settings: the general ones (divine_scaling.mixins.json), and one per folder for another mod
+// (divine/scaling/compat/MOD/mixins.json, D-050). The jar lists all it finds, so a new folder needs no line here.
+def resourcesDir = file('src/main/resources')
+def mixinConfigs = fileTree(resourcesDir).matching { include '**/*mixins.json' }.files
+        .collect { resourcesDir.toPath().relativize(it.toPath()).toString().replace(File.separator, '/') }.sort()
+
+mixin {
+    add sourceSets.main, "${mod_id}.refmap.json"
+    mixinConfigs.each { config it }
+}
+
+repositories {
+    mavenCentral()
+}
+
+jarJar.enable()
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    // MixinExtras (D-052): the hooks that chain and the wrapper around a whole method. Forge 47.4.28 doesn't ship it, so it rides inside our jar (jar-in-jar)
+    // with a version range: the game loads the newest copy any mod brings.
+    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${mixinextras_version}"))
+    implementation(jarJar("io.github.llamalad7:mixinextras-forge:${mixinextras_version}")) {
+        jarJar.ranged(it, "[${mixinextras_version},)")
+    }
+    // unit tests for pure logic (D-054, C-35): src/test/java, run by every build
+    testImplementation "org.junit.jupiter:junit-jupiter:${junit_version}"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher:${junit_platform_version}"
+    testImplementation files("${rootDir}/../../.cache/mods-build/divine_stage-${divine_stage_version}.jar")
+    // the stages (D-040): build divine_stage first (tools\build-mod.ps1 divine_stage). Only its own classes are used, so its built jar is enough to compile against
+    compileOnly files("${rootDir}/../../.cache/mods-build/divine_stage-${divine_stage_version}.jar")
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+            minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
+            forge_version: forge_version, forge_version_range: forge_version_range,
+            loader_version_range: loader_version_range,
+            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
+            mod_authors: mod_authors, mod_description: mod_description,
+            divine_stage_version: divine_stage_version,
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : mod_authors,
+                'MixinConfigs'            : mixinConfigs.join(',')
+        ])
+    }
+    finalizedBy 'reobfJar'
+    // the jar that ships is the one with MixinExtras inside (the jarJar task, below); this one is its plain half
+    archiveClassifier = 'slim'
+}
+
+// The jar that ships: our classes and, in META-INF/jarjar, MixinExtras. Renamed to the game's runtime names like the plain jar.
+reobf {
+    jarJar { }
+}
+
+tasks.named('jarJar') {
+    archiveClassifier = ''
+    finalizedBy 'reobfJarJar'
+}
+
+tasks.named('assemble') {
+    dependsOn 'jarJar'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    // Mixin writes its name table from the classes compiled in this run: always compile everything (see divine_worldgen)
+    options.incremental = false
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+}

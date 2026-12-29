@@ -1,0 +1,19 @@
+# A design with one mistake a line, for the generator (tools\progression.ps1): each must be refused with its own reason,
+# and nothing written. The reasons expected are in tools\strength-test.ps1 (-GeneratorOnly).
+mobs:
+  minecraft:zombie: 2                                      # a number for each thing, not one for the mob
+  minecraft:husk: { helth: 2 }                             # no such word
+  minecraft:drowned: { health: 0 }                         # nobody lives with none
+  minecraft:stray: { armor: lots }                         # not a number
+  minecraft:witch: { "minecraft:generic.attack_damage": 2 }   # a mob's damage is more than this stat
+  Minecraft Zombie: { health: 2 }                          # not a name
+  minecraft:bat: { dimensions: [minecraft:the_nether] }    # no numbers
+  minecraft:cow: { health: 2, dimensions: [nether] }       # not a dimension
+stages:
+  - id: one
+    mobs: [minecraft:zombie]                               # a list of names, no numbers
+  - id: two
+    world_age: 63                                          # not from 0 to 1
+    mobs:
+      minecraft:pig: { health: 2 }
+      minecraft:goat: { speed: -x2 }                       # not a number

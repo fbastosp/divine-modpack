@@ -4,6 +4,7 @@
 //   writes <outDir>/config/divine_stage.json    the stages, what opens them and what belongs to each, read by divine_stage (D-040)
 //          <outDir>/config/divine_unlocks.json  how loot changes as stages open, read by divine_unlocks (D-043)
 //          <outDir>/config/divine_worldgen.json how spawns, structures and features change as stages open, read by divine_worldgen (step 6)
+//          <outDir>/config/divine_scaling.json  how strong mobs are, from the start and as stages open, read by divine_scaling (step 5)
 //          <outDir>/map.md                      a picture of the stages (Mermaid), never edited by hand
 // Exit code 1 and nothing written when the design has an error. Run it through tools\progression.ps1.
 //
@@ -51,6 +52,18 @@
 // the last section that names it, the start first and then the open stages in the order they opened (the stage opened
 // last wins); within a section the rule naming a thing most precisely applies. Two stages that can open in either order
 // and set the same thing are noted.
+//
+// How strong mobs are (D-043, D-108, step 5), at the top of the file (from the world's start) or under a stage (mobs that
+// spawn from that stage on; one keeps what it spawned with), read by divine_scaling:
+//   mobs:
+//     minecraft:zombie: { health: 1.5, armor: +4 }     # one and a half times what the mod gives; four more
+//     cataclysm: { health: 0.8, dimensions: [minecraft:the_nether] }   # a whole mod, there only; or a list of such lines
+// The key is a mod, an id, a pattern with * or a #tag. The things: health, armor, toughness, speed, knockback_resistance,
+// sight (how far it notices), or any stat by its id. A number is times (1.5, or x1.5) or added (+4, -4), always against
+// what the mod gives, never an earlier stage's. Each number stands on its own: for each thing, the last section that says it
+// for the mob wins (D-044), and within a section the line naming the mob most precisely among those that say it.
+//   world_age: 0.5        # how old vanilla takes the world to be, for its mobs' gear, zombie leaders, phantoms (D-109):
+//                         # 0 as in a new world, 1 as in the oldest; at the top or under a stage; as vanilla where none is in force
 //
 // The reach of searches (D-083): how far the finders look (maps, /locate by a player, dolphins, Explorer's Compass and
 // Nature's Compass), at the top of the file only, read by divine_worldgen:
@@ -103,6 +116,10 @@ public class Progression {
         Map<String, Object> loot = new LinkedHashMap<>();
         /** rates by stage: spawns, structures, features -> rules, as divine_worldgen reads them */
         Map<String, Object> rates = new LinkedHashMap<>();
+        /** how strong mobs are from this stage on: lines, as divine_scaling reads them */
+        List<Object> mobs = new ArrayList<>();
+        /** how old vanilla takes the world to be from this stage on (null: not said) */
+        Double worldAge;
     }
 
     /** rates from the world's start: the top of the design file */
@@ -131,6 +148,9 @@ public class Progression {
             if (m.get("stages") != null) readStages(m.get("stages"), null, stages);
             always.addAll(strings(m.get("always"), "always"));
             startRates = readRates(m, "(start)");
+            startMobs = readMobs(m.get("mobs"), "(start)");
+            startWorldAge = readAge(m.get("world_age"), "(start)");
+            for (String later : List.of("items", "player")) if (m.get(later) != null) warnings.add("\"" + later + "\" is not read yet by this version of the generator");
             reach = readReach(m.get("reach"));
             biomes = readBiomes(m.get("biomes"));
             biomeValues = biomeValuesSwitch(m.get("biome_values"));
@@ -236,6 +256,33 @@ public class Progression {
         json(worldgen, wb, 0);
         Files.writeString(worldgenFile, wb.append('\n').toString(), StandardCharsets.UTF_8);
 
+        // divine_scaling: how strong mobs are (step 5)
+        Map<String, Object> mobsByStage = new LinkedHashMap<>();
+        int mobLines = startMobs.size();
+        for (Stage s : stages) if (!s.mobs.isEmpty()) { mobsByStage.put(s.id, s.mobs); mobLines += s.mobs.size(); }
+        Map<String, Object> mobs = new LinkedHashMap<>();
+        mobs.put("from_start", startMobs);
+        mobs.put("by_stage", mobsByStage);
+        Map<String, Object> scaling = new LinkedHashMap<>();
+        scaling.put("_generated", "by tools/Progression.java from " + design.getFileName() + "; do not edit");
+        scaling.put("_about", List.of(
+                "divine_scaling: how strong mobs are follows the stages (docs/systems/scaling.md).",
+                "mobs: what each number of the design does to a mob that spawns, from the world's start and from each stage on (docs/progression/README.md).",
+                "  times: against what the mod gives; add: on top of it.",
+                "world_age: how old vanilla takes the world to be for its mobs' gear, 0 (new) to 1 (the oldest); as vanilla where it says none (D-109).",
+                "Reload in game: /divine reload"));
+        scaling.put("mobs", mobs);
+        Map<String, Object> ages = new LinkedHashMap<>();
+        if (startWorldAge != null) ages.put("from_start", startWorldAge);
+        Map<String, Object> agesByStage = new LinkedHashMap<>();
+        for (Stage s : stages) if (s.worldAge != null) agesByStage.put(s.id, s.worldAge);
+        if (!agesByStage.isEmpty()) ages.put("by_stage", agesByStage);
+        if (!ages.isEmpty()) scaling.put("world_age", ages); // left out when the design says none: vanilla's own
+        Path scalingFile = out.resolve("config").resolve("divine_scaling.json");
+        StringBuilder cb = new StringBuilder();
+        json(scaling, cb, 0);
+        Files.writeString(scalingFile, cb.append('\n').toString(), StandardCharsets.UTF_8);
+
         if (testSection != null) {
             // a test design's own section, read by the test tools only (tools\rates-test.ps1)
             StringBuilder tb = new StringBuilder();
@@ -243,10 +290,10 @@ public class Progression {
             Files.writeString(out.resolve("test.json"), tb.append('\n').toString(), StandardCharsets.UTF_8);
         }
 
-        Files.writeString(out.resolve("map.md"), map(stages, actNames, design.getFileName().toString()) + ratesTable(stages) + reachTable() + biomesTable(), StandardCharsets.UTF_8);
+        Files.writeString(out.resolve("map.md"), map(stages, actNames, design.getFileName().toString()) + ratesTable(stages) + mobsTable(stages) + reachTable() + biomesTable(), StandardCharsets.UTF_8);
         long triggers = stages.stream().filter(s -> !s.criteria.isEmpty() || !s.advancements.isEmpty()).count();
-        System.out.println(stages.size() + " stage(s), " + triggers + " with a trigger, " + lootRules + " loot rule(s), " + rateRules + " rate rule(s) -> "
-                + file + ", " + unlocksFile + ", " + worldgenFile + " and " + out.resolve("map.md"));
+        System.out.println(stages.size() + " stage(s), " + triggers + " with a trigger, " + lootRules + " loot rule(s), " + rateRules + " rate rule(s), " + mobLines + " line(s) on mobs -> "
+                + file + ", " + unlocksFile + ", " + worldgenFile + ", " + scalingFile + " and " + out.resolve("map.md"));
     }
 
     // ------------------------------------------------------------------ loot by stage (D-043)
@@ -634,6 +681,148 @@ public class Progression {
         return null;
     }
 
+    // ------------------------------------------------------------------ how strong mobs are (D-043, D-108, step 5)
+    /** The design's words for what every creature has; any other stat by its id. The same words as divine_scaling's (Strengths.WORDS). */
+    static final List<String> MOB_THINGS = List.of("health", "armor", "toughness", "speed", "knockback_resistance", "sight");
+    /** lines on mobs from the world's start: the top of the design file */
+    static List<Object> startMobs = new ArrayList<>();
+
+    /** A "mobs" part: a name to its numbers, or to a list of them (one line for some dimensions, another for the rest). */
+    static List<Object> readMobs(Object o, String where) {
+        List<Object> out = new ArrayList<>();
+        if (o == null) return out;
+        String like = "like  minecraft:zombie: { health: 1.5, armor: +4 }";
+        if (!(o instanceof Map<?, ?> lines)) { errors.add(where + ".mobs must map mobs to their numbers, " + like); return out; }
+        for (Map.Entry<?, ?> e : lines.entrySet()) {
+            String target = String.valueOf(e.getKey()), at = where + ".mobs." + target;
+            if (!rule(target)) { errors.add(at + ": not a mod, an id, a pattern or a #tag"); continue; }
+            List<Object> values = new ArrayList<>();
+            if (e.getValue() instanceof List<?> l) values.addAll(l); else values.add(e.getValue());
+            if (values.isEmpty()) errors.add(at + ": no numbers");
+            for (Object v : values) {
+                if (!(v instanceof Map<?, ?> m)) { errors.add(at + ": a number for each thing was expected, " + like + ", got: " + v); continue; }
+                Map<String, Object> line = new LinkedHashMap<>(), gives = new LinkedHashMap<>();
+                line.put("match", target);
+                boolean said = false;
+                for (Map.Entry<?, ?> g : m.entrySet()) {
+                    String thing = String.valueOf(g.getKey());
+                    if (thing.equals("dimensions")) {
+                        List<String> ds = strings(g.getValue(), at + ".dimensions");
+                        for (String d : ds) if (d == null || !d.matches(ID)) errors.add(at + ".dimensions: not a dimension id: " + d);
+                        if (ds.isEmpty()) errors.add(at + ".dimensions is empty");
+                        line.put("dimensions", ds);
+                        continue;
+                    }
+                    said = true;
+                    if (thing.equals("minecraft:generic.attack_damage")) { errors.add(at + ": a mob's damage is more than its damage stat (most of what bosses do doesn't follow it); write damage once it is built (step 5)"); continue; }
+                    if (!MOB_THINGS.contains(thing) && !thing.matches(ID)) { errors.add(at + ": \"" + thing + "\" is not one of " + String.join(", ", MOB_THINGS) + ", dimensions, or a stat's id"); continue; }
+                    Map<String, Object> n = number(g.getValue(), at + "." + thing);
+                    if (n == null) continue;
+                    if (thing.equals("health") && Double.valueOf(0).equals(n.get("times"))) { errors.add(at + ".health: a mob with no health can't live; to keep one out, use spawns"); continue; }
+                    if (where.equals("(start)") && Double.valueOf(1).equals(n.get("times"))) warnings.add(at + "." + thing + ": 1 changes nothing");
+                    gives.put(thing, n);
+                }
+                if (!said) errors.add(at + ": no numbers, " + like);
+                if (gives.isEmpty()) continue;
+                line.put("gives", gives);
+                out.add(line);
+            }
+        }
+        return out;
+    }
+
+    /** how old vanilla takes the world to be from the world's start (D-109; null: not said) */
+    static Double startWorldAge;
+
+    static Double readAge(Object v, String where) {
+        if (v == null || v instanceof Double d && d >= 0 && d <= 1) return (Double) v;
+        errors.add(where + ".world_age: a number from 0 (as in a new world) to 1 (as in the oldest) was expected, got: " + v);
+        return null;
+    }
+
+    /** 1.5, or x1.5: times what the mod gives. +4, or -4 (a factor is never below 0): added to it. As divine_scaling reads it. */
+    static Map<String, Object> number(Object v, String where) {
+        if (v instanceof Double d) return map(d < 0 ? "add" : "times", d);
+        if (v instanceof String s && s.matches("x\\d+(\\.\\d+)?")) return map("times", Double.parseDouble(s.substring(1)));
+        if (v instanceof String s && s.matches("[+-]\\d+(\\.\\d+)?")) return map("add", Double.parseDouble(s));
+        errors.add(where + ": a number was expected (1.5: one and a half times what the mod gives; +4: four more), got: " + v);
+        return null;
+    }
+
+    /** For people: x1.5, +4, -4. */
+    static String say(Object number) {
+        Map<?, ?> n = (Map<?, ?>) number;
+        return n.get("times") != null ? "x" + trimNumber((Double) n.get("times")) : ((Double) n.get("add") < 0 ? "" : "+") + trimNumber((Double) n.get("add"));
+    }
+
+    /**
+     * For the map: what a mob that spawns gets once a stage and everything it requires are open, by the name each line is
+     * written with. A mob named by its id: what the game gives it, wider lines included; a #tag's members aren't known here.
+     */
+    @SuppressWarnings("unchecked")
+    static String mobsTable(List<Stage> stages) {
+        boolean ages = startWorldAge != null || stages.stream().anyMatch(s -> s.worldAge != null);
+        if (!ages && startMobs.isEmpty() && stages.stream().allMatch(s -> s.mobs.isEmpty())) return "";
+        Map<String, Stage> byId = new LinkedHashMap<>();
+        for (Stage s : stages) byId.put(s.id, s);
+        StringBuilder sb = new StringBuilder("\n## How strong mobs are once each stage is open\n\nMobs that spawn from then on; one keeps what it spawned with. With everything the stage requires open before it, and nothing else. Every number is against what the mod gives (x1.5: one and a half times; +4: four more), and stands on its own: for each thing, the stage opened last that says it wins (D-044, D-108), and within a stage the line naming the mob most precisely. A mob named by its id: what the game gives it, wider lines included. A #tag's members aren't known here. World age: how old vanilla takes the world to be for its mobs' gear (0 new, 1 the oldest, D-109).\n\n| stage | world age | mobs |\n|---|---|---|\n");
+        List<String> rows = new ArrayList<>();
+        rows.add("(start)");
+        for (Stage s : stages) rows.add(s.id);
+        for (String row : rows) {
+            List<List<Object>> sections = new ArrayList<>();
+            sections.add(startMobs);
+            Double age = startWorldAge;
+            if (!row.equals("(start)")) for (String id : openingOrder(byId.get(row), byId, stages)) {
+                sections.add(byId.get(id).mobs);
+                if (byId.get(id).worldAge != null) age = byId.get(id).worldAge;
+            }
+            Map<String, Map<String, Object>> cells = new LinkedHashMap<>();
+            for (List<Object> section : sections)
+                for (Object o : section) {
+                    Map<String, Object> line = (Map<String, Object>) o;
+                    String match = String.valueOf(line.get("match")), key = "`" + match + "`" + (line.get("dimensions") == null ? "" : " in " + line.get("dimensions"));
+                    if (match.contains(":") && !match.contains("*") && !match.startsWith("#")) cells.put(key, givenTo(match, line.get("dimensions"), sections));
+                    else cells.computeIfAbsent(key, k -> new LinkedHashMap<>()).putAll((Map<String, Object>) line.get("gives"));
+                }
+            List<String> out = new ArrayList<>();
+            cells.forEach((k, gives) -> {
+                List<String> l = new ArrayList<>();
+                gives.forEach((thing, n) -> l.add(thing + " " + say(n)));
+                out.add(k + ": " + String.join(", ", l));
+            });
+            sb.append("| ").append(row).append(" | ").append(age == null ? "as vanilla" : trimNumber(age)).append(" | ").append(out.isEmpty() ? "-" : String.join("; ", out)).append(" |\n");
+        }
+        return sb.toString();
+    }
+
+    /** What the lines give one mob named by its id, in these dimensions (null: anywhere): thing by thing, as divine_scaling does it. */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> givenTo(String id, Object dims, List<List<Object>> sections) {
+        Map<String, Object> out = new java.util.TreeMap<>();
+        for (List<Object> section : sections) {
+            Map<String, int[]> best = new LinkedHashMap<>();
+            int order = 0;
+            for (Object o : section) {
+                order++;
+                Map<String, Object> line = (Map<String, Object>) o;
+                if (line.get("dimensions") != null && !line.get("dimensions").equals(dims)) continue;
+                String m = String.valueOf(line.get("match"));
+                if (line.get("dimensions") == null && isCatchAll(m) && dims instanceof List<?> dl && !dl.stream().allMatch(d -> catchAllReaches(String.valueOf(d)))) continue;
+                int rank = m.startsWith("#") ? 0 : isCatchAll(m) ? 1 : m.contains("*") ? (id.matches(glob(m)) ? 4 : 0) : m.contains(":") ? (m.equals(id) ? 5 : 0) : (id.startsWith(m + ":") ? 2 : 0);
+                if (rank == 0) continue;
+                int[] mine = { rank, line.get("dimensions") == null ? 0 : 1, order };
+                for (Map.Entry<String, Object> g : ((Map<String, Object>) line.get("gives")).entrySet()) {
+                    int[] b = best.get(g.getKey());
+                    if (b != null && java.util.Arrays.compare(mine, b) < 0) continue;
+                    best.put(g.getKey(), mine);
+                    out.put(g.getKey(), g.getValue());
+                }
+            }
+        }
+        return out;
+    }
+
     /**
      * A structure is never more common than the pack places it: the game keeps its share at 1 at most. Warn where a
      * structure rule asks for more.
@@ -683,6 +872,17 @@ public class Progression {
                         }
                     for (String what : said) warnings.add(pair + "set " + kind + " " + what + ": the one opened last wins");
                 }
+                Set<String> strong = new LinkedHashSet<>();
+                for (Object ox : x.mobs)
+                    for (Object oy : y.mobs) {
+                        Map<String, Object> lx = (Map<String, Object>) ox, ly = (Map<String, Object>) oy;
+                        String a = String.valueOf(lx.get("match")), b = String.valueOf(ly.get("match"));
+                        if (!sameThings(a, b) || !limitsMeet(lx.get("dimensions"), ly.get("dimensions"))) continue;
+                        for (String thing : ((Map<String, Object>) lx.get("gives")).keySet())
+                            if (((Map<String, Object>) ly.get("gives")).containsKey(thing)) strong.add("the " + thing + " of " + (a.equals(b) ? a : a + " / " + b));
+                    }
+                for (String what : strong) warnings.add(pair + "set " + what + ": the one opened last wins");
+                if (x.worldAge != null && y.worldAge != null) warnings.add(pair + "set world_age: the one opened last wins");
                 for (Map.Entry<String, Object> t : x.loot.entrySet()) {
                     if (!(y.loot.get(t.getKey()) instanceof Map<?, ?> ty)) continue;
                     Map<String, Object> tx = (Map<String, Object>) t.getValue();
@@ -866,10 +1066,12 @@ public class Progression {
             s.commands.addAll(strings(m.get("on_unlock"), s.id + ".on_unlock"));
             s.opens.addAll(strings(m.get("opens"), s.id + ".opens"));
             if (m.get("biomes") != null) errors.add(s.id + ": \"biomes\" can't sit under a stage: how common biomes are is fixed when a world is made (D-058); write it at the top of the file");
-            for (Object k : m.keySet()) if (!Set.of("id", "name", "requires", "unlock", "on_unlock", "opens", "loot", "spawns", "structures", "features", "biomes").contains(String.valueOf(k)))
+            for (Object k : m.keySet()) if (!Set.of("id", "name", "requires", "unlock", "on_unlock", "opens", "loot", "spawns", "structures", "features", "mobs", "world_age", "biomes").contains(String.valueOf(k)))
                 warnings.add(s.id + ": \"" + k + "\" is not read yet by this version of the generator");
             readLoot(s, m.get("loot"));
             s.rates = readRates(m, s.id);
+            s.mobs = readMobs(m.get("mobs"), s.id);
+            s.worldAge = readAge(m.get("world_age"), s.id);
             Object unlock = m.get("unlock");
             if (unlock != null) {
                 if (!(unlock instanceof Map<?, ?> u)) errors.add(s.id + ".unlock must be a mapping, like { kill: minecraft:zombie }");

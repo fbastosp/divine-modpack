@@ -123,7 +123,7 @@ New-Item -ItemType Directory -Force -Path $bootMods | Out-Null
 foreach ($n in $chosen) { Copy-Item -LiteralPath $byName[$n] -Destination $bootMods }
 
 $ours = @()
-foreach ($m in 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_patches') {
+foreach ($m in 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_scaling', 'divine_patches') {
   $jar = Get-ChildItem -LiteralPath (Join-Path $ws '.cache\mods-build') -Filter "$m-*.jar" -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
   if (-not $jar) { throw "$m is not built: tools\build-mod.ps1 $m" }
   $ours += $jar.FullName

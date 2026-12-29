@@ -1,0 +1,54 @@
+# Test design for how strong mobs are (step 5, D-043, D-108): not a design for the pack. Vanilla's mobs, plus a few of the
+# old instance's mods (a run on vanilla reports them as not installed), so tools\strength-test.ps1 runs it on a server with
+# nothing but our mods, or on an instance (-Instance), and the owner can try it in the dev client. The stages have no
+# "unlock": they open by command, in this order (and, in the test's "reordered" phase, in the reverse order).
+# 1.5 is one and a half times what the mod gives; +4 adds four. Every way two lines can meet is here: each number stands on
+# its own; within a stage the line naming a mob most precisely wins; over the stages, the one opened last (D-044).
+
+# from the world's start
+mobs:
+  minecraft:zombie: { health: 1.5, speed: 1.2 }
+  minecraft:cow: { health: +10, armor: +4 }
+  minecraft:creeper: { health: 0.5 }                       # half: 10
+  "#minecraft:skeletons": { armor: +6, toughness: +2 }     # skeleton, stray, wither skeleton
+  minecraft:iron_golem: { knockback_resistance: 0 }        # it can't be pushed (1.0); here it can
+  minecraft:husk: { sight: 2 }                             # notices a player from 70 blocks, not 35
+  minecraft:wither: { health: 2 }                          # summoned from blocks, it fills up before it fights
+  minecraft:ender_dragon: { health: 3 }
+  minecraft:slime: { health: 2 }                           # each size has its own health; the small ones it leaves too
+  minecraft:pillager: { health: 2 }                        # a raid's bar counts them
+  minecraft:warden: { health: 4 }                          # 2000: more than the game allows (1024) unless a mod lifts it
+  minecraft:bee: { speed: 2 }                              # walks and flies: both
+  minecraft:goat: { toughness: +0 }                        # left out of the last line: nothing changes for it
+  minecraft:horse: { "minecraft:horse.jump_strength": 1.5 }   # any stat, by its id
+  minecraft:enderman:                                      # one line for the End, one for everywhere else
+    - { health: 2, dimensions: [minecraft:the_end] }
+    - { health: 1.25, armor: +1 }
+  cataclysm: { health: 1.5 }                               # (the old instance) a whole mod...
+  cataclysm:ignis: { armor: +5 }                           # ...and one of its bosses: 1.5 times the health all the same
+  twilightforest:hydra: { health: 2, armor: +10 }
+  "*:*": { toughness: +1 }                                 # everybody no other line gives toughness, in vanilla's dimensions
+
+stages:
+  - id: strong_one
+    name: "Strong one"
+    world_age: 0                                           # as in a new world, though the test's world is 104 days old (D-109)
+    mobs:
+      minecraft:zombie: { health: 2 }                      # not 1.5 any more; its speed stays 1.2
+      minecraft: { armor: +2 }                             # every vanilla mob: the cow's +4 and the skeletons' +6 are over
+      minecraft:cow: { health: x1 }                        # as the game gives it again
+
+  - id: strong_two
+    name: "Strong two"
+    requires: [strong_one]
+    world_age: 1                                           # as in the oldest
+    mobs:
+      "*:*": { health: 3, armor: +3, toughness: +4, speed: 1.5, knockback_resistance: +0.1, sight: 1.5 }   # everybody, whatever was said before
+      minecraft:zombie: { health: 1.1 }                    # but the zombie
+
+  - id: strong_three
+    name: "Strong three"
+    requires: [strong_two]
+    mobs:
+      minecraft:zombie: { health: 5, dimensions: [minecraft:the_nether] }   # there; elsewhere still 1.1
+      minecraft:sheep: { armor: -5 }                       # taken away; never below what the game allows (0)

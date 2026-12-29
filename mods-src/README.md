@@ -9,7 +9,6 @@ Build: `tools\build-mod.ps1 <folder>` (portable Gradle 8.8, caches in `.cache\gr
 | `divine_stage` | the stages: what opens each, what belongs to each, which are open | yes | `docs/systems/stage.md` |
 | `divine_unlocks` | what a player can make, find, trade and look up follows the stages | yes | `docs/systems/unlocks.md` |
 | `divine_worldgen` | what generates and spawns follows the stages, and how often; overworld copies and their portals | yes | `docs/systems/worldgen.md` |
+| `divine_scaling` | how strong mobs are, from the start and by stage (items, the player and what mobs do beyond their stats: being built) | yes | `docs/systems/scaling.md` |
 | `divine_patches` | fixes and tweaks to other mods and to the game, one switch each | yes | `docs/systems/patches.md` |
 | `divine_tools` | the test kit (the test player, the client driver) and the balance probe | never | `docs/guides/test-tools.md`, `docs/guides/balance-toolkit.md` |
-
-Not built yet: `divine_scaling`, how strong mobs, the player and items are (`docs/systems/scaling.md`); its folder comes with its first feature.

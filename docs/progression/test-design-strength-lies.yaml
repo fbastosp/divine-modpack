@@ -1,0 +1,43 @@
+# Negative control for tools\strength-test.ps1 -CheckOnly: claims what docs/progression/test-design-strength.yaml never did.
+# Checked against that design's run, every claim marked below must fail (T-15). The rest is as that design wrote it.
+mobs:
+  minecraft:zombie: { health: 1.6, speed: 1.2 }            # LIE: it was 1.5
+  minecraft:cow: { health: +10, armor: +4 }
+  minecraft:creeper: { health: 0.5 }
+  "#minecraft:skeletons": { armor: +6, toughness: +2 }
+  minecraft:iron_golem: { armor: +0 }                      # LIE: its knockback resistance was taken away
+  minecraft:husk: { sight: 1 }                             # LIE: it saw twice as far
+  minecraft:wither: { health: 2.5 }                        # LIE: it was 2
+  minecraft:ender_dragon: { health: 3 }
+  minecraft:slime: { health: 2 }
+  minecraft:pillager: { health: 2 }
+  minecraft:warden: { health: 2 }                          # LIE: it was 4, and the limit cut it
+  minecraft:bee: { "minecraft:generic.movement_speed": 2 } # LIE: it flew faster too
+  minecraft:goat: { toughness: +0 }
+  minecraft:horse: { "minecraft:horse.jump_strength": 1.5 }
+  minecraft:enderman:
+    - { health: 2, dimensions: [minecraft:the_nether] }    # LIE: it was in the End
+    - { health: 1.25, armor: +1 }
+  cataclysm: { health: 1.5 }
+  cataclysm:ignis: { armor: +5 }
+  twilightforest:hydra: { health: 2, armor: +10 }
+  "*:*": { toughness: +1 }
+
+stages:
+  - id: strong_one
+    world_age: 0.5                                         # LIE: it was 0
+    mobs:
+      minecraft:zombie: { health: 3 }                      # LIE: as if stages multiplied (1.5 x 2)
+      minecraft:cow: { health: x1, armor: +2 }             # LIE, by what is missing: every vanilla mob got +2 armour, not only the cow
+  - id: strong_two
+    requires: [strong_one]
+    world_age: 0.2                                         # LIE: it was 1
+    mobs:
+      "*:*": { health: 3, armor: +3, toughness: +4, speed: 1.5, knockback_resistance: +0.1, sight: 1.5 }
+      minecraft:zombie: { health: 1.1 }
+      minecraft:sheep: { sight: 2 }                        # LIE: the sheep saw as far as the others
+  - id: strong_three
+    requires: [strong_two]
+    mobs:
+      minecraft:zombie: { health: 5 }                      # LIE: only in the Nether
+      minecraft:sheep: { armor: -5 }

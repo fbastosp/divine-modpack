@@ -14,7 +14,7 @@ This loads when a file of `mods-src/` is opened. The way from an idea to a teste
 | `divine_unlocks` | what a player can make, find, trade and look up: recipes, brewing, the recipe viewer, loot, trades, enchantments, advancements, and the nets behind them; and the commands a mod runs, held until it exists | world generation; a list of what belongs to a stage |
 | `divine_worldgen` | what generates and spawns, where and how often: structures, ores, features, mobs; overworld copies and their portals; which mods generate in which dimension; how far the finders look | a list of what belongs to a stage; a mod's behaviour in one dimension |
 | `divine_patches` | fixes and tweaks to other mods, and to the game, that we'd want even without our progression; a switch for each | progression; code that makes a feature of ours work with another mod (it stays with the feature) |
-| `divine_scaling` (not built yet) | how strong mobs, the player and items are | what exists, and how often it spawns |
+| `divine_scaling` | how strong mobs, the player and items are | what exists, and how often it spawns |
 | `divine_tools` | our tests; never shipped | anything a player's game needs |
 
 A number the owner tunes (a rate, a loot change, what a stage opens) belongs in the design file, not in code: look there first. Work that fits none of them, or two: ask him (E-11). In full, with every piece of code we have for another mod: `docs/systems/README.md`; there first when what a mod owns changes.

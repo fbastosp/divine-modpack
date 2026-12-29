@@ -139,8 +139,8 @@ if (-not $NoBoot -and $checked -notmatch '^pass') {
   Write-Output '   All passed: the same command again with -SafetyChecked "passed, <date>". One that did not pass goes no further.'
 } elseif (-not $NoBoot) {
   Write-Output '== boot test (headless server, fresh world, our own mods in it)'
-  # our four beside it: they aren't in pack\ yet, and a mod that takes a place our hooks need shows here, by stopping the start
-  $ours = @(foreach ($p in 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_patches') {
+  # our five beside it: they aren't in pack\ yet, and a mod that takes a place our hooks need shows here, by stopping the start
+  $ours = @(foreach ($p in 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_scaling', 'divine_patches') {
     $r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') $p }
     if ($r.Code -ne 0) { throw "build of $p failed:`n$($r.Out)" }
     ($r.Out -split "`n" | Where-Object { $_ -match "$p-.*\.jar$" } | Select-Object -Last 1).Trim()

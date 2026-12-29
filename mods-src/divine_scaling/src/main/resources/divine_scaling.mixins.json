@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "divine.scaling.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "divine_scaling.refmap.json",
+  "mixins": [
+    "LevelMixin",
+    "NearestAttackableTargetGoalAccessor",
+    "RaidAccessor",
+    "TargetGoalInvoker",
+    "WorldGenRegionMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

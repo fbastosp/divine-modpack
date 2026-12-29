@@ -33,12 +33,15 @@ board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the desig
 | `test-design-biomes.yaml`, `test-design-biomes-b.yaml` | biome values in the lists (D-061 to D-065): never, times, land in the overworld (vanilla, Terralith, Foolish, Tectonic) and `only` with `times` in the plain copy; a world made with the first must keep its map when the pack holds the second | `tools\biome-test.ps1 -Design ... -DesignB ...` |
 | `test-design-biomes-wrong.yaml` | the negative control: claims what `test-design-biomes.yaml` never did; each claim must fail | `tools\biome-test.ps1 -CheckOnly -Design ...` |
 | `test-design-biomes-bwg.yaml` (and `-b`), `-tropics.yaml` (and `-b`), `-nether.yaml` (`-b`, `-wrong`), `-blueprint.yaml`, `-old.yaml` (and `-b`), `-dense.yaml`, `-climate.yaml` (and `-b`) | TerraBlender's regions (Biomes We've Gone); the owner's example (a copy with Tectonic and commoner Biomes We've Gone biomes); BCLib's chances; Blueprint's slices; the old instance; the measure's dense spread; climate zones' width | `tools\biome-test.ps1` (`docs/guides/test-tools.md`) |
+| `test-design-strength.yaml` | how strong mobs are (step 5, D-108): every way a line can be written and two can meet, from the start and over three stages; vanilla's mobs plus a few of the old instance's | used by `tools\strength-test.ps1` |
+| `test-design-strength-lies.yaml` | the negative control: claims what `test-design-strength.yaml` never did; each claim must fail | `tools\strength-test.ps1 -CheckOnly` |
+| `test-design-strength-wrong.yaml` | one mistake a line: the generator must refuse each with its reason | the start of every `tools\strength-test.ps1`, or `-GeneratorOnly` |
 | `test-design-sides.yaml` | single player, the client and the built-in server kept apart (C-02): two stages in a chain (the second opens in the same call as the first) and one vanilla potion locked by its id until the first | used by `tests/client/sides.json` |
 
 ## How it is used (D-041)
 **Everything the owner tunes is written in this one design file;** the generator writes every mod's settings from it, and nobody edits a mod's settings file by hand.
 1. The owner says what he wants in chat ("move the Aether after the Nether"), or edits the YAML.
-2. `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_stage.json` (what `divine_stage` reads), `<Out>\config\divine_unlocks.json` (loot by stage), `<Out>\config\divine_worldgen.json` (rates by stage) and `<Out>\map.md` (a Mermaid picture, never edited by hand). It writes nothing on an error: a stage listed twice, one that requires a stage that doesn't exist, stages that require each other in a circle, the same thing opened by two stages, a loot change or a rate it can't read. It doesn't yet know whether an id exists in the pack: that is the checker's (step 7); the game logs a loot rule or a rate that names something it doesn't have. As they are built, it will also write `divine_worldgen.json`'s copies and dimensions, and `divine_scaling.json`.
+2. `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_stage.json` (what `divine_stage` reads), `<Out>\config\divine_unlocks.json` (loot by stage), `<Out>\config\divine_worldgen.json` (rates by stage), `<Out>\config\divine_scaling.json` (how strong mobs are) and `<Out>\map.md` (a Mermaid picture, never edited by hand). It writes nothing on an error: a stage listed twice, one that requires a stage that doesn't exist, stages that require each other in a circle, the same thing opened by two stages, a loot change, a rate or a strength it can't read. It doesn't yet know whether an id exists in the pack: that is the checker's (step 7); the game logs a loot rule, a rate or a line on mobs that names something it doesn't have. As they are built, it will also write `divine_worldgen.json`'s copies and dimensions, and the rest of `divine_scaling.json` (items, the player).
 3. Boot test, then the test player and the client tests (`docs/guides/test-tools.md`).
 
 ## Format
@@ -101,6 +104,28 @@ stages:
   - **Structures:** the share of its spots a structure takes, chosen evenly over its set's grid (0.5: every other spot, never two side by side; any share to the nearest 1/4096, and never none above 0), never more than the pack places it (above 1 stays at 1; the generator warns). A spot it gives up goes to the rest of its set. New land only. **Every structure at once:** the pattern `"*:*"` (a bare `*` is refused); `"*:*": 0.25` at the top of the file leaves about a quarter of them, as Sparse Structures' factor 2 does (measured: `docs/archive/mods/sparsestructures.md`; the pack makes structures rarer this way, not with that mod: D-078). **`*:*` is the weakest rule** (D-079): an exception beside it wins whatever its form, an id, a pattern, a `#tag` or a whole mod (`"#minecraft:village": 1`, `alexscaves: 1`). Naming no dimensions, **it reaches only the three vanilla dimensions and the overworld copies**: other mods' dimensions (Twilight Forest, the Aether, the Undergarden...) keep their own balance; to reach one, name it (`"*:*": { factor: 0.5, dimensions: [undergarden:undergarden] }`). The same holds for `*:*` under `spawns:` and `features:`. Worth deciding for each design: strongholds (`minecraft:stronghold: 1`; at 0.25 the first ring has none in about 4 worlds in 10), the Nether's fortresses (blaze rods) and End cities (elytra), and "structures" that aren't buildings (Alex's Caves carves its cave biomes with six: `alexscaves: 1`). In a set of several structures an exception also takes the spots its set-mates give up (bastions at 1 beside fortresses at 0.25: about 1.5 times vanilla's bastions); which sets that can happen in: `analysis/worldgen/shared-sets.md`.
   - **Features:** a feature as listed in a biome's decorations (`/divineworldgen decorations <biome>`), by its placed id or by what it places (its configured id). New land only. **Buildings a mod places as features** (MCreator mods: Stalwart Dungeons' dungeons, Unearthed Journey's ruined portals) are written here, not under `structures`. **The kinds of a mod's own generator** (D-049: a mod that decorates chunks from code of its own, which a folder of `divine_worldgen` splits into kinds) are written here too, by their names: Chaos Persists' `chaospersists:generator/ores`, `egg_ores`, `crops`, `plants`, `hills`, `rocks` (`docs/systems/worldgen.md`, section 15). A kind runs in a share of the chunks, chosen evenly (0.5 every other chunk), or more than once a chunk (2: twice); the mod's whole rule (`chaospersists: 0.01`) covers every kind at once, and a rule for one kind wins over it within a section.
   - A test design can have a `test:` section, read by the test tools only (`tools\rates-test.ps1`): `blocks` (what each feature rule shows in; an id, a pattern with `*`, or one with `!` to leave out), `ground` (what those blocks are counted against, by biome, instead of rock: grass for what grows on it) and `entities` (the creatures a kind places).
+- **`mobs`** (step 5, D-108): how strong mobs are (`divine_scaling`; how it works: `docs/systems/scaling.md`). At the top of the file: from the world's start; under a stage: mobs that spawn from that stage on. **A mob keeps what it spawned with.** One number for each thing:
+
+```yaml
+mobs:                                      # at the top: from the world's start
+  minecraft:zombie: { health: 1.5, armor: +4 }     # one and a half times what the mod gives; four more
+  cataclysm: { health: 0.8 }               # a whole mod; also a pattern with * or a #tag (in quotes)
+  minecraft:enderman:                      # a line for some dimensions, another for the rest
+    - { health: 2, dimensions: [minecraft:the_end] }
+    - { health: 1.25 }
+stages:
+  - id: after_dragon
+    mobs:
+      minecraft:zombie: { health: 2 }      # twice what the mod gives, not twice 1.5; its armour stays +4
+```
+
+  - **The numbers:** `1.5` (or `x1.5`) is times what the mod gives; `+4` adds four, `-4` takes four away. Many mobs have no armour: twice nothing is nothing, so add. `1` puts a thing back as the mod made it.
+  - **The things:** `health`, `armor`, `toughness` (armour's, against big hits), `speed` (walking and flying), `knockback_resistance` (0 is pushed by any hit, 1 by none), `sight` (from how far it notices you, in blocks: a zombie 35), or any other stat by its id, a mod's own included (`"minecraft:horse.jump_strength": 1.5`). Damage, effects and the rest come with the next steps.
+  - **Which number a mob gets:** each stands on its own. For each thing, the stage opened last that says it for the mob wins (D-044), however it names the mob; within a stage, the line naming the mob most precisely among those that say it (an id, a pattern, a `#tag`, a whole mod, `"*:*"`; one for some dimensions before one for all). So `cataclysm: { health: 1.5 }` and `cataclysm:ignis: { armor: +5 }` give Ignis both.
+  - **Dimensions:** where the mob spawns. `"*:*"` means what it does for spawns and structures: the three vanilla dimensions and the overworld copies, unless the line names dimensions (D-079).
+  - **The game's limits:** 1,024 health, 30 armour, 20 toughness, unless a mod lifts them (`docs/mods/attribute-limits.md`). A number cut by one is said in the server's log.
+  - The generator notes two stages that can open in either order and set the same thing, and `map.md` shows what a mob gets once each stage is open.
+- **`world_age`** (step 5, D-109): how old vanilla takes the world to be for its mobs: what they wear, zombie leaders, phantoms (`divine_scaling`). A number from `0` (as in a new world) to `1` (as in the oldest), at the top of the file or under a stage; the stage opened last that says one wins. **Without any, as vanilla has it:** better with the days played and the time spent in a place, which D-039 rules out for this pack, so the real design will want `world_age: 0` at the top and more from later stages.
 - **`reach`** (D-083): how far the finders look for a structure or a biome (`divine_worldgen`; how it works: `docs/systems/worldgen.md`, section 15). **At the top of the file only.** Every finder has a limit of its own (a map and a player's `/locate` walk 100 rings of the structure's grid, each compass its own radius), so an encounter the progression requires can be out of reach by bad luck; the design sets a distance in blocks, or `unlimited`:
 
 ```yaml
@@ -148,7 +173,7 @@ biomes:
   - **`patch_size`:** one number for every kind of patch, or one per kind: `regions` (TerraBlender's cells), `slices` (Blueprint's), `cells` (BCLib's; the End's four kinds also apart: `cells_land`, `cells_void`, `cells_center`, `cells_barrens`), `climate` (how wide the warm, cold, dry and wet zones are, for any map laid out by climate; the ground's shape, and so oceans and mountains, keeps its size). Regions and slices take sizes in doublings only: 1.5 comes to 2, and the generator says so.
   - The generator refuses shares' old words (`mods`, `biome`, `share_cell`: shares are deleted, D-062), a factor of 0 (write `never`), a biome named never and given land or a factor, shares of the ground over 100%. `measure: { step, half }` is a test's knob (how the measure spreads its places).
   - The generator's map (`map.md`) lists the values; the world's own record is `data/divine_worldgen_biomes.json` in its folder (`/divineworldgen biomes values`).
-- Planned, not in the format yet (D-041): the other values under a stage (mob stats, the player's power) and the settings that don't change with stages (overworld copies and their portals, item stats, starting items to take away).
+- Planned, not in the format yet (D-041): the other values under a stage (the player's power) and the settings that don't change with stages (overworld copies and their portals, item stats, starting items to take away).
 
 ## One stage, end to end (an example)
 The owner's example (2026-12-06): a stage in which Alex's Mobs' Nether creatures appear, with everything of theirs, and some mobs get other stats and spawn rates from then on.
@@ -177,7 +202,7 @@ The owner's example (2026-12-06): a stage in which Alex's Mobs' Nether creatures
       minecraft:chests/bastion_treasure:
         add: [ { item: alexsmobs:straddle_saddle, weight: 3 } ]
     spawns:  { "alexsmobs:crimson_mosquito": x2, "minecraft:ghast": x0.5 }   # step 6: from this stage on
-    mobs:    { "minecraft:piglin_brute": { health: x1.5 } }                  # planned (step 5): mobs that spawn from now on
+    mobs:    { "minecraft:piglin_brute": { health: 1.5 } }                   # step 5: mobs that spawn from now on
 ```
 
 The rest of Alex's Mobs can open in an earlier stage (or be there from the start): these ids are more specific than the whole mod, so they wait for this stage.
@@ -206,7 +231,12 @@ And `divine_worldgen.json`, the `spawns` line under the stage's name (its real o
     { "match": "alexsmobs:crimson_mosquito", "factor": 2 }, { "match": "minecraft:ghast", "factor": 0.5 } ] } } } }
 ```
 
-Once built, also the `mobs` line into `divine_scaling.json` (step 5; format not decided).
+And `divine_scaling.json`, the `mobs` line under the stage's name:
+
+```json
+{ "mobs": { "from_start": [], "by_stage": { "nether_wildlife": [
+    { "match": "minecraft:piglin_brute", "gives": { "health": { "times": 1.5 } } } ] } } }
+```
 
 **3. Which files change, and who acts on them.**
 
@@ -215,7 +245,7 @@ Once built, also the `mobs` line into `divine_scaling.json` (step 5; format not 
 | `progression.yaml` | the stage, written once | you (or Claude, from what you say) |
 | `divine_stage.json` | always: the stage, its trigger, what it opens | `divine_stage` holds the list; `divine_unlocks` and `divine_worldgen` ask it, so **one list makes the creatures and items absent everywhere**: no recipe, JEI page, loot, drop, trade or enchantment of them (`divine_unlocks`), no spawn and no structure of theirs (`divine_worldgen`) |
 | `divine_worldgen.json` | only because of `spawns` | `divine_worldgen`: once the stage is open, mosquitoes have twice their weight and ghasts half theirs in every spawn list the game picks from |
-| `divine_scaling.json` | only because of `mobs` | planned: piglin brutes that spawn after the stage have half again as much health |
+| `divine_scaling.json` | only because of `mobs` | `divine_scaling`: piglin brutes that spawn after the stage have half again as much health |
 | `divine_unlocks.json` | only because of `loot` (absence comes from `divine_stage.json`) | a bastion's treasure can hold a straddle saddle once the stage is open; the saddle is also one of the things this stage opens, so it would wait for the stage anyway |
 
 **4. In the game.** Before: none of it exists anywhere. The first player through a Nether portal opens the stage for the world: the creatures start spawning in the Nether at once (mobs appear everywhere, not only in new land); their items exist in recipes, JEI, loot and trades; from then on the new spawn rates and stats apply. Nothing tells the player (D-031).
