@@ -25,6 +25,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | `intake.ps1` | fetch, map, decompile and boot a candidate; says when it adds content | the owner names a mod (the `intake` skill) | about 2 min |
 | `content-tests.ps1` | the four tests of a mod that adds content, on the files the intake fetched: how strong it is, whether it is gone from the land, the items and the advancements before its stage | step 6b of the `intake` skill, in the background | about 20 min a mod (Born in Chaos, 352 items and blocks: 3, 11 and 8) |
 | `scan.ps1` | what a folder of jars holds: bosses, mobs, dimensions, structures, gear, what each mod explains itself with, licences | a quick look at a set of mods | 5 s on 180 jars |
+| `powers.ps1` | what its creatures and items do beyond their stats: hits, effects, healing, explosions, helpers, cooldowns; what `divine_scaling`'s general way reaches of it | after `balance.ps1` measured the same mods | 40 s for the old instance's mods |
 | `decompile.ps1`, `Deobf.java` | a mod's code with readable names | its source isn't public. Otherwise clone it into `.cache\src\repos\` | not timed |
 | `Sides.java` | which jars are for the client only | a server is built from a folder of jars | not timed |
 
@@ -113,6 +114,12 @@ Mod intake (`docs/guides/mod-intake.md`): fetch with dependencies into a scratch
 `tools\content-tests.ps1 -Batch <the intake's batch> [-Mod <mod id>] [-Only strength,land,items,advancements] [-Memory 4G]`
 
 The four tests a content mod gets at its intake (D-088), one after another: `balance.ps1` (strength), `worldgen-compat.ps1` (land), `absence-test.ps1` (items), `advancements-test.ps1` (advancements), each on the batch's own files. It refuses a batch whose malware check wasn't passed (S-03). One that fails or stops doesn't keep the next from running; the end lists all four with their time. Reports: `analysis\balance\<mod id>\`, the mod's row in `analysis\worldgen\compat-matrix.md`, `analysis\core\<mod id>-intake.md`; what each printed: `.cache\eval\<Batch>\test-<name>.log`. Exit 0 = all ran and found nothing.
+
+#### powers.ps1
+
+`tools\powers.ps1 -Name <the balance run's name> -Mods <dir> [-Memory 3G]`
+
+What the mobs, bosses and items of a set of mods do beyond their stats, read from the bytecode of their jars (`tools\PowerScan.java`; nothing is run). It needs `tools\balance.ps1`'s dump of the same mods, which says which class is behind each creature and item. For every hit and effect: whether the code says who did it, and where its amount comes from; for every item: when its power acts. Report `analysis\balance\<Name>\powers.md`, every place in the code in `.cache\powers\<Name>\*.tsv`. It can't see what a datapack's functions do, nor what a mod changes through its own hooks. Exit 0 = written, 1 = a creature or item whose class is in none of the jars. Compared with the arena's measured hits it explains 89 of 93 creatures (`docs/archive/2026-12-29-mob-and-item-powers.md`).
 
 #### scan.ps1
 

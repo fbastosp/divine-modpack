@@ -34,6 +34,7 @@ What the probe records:
 | `gear.md` | vanilla reference tiers, best weapon and armor set per mod, top weapons |
 | `mobs.csv`, `weapons.csv`, `armor.csv` | the full tables, with each item's source (crafted, loot, dropped by, or none: creative or debug) |
 | `curve.md` | with a stage file: per stage, loadouts vs that stage's bosses, verdicts, and the curve across stages |
+| `powers.md` | what each boss, strong creature and item does beyond its stats, read from the mods' code by `tools\powers.ps1` once the stats above are there: hits, effects, healing, explosions, helpers, cooldowns, and which of them say who did it |
 
 ## The combat model (Minecraft 1.20.1)
 - Player damage per hit = 1 + weapon modifiers (+ Sharpness 0.5 × level + 0.5). Attack speed = full-charge hits per second, **capped at 2**: a mob is immune for half a second after each hit, so faster weapons gain nothing (DPS and time to kill use the cap).
