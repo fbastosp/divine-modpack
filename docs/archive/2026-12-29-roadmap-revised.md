@@ -33,7 +33,7 @@ Read: the three documents, every system's document, the decisions, the worklogs 
 | Two playtests | drop or keep | dropped |
 
 **The order before:** step 7 or 8, then the rest of P1 (the design file writing copies, other people's system mods, settings in a played world), P2, P3, P4, P5, P6; talks about the design alongside.
-**The order now:** step 8; five small trials; the design file writes the copies and refuses mistakes; mob and item stats (step 5); a design changed in a played world (P1 ends); P2; P3 with other people's system mods; P4; P5 with leaks and the real numbers; P6. Beside them, a shortlist of content mods by theme, then the first sketch of the progression (D-099).
+**The order now:** step 8; small trials; the design file writes the copies and refuses mistakes; mob and item stats (step 5); a design changed in a played world (P1 ends); P2; P3 with other people's system mods; P4; P5 with leaks and the real numbers; P6. Beside them, a shortlist of content mods by theme, then the first sketch of the progression (D-099).
 
 **Against his note of 2026-12-18:** the order of the phases is still his (systems, performance, utility, visual, content). One part differs, and he was told: "progression/system mods like our divine ones and other candidates" came first in it, and the other candidates now follow performance.
 
@@ -47,7 +47,7 @@ Read: the three documents, every system's document, the decisions, the worklogs 
 - **Mob damage:** of 93 strong creatures whose real hits were measured on the old instance, 39 hit for what their damage stat says. The obvious mechanism would have missed the other 54 (`docs/systems/scaling.md`, section 3).
 - **A stage's hidden advancement reaches one player only,** the one who sets the stage off (`Triggers`: nothing gives it to the others). Hints and guide books go by it.
 - **Items of our own** (keys, eyes) had no maker in any list.
-- **AoA exists for Forge 1.20.1,** so one of the three ports isn't needed. Eternal Starlight only for 1.21 (Modrinth, that day).
+- **The ports:** AoA has a version for Forge 1.20.1 and Eternal Starlight only ones for 1.21 (Modrinth, that day). Claude took AoA's port for unneeded; the owner: "the aoa for the current version is incomplete". A version that exists says nothing of what is in it.
 - **Guide books:** Patchouli's documentation has entries tied to an advancement that don't show at all until then (`secret`). **Hints:** Questlog 3.6.0 has hidden quests and a requirement on an advancement (its source and documentation). Neither was run.
 
 ## His first goals, and where each is now
@@ -62,7 +62,7 @@ Every place was looked up by a script on the day: 30 goals, 44 places, none miss
 | Mod list for progression and tweaking | ahead | P3 (recipes, hints, books) and P5 (content mods) |
 | A mod for structures and mods appearing with the progression | done | built: the stages, and what generates by stage (`divine_stage`, `divine_worldgen`) |
 | Alternate dimension mod | done | built: the overworld copies and their portals; you approved them on 29 December |
-| Porting mods (AoA, DawnCraft's mobs, Eternal Starlight) | ahead | AoA no longer needs it: it exists for our version now. The others P5, or later |
+| Porting mods (AoA, DawnCraft's mobs, Eternal Starlight) | ahead | P5, or later. AoA's version for ours is incomplete, as he said |
 | Changing mods (Dungeons Combat, Epic Fight) | ahead | P5, or later, in the same item |
 | Tweak progression and scaling | ahead | the system for mob and item stats in P1; a first sketch from the shortlist of mods; the real numbers in P5 |
 
@@ -246,4 +246,4 @@ Given to the owner with this work; the item itself: `docs/backlog.md`, `divine_u
 >
 > See the problem happen in the automated game first. Then fix it, and test it on the small set and with the old modpack's mods. Tell me what it costs when a stage opens, and what you didn't test.
 >
-> When it's done: update the documents, commit, tell me what I can look at myself in the game, and give me the prompt for the next step, the five small trials.
+> When it's done: update the documents, commit, tell me what I can look at myself in the game, and give me the prompt for the next step, the small trials.

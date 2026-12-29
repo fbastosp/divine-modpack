@@ -106,7 +106,7 @@ The owner's list ("full control of the pack", 2026-12-02).
 | 21 | A very minimalist guidance system: hints, not quests (D-069) | an existing hint mod reading `divine_stage` (Questlog is the candidate) | to pick in the roadmap's phase 3 |
 
 ### 5.1 Can it be done? What the vision needs and isn't built
-The owner, 2026-12-29: "we need to see if a system is doable before executing the idea, that way we know our scope and what we are dealing with" (D-100). Everything the vision, his notes and the roadmap ask for beyond what the table above has done, checked on paper that day: our code, the game's, the numbers measured on the old instance, other mods' own pages. **"Yes" is from reading, not from running it.** "Not tried" gets a small trial before anything is built on it; the five that would change the plan come first (`docs/backlog.md`, "Trials"). A new idea that needs a system gets its row here before it gets a place in the roadmap; a trial or a build corrects its row.
+The owner, 2026-12-29: "we need to see if a system is doable before executing the idea, that way we know our scope and what we are dealing with" (D-100). Everything the vision, his notes and the roadmap ask for beyond what the table above has done, checked on paper that day: our code, the game's, the numbers measured on the old instance, other mods' own pages. **"Yes" is from reading, not from running it.** "Not tried" gets a small trial before anything is built on it; those that would change the plan come first (`docs/backlog.md`, "Trials"). A new idea that needs a system gets its row here before it gets a place in the roadmap; a trial or a build corrects its row.
 
 | # | What | Can it be done? | Why we think so | Size | When |
 |---|---|---|---|---|---|
@@ -127,7 +127,7 @@ The owner, 2026-12-29: "we need to see if a system is doable before executing th
 | 15 | Finders of our own, like an eye of ender | yes | Searches already run without stopping the game and follow the design's reach; the item that asks is small | small | P5 |
 | 16 | A boss called with another mod's item | yes, with limits | Where a recipe makes the thing that calls it, yes. Where an altar has the item written in its code, a patch for that mod | per mod | P5 |
 | 17 | A world built by hand | **not tried** | Each extra world has a folder of its own, so a finished map could be put there when a world is made | unknown | trial P1, built P5 |
-| 18 | A copy of the Nether (the old "crazy nether" idea) | **not tried** | Our copies are made from the overworld only | unknown | only if the owner still wants it |
+| 18 | A copy of the Nether: the "crazy nether" | **not tried** | Wanted by the owner: like our overworld copies, but for the Nether (D-102). Our copies are made from the overworld only | unknown | trial P1 |
 | 19 | A mod's own events in one extra world, such as invasions | case by case | Each mod does it its own way: looked at when it is judged (D-093) | per mod | P5 |
 | 20 | Mods that get harder by days played or distance | case by case | A setting where there is one, else a fix of ours (D-039) | per mod | at each intake |
 | 21 | Structures more common from a stage on | yes, with limits | Today a stage can bring them back to normal, not above it. An idea for more is written down, not built | medium | only if a design needs it |
@@ -141,7 +141,7 @@ The owner, 2026-12-29: "we need to see if a system is doable before executing th
 | 29 | The same material from several mods made one | **not tried** | A mod for it exists for our version (Almost Unified); never tried with our locks | unknown | P5, P6 |
 | 30 | Updating mods in a world being played | **not tried** | A tool of its own is planned (D-076) | medium | P6 |
 | 31 | Finding leaks in a real design (step 7, second half) | yes | The tests that count what comes out exist; what is new is reading a design for what it forgot | medium | P5 |
-| 32 | The ports: AoA, Eternal Starlight, DawnCraft's mobs | case by case | AoA exists for Forge 1.20.1 today: nothing to port. Eternal Starlight exists only for 1.21 and 1.21.1, under an open licence: bringing it back would be large. DawnCraft's mobs weren't found as a mod of their own on Modrinth | none to large | P5 or later |
+| 32 | The ports: AoA, Eternal Starlight, DawnCraft's mobs | case by case | AoA has a version for Forge 1.20.1, but it is incomplete (the owner, 2026-12-29): what is missing, and whether its licence lets us finish it, isn't looked at yet. Eternal Starlight exists only for 1.21 and 1.21.1, under an open licence: bringing it back would be large. DawnCraft's mobs weren't found as a mod of their own on Modrinth | large | P5 or later |
 
 **Found by the check, in nobody's list before:** a stage's hidden advancement reaches only the player who sets the stage off, and hints and guide books go by it (`docs/backlog.md`, `divine_stage`); items of our own had no maker (row 14); more than half of the strong mobs don't hit for what their damage stat says (row 4; `scaling.md`, section 3).
 
