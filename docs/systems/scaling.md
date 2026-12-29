@@ -1,9 +1,9 @@
 # `divine_scaling`: how strong mobs, the player and items are (step 5, started)
 
-> **Status:** current, the one document for this system. The list of special powers is done; no code yet: three choices wait on the owner (section 5) · **Updated:** 2026-12-29
+> **Status:** current, the one document for this system. The list of special powers is done; mobs' base stats are being built; one choice waits on the owner (section 5) · **Updated:** 2026-12-29
 > **Scope:** what `divine_scaling` will own, the shape its values take, what mobs and items do beyond their stats and how much of it one general way reaches, what is decided and what waits on the owner.
 > **Read when:** working on mob stats, special powers, the player's power, item stats, or difficulty.
-> **Code:** none yet (`mods-src/divine_scaling` when its first step is built) · **Decisions:** D-039, D-040, D-043, D-044, D-101, D-106, D-107 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
+> **Code:** none yet (`mods-src/divine_scaling` when its first step is built) · **Decisions:** D-039, D-040, D-043, D-044, D-101, D-106 to D-109 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
 > **The lists behind section 4:** every boss, strong creature and item of the old modpack with its powers, `analysis/balance/eyes-of-divine/powers.md` (made by `tools\powers.ps1`). How it was done and checked: `docs/archive/2026-12-29-mob-and-item-powers.md`.
 > **Not here:** spawn rates, structure rarity and ore amounts (`docs/systems/worldgen.md`); loot by stage (`docs/systems/unlocks.md`); who owns each value, ours or existing mods (`docs/systems/README.md`, "Values by stage").
 
@@ -17,12 +17,33 @@ A mod that follows `divine_stage` like `divine_unlocks` and `divine_worldgen` do
 | What a mob or an item does beyond its stats and its damage | section 4: what one general way reaches | **which ones: open** (section 5) |
 | Item stats: attack damage and speed, armour, toughness, durability and related | **a general mechanism of fixed tuning**, by item, tag or mod: an existing item's stats never change with a stage; later stages bring new, stronger items | D-039, D-040 (the owner: "item stats would be part of divine scaling, we should have a general mechanism that tweaks items and related stats") |
 | The player's own power: caps and bonuses | by stage | D-039 |
-| Vanilla's local difficulty (mobs' gear and enchantments rising with the world's age and the time spent in a chunk) | tied to the stages, or left as vanilla has it | **open** (section 5) |
+| Vanilla's local difficulty (mobs' gear and enchantments rising with the world's age and the time spent in a chunk) | a number for each stage, from 0 (as in a new world) to 1 (as in the oldest); as vanilla where none is written | D-109 |
 
 Built in this order (the owner, 2026-12-29): mobs' base stats, the damage of everything a mob does, items' base stats, the powers he picks, the player's own power. Each is tested before the next, on a made-up design; the real numbers come in P5, from the study of other packs (D-089) and the pack's own mods.
 
-## 2. The shape of a value by stage
-The same everywhere a value changes with the stage (here, in `divine_worldgen` and in `divine_unlocks`): the game's own value, factors from the world's start, and factors from each stage on; a factor is against the game's own value, and where open stages set the same thing the stage opened last wins (D-044, as built for loot and world generation). Each override names its stage; the design file says it once and the generator writes it into this mod's settings, refusing a stage name that doesn't exist. In the game this mod works out what it needs when the world loads and again once when a stage opens, never per spawn or per tick beyond applying what was worked out.
+## 2. How a strength is written, and what it means
+One number for each thing (D-108):
+
+```yaml
+mobs:                                     # at the top: from the world's start
+  minecraft:zombie: { health: 1.5, damage: 1.2 }   # one and a half times what the mod gives
+  cataclysm: { damage: 0.8 }              # a whole mod; an id, a pattern or a #tag as well
+items:                                    # at the top only: never by stage
+  cataclysm:the_incinerator: { damage: 0.8, power: 0.5, cooldown: 2 }
+stages:
+  - id: after_dragon
+    mobs:                                 # mobs that spawn from then on
+      twilightforest:hydra: { health: 2, effects: 0.5, healing: 0 }
+      minecraft:zombie: { armor: +4 }     # added: many mobs have none, and twice nothing is nothing
+    player: { health: +4 }
+    world_age: 0.5                        # vanilla's better gear: 0 as in a new world, 1 as in the oldest (D-109)
+```
+
+- **`1.5`** is one and a half times what the mod gives; **`+4`** adds four.
+- **Each number stands on its own:** above, a zombie keeps its 1.5 times health once the later stage adds armour.
+- **A helper follows its own line,** not its caller's.
+
+**By stage,** the same everywhere a value changes with the stage (here, in `divine_worldgen` and in `divine_unlocks`): the game's own value, factors from the world's start, and factors from each stage on; a factor is against the game's own value, and where open stages set the same thing the stage opened last wins (D-044, as built for loot and world generation). Each override names its stage; the design file says it once and the generator writes it into this mod's settings, refusing a stage name that doesn't exist. In the game this mod works out what it needs when the world loads and again once when a stage opens, never per spawn or per tick beyond applying what was worked out.
 
 ## 3. Decided
 - **Who owns mob stats: ours** (D-043), like every value by stage. Weighed and set aside: In Control!, Majrusz's Progressive Difficulty and L2Hostility; the comparison is in `docs/systems/README.md`, "Values by stage".
@@ -31,7 +52,7 @@ The same everywhere a value changes with the stage (here, in `divine_worldgen` a
 - **First in what is left of P1** (D-106). Before it is called finished, an agent that didn't write the code checks it against our principles (D-107).
 
 What reading the game's code settled (2026-12-29; nothing run):
-- **Stats:** all 1,056 mobs of the old instance have them, so one mechanism reaches every mob. 60 have health, damage or armour changed by their own mod as they spawn: ours has to come after. The game allows no more than 1,024 health and 30 armour, whatever is asked, unless a mod lifts it (the old instance had one: AttributeFix).
+- **Stats:** all 1,056 mobs of the old instance have them, so one mechanism reaches every mob. 60 have health, damage or armour changed by their own mod as they spawn: ours has to come after. The game allows no more than 1,024 health and 30 armour, whatever is asked, unless a mod lifts it. The old instance had two: AttributeFix, and Dungeon Now Loading for health alone. Every mod that does it, compared: `docs/mods/attribute-limits.md`.
 - **Damage:** changing the damage stat would miss most of it. Of the places in the mods' code where a creature hurts another, 196 follow the stat and 190 hold a number of their own (the Hydra's bite: 48). Forge asks about every hit as it lands (`LivingHurtEvent`), whoever dealt it and however, so damage is changed there. The stat itself is then left alone, or a plain hit would be changed twice.
 - **Items:** the game asks for a stack's damage, attack speed and armour in one place (`ItemStack.getAttributeModifiers`, with Forge's event) and for its durability in one other (`ItemStack.getMaxDamage`): all 413 weapons and 442 armour pieces with such stats, and their tooltips with them.
 - **Vanilla's local difficulty:** worked out in one place (`Level.getCurrentDifficultyAt`).
@@ -64,27 +85,11 @@ Read from the code of every mod in the old instance: 1,039 creatures and 12,335 
 - **The shape and number of a spell's projectiles, a boss's phases,** in general.
 - **Bosses made of a datapack's commands** (Ultris: 947 functions), beyond their stats and the hits that say who (`damage ... by`): "instant damage" handed to everyone nearby has no owner and no turn.
 
-## 5. Waiting on the owner: three choices
-1. **Which powers are worth building,** beside damage. Claude's pick: effects, healing and explosions for mobs; power, cooldown, effects and healing for items. Not picked: how far a hit throws you (reached only in part) and how fast a projectile flies (an arrow's damage follows its speed, so it would change twice). What section 4.2 lists waits for a design that needs it, a mod's own settings first.
-2. **How they are written in the design file.** Claude's pick: a number for each thing. The other way: one number for the whole creature.
+## 5. Waiting on the owner
+1. **Which powers are worth building,** beside damage. Claude's pick: effects, healing and explosion size for mobs; power, cooldown, effects and healing for items. Not picked: how far a hit throws you (reached only in part) and how fast a projectile flies (an arrow's damage follows its speed, so it would change twice). What section 4.2 lists waits for a design that needs it, a mod's own settings first.
 
-   ```yaml
-   mobs:                                     # at the top: from the world's start
-     minecraft:zombie: { health: 1.5, damage: 1.2 }   # one and a half times what the game gives
-     cataclysm: { damage: 0.8 }              # a whole mod; an id, a pattern or a #tag as well
-   items:                                    # at the top only: never by stage
-     cataclysm:the_incinerator: { damage: 0.8, power: 0.5, cooldown: 2 }
-   stages:
-     - id: after_dragon
-       mobs:                                 # mobs that spawn from then on
-         twilightforest:hydra: { health: 2, effects: 0.5, healing: 0 }
-         minecraft:zombie: { armor: +4 }     # added: many mobs have none, and twice nothing is nothing
-       player: { health: +4 }
-   ```
-
-   Each number stands on its own: above, a zombie keeps its 1.5 times health once the later stage adds armour (how D-044 reads for a thing with several numbers). A helper follows its own line, not its caller's.
-3. **Vanilla's mobs getting better gear as a world gets older: follow the stages?** Today, on Normal, nobody wears armour in a new world. With the world's age (from day 3 to day 63) and the time spent in one area (up to 50 hours), up to 15% of zombies and skeletons do, some enchanted, and up to 1 zombie in 20 is a leader with 2 to 5 times the health. That is difficulty by time played, which D-039 rules out. Claude's pick: the design says a number from 0 (a new world) to 1 (the oldest) for each stage; where it says nothing, as vanilla.
-
+   How it works, in the owner's words "register the instant that happens" (2026-12-29): one number is changed, once, as it passes through the game. A cave spider's code says "poison this player for 7 seconds"; every mod gives that order through the same door in the game; there we see who gave it, look up its line, and with `effects: 2` the game gives 14 seconds. Nothing is raised for a while, nothing of ours runs on afterwards, and no other mob is touched. Each kind of thing has its door: a hit, an effect, a healing, an explosion, a cooldown.
+2. **Which mod lifts the game's limits** (1,024 health, 30 armour). Claude's pick: AttributeFix, through its intake (`docs/mods/attribute-limits.md`). It holds nothing up: whichever mod does it, or none, a number of the design that the limit cuts is said in the log.
 ## 6. To see while building
 - Bosses with rules of their own: several forms, a limit on the damage they take, health set again by their code, strength set by the number of players (Dungeon Now Loading).
 - Creatures that grow (Ice and Fire's dragons) or are born with land, not beside a player.

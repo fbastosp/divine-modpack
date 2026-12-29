@@ -66,7 +66,7 @@ Every value below must be tweakable per stage when the progression is traced; sc
 | Loot: entries and pools added, entries removed or reweighted, tables swapped | `divine_unlocks` | built 2026-12-06, tested with a test design (`unlocks.md`, section 3.2) |
 | Mob stats at spawn | `divine_scaling` | to build (step 5) |
 | The player's own power | `divine_scaling` | to build |
-| Vanilla's local difficulty | `divine_scaling` | open: tie it to the stages or keep vanilla's |
+| Vanilla's local difficulty | `divine_scaling` | to build: a number for each stage, as vanilla where none is written (D-109) |
 | Item stats | `divine_scaling`, fixed (not by stage) | to build |
 
 **Decided (D-043): every value by stage gets our own mechanism,** built now as a tool and proved with test designs, like trades and world generation; the real values come with the progression design. Order: loot by stage (built 2026-12-06), then step 6 (built 2026-12-06), then step 5 (in P1, D-101). Existing mods can still serve for fixed, pack-wide tuning; read for step 6 (`docs/mods/featurify.md`; Sparse Structures, not used since D-078: `docs/archive/mods/sparsestructures.md`; Structurify, not used since D-048: `docs/archive/mods/structurify.md`): none reaches the buildings mods place as features (why Structurify missed the MCreator mods), none works by dimension or stage, and none clashes with ours. The comparison that led here, read in their source on 2026-12-02 (not tested in game):
