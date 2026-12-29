@@ -216,12 +216,13 @@ public final class Rules {
             config = new Config(Map.copyOf(dims), filter);
             clearCache();
             Copies.rulesChanged();
+            String asOverworld = AsOverworld.load(copies); // the mobs that come by themselves, sleep, nether portals (D-094)
             String rates = Rates.load(root); // the values by stage (step 6), from the same file
             String biomes = BiomeValues.load(root); // biome rates (D-058): they apply when a world is made
             String reach = Reach.load(root); // how far searches look (D-083), from the same file
             return divine.stage.Content.rules().size() + " rule(s) on what belongs to a stage (divine_stage), " + dims.size() + " dimension filter(s) ("
                     + copies.size() + " for overworld copies), spawns " + (filter ? "filtered before the pick" : "checked after the pick")
-                    + "; " + rates + "; " + biomes + "; " + reach + "; " + portals + (oldLocks ? "; the old \"locks\" in this file are no longer read" : "");
+                    + "; " + rates + "; " + biomes + "; " + reach + "; " + portals + "; " + asOverworld + (oldLocks ? "; the old \"locks\" in this file are no longer read" : "");
         } catch (Exception ex) {
             DivineWorldgen.LOG.error("divine_worldgen: could not read {}; keeping the previous rules", file, ex);
             return "error: " + ex.getMessage() + " (previous rules kept)";
@@ -274,8 +275,10 @@ public final class Rules {
                 "  that may generate there, e.g. {\\"id\\": \\"dragon_lands\\", \\"allow\\": [\\"iceandfire\\"]}; optional \\"seed\\": a number.",
                 "  \\"portal\\": {\\"frame\\": \\"minecraft:dirt\\", \\"igniter\\": \\"minecraft:flint_and_steel\\", \\"color\\": \\"#C4A484\\"}: built like a",
                 "  nether portal, in any dimension and any size it can have; each copy needs its own frame block; color is optional (light brown).",
+                "  \\"as_overworld\\": {\\"phantoms\\": false}: what the overworld has beyond its land, all of it on in a copy unless set to false here:",
+                "  sleep (skips the night), phantoms, patrols, cats (in villages), sieges (of zombies, on villages), wandering_trader, nether_portals (lighting one).",
                 "portal_reach: a portal whose other side would be in the sea comes out on the nearest dry land, up to this many blocks away (6000).",
-                "  Copies and portals are added or removed at restart; the allow lists reload with the rules.",
+                "  Copies and portals are added or removed at restart; the allow lists and as_overworld reload with the rules.",
                 "rates: how often mobs spawn, how many of their spots structures take, how many times features are placed,",
                 "  from the world's start and from each stage on; written by the generator from the design file (step 6).",
                 "biomes: per dimension, the share of its land each mod's biomes keep (mods: 0 to 1; 0 = none), the same for a biome, a pattern or a #tag (biome),",

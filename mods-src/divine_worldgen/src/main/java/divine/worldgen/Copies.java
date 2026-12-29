@@ -61,11 +61,12 @@ import java.util.stream.Stream;
  * dimension types in its "overworld_regions" tag). Copies keep vanilla's biome ids, so whitelisted mods find their
  * biomes as usual; a mod that edits vanilla biomes themselves still shows there.
  * <p>
- * Copies are added or removed at restart (dimensions load with the world); their allow lists reload with the rules.
+ * Copies are added or removed at restart (dimensions load with the world); their allow lists reload with the rules, and
+ * so does what they have of the overworld beyond its land (AsOverworld).
  */
 public final class Copies {
-    /** {@code portal}: null when the copy has none (then it's reached only by command). */
-    public record Copy(String id, List<String> allow, Long seed, Portal portal) {
+    /** {@code portal}: null when the copy has none (then it's reached only by command); {@code asOverworld}: what it has of the overworld beyond its land. */
+    public record Copy(String id, List<String> allow, Long seed, Portal portal, Set<AsOverworld.Part> asOverworld) {
         public ResourceKey<Level> key() { return Copies.key(id); }
     }
 
@@ -192,7 +193,7 @@ public final class Copies {
             List<String> allow = new ArrayList<>();
             if (o.has("allow")) for (JsonElement a : o.getAsJsonArray("allow")) allow.add(a.getAsString());
             Long seed = o.has("seed") ? o.get("seed").getAsLong() : null;
-            out.add(new Copy(id, List.copyOf(allow), seed, portal(id, o, out)));
+            out.add(new Copy(id, List.copyOf(allow), seed, portal(id, o, out), AsOverworld.parse(id, o)));
         }
         return List.copyOf(out);
     }

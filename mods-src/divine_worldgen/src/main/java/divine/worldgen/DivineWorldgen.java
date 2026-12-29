@@ -116,6 +116,7 @@ public final class DivineWorldgen {
         ClimateScale.apply(l); // this world's climate zones, wider or narrower (biome rates, D-058); before any chunk generates
         Copies.patchGenerator(l); // a copy decorates from pristine vanilla plus its allowed mods; before any chunk generates
         Eras.attach(l);
+        AsOverworld.attach(l); // a copy's own phantoms, patrols, cats, sieges and trader (D-094)
         Placed.attach(l); // the record of what was ever placed here, read by searches (D-081); before any chunk generates
     }
 
@@ -126,7 +127,12 @@ public final class DivineWorldgen {
         Copies.forgetGenerator(l);
         Eras.detach(l);
         Placed.detach(l);
+        AsOverworld.detach(l);
     }
+
+    /** A night slept through in a copy is over everywhere (D-094): last in line, so another mod's say on the time counts. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onSlept(net.minecraftforge.event.level.SleepFinishedTimeEvent e) { AsOverworld.slept(e); }
 
     /** The F3 era line: the client hears about the era of the chunk its player is in, when that changes. And the player's trip through a copy's portal. */
     @SubscribeEvent
@@ -243,6 +249,7 @@ public final class DivineWorldgen {
                                     net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(c, "pos")));
                         }))))
                 .then(Commands.literal("portals").executes(c -> say(c, Trips.summary(c.getSource().getServer()))))
+                .then(Commands.literal("copies").executes(c -> say(c, AsOverworld.describe(c.getSource().getServer()))))
                 .then(Commands.literal("terrain").executes(DivineWorldgen::terrainInfo))
                 .then(Commands.literal("pairs").executes(c -> say(c, Pairs.summary(true))))
                 .then(Commands.literal("cost").executes(c -> say(c, ModScope.cost() + "; " + ModScope.benchmark(c.getSource().getLevel().getChunkAt(BlockPos.containing(c.getSource().getPosition())), BlockPos.containing(c.getSource().getPosition()))

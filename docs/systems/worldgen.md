@@ -25,8 +25,9 @@ The stages, and what belongs to each, are `divine_stage`'s (D-040): this mod ask
 | Structures: left out of searches while they can't exist (locked; at rate 0 with none ever placed there; switched off there by a mod: D-081), generated in new land after the unlock | built (D-081 since 2026-12-20) |
 | Every finder (D-083): Explorer's Compass and Nature's Compass list and search only what the player's dimension can hold right now; the design's reach for a structure or a biome (`reach:`), for every search that runs off the server thread, with a safety stop | built 2026-12-21, tested on vanilla and on the old instance (section 15) |
 | Overworld copies: own terrain data, own seed, allow list | built |
+| What a copy has of the overworld beyond its land (D-094): phantoms, patrols, cats, sieges, the trader, sleep, nether portals; a setting each | built 2026-12-29 (section 8) |
 | Chunk eras, shown on F3 (D-024) | built; the owner hasn't looked at the F3 line yet |
-| Portals to the copies (D-023, D-092): our own block since 2026-12-28, vanilla's swirl and timing, dry land both ways, any size | built and tested in the real game (section 10); the owner's playtest to come |
+| Portals to the copies (D-023, D-092): our own block since 2026-12-28, vanilla's swirl and timing, dry land both ways, any size | built and tested in the real game (section 10); tried by the owner on 2026-12-29: "its perfect" |
 | Worldgen mods per dimension (D-025) | built, by mechanism |
 | Mods that generate in code (D-027, D-028), libraries and new land (D-029), removals (D-030) | built |
 | Stages read from `divine_stage` (`divine_core` until D-040) | built 2026-12-02 |
@@ -59,13 +60,15 @@ What stays out until a stage opens is `divine_stage`'s: the design's `opens:` ru
 {
   "dimensions": {"minecraft:overworld": {"mode": "blacklist", "match": ["terralith", "tectonic"]}},
   "copies": [{"id": "dragon_lands", "allow": ["iceandfire"], "seed": 123,
-              "portal": {"frame": "minecraft:dirt", "igniter": "minecraft:flint_and_steel", "color": "#C4A484"}}],
+              "portal": {"frame": "minecraft:dirt", "igniter": "minecraft:flint_and_steel", "color": "#C4A484"},
+              "as_overworld": {"phantoms": false, "wandering_trader": false}}],
   "portal_reach": 6000
 }
 ```
 
 - **`dimensions`:** a whitelist or blacklist per dimension, for what generates and spawns there (structures, features, mobs).
 - **`copies`:** each is the dimension `divine_worldgen:<id>`, with the mods allowed there. **Allowing a mod allows what it requires** (its libraries; an add-on's base mod) (D-029).
+- **`as_overworld`** (in a copy's entry; everything on unless it says false): what the copy has of the overworld beyond its land: `sleep`, `phantoms`, `patrols`, `cats`, `sieges`, `wandering_trader`, `nether_portals` (section 8). Changes with a reload, in a world being played too.
 - **`portal_reach`** (6000 unless set): how far, in blocks, a portal looks for dry land when its other side would be in the sea (section 10). Each copy's portal needs a frame block of its own; obsidian is the nether portal's.
 - **`biomes`** (written by the generator from the design file's `biomes:` part): per dimension, the biome values, naming biomes in the same words as the lists above (a mod, an id, a pattern, a `#tag`), and the patch sizes. Read when a world is made and kept by it (section 18):
 
@@ -127,6 +130,19 @@ What a copy must be protected from, and how:
 - **Vanilla structures' biomes:** mods empty or rewrite vanilla's structure tags (Biome Makeover, Towns and Towers, Structurify). In a copy a vanilla structure takes its biomes from vanilla's own definition plus what the copy's allowed mods add.
 - **The rules apply as everywhere:** the allow list is a whitelist for structures, features and mobs, and stage locks apply in copies too.
 
+**What a copy has of the overworld beyond its land (D-094, `AsOverworld`).** The game's own code gives a few things to the overworld alone, by its name. A copy has them all unless its `as_overworld` entry says false (section 4):
+
+| Setting | What the game does with it | In a copy |
+|---|---|---|
+| `phantoms`, `patrols`, `cats`, `sieges`, `wandering_trader` | each comes from a spawner of its own, and the game hands these five to the overworld only | the copy's level gets its own five, the game's very classes, in the game's own list: same moment of the tick, same game rules, chances and places. The trader's clock is saved with the copy (`TraderClock`); the game would forget it at every restart |
+| `sleep` | every dimension shows the overworld's clock and weather, but only the overworld can set them: who slept in a copy woke up in the same night | the end of the night and of the rain is passed on to the overworld (Forge's event for it, last in line). Who has to sleep is the game's rule: the players of that dimension |
+| `nether_portals` | one can be lit only in the overworld and the Nether | one can be lit (`BaseFireBlockMixin`). From the Nether it leads to the overworld, as the game always does (the owner's choice) |
+
+- **Shared, not doubled:** the clock, the weather and the game rules are one for all, as in vanilla. Each world with players in it has its own patrols, trader and so on, as if it were the only overworld.
+- **The freeze of the game's cat spawner** (it waits for land that is only asked for) is a copy's too: it is the same class, so one mend covers every world (`docs/backlog.md`, P2).
+- **A mod's own events** (an invasion, a visiting trader) aren't part of this: they are looked at one by one when the mod is judged (D-093).
+- **Not covered:** two of the game's advancements name the overworld and don't count in a copy ("Feels Like Home", the strider ride; "Uneasy Alliance", the ghast); with `doDaylightCycle` off, sleeping in a copy doesn't end the rain, as it does in the overworld.
+
 Is a copy the same world as the mod's own? Block for block on the same seed (`tools\worldgen-1to1.ps1`): Terralith's copy differs from Terralith's own overworld in 0.132% of blocks, while that world differs from itself by 0.084% between two runs; biomes match in all 75,264 columns. Reports: `analysis/worldgen/onetoone-*.md`.
 
 ## 9. Worldgen mods per dimension (D-025)
@@ -172,6 +188,7 @@ Also fixed on the way: Blueprint's slice order changed at every restart (now sor
 |---|---|
 | `status`, `list`, `reload` | the rules loaded; read the config again |
 | `tp <copy>` / `tp overworld` | go to a copy and back |
+| `copies` | what each copy has of the overworld beyond its land, the spawners running in it, and when its trader is next due |
 | `portals` | which portals lead to which, who stands in one, what is being got ready on the other side |
 | `spawns <category>` | what can spawn where you stand, marking mobs given back |
 | `spawncheck <mod>` | ask a mod's mobs whether they may spawn here |
@@ -387,6 +404,7 @@ A part that is a method of its own is skipped at its start, or run again at once
 | `WorkingFor` | which dimension a thread works for, and doing what (a level's tick, a chunk's decoration, a structure's placement, a command): recorded by the general hooks, read where the game doesn't say the dimension |
 | `LeftOut` | which mods a dimension leaves out, among those a folder watches; the player's game is told its dimension's (`EraNetwork`) |
 | `Portals`; `portal/`: `CopyPortalBlock`, `Opening`, `Trips`, `OtherSide`, `DryLand`, `Room`, `Partners` | the copies' portals (section 10): their settings and the igniter's click; the block, the opening in its frame, who stands in one and going through, the other side got ready, the search for dry land, room on the land there, which leads to which |
+| `AsOverworld`, `TraderClock` | what a copy has of the overworld beyond its land (section 8); its wandering trader's clock, saved with it |
 | `Eras`, `EraNetwork` | chunk eras; what the server tells a player's game |
 | `Rates`, `FeatureRuns`, `RatesDump` | rates by stage (section 15): the rules, the tables, the feature runs, the kinds of mods' own generators ("how many runs"), the dump the test reads |
 | `ListValues`, `ListEdit` | biome values in the lists (section 18, D-061 to D-065): a dimension's climate lists measured when a world is made, the design's wishes decided and put into the game's own objects in place, the world's record applied at later starts; its checks (`biomes plan`, `biomes ties`, `biomes landties`). `ListEdit` is the arithmetic (which entries change hands, ties, deep copies, the record's keys), unit-tested (`ListEditTest`); a library that builds its own trees (TerraBlender) hands its lists to `ListValues.edit` from its folder |
@@ -394,7 +412,7 @@ A part that is a method of its own is skipped at its start, or run again at once
 | `HookCounts` | what every hook into another mod's code did, by dimension (E-08) |
 | `Pairs` | the starts and ends of every note a hook opens and closes on a thread (section 17), for `/divineworldgen pairs` |
 | `client/EraClient`, `client/PortalClient` | the F3 line; the portals' colour, specks and swirl (client only) |
-| `src/test/java`: `OpeningTest`, `DryLandTest`, `RoomTest`, `PartnersTest` (the portals, on drawn frames and made-up land), `RatesTest`, `PortalsTest`, `ListEditTest`, `BiomeValuesTest`, `SearchesTest`, `ReachTest` | unit tests, run by every build: the even pattern, the runs, which stage wins, reading the rates; the portal settings compared at joining; every rule of the lists' edit on made-up lists and the record applied to a changed list; the design's biome words read; what a search leaves out; the reach's values as read, which rule a structure gets, a distance turned into rings |
+| `src/test/java`: `OpeningTest`, `DryLandTest`, `RoomTest`, `PartnersTest` (the portals, on drawn frames and made-up land), `AsOverworldTest`, `RatesTest`, `PortalsTest`, `ListEditTest`, `BiomeValuesTest`, `SearchesTest`, `ReachTest` | unit tests, run by every build: the even pattern, the runs, which stage wins, reading the rates; the portal settings compared at joining; every rule of the lists' edit on made-up lists and the record applied to a changed list; the design's biome words read; what a search leaves out; the reach's values as read, which rule a structure gets, a distance turned into rings |
 | `Survey` | what the test tools read |
 | `mixin/` | the hooks on the game's code |
 | `compat/<mod>/` | everything for one other mod (D-050; the index: `docs/systems/README.md`, section 6), with its hooks in `mixin/` and their settings in `resources/divine/worldgen/compat/<mod>/mixins.json`: `chaospersists` (its generator kept out by locks, run in a copy, its kinds by rates: `ChaosPersistsCompat`, `Generator`), `zeta` (its generators by the rules of the mod whose jar holds them: `ZetaCompat`), `terrablender` (a copy's region layout and its tag in the copies' datapack; its lists edited after it builds its trees: `TerraBlenderCompat`), `blueprint` (a copy's slice files and slice layout; its slices' weights from the design: `BlueprintCompat`), `tectonic` (its monument depth and snow line undone where it is left out, its three hooks on vanilla code and its command: `TectonicCompat`), `bclib` (BetterNether's and BetterEnd's library: each biome's chance from the design and the world's record, and the cell sizes: `BclibCompat`), and one per YUNG's "Better ..." mod, `betteroceanmonuments`, `betterstrongholds`, `bettermineshafts`, `betterdeserttemples`, `betterjungletemples`, `betterwitchhuts`, `betterfortresses` (each declares the vanilla structure its mod switches off in code), `explorerscompass` and `naturescompass` (D-083: each compass's list cut to what the player's dimension can hold right now, a search for what can't exist given nothing to walk, the design's reach in place of the compass's own limits with the safety stop; Explorer's Compass's list sent again to who holds one when the stages change: `ExplorersCompassCompat`, `NaturesCompassCompat`). Each hook logs the first time it applies in a dimension (`divine_worldgen: hook NAME applies in DIM`) |
