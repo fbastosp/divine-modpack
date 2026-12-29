@@ -32,9 +32,11 @@ import java.util.List;
  * What belongs to each stage is divine_stage's; this mod asks it (Content) and follows its changes in order.
  * Step 3: recipes that don't exist yet (Recipes, Brewing, the quiet viewer: client/ViewerRecipes; the viewer's folder in compat/).
  * Step 4: loot, trades and enchantments by absence (Loot, Trades, Enchants, Holds, the villager rule in Villagers,
- * the safety nets in Nets). Its settings: config/divine_unlocks.json (UnlocksConfig).
- * Admin commands (op level 2), under divine_stage's /divine: recipes, loot, trades [PROFESSION LEVEL], brewing, nets [reset],
- * why ID. Nothing here shows the player anything (D-031): the commands answer only whoever runs them.
+ * the safety nets in Nets).
+ * Step 8: advancements that don't exist yet have nothing to show (Advancements, AdvancementTree).
+ * Its settings: config/divine_unlocks.json (UnlocksConfig).
+ * Admin commands (op level 2), under divine_stage's /divine: recipes, loot, trades [PROFESSION LEVEL], brewing, advancements,
+ * nets [reset], why ID. Nothing here shows the player anything (D-031): the commands answer only whoever runs them.
  */
 @Mod(DivineUnlocks.MOD_ID)
 public final class DivineUnlocks {
@@ -57,12 +59,14 @@ public final class DivineUnlocks {
             if (server == null) return;
             if (change.stages()) Recipes.restoreBooks(server); // what goes into each player's recipe book
             absence(server, change.why());                     // step 4: loot, trades, enchantments
+            advancements(server, change.why(), true);          // step 8
         });
         // a datapack reload: a new recipe list with everything in it, sent to the players right after; ours is rebuilt
         // in between. New loot tables and modifiers; what each thing waits for may have changed with the tags
         Stages.onDatapackReload(server -> {
             Recipes.apply(server, false);
             absence(server, "datapack reload");
+            advancements(server, "datapack reload", false);     // the game tells the players itself, right after
         });
         // step 4, E-10: loot entries mods build while they load record whose code built them; nothing after that
         FMLJavaModLoadingContext.get().getModEventBus().addListener((FMLLoadCompleteEvent e) -> Loot.stopRecording());
@@ -92,8 +96,14 @@ public final class DivineUnlocks {
         LOG.info("divine_unlocks: step 4 (loot, trades, enchantments) followed the stages in {} ms ({})", (System.nanoTime() - t0) / 1_000_000, why);
     }
 
+    /** Step 8: what of the advancements is there. If it fails, a locked mod's show as they would without us; nothing else is touched. */
+    private static void advancements(MinecraftServer server, String why, boolean tell) {
+        try { Advancements.apply(server, why, tell); }
+        catch (RuntimeException | LinkageError ex) { LOG.error("divine_unlocks: advancements could not follow the stages (a locked mod's may show)", ex); }
+    }
+
     @SubscribeEvent
-    public void onServerStopped(ServerStoppedEvent e) { Loot.forget(); Trades.forget(); Nets.reset(); }
+    public void onServerStopped(ServerStoppedEvent e) { Loot.forget(); Trades.forget(); Nets.reset(); Advancements.forget(); }
 
     /** Step 4's net for drops added in code when a mob dies: last of all, just before they land. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -155,25 +165,28 @@ public final class DivineUnlocks {
                                 .executes(c -> say(c, "trades of " + StringArgumentType.getString(c, "profession") + " at level " + com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "level") + ": "
                                         + Trades.detail(StringArgumentType.getString(c, "profession"), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "level")))))))
                 .then(Commands.literal("brewing").executes(c -> say(c, "brewing: " + Brewing.summary())))
+                .then(Commands.literal("advancements").executes(c -> say(c, "advancements: " + Advancements.summary())))
                 .then(Commands.literal("nets").executes(c -> say(c, "nets: " + Nets.summary()))
                         .then(Commands.literal("reset").executes(c -> { Nets.reset(); return say(c, "nets: the record is empty"); })))
                 .then(Commands.literal("why").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id()).executes(DivineUnlocks::why))));
     }
 
-    /** Which stage an id belongs to, by which rule, and whether it exists now: as an item, and as a recipe. */
+    /** Which stage an id belongs to, by which rule, and whether it exists now: as an item, as a recipe, and as an advancement. */
     private static int why(CommandContext<CommandSourceStack> c) {
         net.minecraft.resources.ResourceLocation id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "id");
         List<String> parts = new ArrayList<>();
+        String advancement = Advancements.why(id); // whether one is there follows from what it asks for, not from the rule on its id alone
         var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id);
         if (item.isPresent()) {
             var holder = item.get().builtInRegistryHolder();
             Content.Rule r = Content.ruleFor(id, tag -> holder.tags().anyMatch(t -> t.location().toString().equals(tag)));
             parts.add("item: " + belongs(r) + (Content.locked(item.get()) ? "; doesn't exist yet" : "; exists"));
         } else {
-            parts.add("as an id: " + belongs(Content.ruleFor(id, null)) + (Content.locked(id) ? "; doesn't exist yet" : "; exists"));
+            parts.add("as an id: " + belongs(Content.ruleFor(id, null)) + (advancement != null ? "" : Content.locked(id) ? "; doesn't exist yet" : "; exists"));
         }
         String recipe = Recipes.status(c.getSource().getServer(), id);
         if (!recipe.equals("no such recipe")) parts.add("recipe " + id + ": " + recipe);
+        if (advancement != null) parts.add("advancement " + id + ": " + advancement);
         return say(c, id + ": " + String.join(". ", parts));
     }
 

@@ -6,6 +6,7 @@
   "refmap": "divine_unlocks.refmap.json",
   "mixins": [
     "AbstractVillagerMixin",
+    "AdvancementAccessor",
     "BrewingStandBlockEntityMixin",
     "CompositeEntryBaseMixin",
     "EnchantBookForEmeraldsMixin",
@@ -18,6 +19,7 @@
     "LootPoolMixin",
     "LootPoolSingletonContainerMixin",
     "LootTableMixin",
+    "PlayerAdvancementsAccessor",
     "ServerPlayerMixin",
     "TagEntryMixin",
     "VillagerMixin"
