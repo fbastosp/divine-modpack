@@ -11,7 +11,7 @@ This loads when a file of `mods-src/` is opened. The way from an idea to a teste
 | Mod | Owns | Never holds |
 |---|---|---|
 | `divine_stage` | the stages: what opens each, what belongs to each, which are open. The others ask it | a change to the game itself; code for one mod |
-| `divine_unlocks` | what a player can make, find, trade and look up: recipes, brewing, the recipe viewer, loot, trades, enchantments, and the nets behind them | world generation; a list of what belongs to a stage |
+| `divine_unlocks` | what a player can make, find, trade and look up: recipes, brewing, the recipe viewer, loot, trades, enchantments, advancements, and the nets behind them | world generation; a list of what belongs to a stage |
 | `divine_worldgen` | what generates and spawns, where and how often: structures, ores, features, mobs; overworld copies and their portals; which mods generate in which dimension; how far the finders look | a list of what belongs to a stage; a mod's behaviour in one dimension |
 | `divine_patches` | fixes and tweaks to other mods, and to the game, that we'd want even without our progression; a switch for each | progression; code that makes a feature of ours work with another mod (it stays with the feature) |
 | `divine_scaling` (not built yet) | how strong mobs, the player and items are | what exists, and how often it spawns |

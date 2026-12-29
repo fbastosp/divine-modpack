@@ -3,11 +3,11 @@
 > **Status:** current, the one document for this system · **Updated:** 2026-12-29
 > **Scope:** what `divine_unlocks` is, how it works as built, what is planned, what is measured, its limits, what is next.
 > **Read when:** working on recipes, brewing, the recipe book, the recipe viewer (JEI), loot, loot by stage, trades, enchantments, the safety nets, advancements.
-> **Code:** `mods-src/divine_unlocks` · **Decisions:** D-031, D-032, D-033, D-034, D-036, D-038, D-040, D-041, D-042, D-043, D-052, D-053, D-055, D-056 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
+> **Code:** `mods-src/divine_unlocks` · **Decisions:** D-031, D-032, D-033, D-034, D-036, D-038, D-040, D-041, D-042, D-043, D-052, D-053, D-055, D-056, D-103 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
 > **Not here:** the stages and what belongs to them (`docs/systems/stage.md`), world generation (`docs/systems/worldgen.md`), open work (`docs/backlog.md`). Until 2026-12-06 this was part of `divine_core` (`docs/archive/2026-12-06-core.md`); superseded research is listed at the end.
 
 ## 1. What it is
-The mod that makes a closed stage's content **not exist** wherever a player could make, find, trade or look it up: recipes, brewing, the recipe book, JEI, loot, trades, enchantments, and the safety nets behind them (D-040). Which stage a thing belongs to, and which stages are open, it asks `divine_stage` (`Content`, `Stages`); it is told of every change in order (`docs/systems/stage.md`, section 6).
+The mod that makes a closed stage's content **not exist** wherever a player could make, find, trade or look it up: recipes, brewing, the recipe book, JEI, loot, trades, enchantments, advancements, and the safety nets behind them (D-040). Which stage a thing belongs to, and which stages are open, it asks `divine_stage` (`Content`, `Stages`); it is told of every change in order (`docs/systems/stage.md`, section 6).
 
 ## 2. State
 | Step | What | State |
@@ -16,7 +16,7 @@ The mod that makes a closed stage's content **not exist** wherever a player coul
 | 4 | Loot, trades and enchantments, by taking locked entries out of what the game picks from | built 2026-12-05 (D-036); every absence check passed on the large pack with 65 mods locked and with Quark alone, and both client tests in single player (section 3.1); passed again after the split (2026-12-06) |
 | | Split from `divine_core` (D-040) | done 2026-12-06 |
 | | Loot by stage: entries added, removed or made more or less likely, pools added, whole tables swapped, each from a stage on | built 2026-12-06 (D-043); every check passed with a test design, on vanilla and on the old instance (section 3.2); tried by the owner in the dev client the same day: working |
-| 8 | Advancement tabs of locked mods hidden | to do |
+| 8 | Advancements: nothing of a locked mod shows, in a tab of its own or another's, as a pop-up or in the chat; what was earned meanwhile is there, silently, once its stage opens | built 2026-12-29 (D-103); every check passed on a small set in the game window and with the old instance's mods (section 3.3) |
 
 ## 3. Absence, by kind of content
 | Content | How it is absent while locked (the set it leaves) | When its stage opens | State |
@@ -29,7 +29,7 @@ The mod that makes a closed stage's content **not exist** wherever a player coul
 | Trades | each profession's and the wandering trader's possible trades, so a villager never picks a locked one. A villager whose trades a player has seen keeps them | possible again; villagers whose trades no player has seen pick again (D-038) | built |
 | Enchantments | what the enchanting table, a loot roll or a librarian picks from | can be picked | built |
 | Mob equipment, drops and offers added by a mod's code (also items its code puts into the world as a mob dies) | nothing to take them from: invisible nets remove them before anyone sees them, and record each catch (`/divine nets`). A player's own items are never touched | | built (nets) |
-| Advancements | a locked mod's tabs aren't sent | they appear | step 8 |
+| Advancements | one that doesn't exist yet has nothing to show and hangs from nothing: no tab, no pop-up, no chat line, however its mod gives it (section 3.3). Minecraft's own are never touched | they are there, those already earned ticked, without a word (D-103) | built |
 | Guide books and starting items given by mods | each mod's own config first; where it can't, `divine_patches` (the owner, 2026-12-06). Alex's Mobs and Unearthed Journey give theirs at joining | | open |
 | Structures, ores, features, mobs | `divine_worldgen` (`docs/systems/worldgen.md`) | | built |
 | Modded dimensions | open from the start when their portal is made of vanilla materials (the owner, 2026-12-02); otherwise the item that opens them is itself locked. The Nether is not gated (D-032) | | design rule |
@@ -95,6 +95,35 @@ Limits:
 - A table rolled instead gets what the game gives the original (a chest's place, a mob's killer): a mob's table in a chest's place can leave out what needs a killer. The generator warns when the kinds differ.
 - Run on the old instance with the test design's vanilla tables; a real design's modded tables are still to try. With these patches in place, step 4's absence test there passed every check as before, at the same cost per roll (section 10).
 
+### 3.3 Advancements (step 8, D-103)
+Built 2026-12-29. What the owner asked, in his words: D-103.
+
+**Which are there, and what each hangs from:**
+1. **Minecraft's own are always there,** as the game has them: those its own data holds (one a mod adds under Minecraft's name is judged like any other).
+2. **Another one is there once what it asks for and what its picture shows exist:** the creature to kill, the item to hold, the place to be in. Of several ways to meet a goal one is enough; every goal is needed. One that asks for nothing of its own mod (being in the world, a vanilla item, any of a list that has a vanilla thing in it, something the mod's code gives) goes with the one above it, and a tab's first one with its mod. A design can also name an advancement itself, by its id or a pattern.
+3. **It hangs from the nearest one above it that is there.** Everything in Ice and Fire's tab hangs from its book: a creature opened before the book still shows. Caverns and Chasms hangs two of Minecraft's own under one of its own: while it is locked they are back where Minecraft has them. With nothing above it there, it isn't there either (what an add-on puts in a locked mod's tab).
+4. **A tab's first one is there too while anything of its mod in the tab is:** the game draws the tab from it. If its own picture is of something that isn't there yet, it shows the picture of the first one that is.
+
+**How it works** (`Advancements`; the rules alone, unit tested: `AdvancementTree`; what a goal asks for: `Holds.goal`, the search the loot rules use). No hook, and nothing checked during play. While its stage is closed, an advancement has nothing to show and hangs from nothing, set in the game's own object; the game itself then draws no tab for it, pops nothing up and writes nothing in the chat, whichever way a mod gives it. When the stages change:
+- what is there is worked out again (what each one waits for was read once, when the rules or the tags loaded: only names are compared);
+- the objects of the tabs that changed are set, and those tabs laid out anew, so that nothing leaves a gap;
+- each player's game is told everything it shows from nothing, the way the game does when somebody joins. With that message no pop-up comes for what was earned before: that is what makes it silent. What was earned a moment ago goes out first, with its pop-up (the kill that opens a stage is often an advancement too), and whoever has the screen open stays on their tab.
+
+**They can still be earned while locked,** and that is on purpose. Mods made with MCreator ask for their advancements by name and stop the game when one is missing (Unearthed Journey would at joining; read in its code), and some mods keep their own progress in them (Twilight Forest's locks). So nothing is taken out of the game's list: it only has nothing to show.
+
+**Tested** (2026-12-29; `docs/guides/test-tools.md`, "Advancements"; the first two seen failing on the build before):
+- **In the game window,** a small set (`tests/client/advancements.json`): joining, earning while locked, `/reload`, the hippogryph alone opened out of Ice and Fire, whole mods opened, dragons opened with the screen open, a stage locked again; also with the old instance's mods that touch that screen or the pop-ups (Better Advancements, Immersive UI, Bad Optimizations, Bookshelf), and with the pack's own seven mods.
+- **On a server with the old instance's mods,** 65 of them locked (`analysis/core/advancements-old-instance.md`): with every advancement of every mod earned while they were locked, nothing of theirs showed, popped up or was written; Minecraft's 110 were all there, each where the game's own files have it. After the kill all of them were there, ticked, with nothing announced; the same after leaving and joining.
+- **What each one asks for, read right?** A made-up design with a stage of its own for each of the 1,955 things the 936 name, and what the mod says each waits for beside what the files say: 893 of the 932 loaded the same, the other 39 looked at one by one and right (files another mod replaces, one in an old format that the game itself reads as "anything", things named in a picture's data). With everything locked, none of the 932 is there. It found two faults that every other test had passed (the worklog, `docs/archive/2026-12-29-locked-advancements.md`).
+
+Limits:
+- **What a title or a description says isn't read:** an open advancement that names something locked shows the name.
+- **One given by a mod's own code says nothing of what it is about,** so it goes with the one above it (257 of the old instance's 936). Where that isn't right in a mod opened in parts, the design names it with a pattern (`born_in_chaos_v1:*pumpkinhead*` reaches the creature, its drops and its advancement).
+- **A mod whose data goes by another name than its id** isn't reached by its id: Ultris is `ultris_mr`, its data `1_splatus`. True of every lock, not only here: the design writes both.
+- **A file that a locked mod replaced stays that mod's version** (Ancient Aether replaces some of the Aether's; YUNG's mods two of Minecraft's, which look the same and are met the same way).
+- **What an advancement gives comes when it is earned,** locked or not: a book given by one at joining would come out empty while its mod is locked, and never again. None in the old instance gives one that way.
+- **Mods that add goals to Minecraft's own** (Quark and the mods built on Blueprint: more creatures in Monsters Hunted, more food in A Balanced Diet) add them while locked too: such an advancement can't be finished until that mod opens (`docs/backlog.md`).
+
 ## 4. The recipe viewer: the "quiet viewer" (D-034)
 The problem: JEI rebuilds itself whenever the recipe list changes, which froze the game for 4.2 s at every stage opening in a 175-mod pack.
 
@@ -124,16 +153,17 @@ Rejected, with measurements (`docs/archive/core-recipe-viewer-options.md`): rest
 ## 6. Commands (admins only, under `/divine`)
 | Command | Does |
 |---|---|
-| `/divine why <id>` | which stage a thing belongs to, by which rule, whether it exists now: as an item, and as a recipe |
+| `/divine why <id>` | which stage a thing belongs to, by which rule, whether it exists now: as an item, as a recipe, and as an advancement (what it waits for, what it hangs from) |
 | `/divine recipes` | how many recipes exist now and how many don't yet |
 | `/divine loot` | loot entries left out now, loot modifiers left out, tables rolling the version without a locked mod, enchantments that don't exist yet, the last timing; loot by stage: entries and pools added, entries out now, reweighted, tables rolling another, and what a rule names that the game doesn't have |
 | `/divine trades [PROFESSION LEVEL]` | possible trades left out now, by profession; how they were judged; villagers that picked again (D-038). With a profession and level: each possible trade, what it waits for, in or out |
 | `/divine brewing` | the potion recipes in the game's lists now, how many of them are of things that don't exist yet, and how many times the lists were rewritten from outside the server thread while this game's own server ran (single player, C-02; a test expects none: `docs/guides/test-tools.md`); and in how many ticks a brewing stand was kept from starting on something that doesn't exist yet (D-056) |
+| `/divine advancements` | how many of mods' advancements are there now, tabs there for a part of their mod, and what the last change took |
 | `/divine nets`, `/divine nets reset` | what the safety nets caught (where, what, how often) |
 | planned: `/divine leaks`, `/divine cost` | with the checker |
 
 ## 7. Where the code is
-Its hooks on Minecraft and Forge (`mixin/`) must apply, or the game doesn't start (D-053): a mod added later that takes one of those spots for itself stops the boot test instead of letting a locked thing through. None owns the call it hooks: each adjusts what the game's own call gave or wraps it (`@ModifyExpressionValue`, `@WrapOperation`; MixinExtras, bundled in the jar, D-052), so another mod hooking the same spot applies on top. The hook into JEI is optional and proved in the client tests. Unit tests (`src/test/java`, run by every build): `LootByStageTest`, reading `loot_by_stage` and which stage has the last word. Version 1.1.0 since 2026-12-11; it needs `divine_stage` 1.1.0.
+Its hooks on Minecraft and Forge (`mixin/`) must apply, or the game doesn't start (D-053): a mod added later that takes one of those spots for itself stops the boot test instead of letting a locked thing through. None owns the call it hooks: each adjusts what the game's own call gave or wraps it (`@ModifyExpressionValue`, `@WrapOperation`; MixinExtras, bundled in the jar, D-052), so another mod hooking the same spot applies on top. The hook into JEI is optional and proved in the client tests. Unit tests (`src/test/java`, run by every build): `LootByStageTest`, reading `loot_by_stage` and which stage has the last word; `AdvancementTreeTest`, which advancements are there and what they hang from, on trees like those of real mods. Version 1.2.0 since 2026-12-29 (advancements); it needs `divine_stage` 1.1.0.
 
 | File (`mods-src/divine_unlocks/src/main/java/divine/unlocks/`) | What |
 |---|---|
@@ -144,12 +174,13 @@ Its hooks on Minecraft and Forge (`mixin/`) must apply, or the game doesn't star
 | `ClientHooks`, `client/ViewerRecipes` | the quiet viewer (the viewer's start and stop, called from its folder's hook) |
 | `client/Subjects` | what a viewer's page is about when that isn't in a slot (a mob, a profession), found by looking; the viewer's own classes are named to it by its folder |
 | `compat/jei/` | everything for JEI (D-050): `JeiCompat` (its plugin: JEI's lists and pages; names JEI's classes to `Subjects`), `mixin/JeiStarterMixin` (the one hook into JEI's inner code, its start and stop, with its own mixin settings in `resources/divine/unlocks/compat/jei/mixins.json`; each part logs the first time it applies: `divine_unlocks: hook jei|start applies`) |
-| `Holds` | step 4: what a loot entry, a possible trade or a loot modifier holds, and the stages it waits for |
+| `Holds` | what a loot entry, a possible trade or a loot modifier holds, or an advancement's goal asks for, and the stages it waits for |
 | `Loot`, mixins `LootPoolSingletonContainerMixin`, `LootPoolEntryContainerMixin`, `TagEntryMixin`, `LootTableMixin`, `LootPoolMixin`, `CompositeEntryBaseMixin`, `ForgeHooksMixin`, `LootModifierManagerMixin` | loot entries' marks, whose code built an entry, tag entries, loot modifiers, the version without a locked mod (answer 1) |
 | `LootByStage`, mixin `LootItemAccessor` (and the loot mixins above: an entry's second mark and its weight, a pool's entries, a table's pools and its replacement) | loot by stage (section 3.2) |
 | `Trades` | the villagers' and the wandering trader's possible trades |
 | `Villagers`, mixins `VillagerMixin`, `AbstractVillagerMixin` | villagers whose trades no player has seen pick again after a stage opens (D-038) |
 | `Enchants`, mixins `EnchantmentHelperMixin`, `EnchantRandomlyFunctionMixin`, `EnchantBookForEmeraldsMixin` | the three enchantment picks |
+| `Advancements`, `AdvancementTree`, mixins `AdvancementAccessor`, `PlayerAdvancementsAccessor` | step 8: advancements that don't exist yet have nothing to show; the two mixins only open fields of the game's, they hook nothing |
 | `Nets`, mixins `ServerPlayerMixin`, `BrewingStandBlockEntityMixin` | the safety nets: after a roll, drops, equipment, a merchant's offers, the end of a brew (D-055); and a brewing stand kept from starting on what doesn't exist yet (D-056) |
 
 Dev-only companion: `mods-src/divine_tools` (the test kit: the test player and the client driver; `docs/guides/test-tools.md`).
@@ -185,6 +216,15 @@ Step 4 on the server (the same instance and design: 9,952 loot tables, 23,020 en
 
 Tests (`tests/client/`): `jei-stage-quiet.json`, `jei-reload-quiet.json` (small set); `big-all.json` (inventory closed), `big-all-open.json` (opened a second after the kill), `big-all-held.json` (joining, reload, stage opening with the inventory open), `big-join-baseline.json` (without our mods). What was tried on the way and dropped: `docs/archive/2026-12-05-big-stages.md`.
 
+Step 8 (advancements), the old instance with 65 mods locked and every advancement earned, the most there can be (2026-12-29, a 5 GB server; the small set in brackets):
+
+| Moment | Cost |
+|---|---:|
+| World load, `/reload` | 75 to 90 ms to read and judge mods' 932 advancements, once (10 ms), and 4 ms to put it in place |
+| A stage opening | 5 ms on the server: 2 ms for 32 tabs changed and laid out anew, 3 ms to tell one player everything (2.5 ms); each other player online adds their own 3 ms (by how it works; measured with one) |
+| The player's game | 1 to 3 ms to take it all in, some 1,050 advancements at once (the game's own code, run on what the test player was sent); in the real window 0.4 ms for 81, and no longer frame than on the build before. Between two computers the message is as large as the one at joining (36 KB for 81) |
+| During play | nothing: no hook, nothing asked |
+
 ## 9. What it touches in vanilla (D-032)
 | Hook | Effect on vanilla content |
 |---|---|
@@ -196,6 +236,7 @@ Tests (`tests/client/`): `jei-stage-quiet.json`, `jei-reload-quiet.json` (small 
 | a vanilla loot table that a locked mod replaced | rolls vanilla's own version while that mod is locked (answer 1) |
 | loot tables, by stage (section 3.2) | none by default: only what the design's `loot:` sections say, from their stage on |
 | villagers whose trades no player has seen | after a stage opens, they pick their trades again just before a player first opens their trading screen (D-038); no player ever sees a villager's trades change. Villagers whose trades a player has seen are untouched. Only in a world with stages |
+| advancements | none: Minecraft's own are never judged, and one that a locked mod hung elsewhere is back in its place. In its tabs a locked mod's aren't there, and leave no gap |
 | the nets (after a roll, drops, items put into the world as a mob dies, mob equipment, a merchant's offers, the end of a brew) | none by default: they only remove what doesn't exist yet, and never a player's own items. The net at the brewing stand leaves a bottle as it is when it would come out as something that doesn't exist yet; a potion that exists brews as in vanilla. A brewing stand doesn't start (no arrow, no fuel used) while every bottle in it that would change would come out as something that doesn't exist yet (D-056); any other stand ticks as in vanilla |
 
 ## 10. Limits, and what is next
@@ -226,14 +267,7 @@ Step 4's limits (loot, trades, enchantments):
 - The nets record catches but don't tell the player anything (by design); the record is lost when the server stops.
 - What other mods read of loot tables (JER's pages in JEI) is the table as installed, also for a table that rolls another version while a mod is locked: such a page shows the installed (locked mod's) version and is hidden while it shows locked things.
 
-**Next:** in this mod, step 8 (advancement tabs of locked mods): the next task of the whole project (D-096, `docs/backlog.md`). What a step plan must contain:
-1. Where each list lives in the game, read from the game's code, and where mods add to them in code instead of data.
-2. How locked entries come out of each list and when (world load, stage change), with nothing done during play.
-3. The hard cases named up front: which mods in the old instance do it in code, and what happens for each.
-4. The tests, written first: what the test player does and what counts as a failure.
-5. The cost limits, set before building and measured on the large pack.
-6. What it changes in vanilla, if anything.
-7. Questions for the owner.
+**Next:** nothing planned in this mod until a real design meets one of the limits above, or a hint, a guide book or a changed recipe needs something of it (the trials, `docs/backlog.md`).
 
 ## 11. Superseded material (in `docs/archive/`, not current)
 | File | What it was |
