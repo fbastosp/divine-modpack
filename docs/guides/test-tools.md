@@ -19,7 +19,7 @@ A real player object joined to the server through a connection that leads nowher
 Run it on the test server by adding the tools jar (with our mods) and using its commands:
 
 ```
-tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\divine_stage-1.1.0.jar, .cache\mods-build\divine_unlocks-1.1.0.jar, .cache\mods-build\divine_worldgen-1.1.0.jar, .cache\mods-build\divine_tools-1.1.0.jar `
+tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\divine_stage-1.2.0.jar, .cache\mods-build\divine_unlocks-1.3.0.jar, .cache\mods-build\divine_worldgen-1.1.0.jar, .cache\mods-build\divine_tools-1.1.0.jar `
   -ExtraConfig <divine_stage.json> -Commands 'testkit player spawn Tester', 'testkit kill Tester minecraft:zombie', 'divine stage list'
 ```
 
@@ -105,6 +105,11 @@ What is expected never comes from our mod: whether an advancement has something 
 - **The old instance's whole set in the window:** `tests\client\big-advancements.json` (config `.cache\progression\all`, `-Memory 6G -Timeout 1800`, the old pack's own `config\` and `defaultconfigs\` put in the game folder first, then `-Keep -NewWorld`; Structurify left out). Passed on 2026-12-29 in 223 s.
 
 Seen to fail (2026-12-29, on the build before): 30 of the client script's expectations, the owner's two chat lines among them; every look of the server test.
+
+### A datapack offered as a mod (`divine_stage`, `divine_unlocks`, D-105)
+`tools\datapack-mod-test.ps1` (what it looks at, and when: its header). Two commands of the test kit serve it: `testkit heard PLAYER`, what the test player was told in the chat since the last time, besides advancements; and `testkit look ... absent=MOD`, which goes by every name the mod's own file brings advancements under, read from the files: with the mod's id alone the look had passed while Ultris, locked, showed its tab.
+
+Seen to fail (2026-12-29, on the build before): every check with the stage closed. Ultris' dungeon was 197 blocks away, a town of Towns and Towers 307, and a strength potion made the Giant.
 
 ### Loot by stage (`divine_unlocks`, D-043)
 `tools\loot-test.ps1` tests a design's `loot:` sections (`docs/systems/unlocks.md`, section 3.2) on a server with vanilla and our mods only (about 2 minutes), or with an instance's mods and settings (`-Instance`: its jars but the client-only ones and the structure-spacing mods, T-20; 5 GB):

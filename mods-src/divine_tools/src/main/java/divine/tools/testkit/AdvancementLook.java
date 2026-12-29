@@ -19,6 +19,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLPaths;
 
 import java.io.Reader;
@@ -62,6 +63,8 @@ public final class AdvancementLook {
         final AdvancementList list = new AdvancementList();
         final Set<ResourceLocation> earned = new HashSet<>();
         final List<String> popups = new ArrayList<>(), chat = new ArrayList<>();
+        /** The chat's other lines, until asked for (testkit heard). */
+        final List<String> heard = new ArrayList<>();
         final MinecraftServer server;
         /** How long the last message that starts from nothing took to take in: what a stage opening asks of the player's game. */
         double takenAnewMs;
@@ -95,6 +98,7 @@ public final class AdvancementLook {
                 } else if (t.packet() instanceof ClientboundSystemChatPacket c) {
                     String about = chatLine(server, c.content());
                     if (about != null) chat.add(about);
+                    else heard.add(c.content().getString());
                 }
             }
         }
@@ -125,6 +129,34 @@ public final class AdvancementLook {
     }
 
     /**
+     * The names a mod's advancements can carry: its id, and any other its own file brings some under that is no installed
+     * mod's (a datapack offered as a mod: "ultris_mr", its things "1_splatus:..."). Read from the files here, not asked of
+     * divine_stage: with the id alone this look passed while Ultris, locked, showed its tab (2026-12-29).
+     */
+    private static List<String> namesOf(String mod) {
+        List<String> out = new ArrayList<>(List.of(mod));
+        var file = ModList.get().getModFileById(mod);
+        if (file == null) return out;
+        Path data = file.getFile().findResource("data");
+        if (!Files.isDirectory(data)) return out;
+        try (java.util.stream.Stream<Path> names = Files.list(data)) {
+            names.filter(n -> Files.isDirectory(n.resolve("advancements"))).map(n -> n.getFileName().toString().replace("/", ""))
+                    .filter(n -> !ModList.get().isLoaded(n)).forEach(out::add);
+        } catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
+        return out;
+    }
+
+    /** testkit heard PLAYER: what the test player was told in the chat since the last time, besides advancements. */
+    static String heard(ServerPlayer player) {
+        Seen s = SEEN.get(player.getGameProfile().getName());
+        if (s == null) return "nothing recorded for " + player.getGameProfile().getName();
+        s.take();
+        String out = "heard " + s.heard.size() + " line(s): " + s.heard;
+        s.heard.clear();
+        return out;
+    }
+
+    /**
      * testkit look PLAYER LABEL [KEY=VALUE ...]: what the test player's game shows, written to LABEL-advancements.json, and whether it
      * is as expected. Two short forms for many mods (the remote console takes some 1,400 letters at a time): absent=MOD,MOD:
      * nothing of theirs shows or was announced; complete=MOD,MOD: all their files have to show is there, unannounced.
@@ -144,7 +176,7 @@ public final class AdvancementLook {
             if (eq <= 0) continue;
             String key = one.substring(0, eq), value = one.substring(eq + 1);
             if (key.equals("absent") || key.equals("complete"))
-                for (String mod : value.split(",")) for (String k : new String[] { key.equals("absent") ? "shown." : "missing.", "popups.", "chat." }) check(look, k + mod, "0", wrong);
+                for (String mod : value.split(",")) for (String name : namesOf(mod)) for (String k : new String[] { key.equals("absent") ? "shown." : "missing.", "popups.", "chat." }) check(look, k + name, "0", wrong);
             else check(look, key, value, wrong);
         }
         return "look " + label + ": " + line(look) + (expected.isBlank() ? "" : wrong.isEmpty() ? " - AS EXPECTED" : " - WRONG: " + String.join("; ", wrong));

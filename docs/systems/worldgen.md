@@ -67,7 +67,7 @@ What stays out until a stage opens is `divine_stage`'s: the design's `opens:` ru
 ```
 
 - **`dimensions`:** a whitelist or blacklist per dimension, for what generates and spawns there (structures, features, mobs).
-- **`copies`:** each is the dimension `divine_worldgen:<id>`, with the mods allowed there. **Allowing a mod allows what it requires** (its libraries; an add-on's base mod) (D-029).
+- **`copies`:** each is the dimension `divine_worldgen:<id>`, with the mods allowed there. **Allowing a mod allows what it requires** (its libraries; an add-on's base mod) (D-029). Here, in `dimensions`, in the rates and in the reach, a mod's id stands for all it brings, also what carries another name (a datapack offered as a mod: `stage.md`, section 5, D-105).
 - **`as_overworld`** (in a copy's entry; everything on unless it says false): what the copy has of the overworld beyond its land: `sleep`, `phantoms`, `patrols`, `cats`, `sieges`, `wandering_trader`, `nether_portals` (section 8). Changes with a reload, in a world being played too.
 - **`portal_reach`** (6000 unless set): how far, in blocks, a portal looks for dry land when its other side would be in the sea (section 10). Each copy's portal needs a frame block of its own; obsidian is the nether portal's.
 - **`biomes`** (written by the generator from the design file's `biomes:` part): per dimension, the biome values, naming biomes in the same words as the lists above (a mod, an id, a pattern, a `#tag`), and the patch sizes. Read when a world is made and kept by it (section 18):

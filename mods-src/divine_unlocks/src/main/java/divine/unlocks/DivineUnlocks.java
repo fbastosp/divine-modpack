@@ -33,10 +33,11 @@ import java.util.List;
  * Step 3: recipes that don't exist yet (Recipes, Brewing, the quiet viewer: client/ViewerRecipes; the viewer's folder in compat/).
  * Step 4: loot, trades and enchantments by absence (Loot, Trades, Enchants, Holds, the villager rule in Villagers,
  * the safety nets in Nets).
- * Step 8: advancements that don't exist yet have nothing to show (Advancements, AdvancementTree).
+ * Step 8: advancements that don't exist yet have nothing to show (Advancements, AdvancementTree), and the commands of a
+ * mod that doesn't exist yet don't run (Functions).
  * Its settings: config/divine_unlocks.json (UnlocksConfig).
  * Admin commands (op level 2), under divine_stage's /divine: recipes, loot, trades [PROFESSION LEVEL], brewing, advancements,
- * nets [reset], why ID. Nothing here shows the player anything (D-031): the commands answer only whoever runs them.
+ * functions, nets [reset], why ID. Nothing here shows the player anything (D-031): the commands answer only whoever runs them.
  */
 @Mod(DivineUnlocks.MOD_ID)
 public final class DivineUnlocks {
@@ -60,6 +61,7 @@ public final class DivineUnlocks {
             if (change.stages()) Recipes.restoreBooks(server); // what goes into each player's recipe book
             absence(server, change.why());                     // step 4: loot, trades, enchantments
             advancements(server, change.why(), true);          // step 8
+            Functions.stagesChanged();                         // what an opened mod runs on loading runs at the next tick
         });
         // a datapack reload: a new recipe list with everything in it, sent to the players right after; ours is rebuilt
         // in between. New loot tables and modifiers; what each thing waits for may have changed with the tags
@@ -103,7 +105,7 @@ public final class DivineUnlocks {
     }
 
     @SubscribeEvent
-    public void onServerStopped(ServerStoppedEvent e) { Loot.forget(); Trades.forget(); Nets.reset(); Advancements.forget(); }
+    public void onServerStopped(ServerStoppedEvent e) { Loot.forget(); Trades.forget(); Nets.reset(); Advancements.forget(); Functions.forget(); }
 
     /** Step 4's net for drops added in code when a mob dies: last of all, just before they land. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -166,6 +168,7 @@ public final class DivineUnlocks {
                                         + Trades.detail(StringArgumentType.getString(c, "profession"), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "level")))))))
                 .then(Commands.literal("brewing").executes(c -> say(c, "brewing: " + Brewing.summary())))
                 .then(Commands.literal("advancements").executes(c -> say(c, "advancements: " + Advancements.summary())))
+                .then(Commands.literal("functions").executes(c -> say(c, "functions: " + Functions.summary())))
                 .then(Commands.literal("nets").executes(c -> say(c, "nets: " + Nets.summary()))
                         .then(Commands.literal("reset").executes(c -> { Nets.reset(); return say(c, "nets: the record is empty"); })))
                 .then(Commands.literal("why").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id()).executes(DivineUnlocks::why))));

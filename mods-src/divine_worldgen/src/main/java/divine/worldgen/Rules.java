@@ -37,21 +37,26 @@ public final class Rules {
     /**
      * "iceandfire" (the whole mod), "iceandfire:silver_ore" (exact), "cataclysm:ignis*" (glob), "#minecraft:village" (tag),
      * "*:*" (the catch-all: a glob naming every thing of its kind, whatever its mod; {@code all}).
+     * {@code others}: what else the mod's things are called, for a mod whose file brings them under another name
+     * (divine.stage.ModNames: a datapack offered as a mod); empty for nearly every mod.
      */
-    record Matcher(String ns, String exact, Pattern glob, String tag, boolean all) {
+    record Matcher(String ns, Set<String> others, String exact, Pattern glob, String tag, boolean all) {
         /** "*:*", or the same with more stars ("*", "**:*"): a pattern that names every id */
         private static final Pattern EVERYTHING = Pattern.compile("\\*+(:\\*+)?");
 
         static Matcher parse(String s) {
             s = s.trim();
-            if (s.startsWith("#")) return new Matcher(null, null, null, s.substring(1), false);
-            if (s.contains("*")) return new Matcher(null, null, Pattern.compile(Pattern.quote(s).replace("*", "\\E.*\\Q")), null, EVERYTHING.matcher(s).matches());
-            if (s.contains(":")) return new Matcher(null, s, null, null, false);
-            return new Matcher(s, null, null, null, false);
+            if (s.startsWith("#")) return new Matcher(null, Set.of(), null, null, s.substring(1), false);
+            if (s.contains("*")) return new Matcher(null, Set.of(), null, Pattern.compile(Pattern.quote(s).replace("*", "\\E.*\\Q")), null, EVERYTHING.matcher(s).matches());
+            if (s.contains(":")) return new Matcher(null, Set.of(), s, null, null, false);
+            return mod(s, divine.stage.ModNames.others(s));
         }
 
+        /** The whole mod, with everything its file brings. */
+        static Matcher mod(String id, Set<String> others) { return new Matcher(id, others, null, null, null, false); }
+
         boolean matches(ResourceLocation id, Supplier<Collection<String>> tags) {
-            if (ns != null) return ns.equals(id.getNamespace());
+            if (ns != null) return ns.equals(id.getNamespace()) || (!others.isEmpty() && others.contains(id.getNamespace()));
             if (exact != null) return exact.equals(id.toString());
             if (glob != null) return glob.matcher(id.toString()).matches();
             return tags.get().contains(tag);
@@ -239,7 +244,7 @@ public final class Rules {
             Set<String> mods = new java.util.TreeSet<>();
             for (Matcher m : allow) if (m.ns() != null) mods.add(m.ns());
             for (String dep : DataStacks.withDependencies(mods))
-                if (!mods.contains(dep) && !"forge".equals(dep)) out.add(new Matcher(dep, null, null, null, false));
+                if (!mods.contains(dep) && !"forge".equals(dep)) out.add(Matcher.mod(dep, divine.stage.ModNames.others(dep)));
         } catch (RuntimeException ex) {
             DivineWorldgen.LOG.warn("divine_worldgen: could not work out what the allowed mods require", ex);
         }

@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
  * by a client's own thread when its server is elsewhere. Each change publishes a new state in one write (C-04).
  */
 public final class Content {
-    /** `stage` null: an "always available" rule. Exactly one of ns, exact, glob, tag is set. */
+    /** `stage` null: an "always available" rule. Exactly one of ns, exact, glob, tag is set. A rule on a mod comes with one for each other name its things carry (StageConfig.otherNames). */
     public record Rule(String stage, String ns, String exact, Pattern glob, String tag, int weight, String text) {
         public static Rule parse(String stage, String s) {
             s = s.trim();

@@ -60,6 +60,7 @@
 | `2026-12-29-roadmap-revised.md` | the roadmap checked against what is built, and its order revised (D-096 to D-101): what was found, what the owner chose, his first goals each with its place, where each of the backlog's 111 items went, the two playtests dropped with their steps |
 | `2026-12-29-backlog-snapshot.md` | the complete backlog, and the roadmap's phases, as they stood that day before the order was revised |
 | `2026-12-29-locked-advancements.md` | step 8 (D-103): what 936 advancements of the old modpack ask for, the three ways considered, before and after, the reading check that found two faults, what was found and not done |
+| `2026-12-29-datapacks-as-mods.md` | a lock reaches a datapack offered as a mod (D-105): Ultris and Towns and Towers seen getting past a lock, the ways considered, the names and the commands, what the first version got wrong |
 
 ## Plans carried out
 | File | What | Replaced by |

@@ -3,7 +3,7 @@
 > **Status:** current, the one document for this system · **Updated:** 2026-12-29
 > **Scope:** what `divine_stage` is, how it works as built, how the other mods follow it, its settings, commands, limits and what is next.
 > **Read when:** working on stages, what opens them, what belongs to them, or on any mod that follows the stages.
-> **Code:** `mods-src/divine_stage` · **Decisions:** D-015, D-031, D-033, D-040, D-051 to D-054 (how its code is written, hooked and tested) · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
+> **Code:** `mods-src/divine_stage` · **Decisions:** D-015, D-031, D-033, D-040, D-051 to D-054 (how its code is written, hooked and tested), D-105 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
 > **Not here:** what a player can make, find, trade and look up (`docs/systems/unlocks.md`), world generation (`docs/systems/worldgen.md`), open work (`docs/backlog.md`). Until 2026-12-06 this mod was `divine_core`, which also held what is now `divine_unlocks` (`docs/archive/2026-12-06-core.md`).
 
 ## 1. What it is
@@ -43,7 +43,7 @@ The design gives each stage what it opens (`opens:`), as rules:
 
 | Rule | Matches | Weight |
 |---|---|---:|
-| `alexsmobs` | everything of a mod (by id namespace) | 1 |
+| `alexsmobs` | everything of a mod: what carries its id in front (`alexsmobs:...`), and what its file brings under another name (below) | 1 |
 | `#forge:ores/silver` | a tag | 2 |
 | `alexsmobs:*_egg` | a pattern | 3 |
 | `alexsmobs:banana` | one id | 4 |
@@ -54,6 +54,7 @@ The most specific rule wins. A top-level `always:` list names things that are ne
 - **An id** (item, mob, effect, enchantment, recipe, structure, feature, block): by the rules above. A rule on a tag means a tag of that thing's own kind (an item tag for an item, a structure tag for a structure).
 - **A stack:** its item, or anything its data names by id. A potion, tipped arrow or enchanted book of a locked mod is locked though the item is vanilla's; so are trims, paintings, goat horns, a mod's spell scrolls or tool materials.
 - **Fabric mods through Sinytra Connector** are covered like any other: rules go by mod id.
+- **A mod whose things carry another name** (`ModNames`, D-105). Modrinth offers a datapack as a mod by wrapping it in a file with an id of its own (`ultris_mr`); everything in it keeps the datapack's name (`1_splatus:...`). A rule on the mod reaches those too, by itself: the design writes the mod's id, nothing else. A name counts as the mod's own when no installed mod has it as its id and only this mod's file brings something under it, tags aside. In the old instance two of 172 mods have such names: Ultris, and Towns and Towers (`t_and_t`: `kaisyn`, `towns_and_towers`). Read once from the mod files (30 ms for the old instance's 250, 1 ms for a small set), said in the log, sent to players' games with the other rules. What the design writes itself about such a name wins. A plain datapack, in no mod file, is named by its own name: `opens: [1_splatus]`.
 
 What each follower does with the answer: recipes, loot, trades and enchantments in `docs/systems/unlocks.md`; structures, features and mobs in `docs/systems/worldgen.md`.
 

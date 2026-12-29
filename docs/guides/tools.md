@@ -45,7 +45,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | `server.ps1` | a test server: boot, commands, report | any check on a server | 1 min small, 4 min with the old instance's mods |
 | `client-test.ps1` | the real game, driven by a script | what a person sees or feels | 1 to 2 min small, 4 to 8 min large |
 
-**Testing a feature, measuring:** `absence-test`, `advancements-test`, `loot-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
+**Testing a feature, measuring:** `absence-test`, `advancements-test`, `datapack-mod-test`, `loot-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
 
 **What runs by itself, and what looks after the setup**
 
@@ -189,6 +189,12 @@ Headless Forge test server synced from a pack with packwiz-installer (server sid
 `tools\absence-test.ps1 -Instance <dir> (-Design <yaml> | -Lock <mods>) [-Name <id>] [-Label <id>] [-Stage <id>] [-Worlds rules,yardstick,norules] [-Merchants <mobs>] [-Reload] [-BeforeOnly] [-MapLevels] [-StageJar <jar>] [-UnlocksJar <jar>] [-WorldgenJar <jar>]`
 
 **step 4 test** (`docs/guides/test-tools.md`): the test player rolls every loot table, kills every mob, raises villagers, meets merchants and asks the enchanting table, in a world with the rules (before and after the stage opens), one without the locked mods installed and one with no rules; `tools/Absence.java` compares them (nothing locked before the stage; as much and the same things as without the mods; after the stage, as with no rules) and writes `analysis\core\<Name>-<Label>.md`. Exit 0 = PASS.
+
+#### datapack-mod-test.ps1
+
+`tools\datapack-mod-test.ps1 [-Mods <dir>] [-Name <id>] [-NoBuild] [-OurJars <dir>] [-Memory 3G]`
+
+Whether locking a mod locks all it brings, whatever name its things carry, and keeps its commands from running (D-105). It makes a tiny datapack in a mod file of its own, puts it behind a stage and asks the game itself: scores, `/locate`, what the test player's game shows. `-Mods`: real ones beside it (the old instance's Ultris; Towns and Towers with Cristel Lib), which it also asks for their own. `-OurJars`: an older set of our jars, to see it fail. About a minute; exit code 0 = everything as expected.
 
 #### advancements-test.ps1
 

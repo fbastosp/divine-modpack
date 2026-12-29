@@ -151,6 +151,7 @@ public final class DivineTestkit {
                                 .executes(c -> with(c, p -> AdvancementLook.look(p, StringArgumentType.getString(c, "label"), StringArgumentType.getString(c, "expected"))))))))
                 .then(Commands.literal("waits").then(Commands.argument("label", StringArgumentType.word())
                         .executes(c -> say(c, AdvancementLook.waits(c.getSource().getServer(), StringArgumentType.getString(c, "label"))))))
+                .then(Commands.literal("heard").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, AdvancementLook::heard))))
                 .then(Commands.literal("earn").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("which", StringArgumentType.greedyString())
                         .executes(c -> with(c, p -> AdvancementLook.earn(p, StringArgumentType.getString(c, "which")))))))
                 .then(Commands.literal("inventory").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::inventory))))

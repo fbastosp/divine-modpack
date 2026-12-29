@@ -56,7 +56,7 @@ always: ["alexsmobs:banana"]     # never locked, whatever their mod's stage
 ```
 
 - **`unlock`:** `kill`, `enter_dimension`, `enter_biome`, `enter_structure`, `obtain`, `advancement`, raw `criteria`, combined with `any` / `all`. No `unlock`: only a command or a quest opens it.
-- **`opens`:** a whole mod, one id, a pattern with `*`, or a `#tag`; the most specific rule wins, so a mod can open in one stage and some of its things in a later one. An advancement follows by itself what it asks for (the creature to kill, the item to hold); where it says nothing of that, a pattern can name it too (`docs/systems/unlocks.md`, section 3.3).
+- **`opens`:** a whole mod (its id: everything it brings and does goes with it, a datapack offered as a mod included, D-105), one id, a pattern with `*`, or a `#tag`; the most specific rule wins, so a mod can open in one stage and some of its things in a later one. An advancement follows by itself what it asks for (the creature to kill, the item to hold); where it says nothing of that, a pattern can name it too (`docs/systems/unlocks.md`, section 3.3).
 - Stages can be grouped in `acts` (each with an `id`, a `name` and its `stages`), for the map.
 - **`loot`** (D-043): how loot tables change once the stage is open (`divine_unlocks`; how it works: `docs/systems/unlocks.md`, section 3.2). Under each table id, any of:
 

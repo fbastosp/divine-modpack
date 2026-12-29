@@ -78,11 +78,14 @@ final class StageConfig {
             }
             for (Stage s : out.values())
                 for (String need : s.requires()) if (!out.containsKey(need)) throw new IllegalArgumentException(s.id() + " requires an unknown stage: " + need);
+            int written = rules.size();
+            rules.addAll(otherNames(rules, ModNames::others));
             stages = Map.copyOf(out);
             Content.setRules(rules);
             problem = null;
             long withTrigger = out.values().stream().filter(s -> s.criteria() != null || !s.advancements().isEmpty()).count();
-            return out.size() + " stage(s), " + withTrigger + " with a trigger, " + rules.size() + " rule(s) on what belongs to them";
+            return out.size() + " stage(s), " + withTrigger + " with a trigger, " + written + " rule(s) on what belongs to them"
+                    + (rules.size() == written ? "" : ", and " + (rules.size() - written) + " more for mods whose things carry another name: " + rules.subList(written, rules.size()).stream().map(Content.Rule::text).toList());
         } catch (Exception ex) {
             problem = ex.getMessage();
             DivineStage.LOG.error("divine_stage: could not read {}; keeping the previous stages", file, ex);
@@ -91,6 +94,17 @@ final class StageConfig {
     }
 
     static String problem() { return problem; }
+
+    /**
+     * A rule on a whole mod reaches everything the mod brings, also what carries another name than the mod's (ModNames):
+     * one more rule for each such name, for the same stage. They come after the design's own rules, so one the design
+     * writes on that very name wins. Players' games are sent them with the others.
+     */
+    static List<Content.Rule> otherNames(List<Content.Rule> rules, java.util.function.Function<String, Set<String>> names) {
+        List<Content.Rule> out = new ArrayList<>();
+        for (Content.Rule r : rules) if (r.ns() != null) for (String name : names.apply(r.ns())) out.add(Content.Rule.parse(r.stage(), name));
+        return out;
+    }
 
     private static List<String> strings(JsonObject o, String key) {
         List<String> out = new ArrayList<>();
