@@ -56,6 +56,7 @@
 | `2026-12-22-search-work-closed.md` | the search work closed (D-083): the measurements before and after on vanilla and on the old instance, the three intakes, searches and new maps moved off the main thread, the compasses following the stages and the design's reach, the finders test; the one departure from the plan, what was found on the way, what is left for the owner |
 | `2026-12-22-compass-fixes.md` | after the owner's playtest of the search work (D-084): both compasses into the pack; their own faults fixed in `divine_patches` (a search per compass, a search begun again when its player joins, a find kept to its dimension) and Async Locator's chest told it changed; the compasses tested in an overworld copy; what the tests found on the way (T-47, T-48); the steps of his second playtest |
 | `2026-12-28-copies-portals.md` | the copies' portals (D-091): the missing swirl, the arrivals in the sea and the sizes reproduced in the real game beside a nether portal, their causes in the portal library, how far dry land is and what finding and making it costs, what was proposed to the owner |
+| `2026-12-29-copies-as-the-overworld.md` | what a copy has of the overworld beyond its land: what the game ties to the overworld, the build, the tests (D-093, D-094) |
 
 ## Plans carried out
 | File | What | Replaced by |
