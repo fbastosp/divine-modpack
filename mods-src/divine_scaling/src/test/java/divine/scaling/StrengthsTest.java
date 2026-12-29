@@ -106,6 +106,14 @@ class StrengthsTest {
         assertEquals(Map.of(HEALTH, "x5.0", "somemod:luck", "+3.0"), of(s, "minecraft:zombie", Set.of(), OVERWORLD));
     }
 
+    /** What a mob does is a word of the design, not a stat of the game; it is chosen the same way. */
+    @Test
+    void damageIsAWordOfItsOwn() {
+        var s = read("{\"from_start\": [" + line("minecraft", "\"damage\": {\"times\": 2}") + "," + line("minecraft:zombie", "\"health\": {\"times\": 3}") + "]}");
+        assertEquals(Map.of("damage", "x2.0", HEALTH, "x3.0"), of(s, "minecraft:zombie", Set.of(), OVERWORLD));
+        assertTrue(problems.isEmpty(), problems.toString());
+    }
+
     /** One wrong line is left out and said; the others stay (C-12, C-31). */
     @Test
     void whatCantBeReadIsSaidAndTheRestStays() {

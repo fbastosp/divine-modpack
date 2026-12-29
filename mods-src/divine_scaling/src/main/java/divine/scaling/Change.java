@@ -2,6 +2,8 @@ package divine.scaling;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 
 import java.util.UUID;
@@ -30,6 +32,19 @@ public record Change(boolean adds, double amount) {
         if (!Double.isFinite(amount)) throw new IllegalArgumentException("not a number: " + e);
         if (!add && amount < 0) throw new IllegalArgumentException("a factor is 0 or more, got " + amount);
         return new Change(add, amount);
+    }
+
+    /** As a creature carries it in its saved data: the same words as the settings'. */
+    CompoundTag save() {
+        CompoundTag t = new CompoundTag();
+        t.putDouble(adds ? "add" : "times", amount);
+        return t;
+    }
+
+    /** What save() wrote, or null for anything else. */
+    static Change load(CompoundTag t) {
+        if (t.contains("times", Tag.TAG_ANY_NUMERIC)) return new Change(false, t.getDouble("times"));
+        return t.contains("add", Tag.TAG_ANY_NUMERIC) ? new Change(true, t.getDouble("add")) : null;
     }
 
     /** What a value becomes. */

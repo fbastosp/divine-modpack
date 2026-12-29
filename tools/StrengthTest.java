@@ -37,11 +37,16 @@ import java.util.TreeSet;
  *     notices a player from its distance and not from farther;
  *  7. vanilla's local difficulty is the game's own sum with the world's age the design gives (D-109), and zombies wear
  *     armour and lead others as often as it says;
- *  8. the log says every number that the game's limit cut, and no other; no error of ours; a line that names nobody names
+ *  8. every hit in the fights (each kind against a still villager) is what the design makes of it: before our change and
+ *     after it, by the number of the creature the hit names, or of the one that fights there when it names none; an effect at
+ *     work on the villager (poison, burning) is left alone. An arrow counts for its shooter when that is gone;
+ *  9. the log says every number that the game's limit cut, and no other; no error of ours; a line that names nobody names
  *     a mod that isn't installed.
  * Pure ASCII (Java 17 reads source files as Windows-1252).
  */
 public class StrengthTest {
+    /** what a mob does, beside its stats: it carries the number, and the game's stats don't show it */
+    static final List<String> DEEDS = List.of("damage");
     static final String OURS = "divine_scaling", HEALTH = "minecraft:generic.max_health", SIGHT = "minecraft:generic.follow_range";
     static final Map<String, List<String>> WORDS = Map.of("health", List.of(HEALTH), "armor", List.of("minecraft:generic.armor"),
             "toughness", List.of("minecraft:generic.armor_toughness"), "speed", List.of("minecraft:generic.movement_speed", "minecraft:generic.flying_speed"),
@@ -157,7 +162,7 @@ public class StrengthTest {
     }
 
     static final String STAT = "each stat is what the design says", NOTHING = "nothing of ours where the design says nothing", FULL = "full as without rules, or the same share",
-            WITHOUT = "without our number, the stat is as with no rules", HUNT = "one given sight hunts from that far", LATER = "half a second later it still has it";
+            WITHOUT = "without our number, the stat is as with no rules", HUNT = "one given sight hunts from that far", CARRY = "it carries the design's number for what it does", HIT = "each hit is what the design makes of it", LATER = "half a second later it still has it";
 
     /** id -> what the readings without rules gave, in every dimension: stat -> the value(s). More than one: random, or by the place */
     static final Map<String, Map<String, Set<String>>> YARD = new TreeMap<>();
@@ -201,6 +206,11 @@ public class StrengthTest {
                 if (after != null) stat(LATER, at, stat, after, num, limits, id);
                 SEEN.computeIfAbsent(key, k -> new TreeMap<>()).computeIfAbsent(stat, k -> new TreeSet<>()).add(show(sum((Double) map(v).get("base"), list(map(v).get("on")), null)));
             });
+            for (String deed : DEEDS) {
+                Num num = named ? wanted(deed, id, tags, dim, open) : null;
+                Map<String, Object> carries = spawned.get("carries") == null ? null : map(map(spawned.get("carries")).get(deed));
+                check(CARRY, num == null || num.nothing() ? carries == null : carries != null && same((Double) carries.getOrDefault(num.add() ? "add" : "times", Double.NaN), num.n()), at + ", " + deed + ": " + num + " wanted, carries " + carries);
+            }
             double health = (Double) spawned.get("health"), max = (Double) spawned.get("maxHealth");
             if (yard != null) {
                 Map<String, Object> y = map(yard.get("spawned"));
@@ -279,6 +289,7 @@ public class StrengthTest {
                     Map<String, Object> then = map(s.getValue()), after = map(map(b.get("stats")).get(s.getKey()));
                     if (after == null || !same((Double) then.get("value"), (Double) after.get("value"))) diff += s.getKey() + " " + show((Double) then.get("value")) + " -> " + (after == null ? "gone" : show((Double) after.get("value"))) + "; ";
                 }
+                if (!String.valueOf(a.get("carries")).equals(String.valueOf(b.get("carries")))) diff += "carries " + a.get("carries") + " -> " + b.get("carries") + "; ";
                 if (!String.valueOf(a.get("hunts")).equals(String.valueOf(b.get("hunts")))) diff += "hunts from " + a.get("hunts") + " -> " + b.get("hunts") + "; ";
                 check("creatures that stay keep their strength", diff.isEmpty(), label + ", " + e.getValue().get("id") + " in " + e.getValue().get("dimension") + ": " + diff);
             }
@@ -331,6 +342,10 @@ public class StrengthTest {
                 singles.add("A raid, " + how);
                 check("a raid counts what its raiders have", same((Double) r.get("counted"), (Double) r.get("have")) && (Double) r.get("raiders") == 3, how);
             }
+            for (String which : List.of("", "-orphan")) {
+                Map<String, Object> f = json(data.resolve("strength-" + name + which + "-fight.json"));
+                if (f != null) singles.add(fights(name + which, p.getValue(), f));
+            }
             Map<String, Object> g = json(data.resolve("strength-" + name + "-gear.json"));
             if (g != null) singles.add(gear(name, p.getValue(), g));
             Map<String, Object> s = json(data.resolve("strength-" + name + "-sight.json"));
@@ -367,6 +382,7 @@ public class StrengthTest {
         if (!singles.isEmpty()) { md.append("\n## Single cases\n"); for (String s : singles) md.append("- ").append(s).append('\n'); }
         if (!CUT.isEmpty()) { md.append("\n## Cut by the game's limits\n"); CUT.forEach((k, v) -> md.append("- ").append(k).append(": ").append(String.join("; ", v.keySet())).append('\n')); }
         md.append("\n## What it cost\n");
+        if (Files.exists(data.resolve("bench.txt"))) md.append("- The note of whose turn it is (Turn), around every creature's and thing's turn: ").append(Files.readString(data.resolve("bench.txt"), StandardCharsets.UTF_8).trim()).append(".\n");
         for (String name : phases.keySet()) { Path t = data.resolve(name + ".txt"); if (Files.exists(t)) md.append("- ").append(name).append(": ").append(Files.readString(t, StandardCharsets.UTF_8).trim()).append('\n'); }
         if (!notes.isEmpty()) { md.append("\n## Noted, not failed\n"); for (String s : new TreeSet<>(notes)) md.append("- ").append(s).append('\n'); }
         if (out.getParent() != null) Files.createDirectories(out.getParent());
@@ -374,6 +390,37 @@ public class StrengthTest {
         System.out.println((failed == 0 ? "PASS: " : "FAIL: ") + (total - failed) + " of " + total + " checks held, " + kinds + " kinds of creature -> " + out);
         for (String f : failures) System.out.println("  " + f);
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    /** Every hit of the fights of one phase against the number that should be on it. Returns what the hits were. */
+    static String fights(String name, List<String> open, Map<String, Object> f) {
+        String dim = String.valueOf(f.get("dimension"));
+        boolean rules = !name.startsWith("norules");
+        int hits = 0, hitters = 0, unnamed = 0, things = 0, effects = 0, changed = 0;
+        Map<String, Integer> missed = new TreeMap<>();
+        for (Object o : list(f.get("fights"))) {
+            Map<String, Object> fight = map(o);
+            String kind = String.valueOf(fight.get("id"));
+            if ((Double) fight.get("hits") > 0) hitters++;
+            for (Object x : list(fight.get("by"))) {
+                Map<String, Object> g = map(x);
+                int n = ((Double) g.get("hits")).intValue();
+                boolean creature = Boolean.TRUE.equals(g.get("creature")), own = Boolean.TRUE.equals(g.get("own")) && !creature;
+                String who = creature ? String.valueOf(g.get("who")) : kind;
+                Num num = !rules || own ? null : wanted("damage", who, tagsOf(who), dim, open);
+                if (num != null && num.nothing()) num = null;
+                hits += n;
+                if (own) effects += n; else if (!creature) { if ("-".equals(g.get("who")) && "-".equals(g.get("by"))) unnamed += n; else things += n; }
+                if (num != null) changed += n;
+                for (Object y : list(g.get("pairs"))) {
+                    double before = (Double) list(y).get(0), after = (Double) list(y).get(1), should = num == null ? before : Math.max(0, num.add() ? before + num.n() : before * num.n());
+                    if (!check(HIT, Math.abs(after - should) <= 1e-4 * Math.max(1, should), name + ", " + kind + " fights: " + g.get("type") + " by " + g.get("who") + " with " + g.get("by") + (own ? " (an effect at work)" : "") + ": " + show(before) + " became " + show(after) + ", should be " + show(should) + " (" + num + ")"))
+                        missed.merge(kind + " " + g.get("type"), 1, Integer::sum);
+                }
+            }
+        }
+        check("the fights had hits", hits > 0, name);
+        return "Fights, " + name + ": " + hits + " hits by " + hitters + " kinds, " + changed + " of them with a number of the design. By whom, as the game says: a creature " + (hits - unnamed - things - effects) + ", a thing " + things + ", nobody " + unnamed + "; effects at work " + effects + (missed.isEmpty() ? "" : ". Missed: " + missed);
     }
 
     /** Vanilla's local difficulty as the game sums it up, with the world's age from the design where it gives one; and what zombies wear by it. */

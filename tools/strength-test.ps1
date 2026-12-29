@@ -16,7 +16,8 @@
     reloaded           then a datapack reload (/reload): as reordered
   In the overworld in every phase; in the Nether and the End too without rules, at the start and with every stage open.
   The test's world is set to day 104. Beside that, each checked by itself: how old vanilla takes that world to be, and what
-  2000 zombies wear by it (D-109); a few creatures that stay, whose strength may not change with a stage, a portal or
+  2000 zombies wear by it (D-109); the damage of everything a mob does: every kind fights a still villager for
+  -FightSeconds, at the start and with every stage open, and each hit is read before and after our change; a few creatures that stay, whose strength may not change with a stage, a portal or
   the restart; the Wither summoned from blocks; a raid's count; how far a husk notices a player.
   tools\StrengthTest.java works out what each creature should have, by itself, and checks all of it.
   Report: analysis\scaling\strength-<Name>.md; the readings, phases and server logs stay in .cache\strength-test\<Name>\.
@@ -35,6 +36,7 @@ param(
   [string]$Name = 'test',
   [string]$Instance,
   [string]$Memory,
+  [int]$FightSeconds = 10,   # how long each kind fights a still villager
   [switch]$NoRestart,
   [switch]$CheckOnly,
   [switch]$GeneratorOnly
@@ -177,6 +179,11 @@ try {
   Phase 'base' @() -Everywhere
   Write-Output "   [base] $((Send 'testkit strength keep') -replace '^.*testkit: ', '')"
   Kept 'base'
+  $bench = (Send 'testkit strength bench 40') -replace '^.*testkit: ', ''
+  [IO.File]::WriteAllText((Join-Path $runDir 'data\bench.txt'), $bench + "`n", $utf8)
+  Write-Output "   [base] $bench"
+  Write-Output "   [base] $(Read-Game "fight base $FightSeconds")"
+  Write-Output "   [base] an arrow whose shooter is gone: $(Read-Game 'orphan base-orphan minecraft:skeleton')"
   Write-Output "   [base] $(Read-Game 'wither base')"
   Write-Output "   [base] $((Send 'testkit strength raid base') -replace '^.*testkit: ', '')"
   Set-Sight 'base'
@@ -187,6 +194,7 @@ try {
     if ($s -eq $order[-1]) { Phase $s $open -Everywhere } else { Phase $s $open }
     Kept $s
   }
+  Write-Output "   [$($order[-1])] $(Read-Game "fight $($order[-1]) $FightSeconds")"
   Write-Output "   [$($order[-1])] $(Read-Game "wither $($order[-1])")"
   Set-Sight $order[-1]
   # through a portal: a creature that changes dimension is made anew from what the old one had

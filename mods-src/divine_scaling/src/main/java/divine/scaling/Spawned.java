@@ -27,7 +27,8 @@ import java.util.TreeMap;
 
 /**
  * A mob is given its strength once, as it joins the world for the first time, and keeps it (the owner, 2026-12-02): the
- * numbers in force then stay on it as modifiers the game saves with it. docs/systems/scaling.md, section 3.
+ * numbers in force then stay on it as modifiers the game saves with it, and what it does (Deeds) goes by the ones it carries
+ * in its own saved data. docs/systems/scaling.md, section 4.1.
  * <p>
  * A mob that crosses a portal is a new creature to the game, with everything copied; one that comes back with its land is
  * read from disk. So a mob of a kind the design names carries a mark that it has had its strength, whatever it was.
@@ -35,7 +36,7 @@ import java.util.TreeMap;
  * Server thread.
  */
 final class Spawned {
-    /** in the creature's own saved data, a compound: it has had its strength */
+    /** in the creature's own saved data, a compound: it has had its strength; in it, the number for each kind of deed (Deeds) */
     static final String MARK = "divine_scaling";
 
     // what it did, for /divine strength; the numbers of this world only
@@ -68,8 +69,10 @@ final class Spawned {
             look(mob); // its behaviour is made anew each time it is read, its stats are not
             return false;
         }
-        data.put(MARK, new CompoundTag());
-        if (strength.gifts().isEmpty()) return false;
+        CompoundTag carries = new CompoundTag();
+        strength.deeds().forEach((deed, number) -> carries.put(deed, number.save()));
+        data.put(MARK, carries);
+        if (strength.nothing()) return false;
         float health = mob.getHealth(), before = mob.getMaxHealth();
         for (Mobs.Gift g : strength.gifts()) {
             AttributeInstance stat = mob.getAttribute(g.stat());

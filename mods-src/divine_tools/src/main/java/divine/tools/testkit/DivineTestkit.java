@@ -59,7 +59,8 @@ import java.util.function.Function;
  * costs); plant unended (notes left open on purpose, the negative control of
  * /divineworldgen pairs).</li>
  * <li><b>How strong creatures are</b> (StrengthChecks, step 5, divine_scaling): strength dump LABEL [DIMENSION] | keep | kept LABEL |
- * wither LABEL | raid LABEL | gear LABEL COUNT | sight PLAYER MOB DISTANCE LABEL | status. Each writes divine_testkit/strength-LABEL-WHAT.json.</li>
+ * wither LABEL | raid LABEL | gear LABEL COUNT | sight PLAYER MOB DISTANCE LABEL | status; and
+ * (StrengthFights) fight LABEL SECONDS [DIMENSION] | orphan LABEL MOB. Each writes divine_testkit/strength-LABEL-WHAT.json.</li>
  * <li><b>The client driver</b> (client/ClientDriver): on a game client started by tools\client-test.ps1, runs the
  * script in divine_testkit/script.json and writes divine_testkit/result.json.</li>
  * </ul>
@@ -83,6 +84,7 @@ public final class DivineTestkit {
             LandReady.tick();
             TripChecks.tick();
             StrengthChecks.tick(e.getServer());
+            StrengthFights.tick();
         }
     }
 
@@ -104,6 +106,13 @@ public final class DivineTestkit {
         StrengthChecks.joined(e.getEntity());
     }
 
+    /** A hit, before the last of the listeners (the mod under test is one) and after them: this mod is loaded after ours. */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public void onHurtBefore(net.minecraftforge.event.entity.living.LivingHurtEvent e) { StrengthFights.before(e); }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onHurtAfter(net.minecraftforge.event.entity.living.LivingHurtEvent e) { StrengthFights.after(e); }
+
     @SubscribeEvent
     public void onServerStopping(ServerStoppingEvent e) {
         SearchHold.release(SearchHold.Until.STOPPING);
@@ -120,6 +129,7 @@ public final class DivineTestkit {
         TripChecks.forget();
         SpawnerChecks.forget();
         StrengthChecks.forget();
+        StrengthFights.forget();
         TickWatch.forget();
         MapChecks.releaseWorkers();
         MapChecks.forget();
@@ -331,6 +341,14 @@ public final class DivineTestkit {
                                 .executes(c -> say(c, StrengthChecks.kept(c.getSource().getServer(), StringArgumentType.getString(c, "label"))))))
                         .then(Commands.literal("wither").then(Commands.argument("label", StringArgumentType.word())
                                 .executes(c -> say(c, StrengthChecks.wither(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"))))))
+                        .then(Commands.literal("fight").then(Commands.argument("label", StringArgumentType.word()).then(Commands.argument("seconds", IntegerArgumentType.integer(1, 120))
+                                .executes(c -> say(c, StrengthFights.start(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"), IntegerArgumentType.getInteger(c, "seconds"))))
+                                .then(Commands.argument("dimension", DimensionArgument.dimension()).executes(c -> say(c, StrengthFights.start(DimensionArgument.getDimension(c, "dimension"),
+                                        StringArgumentType.getString(c, "label"), IntegerArgumentType.getInteger(c, "seconds"))))))))
+                        .then(Commands.literal("bench").then(Commands.argument("rounds", IntegerArgumentType.integer(1, 1000))
+                                .executes(c -> say(c, StrengthChecks.bench(c.getSource().getServer().overworld(), IntegerArgumentType.getInteger(c, "rounds"))))))
+                        .then(Commands.literal("orphan").then(Commands.argument("label", StringArgumentType.word()).then(Commands.argument("mob", ResourceArgument.resource(e.getBuildContext(), Registries.ENTITY_TYPE))
+                                .executes(c -> say(c, StrengthFights.orphan(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"), ResourceArgument.getEntityType(c, "mob").value()))))))
                         .then(Commands.literal("gear").then(Commands.argument("label", StringArgumentType.word()).then(Commands.argument("count", IntegerArgumentType.integer(1, 100000))
                                 .executes(c -> say(c, StrengthChecks.gear(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"), IntegerArgumentType.getInteger(c, "count")))))))
                         .then(Commands.literal("raid").then(Commands.argument("label", StringArgumentType.word())

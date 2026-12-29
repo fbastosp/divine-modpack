@@ -108,7 +108,7 @@ stages:
 
 ```yaml
 mobs:                                      # at the top: from the world's start
-  minecraft:zombie: { health: 1.5, armor: +4 }     # one and a half times what the mod gives; four more
+  minecraft:zombie: { health: 1.5, damage: 1.2, armor: +4 }   # one and a half times what the mod gives; four more
   cataclysm: { health: 0.8 }               # a whole mod; also a pattern with * or a #tag (in quotes)
   minecraft:enderman:                      # a line for some dimensions, another for the rest
     - { health: 2, dimensions: [minecraft:the_end] }
@@ -120,7 +120,7 @@ stages:
 ```
 
   - **The numbers:** `1.5` (or `x1.5`) is times what the mod gives; `+4` adds four, `-4` takes four away. Many mobs have no armour: twice nothing is nothing, so add. `1` puts a thing back as the mod made it.
-  - **The things:** `health`, `armor`, `toughness` (armour's, against big hits), `speed` (walking and flying), `knockback_resistance` (0 is pushed by any hit, 1 by none), `sight` (from how far it notices you, in blocks: a zombie 35), or any other stat by its id, a mod's own included (`"minecraft:horse.jump_strength": 1.5`). Damage, effects and the rest come with the next steps.
+  - **The things:** `damage` (of everything it does: plain hits, projectiles, spells, breath, explosions; not a helper it calls, which follows its own line), `health`, `armor`, `toughness` (armour's, against big hits), `speed` (walking and flying), `knockback_resistance` (0 is pushed by any hit, 1 by none), `sight` (from how far it notices you, in blocks: a zombie 35), or any other stat by its id, a mod's own included (`"minecraft:horse.jump_strength": 1.5`). What else mobs do (effects, healing...) comes with the next steps.
   - **Which number a mob gets:** each stands on its own. For each thing, the stage opened last that says it for the mob wins (D-044), however it names the mob; within a stage, the line naming the mob most precisely among those that say it (an id, a pattern, a `#tag`, a whole mod, `"*:*"`; one for some dimensions before one for all). So `cataclysm: { health: 1.5 }` and `cataclysm:ignis: { armor: +5 }` give Ignis both.
   - **Dimensions:** where the mob spawns. `"*:*"` means what it does for spawns and structures: the three vanilla dimensions and the overworld copies, unless the line names dimensions (D-079).
   - **The game's limits:** 1,024 health, 30 armour, 20 toughness, unless a mod lifts them (`docs/mods/attribute-limits.md`). A number cut by one is said in the server's log.

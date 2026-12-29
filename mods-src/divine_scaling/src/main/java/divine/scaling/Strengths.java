@@ -44,7 +44,10 @@ final class Strengths {
         WORDS.put("sight", List.of(SIGHT));
     }
 
-    /** One line. {@code gives}: stat id to number. {@code order}: its place in the section. */
+    /** The design's words for what a mob does, beside its stats (Deeds). Each is its own name. */
+    static final Set<String> DEEDS = Set.of(Deeds.DAMAGE);
+
+    /** One line. {@code gives}: stat id, or deed, to number. {@code order}: its place in the section. */
     record Rule(String text, Target target, Set<String> dimensions, Map<String, Change> gives, int order) {
         boolean before(Rule other) {
             if (target.rank() != other.target.rank()) return target.rank() > other.target.rank();
@@ -125,11 +128,12 @@ final class Strengths {
         return new Rule(match, Target.parse(match), Set.copyOf(dimensions), Map.copyOf(gives), order);
     }
 
-    /** The stats a word of the design, or a stat's own id, stands for. */
+    /** The stats (or the deed) a word of the design, or a stat's own id, stands for. */
     private static List<String> statsOf(String word) {
         List<String> stats = WORDS.get(word);
         if (stats != null) return stats;
-        if (word.indexOf(':') <= 0) throw new IllegalArgumentException("not a stat (" + String.join(", ", WORDS.keySet()) + ", or a stat's id)");
+        if (DEEDS.contains(word)) return List.of(word);
+        if (word.indexOf(':') <= 0) throw new IllegalArgumentException("not one of " + String.join(", ", WORDS.keySet()) + ", " + String.join(", ", new TreeSet<>(DEEDS)) + ", nor a stat's id");
         if (word.equals(ATTACK)) throw new IllegalArgumentException("a mob's damage is more than this stat: write damage");
         return List.of(word);
     }
@@ -142,7 +146,7 @@ final class Strengths {
         return out;
     }
 
-    /** The number in force for each stat of one mob in one dimension. {@code naming}: a section's lines that name the mob. */
+    /** The number in force for each stat and deed of one mob in one dimension. {@code naming}: a section's lines that name the mob. */
     static Map<String, Number> inForce(List<Section> active, Function<Section, List<Rule>> naming, String dimension) {
         Map<String, Number> out = new TreeMap<>();
         for (Section s : active) {

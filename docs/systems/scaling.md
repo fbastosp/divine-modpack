@@ -1,6 +1,6 @@
 # `divine_scaling`: how strong mobs, the player and items are (step 5, started)
 
-> **Status:** current, the one document for this system. The list of special powers is done; mobs' base stats are built (step 1 of five); one choice waits on the owner (section 6) · **Updated:** 2026-12-29
+> **Status:** current, the one document for this system. The list of special powers is done; mobs' base stats and their damage are built (steps 1 and 2 of five), tested on vanilla; one choice waits on the owner (section 6) · **Updated:** 2026-12-29
 > **Scope:** what `divine_scaling` will own, the shape its values take, what mobs and items do beyond their stats and how much of it one general way reaches, what is decided and what waits on the owner.
 > **Read when:** working on mob stats, special powers, the player's power, item stats, or difficulty.
 > **Code:** `mods-src/divine_scaling` (section 4) · **Decisions:** D-039, D-040, D-043, D-044, D-101, D-106 to D-109 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
@@ -13,7 +13,7 @@ A mod that follows `divine_stage` like `divine_unlocks` and `divine_worldgen` do
 | What | How | Decided |
 |---|---|---|
 | Mob stats: health, armour, toughness, speed, knockback resistance, how far it notices, any other by its id | multiply or add, by mob, tag, mod and dimension, by stage; **fixed when the mob spawns** (section 4.1) | when the mob spawns: the owner, 2026-12-02; by stage: D-039 |
-| The damage of everything a mob does: plain hits, projectiles, spells, breath, explosions | by who dealt it, as the hit lands, with what the mob was given when it spawned | wanted: the owner, 2026-12-29, D-106 |
+| The damage of everything a mob does: plain hits, projectiles, spells, breath, explosions | by who dealt it, as the hit lands, with what the mob was given when it spawned (section 4.2) | wanted: the owner, 2026-12-29, D-106 |
 | What a mob or an item does beyond its stats and its damage | section 5: what one general way reaches | **which ones: open** (section 6) |
 | Item stats: attack damage and speed, armour, toughness, durability and related | **a general mechanism of fixed tuning**, by item, tag or mod: an existing item's stats never change with a stage; later stages bring new, stronger items | D-039, D-040 (the owner: "item stats would be part of divine scaling, we should have a general mechanism that tweaks items and related stats") |
 | The player's own power: caps and bonuses | by stage | D-039 |
@@ -75,22 +75,39 @@ What reading the game's code settled (2026-12-29; nothing run):
 - **The game's limits** (`docs/mods/attribute-limits.md`): a number cut by one is said in the log, once for each kind and stat, and by `/divine strength`.
 - **Not changed:** the player (a step of its own), the armour stand.
 
-### 4.2 How old vanilla takes the world to be (D-109, built 2026-12-29)
+### 4.2 The damage of everything a mob does (step 2, built 2026-12-29)
+`damage: 1.5` makes each hit one and a half times what the mod's code gives it: plain hits, projectiles, spells, breath, explosions. **As a hit lands,** last among Forge's listeners to that moment and before armour, its amount is changed by the number of whoever dealt it:
+
+1. the creature the hit names as behind it (nearly always); a dragon's wing counts for the dragon;
+2. else the thing it names: an arrow whose shooter is gone, a spell without a caster;
+3. else whose turn it is: a boss's breath that hurts "by magic", in the boss's own turn.
+
+- **The number is the one the mob spawned with.** It carries it in the game's own saved data, under the same mark, and hands it to what it brings into the world (arrows, clouds, fangs, lightning), so a thing is as strong as its maker was, also when the maker is gone.
+- **The game's comparisons come first:** of two hits within half a second the weaker counts for nothing, by what the mods gave; then the number. A shield likewise wears by the hit as the mod gave it.
+- **Left alone:** what a creature does to itself, and an effect at work (poison, burning): that comes in the victim's own turn. How long an effect lasts is a power of its own (section 5).
+- **A helper follows its own line,** not its caller's: with an evoker at 3, its fangs hit three times as hard and its vexes don't.
+- **The damage stat isn't touched:** half of the places where the mods' creatures hurt don't follow it, and a plain hit would be changed twice.
+
+**Whose turn it is** (`Turn`) is noted by one hook around the game's own turn of every creature and thing, 20 times a second each. **Measured:** 11.6 billionths of a second a turn; with 1,000 of them, 0.23 thousandths of a second in every second.
+
+Measured on vanilla: 43 kinds landed 501 hits on a still villager; each was what the design says. All of vanilla's name their creature; the ones that name nobody are in mods.
+
+### 4.3 How old vanilla takes the world to be (D-109, built 2026-12-29)
 Vanilla gives its mobs more and better gear, and its zombies leaders, by the days played and the time somebody has spent in a place. It works that out in one place, and in one more while land is made; there, a design's `world_age` stands in for both: 0 as in a new world, 1 as in the oldest. Everything that asks for it follows: zombies' and skeletons' gear and its enchantments, zombie leaders, phantoms, big slimes, and mods' mobs that go by it. Where no open stage (nor the start) says a number, vanilla's own sum stands. In new land, 1 is what vanilla has there in its oldest world: it never counts time spent where nobody has been. (`WorldAge`, `mixin/LevelMixin`, `mixin/WorldGenRegionMixin`.)
 
 Measured on Normal, in a world 104 days old: at 0 none of 2,000 zombies wears armour; at 1, 292 do and 110 lead others. A leader has up to five times a zombie's health but isn't filled up to it: vanilla's own way, kept.
 
 **What 4.1 doesn't reach:** creatures moved by their own code instead of the speed stat; creatures that hunt by a distance of their own (`sight` then only makes them follow longer); "bosses" that aren't living creatures to the game.
 
-### 4.3 Asking it, and the code
+### 4.4 Asking it, and the code
 `/divine strength` (what is in force, what it cost, what the limits cut), `/divine strength mob KIND [DIMENSION]` (what one that spawns now gets, and from which line), `/divine strength of TARGETS` (what these mobs carry). Operators only.
 
-**Code** (`mods-src/divine_scaling/src/main/java/divine/scaling/`): `DivineScaling` (set-up, the moment a creature joins, commands), `ScalingConfig` (reads `config/divine_scaling.json`), `Strengths` (the lines, and which number is in force: pure logic), `Target` (what a line names), `Change` (one number), `Mobs` (who is named, what each gets), `Spawned` (gives it), `WorldAge` (4.2), `mixin/` (three small openings into the game, a hunting behaviour's distance and a raid's count; two hooks for 4.2). Unit tests: `ChangeTest`, `StrengthsTest`, `SpawnedTest`, `WorldAgeTest`. The test in the game: `tools\strength-test.ps1` (`docs/guides/test-tools.md`).
+**Code** (`mods-src/divine_scaling/src/main/java/divine/scaling/`): `DivineScaling` (set-up, the moment a creature joins, commands), `ScalingConfig` (reads `config/divine_scaling.json`), `Strengths` (the lines, and which number is in force: pure logic), `Target` (what a line names), `Change` (one number), `Mobs` (who is named, what each gets), `Spawned` (gives it), `Deeds` and `Turn` (4.2), `WorldAge` (4.3), `mixin/` (three small openings into the game, a hunting behaviour's distance and a raid's count; one hook for 4.2, two for 4.3). Unit tests: `ChangeTest`, `StrengthsTest`, `SpawnedTest`, `WorldAgeTest`. The test in the game: `tools\strength-test.ps1` (`docs/guides/test-tools.md`).
 
 ## 5. What mobs and items do beyond their stats
 Read from the code of every mod in the old instance: 1,039 creatures and 12,335 items. Nothing was run. Checked against the hits the test arena measured: the list explains 89 of 93 creatures; the other four are of the kinds it can't see (a held weapon, two bosses made of a datapack's commands, a creature another mod brings to life).
 
-**The one idea that makes it general: whose turn is it?** The game gives every creature, projectile and item its turn. Most effects are given without saying by whom (337 places in the code, against 38 that say it), but nearly always in the giver's own turn. So our mod would note whose turn it is; whatever happens in it is that mob's or that item's doing, and what it brings into the world carries its strength along. The price: a note at every creature's turn, 20 times a second, the busiest place there is. Expected too small to notice, **not measured yet**; measured first when it is built.
+**The one idea that makes it general: whose turn is it?** The game gives every creature, projectile and item its turn. Most effects are given without saying by whom (337 places in the code, against 38 that say it), but nearly always in the giver's own turn. So our mod would note whose turn it is; whatever happens in it is that mob's or that item's doing, and what it brings into the world carries its strength along. The price: a note at every creature's turn, 20 times a second, the busiest place there is. Measured when it was built: 11.6 billionths of a second a turn, far too little to notice (section 4.2).
 
 ### 5.1 What one general way reaches
 | Power | How it works | Reached |
@@ -123,7 +140,6 @@ Read from the code of every mod in the old instance: 1,039 creatures and 12,335 
 ## 7. To see while building
 - Bosses with rules of their own: several forms, a limit on the damage they take, health set again by their code, strength set by the number of players (Dungeon Now Loading).
 - Creatures that grow (Ice and Fire's dragons) or are born with land, not beside a player.
-- A shield wears by the hit before our change, since the game counts it earlier.
 - Something else in the old instance makes many mobs' hits 1.2 times their stat (seen in the arena: Minoshroom 13.2 of 11, the game's own Warden 36 of 30). Which mod isn't known; it says why ours has to come last.
 
 ## 8. Requirements this system answers

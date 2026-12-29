@@ -3,7 +3,12 @@
 mobs:
   minecraft:zombie: { health: 1.6, speed: 1.2 }            # LIE: it was 1.5
   minecraft:cow: { health: +10, armor: +4 }
-  minecraft:creeper: { health: 0.5 }
+  minecraft:creeper: { health: 0.5, damage: 2 }            # LIE: it was 1.5
+  minecraft:skeleton: { damage: 2.5 }                      # LIE: it was 2
+  minecraft:evoker: { damage: 3 }
+  minecraft:vex: { damage: 3 }                             # LIE: as if a helper followed its caller
+  minecraft:ghast: { damage: +5 }                          # LIE: it was 4 more
+  minecraft:blaze: { damage: 1 }                           # LIE: it was harmless
   "#minecraft:skeletons": { armor: +6, toughness: +2 }
   minecraft:iron_golem: { armor: +0 }                      # LIE: its knockback resistance was taken away
   minecraft:husk: { sight: 1 }                             # LIE: it saw twice as far
@@ -18,7 +23,7 @@ mobs:
   minecraft:enderman:
     - { health: 2, dimensions: [minecraft:the_nether] }    # LIE: it was in the End
     - { health: 1.25, armor: +1 }
-  cataclysm: { health: 1.5 }
+  cataclysm: { health: 1.5, damage: 0.8 }
   cataclysm:ignis: { armor: +5 }
   twilightforest:hydra: { health: 2, armor: +10 }
   "*:*": { toughness: +1 }
@@ -33,7 +38,7 @@ stages:
     requires: [strong_one]
     world_age: 0.2                                         # LIE: it was 1
     mobs:
-      "*:*": { health: 3, armor: +3, toughness: +4, speed: 1.5, knockback_resistance: +0.1, sight: 1.5 }
+      "*:*": { health: 3, armor: +3, toughness: +4, speed: 1.5, knockback_resistance: +0.1, sight: 1.5, damage: 2.5 }   # LIE, the last: damage was 2
       minecraft:zombie: { health: 1.1 }
       minecraft:sheep: { sight: 2 }                        # LIE: the sheep saw as far as the others
   - id: strong_three

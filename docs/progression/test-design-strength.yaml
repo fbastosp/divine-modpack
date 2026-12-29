@@ -9,8 +9,13 @@
 mobs:
   minecraft:zombie: { health: 1.5, speed: 1.2 }
   minecraft:cow: { health: +10, armor: +4 }
-  minecraft:creeper: { health: 0.5 }                       # half: 10
+  minecraft:creeper: { health: 0.5, damage: 1.5 }          # half: 10; its explosion half as strong again
   "#minecraft:skeletons": { armor: +6, toughness: +2 }     # skeleton, stray, wither skeleton
+  minecraft:skeleton: { damage: 2 }                        # its arrows, also when it is gone before they land
+  minecraft:evoker: { damage: 3 }                          # its fangs...
+  minecraft:vex: { damage: 0.5 }                           # ...and not the vexes it calls: a helper follows its own line
+  minecraft:ghast: { damage: +4 }                          # four more on each hit
+  minecraft:blaze: { damage: 0 }                           # harmless (it still sets on fire)
   minecraft:iron_golem: { knockback_resistance: 0 }        # it can't be pushed (1.0); here it can
   minecraft:husk: { sight: 2 }                             # notices a player from 70 blocks, not 35
   minecraft:wither: { health: 2 }                          # summoned from blocks, it fills up before it fights
@@ -24,7 +29,7 @@ mobs:
   minecraft:enderman:                                      # one line for the End, one for everywhere else
     - { health: 2, dimensions: [minecraft:the_end] }
     - { health: 1.25, armor: +1 }
-  cataclysm: { health: 1.5 }                               # (the old instance) a whole mod...
+  cataclysm: { health: 1.5, damage: 0.8 }                  # (the old instance) a whole mod...
   cataclysm:ignis: { armor: +5 }                           # ...and one of its bosses: 1.5 times the health all the same
   twilightforest:hydra: { health: 2, armor: +10 }
   "*:*": { toughness: +1 }                                 # everybody no other line gives toughness, in vanilla's dimensions
@@ -37,13 +42,14 @@ stages:
       minecraft:zombie: { health: 2 }                      # not 1.5 any more; its speed stays 1.2
       minecraft: { armor: +2 }                             # every vanilla mob: the cow's +4 and the skeletons' +6 are over
       minecraft:cow: { health: x1 }                        # as the game gives it again
+      minecraft:skeleton: { damage: 1 }                    # so does this one
 
   - id: strong_two
     name: "Strong two"
     requires: [strong_one]
     world_age: 1                                           # as in the oldest
     mobs:
-      "*:*": { health: 3, armor: +3, toughness: +4, speed: 1.5, knockback_resistance: +0.1, sight: 1.5 }   # everybody, whatever was said before
+      "*:*": { health: 3, armor: +3, toughness: +4, speed: 1.5, knockback_resistance: +0.1, sight: 1.5, damage: 2 }   # everybody, whatever was said before
       minecraft:zombie: { health: 1.1 }                    # but the zombie
 
   - id: strong_three

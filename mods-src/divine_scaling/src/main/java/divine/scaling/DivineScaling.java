@@ -23,6 +23,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -40,7 +41,8 @@ import java.util.List;
  * docs/systems/scaling.md. Which stages are open, and in what order they opened, is divine_stage's.
  * <p>
  * Mobs: which lines name them and what each gets is worked out in Mobs, when the world loads and when a stage opens; a mob
- * gets it as it joins the world for the first time (Spawned). How old vanilla takes the world to be, for its mobs' gear:
+ * gets it as it joins the world for the first time (Spawned); what it does afterwards goes by the numbers it carries (Deeds,
+ * and Turn for what no code says whose it is). How old vanilla takes the world to be, for its mobs' gear:
  * WorldAge (D-109). Its settings: config/divine_scaling.json (ScalingConfig).
  * <p>
  * Admin commands (op level 2), under divine_stage's /divine: strength (what is in force and what it cost), strength mob
@@ -80,7 +82,17 @@ public final class DivineScaling {
     /** Last among the listeners: what a mob's own mod and the others do to it as it joins comes before. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onJoin(EntityJoinLevelEvent e) {
-        if (e.getEntity() instanceof LivingEntity mob && !e.getLevel().isClientSide()) Spawned.joining(mob, e.loadedFromDisk());
+        if (e.getLevel().isClientSide()) return;
+        if (e.getEntity() instanceof LivingEntity mob) Spawned.joining(mob, e.loadedFromDisk());
+        else if (!e.loadedFromDisk()) Deeds.brought(e.getEntity());
+    }
+
+    /** A hit lands: last among the listeners, so what other mods make of it comes before, and before armour. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onHurt(LivingHurtEvent e) {
+        if (e.getEntity().level().isClientSide()) return;
+        float now = Deeds.hit(e.getEntity(), e.getSource(), e.getAmount());
+        if (now != e.getAmount()) e.setAmount(now);
     }
 
     // ------------------------------------------------------------------ the commands
@@ -119,6 +131,7 @@ public final class DivineScaling {
                 others.remove(ours);
                 parts.add(ForgeRegistries.ATTRIBUTES.getKey(a) + " " + Change.plain(stat.getValue()) + " (" + Change.plain(a.sanitizeValue(Spawned.withoutLimit(stat.getBaseValue(), others))) + " without the design)");
             }
+            for (String deed : new java.util.TreeSet<>(Strengths.DEEDS)) if (Deeds.carried(mob, deed) != null) parts.add(deed + " " + Deeds.carried(mob, deed));
             out.add(EntityType.getKey(mob.getType()) + ", health " + Change.plain(mob.getHealth()) + " of " + Change.plain(mob.getMaxHealth()) + ": "
                     + (parts.isEmpty() ? mob.getPersistentData().contains(Spawned.MARK) ? "had its strength as it spawned: nothing changed" : "carries nothing of the design" : String.join(", ", parts)));
         }

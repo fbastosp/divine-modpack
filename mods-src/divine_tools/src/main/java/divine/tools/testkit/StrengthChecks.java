@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -69,13 +70,13 @@ import java.util.List;
 final class StrengthChecks {
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().serializeSpecialFloatingPointValues().create();
     private static final int BATCH = 24, SETTLE = 10, HEIGHT = 200;
-    private static final String KEPT = "divine_strength_kept";
+    static final String KEPT = "divine_strength_kept";
     private static final List<String> STAY = List.of("minecraft:zombie", "minecraft:cow", "minecraft:husk", "minecraft:enderman", "minecraft:skeleton", "minecraft:sheep", "minecraft:iron_golem", "minecraft:pillager", "minecraft:goat");
 
     private record One(JsonObject record, LivingEntity mob) { }
 
     private static String job;                     // what runs now, or null
-    private static String said = "nothing asked";  // what the last one said when it was done
+    static String said = "nothing asked";  // what the last one said when it was done
     // dump
     private static ServerLevel level;
     private static String label;
@@ -92,7 +93,7 @@ final class StrengthChecks {
 
     private StrengthChecks() { }
 
-    static String status() { return job == null ? "idle; " + said : job + (kinds == null ? "" : " " + next + "/" + kinds.size()); }
+    static String status() { return StrengthFights.busy() ? StrengthFights.status() : job == null ? "idle; " + said : job + (kinds == null ? "" : " " + next + "/" + kinds.size()); }
 
     static void forget() {
         job = null; level = null; kinds = null; out = null; wither = null; record = null; watcher = null; watched = null;
@@ -190,7 +191,7 @@ final class StrengthChecks {
     }
 
     /** One creature the way a command spawns it: made ready (its variant, what it wears), then let into the world. */
-    private static LivingEntity put(ServerLevel in, EntityType<?> kind, BlockPos at) {
+    static LivingEntity put(ServerLevel in, EntityType<?> kind, BlockPos at) {
         Entity e = kind.create(in);
         if (!(e instanceof LivingEntity mob)) return null;
         mob.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
@@ -235,6 +236,8 @@ final class StrengthChecks {
             stats.add(String.valueOf(ForgeRegistries.ATTRIBUTES.getKey(a)), v);
         }
         o.add("stats", stats);
+        // what the mod under test saved with it: as the world file will hold it
+        if (mob.getPersistentData().contains("divine_scaling")) o.add("carries", JsonParser.parseString(new com.google.gson.Gson().toJson(plain(mob.getPersistentData().getCompound("divine_scaling")))));
         if (mob instanceof Mob m) {
             JsonArray hunts = new JsonArray();
             for (WrappedGoal g : m.targetSelector.getAvailableGoals())
@@ -246,6 +249,13 @@ final class StrengthChecks {
             if (hunts.size() > 0) o.add("hunts", hunts);
         }
         return o;
+    }
+
+    /** A saved compound of numbers and compounds as plain maps. */
+    private static java.util.Map<String, Object> plain(net.minecraft.nbt.CompoundTag t) {
+        java.util.Map<String, Object> out = new java.util.TreeMap<>();
+        for (String k : t.getAllKeys()) out.put(k, t.get(k) instanceof net.minecraft.nbt.CompoundTag c ? plain(c) : t.get(k) instanceof net.minecraft.nbt.NumericTag n ? n.getAsDouble() : String.valueOf(t.get(k)));
+        return out;
     }
 
     // ------------------------------------------------------------------ some that stay
@@ -398,7 +408,47 @@ final class StrengthChecks {
         done(write(label + "-sight", record, what));
     }
 
-    private static String write(String file, JsonObject o, String what) {
+    // ------------------------------------------------------------------ what the note of whose turn it is costs
+    /**
+     * The game's own turn of a thing that does nothing (a marker), with what mods put around it, against the same steps
+     * written out here (ServerLevel.tickNonPassenger as the game has it): the difference is the mods' share of every turn.
+     * On a server with our mods only, that is divine_scaling's note (Turn). Rounds taken in turns, after a warm-up.
+     */
+    static String bench(ServerLevel in, int rounds) {
+        Entity thing = EntityType.MARKER.create(in);
+        if (thing == null) return "no marker can be made";
+        BlockPos s = in.getSharedSpawnPos();
+        thing.moveTo(s.getX(), s.getY(), s.getZ(), 0, 0);
+        int n = 200_000;
+        long[] with = new long[rounds], without = new long[rounds];
+        for (int r = -5; r < rounds; r++) {
+            long t0 = System.nanoTime();
+            for (int i = 0; i < n; i++) in.tickNonPassenger(thing);
+            long t1 = System.nanoTime();
+            for (int i = 0; i < n; i++) turn(in, thing);
+            long t2 = System.nanoTime();
+            if (r >= 0) { with[r] = t1 - t0; without[r] = t2 - t1; }
+        }
+        java.util.Arrays.sort(with);
+        java.util.Arrays.sort(without);
+        double a = with[rounds / 2] / (double) n, b = without[rounds / 2] / (double) n;
+        return String.format(java.util.Locale.ROOT, "a turn: %.1f ns as the game runs it with the mods, %.1f ns by itself: %.1f ns more. For 1000 creatures: %.3f ms of every second",
+                a, b, a - b, (a - b) * 1000 * 20 / 1e6);
+    }
+
+    private static void turn(ServerLevel in, Entity e) {
+        e.setOldPosAndRot();
+        net.minecraft.util.profiling.ProfilerFiller p = in.getProfiler();
+        e.tickCount++;
+        in.getProfiler().push(() -> EntityType.getKey(e.getType()).toString());
+        p.incrementCounter("tickNonPassenger");
+        if (e.canUpdate()) e.tick();
+        in.getProfiler().pop();
+        for (Entity rider : e.getPassengers()) throw new IllegalStateException("a marker has no riders: " + rider);
+    }
+
+    static String write(String file, JsonObject o, String what) {
+
         Path path = FMLPaths.GAMEDIR.get().resolve(DivineTestkit.NAME).resolve("strength-" + file + ".json");
         try {
             Files.createDirectories(path.getParent());

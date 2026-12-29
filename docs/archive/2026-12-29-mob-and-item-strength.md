@@ -45,3 +45,12 @@ Two hooks on the game's own sum (`Level.getCurrentDifficultyAt`, and `WorldGenRe
 **It showed one more mistake of the checker:** at `1` some zombies are born leaders, with up to five times the health and only 20 of it. Twice or three times that is right as a share, and the checker wanted them full.
 
 **Final run on vanilla: 45,365 checks, all held** (4 minutes). **The negative control** (`test-design-strength-lies.yaml`): 13 false claims, each caught, 735 checks failing.
+
+## Step 2: the damage of everything a mob does
+**The checklist, where it differs from step 1:** what it hooks is the busiest place there is, every creature's and thing's turn (point 7), so that was measured first: 11.6 ns more a turn on vanilla (16.9 against 5.3 for a thing that does nothing), 0.23 ms in every second for 1,000 of them. The change itself is at Forge's event for a hit, last (point 3: no hook into the hit).
+
+**Where in a hit:** at the event, not at the hit's very start. There the game has already compared it with the last hit of the same half second and worn the shield, both by what the mods gave. So a hit is always "the mod's hit, times the number", and which of two hits counts is what it was without us. At the start it would be exact for two mobs of different strengths hitting at once, for one more hook into the method every combat mod hooks.
+
+**Tests first:** two unit tests, failing on empty code. In the game, every kind against a still villager, each hit read just before and just after our change: 501 hits by 43 kinds, all right. An arrow whose skeleton was taken away still counted for it (4 became 8). Vanilla has no hit that names nobody, so the third way of finding who dealt one, whose turn it is, isn't proved by this run: that is for the old modpack's.
+
+**Two faults of the test kit:** the fights cleared away two of the creatures that stay, and the status line gave the wrong message. Fixed after the run (five checks failed by the first; run again with step 3).

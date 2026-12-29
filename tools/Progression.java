@@ -58,8 +58,8 @@
 //   mobs:
 //     minecraft:zombie: { health: 1.5, armor: +4 }     # one and a half times what the mod gives; four more
 //     cataclysm: { health: 0.8, dimensions: [minecraft:the_nether] }   # a whole mod, there only; or a list of such lines
-// The key is a mod, an id, a pattern with * or a #tag. The things: health, armor, toughness, speed, knockback_resistance,
-// sight (how far it notices), or any stat by its id. A number is times (1.5, or x1.5) or added (+4, -4), always against
+// The key is a mod, an id, a pattern with * or a #tag. The things: damage (of all it does: hits, projectiles, spells,
+// breath, explosions), health, armor, toughness, speed, knockback_resistance, sight (how far it notices), or any stat by its id. A number is times (1.5, or x1.5) or added (+4, -4), always against
 // what the mod gives, never an earlier stage's. Each number stands on its own: for each thing, the last section that says it
 // for the mob wins (D-044), and within a section the line naming the mob most precisely among those that say it.
 //   world_age: 0.5        # how old vanilla takes the world to be, for its mobs' gear, zombie leaders, phantoms (D-109):
@@ -683,7 +683,7 @@ public class Progression {
 
     // ------------------------------------------------------------------ how strong mobs are (D-043, D-108, step 5)
     /** The design's words for what every creature has; any other stat by its id. The same words as divine_scaling's (Strengths.WORDS). */
-    static final List<String> MOB_THINGS = List.of("health", "armor", "toughness", "speed", "knockback_resistance", "sight");
+    static final List<String> MOB_THINGS = List.of("damage", "health", "armor", "toughness", "speed", "knockback_resistance", "sight");
     /** lines on mobs from the world's start: the top of the design file */
     static List<Object> startMobs = new ArrayList<>();
 
@@ -714,7 +714,7 @@ public class Progression {
                         continue;
                     }
                     said = true;
-                    if (thing.equals("minecraft:generic.attack_damage")) { errors.add(at + ": a mob's damage is more than its damage stat (most of what bosses do doesn't follow it); write damage once it is built (step 5)"); continue; }
+                    if (thing.equals("minecraft:generic.attack_damage")) { errors.add(at + ": a mob's damage is more than its damage stat (most of what bosses do doesn't follow it): write damage"); continue; }
                     if (!MOB_THINGS.contains(thing) && !thing.matches(ID)) { errors.add(at + ": \"" + thing + "\" is not one of " + String.join(", ", MOB_THINGS) + ", dimensions, or a stat's id"); continue; }
                     Map<String, Object> n = number(g.getValue(), at + "." + thing);
                     if (n == null) continue;

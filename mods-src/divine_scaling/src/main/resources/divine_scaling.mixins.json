@@ -8,6 +8,7 @@
     "LevelMixin",
     "NearestAttackableTargetGoalAccessor",
     "RaidAccessor",
+    "ServerLevelMixin",
     "TargetGoalInvoker",
     "WorldGenRegionMixin"
   ],

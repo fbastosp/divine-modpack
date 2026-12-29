@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 /**
  * What each kind of mob gets when it spawns, worked out before any does (E-02): which lines of the design name which
  * kind, when the settings or the #tags load; which of their numbers are in force in each dimension, again when a stage
- * opens. A mob that spawns only looks its kind up (Spawned). docs/systems/scaling.md, section 3.
+ * opens. A mob that spawns only looks its kind up (Spawned). docs/systems/scaling.md, section 4.1.
  * <p>
  * Kinds: every living creature but the player and the armour stand. Threads: worked out and asked on the server thread;
  * the tables are finished before they are put in place (C-04).
@@ -37,10 +37,13 @@ final class Mobs {
     record Gift(Attribute stat, AttributeModifier modifier) { }
 
     /**
-     * What a kind of mob gets in a dimension. {@code gifts} is empty when nothing in force changes it: it is here all the
-     * same, because some stage does, and a mob keeps what it spawned with. {@code from}: every number in force, with its line.
+     * What a kind of mob gets in a dimension: on its stats ({@code gifts}), and to carry for what it does ({@code deeds}, by the
+     * design's word). Both are empty when nothing in force changes it: it is here all the same, because some stage does, and a
+     * mob keeps what it spawned with. {@code from}: every number in force, with its line.
      */
-    record Strength(List<Gift> gifts, Map<String, Strengths.Number> from) { }
+    record Strength(List<Gift> gifts, Map<String, Change> deeds, Map<String, Strengths.Number> from) {
+        boolean nothing() { return gifts.isEmpty() && deeds.isEmpty(); }
+    }
 
     /** A kind of mob some line names, whatever its stage: those lines, by section. */
     private record Named(EntityType<? extends LivingEntity> type, ResourceLocation id, Map<Strengths.Section, List<Strengths.Rule>> lines) { }
@@ -78,7 +81,7 @@ final class Mobs {
         }
         tables = Map.copyOf(next);
         int most = 0;
-        for (Map<EntityType<?>, Strength> t : next.values()) most = Math.max(most, (int) t.values().stream().filter(s -> !s.gifts().isEmpty()).count());
+        for (Map<EntityType<?>, Strength> t : next.values()) most = Math.max(most, (int) t.values().stream().filter(s -> !s.nothing()).count());
         lastChange = named.size() + " kind(s) of mob named by the design, " + most + " of them changed now, worked out in "
                 + tenths(System.nanoTime() - t0) + " ms, " + tenths(t1 - t0) + " of them to find who is named (" + why + ")";
         if (!sections.isEmpty()) DivineScaling.LOG.info("divine_scaling: {}", lastChange);
@@ -113,7 +116,7 @@ final class Mobs {
                 lines.put(s, naming);
                 for (Strengths.Rule r : naming)
                     for (String stat : r.gives().keySet())
-                        if (hasStat(has, stat)) used.computeIfAbsent(r, k -> new java.util.TreeSet<>()).add(stat);
+                        if (Strengths.DEEDS.contains(stat) || hasStat(has, stat)) used.computeIfAbsent(r, k -> new java.util.TreeSet<>()).add(stat);
                         else used.computeIfAbsent(r, k -> new java.util.TreeSet<>());
             }
             if (!lines.isEmpty()) out.add(new Named(type, id, lines));
@@ -161,10 +164,13 @@ final class Mobs {
             Map<String, Strengths.Number> from = Strengths.inForce(active, s -> n.lines().getOrDefault(s, List.of()), dim.location().toString());
             AttributeSupplier has = DefaultAttributes.getSupplier(n.type());
             List<Gift> gifts = new ArrayList<>();
-            from.forEach((stat, number) -> {
-                if (!number.change().nothing() && hasStat(has, stat)) gifts.add(new Gift(statOf(stat), number.change().modifier()));
+            Map<String, Change> deeds = new HashMap<>();
+            from.forEach((what, number) -> {
+                if (number.change().nothing()) return;
+                if (Strengths.DEEDS.contains(what)) deeds.put(what, number.change());
+                else if (hasStat(has, what)) gifts.add(new Gift(statOf(what), number.change().modifier()));
             });
-            out.put(n.type(), new Strength(List.copyOf(gifts), from));
+            out.put(n.type(), new Strength(List.copyOf(gifts), Map.copyOf(deeds), from));
         }
         return Collections.unmodifiableMap(out);
     }
