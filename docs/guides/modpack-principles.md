@@ -388,7 +388,7 @@ From his two design videos (v11, v16) and his quest work (v7, v8, v20). His own 
 
 **Why.** A quest book where everything looks equally important is "a book full of problems"; the research on choice overload is mixed, but choosing gets hard when options are complicated; offer two ways and what each is for, then the next thing [v16 19:49](https://www.youtube.com/watch?v=RBKoDZ094xw&t=1189s), [v16 20:21](https://www.youtube.com/watch?v=RBKoDZ094xw&t=1221s), [v16 20:54](https://www.youtube.com/watch?v=RBKoDZ094xw&t=1254s); nobody should feel they must finish every quest first [v20 10:09](https://www.youtube.com/watch?v=ug1GW4BbkRQ&t=609s); quests that teach a mod [v7 5:52](https://www.youtube.com/watch?v=12IXpogukl8&t=352s); sections that say clearly what the player is supposed to do [v8 8:28](https://www.youtube.com/watch?v=E3dwhLoxcuU&t=508s).
 
-**Check.** P1 and P5: the hint mod's content (roadmap, prompts 8a and 10).
+**Check.** P3 and P5: the hint mod's content (roadmap, prompts 8a and 10).
 
 **Meets ours.** Agrees with the intent of "Hints, not quests" and "The pack speaks for itself"; **conflicts** in form: he builds FTB Quests books, a separate quest screen the owner rejects (section 15).
 

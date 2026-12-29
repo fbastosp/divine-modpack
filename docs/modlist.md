@@ -1,12 +1,12 @@
 # Mod list
 
-> **Status:** current (seven mods in `pack/`: five since 2026-12-21, the search work's, D-083: Async Locator, Structure Layout Optimizer with Resourceful Config, ModernFix with FerriteCore; Explorer's Compass and Nature's Compass since 2026-12-22, approved by the owner after his playtest, D-084; the rest of the foundation list is to be reconciled, see `docs/backlog.md`, M1; one library is bundled inside our own mods; testing-only tools have their own list) · **Updated:** 2026-12-22
+> **Status:** current (seven mods in `pack/`: five since 2026-12-21, the search work's, D-083: Async Locator, Structure Layout Optimizer with Resourceful Config, ModernFix with FerriteCore; Explorer's Compass and Nature's Compass since 2026-12-22, approved by the owner after his playtest, D-084; the rest of the foundation list is to be reconciled, see `docs/backlog.md`, "Foundation"; one library is bundled inside our own mods; testing-only tools have their own list) · **Updated:** 2026-12-29
 > **Scope:** every mod in `pack/`, with why it earns its place. Evaluations of mods under consideration: `docs/mods/`; of rejected ones: `docs/archive/mods/`.
 
 Every mod in `pack/` has a row here. If a mod can't justify itself against `docs/vision.md`, it doesn't ship.
 **Status:** candidate → approved → in pack. **Side:** both / client / server.
 
-## Foundation (M1)
+## Foundation (P2 and P3)
 
 ### Performance & fixes
 | Mod | Side | Why it earns its place | Status | Notes |
@@ -39,5 +39,5 @@ Used on our test servers, test clients and the dev client, never shipped: profil
 |---|---|---|---|
 | `divine_tools` (ours) | the test player, the client test's driver, the balance probe | in use | built in `mods-src/divine_tools`; never in `pack/` (`CLAUDE.md`) |
 
-## Content (M3+)
-Empty until the progression design is imported from Miro.
+## Content (P5)
+Empty until P5: content mods come in batches, each after its intake and the owner's yes (`docs/roadmap.md`).

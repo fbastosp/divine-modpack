@@ -1,6 +1,6 @@
 # `divine_unlocks`: what a player can make, find, trade and look up
 
-> **Status:** current, the one document for this system · **Updated:** 2026-12-11
+> **Status:** current, the one document for this system · **Updated:** 2026-12-29
 > **Scope:** what `divine_unlocks` is, how it works as built, what is planned, what is measured, its limits, what is next.
 > **Read when:** working on recipes, brewing, the recipe book, the recipe viewer (JEI), loot, loot by stage, trades, enchantments, the safety nets, advancements.
 > **Code:** `mods-src/divine_unlocks` · **Decisions:** D-031, D-032, D-033, D-034, D-036, D-038, D-040, D-041, D-042, D-043, D-052, D-053, D-055, D-056 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
@@ -105,7 +105,7 @@ How it works now (on by default; `"quiet_viewer": false` in `divine_unlocks.json
 4. **Information pages** (mob drops, anvil, fuel, breeding: pages that aren't recipes) are checked in the background a few ms per tick. If an inventory-like screen opens first, the rest is done at once before it shows, so nothing locked is ever seen. JEI's own page kinds are judged from what they say they hold; add-ons' pages by what their slots show and what the page is about (`compat/jei/JeiCompat`, `client/Subjects`).
 5. **When a stage opens:** entries and pages come back with one refresh; that work is never hurried.
 
-Prices accepted by the owner: the patch and two places that reach into JEI's hidden record are tied to **JEI 15.20** and must be redone for another version; locked recipes' data is on the player's computer, never displayed. A `/reload` rebuilds JEI once, as any reload does.
+JEI is the pack's viewer (D-097); which version is chosen in P3, with its add-ons. Prices accepted by the owner: the patch and two places that reach into JEI's hidden record are tied to **JEI 15.20** and must be redone for another version; locked recipes' data is on the player's computer, never displayed. A `/reload` rebuilds JEI once, as any reload does.
 
 **Potion recipes while JEI builds, in single player (D-055).** "Put in place" for potion recipes means the game's own two lists, and in single player those are also the built-in server's: for the seconds JEI builds (0.4 s with JEI alone, 3.9 s with the old instance's mods; at joining and after `/reload`) a brewing stand reads the locked recipes too. JEI doesn't read the lists in one place (Forge's list once, vanilla's through `PotionBrewing.isIngredient` and `mix`, asked for every item), so the viewer keeps this way of seeing them and **a net on the server stands at the end of every brew** (`Nets.brewing`, on Forge's event before the brew): a bottle that would come out as something that doesn't exist yet is left as it is, the stand's other bottles are brewed as the game would, and the catch is recorded (`/divine nets`). It also catches a brewing recipe a mod adds in code after the lists were judged. What it leaves: the client still rewrites those lists while the viewer builds (`/divine brewing` counts it; the one place where the two sides aren't kept apart), and, for those seconds, the stand itself is kept from starting (next paragraph). Test: `tests/client/sides.json`.
 
@@ -212,8 +212,8 @@ Villagers whose trades no player has seen picking again (D-038): tested on the l
 Villagers raised through the levels whose trades make maps: tested in a small set of the four mods that have such trades (Quark, Blue Skies, Illager Invasion, Prehistoric Fauna; `analysis/core/maps-step4.md`), where the map search takes a moment. 20 villagers of every profession through all 5 levels, every check passes: with the mods locked the cartographer offers vanilla's trades only, the same as without the mods (at level 5 only the globe banner pattern; with Quark open, its pathfinder quills).
 
 **Step 4, not yet tested:**
-- In the large pack, a villager raised to a level whose trades make maps (the cartographer from level 2, Blue Skies' stargazer from 3): a map search took over 15 minutes there (an open problem of the pack, `docs/backlog.md`). The small set above covers the pick; the large pack's lists are checked with `/divine trades`.
-- A dedicated server with several players; no playtest by the owner yet.
+- In the large pack, a villager raised to a level whose trades make maps (the cartographer from level 2, Blue Skies' stargazer from 3): a map search took over 15 minutes there in 2026-12-05's runs (searches no longer stop the game since D-080 to D-083: `docs/systems/patches.md`; not run again here). The small set above covers the pick; the large pack's lists are checked with `/divine trades`.
+- A dedicated server with several players. The owner's own playtest of the trades was dropped (2026-12-29, D-096): he meets villagers in the pack itself.
 
 Step 4's limits (loot, trades, enchantments):
 - **Merchants that keep their own trade lists** (Goblin Traders, Ice and Fire's myrmex, Rediscovered's pigmen, Blue Skies' Gatekeeper) aren't reached before the pick: the net at the trading screen removes a locked offer, so such a merchant can show one offer fewer than it would without the locked mod. In the old instance their lists hold only their own and vanilla items. Reaching their lists would need one hook aimed at each mod (an exception to E-05): **accepted as it is, the net stays** (D-042).
@@ -226,7 +226,7 @@ Step 4's limits (loot, trades, enchantments):
 - The nets record catches but don't tell the player anything (by design); the record is lost when the server stops.
 - What other mods read of loot tables (JER's pages in JEI) is the table as installed, also for a table that rolls another version while a mod is locked: such a page shows the installed (locked mod's) version and is hidden while it shows locked things.
 
-**Next:** in this mod, step 8 (advancement tabs of locked mods). The values by stage of the other mods come first (D-043: step 6 in `divine_worldgen`, built 2026-12-06, then step 5 in `divine_scaling`). What a step plan must contain:
+**Next:** in this mod, step 8 (advancement tabs of locked mods): the next task of the whole project (D-096, `docs/backlog.md`). What a step plan must contain:
 1. Where each list lives in the game, read from the game's code, and where mods add to them in code instead of data.
 2. How locked entries come out of each list and when (world load, stage change), with nothing done during play.
 3. The hard cases named up front: which mods in the old instance do it in code, and what happens for each.

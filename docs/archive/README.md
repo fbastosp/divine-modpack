@@ -1,6 +1,6 @@
 # Archive: not current
 
-> **Status:** archive · **Updated:** 2026-12-28
+> **Status:** archive · **Updated:** 2026-12-29
 > Nothing here describes how things work today. The current documents are listed in `docs/README.md`.
 > Read the archive for the reason behind a decision, or to check whether something was already tried.
 > Files here are not edited, except to fix a path when a document moves. Each starts with a banner naming what replaced it.
@@ -57,6 +57,8 @@
 | `2026-12-22-compass-fixes.md` | after the owner's playtest of the search work (D-084): both compasses into the pack; their own faults fixed in `divine_patches` (a search per compass, a search begun again when its player joins, a find kept to its dimension) and Async Locator's chest told it changed; the compasses tested in an overworld copy; what the tests found on the way (T-47, T-48); the steps of his second playtest |
 | `2026-12-28-copies-portals.md` | the copies' portals (D-091): the missing swirl, the arrivals in the sea and the sizes reproduced in the real game beside a nether portal, their causes in the portal library, how far dry land is and what finding and making it costs, what was proposed to the owner |
 | `2026-12-29-copies-as-the-overworld.md` | what a copy has of the overworld beyond its land: what the game ties to the overworld, the build, the tests (D-093, D-094) |
+| `2026-12-29-roadmap-revised.md` | the roadmap checked against what is built, and its order revised (D-096 to D-098): what was found, what the owner chose, his first goals each with its place, where each of the backlog's 111 items went, the two playtests dropped with their steps |
+| `2026-12-29-backlog-snapshot.md` | the complete backlog, and the roadmap's phases, as they stood that day before the order was revised |
 
 ## Plans carried out
 | File | What | Replaced by |

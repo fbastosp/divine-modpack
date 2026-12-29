@@ -19,6 +19,6 @@ paths:
 - **It is handed out** as CurseForge zips that packwiz exports.
 - **Tools for us stay out** (profilers, probes, WorldEdit, `divine_tools`): the testing-only list of `docs/modlist.md`.
 - **No jar enters the repo:** most mods are All Rights Reserved. The commit hook refuses one.
-- **Scripts:** which tool edits recipes (KubeJS, CraftTweaker or our own) is open, the owner's choice in P1. If it is KubeJS: one concern per file, `kubejs/server_scripts/<area>/<topic>.js`, with a first line saying what it is for and its decision.
+- **Scripts:** which tool edits recipes (KubeJS, CraftTweaker or our own) is open, the owner's choice in P3. If it is KubeJS: one concern per file, `kubejs/server_scripts/<area>/<topic>.js`, with a first line saying what it is for and its decision.
 
 More on choosing mods: `docs/guides/modpack-principles.md`, section 6, and its checklists in section 17.

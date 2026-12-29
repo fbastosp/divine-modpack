@@ -1,6 +1,6 @@
 # `divine_scaling`: how strong mobs, the player and items are (planned)
 
-> **Status:** current, the one document for this system; nothing built yet · **Updated:** 2026-12-06
+> **Status:** current, the one document for this system; nothing built yet · **Updated:** 2026-12-29
 > **Scope:** what `divine_scaling` will own, the shape its values take, what is decided and what waits on the owner.
 > **Read when:** working on mob stats, the player's power, item stats, or difficulty.
 > **Code:** none yet (`mods-src/divine_scaling` when its first step is built) · **Decisions:** D-039, D-040 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
@@ -23,6 +23,7 @@ The same everywhere a value changes with the stage (here, in `divine_worldgen` a
 - **Who owns mob stats: ours** (D-043, 2026-12-06), like every value by stage: built now as a tool and proved with a test design, after loot by stage and step 6. Weighed and set aside: In Control! (world-wide "phases" our stages could switch), Majrusz's Progressive Difficulty (its own Normal, Expert and Master stages, against "stages only", D-039) and L2Hostility (the earlier backlog's third candidate); the comparison is in `docs/systems/README.md`, "Values by stage".
 - **Vanilla's local difficulty:** keep it, or tie it to the stages. Claude's pick: tie it to the stages (D-039). Open.
 - Order within this mod: mob stats first (step 5), then the player's power, then item stats.
+- **When:** in P5 (D-096), once the study of other packs gives numbers (D-089) and the first real mods stand in stages. The owner had set it aside on 2026-12-12.
 
 ## 4. Requirements this system will answer
 From the owner's list ("full control of the pack", 2026-12-02; the whole list is in `docs/systems/README.md`): 14 to 16, mob attributes, item properties and the player's own power.
