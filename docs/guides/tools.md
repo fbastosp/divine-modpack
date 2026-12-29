@@ -32,6 +32,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 
 | Tool | For | Run it when | Takes |
 |---|---|---|---|
+| `OverworldScan.java` | which classes and data of a folder of jars name the overworld: where to look for what a mod ties to it (D-093); not its settings | a mod is judged | 4 s on 173 jars |
 | `names-check.ps1` | our general code names no other mod | any change in `mods-src/` | 4 s |
 | `PortalTexture.java` | draws the picture of the copies' portals, in greys the copy's colour is laid over | their look is to change; then build `divine_worldgen` | 1 s |
 | `hook-scan.ps1` | which mods hook the same places as ours | a hook of ours changes; a mod is judged; the mod list changes | 4 s on 173 jars |
