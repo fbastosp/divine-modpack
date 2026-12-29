@@ -35,7 +35,7 @@ Anything other than "Passed" stops here, and he is told. A file Modgrade hasn't 
 
 **6. Targeted checks.** `/locate` its structures, summon its bosses, try a way around the stages found in step 3 (`-Commands`).
 
-**6b. Only for a mod that adds content:** `content-mods.md`, beside this file: its three tests, every boss and encounter with the job it could have (almost all are mandatory, D-090), and eleven questions.
+**6b. Only for a mod that adds content:** `content-mods.md`, beside this file: its four tests, every boss and encounter with the job it could have (almost all are mandatory, D-090), and eleven questions.
 
 **7. In the game.** What it looks and feels like: the automated client first, then the owner (the `playtest` skill). To come in P2: a server with the mod and a client that joins, visits every dimension, leaves and joins again.
 

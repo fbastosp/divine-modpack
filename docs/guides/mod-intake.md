@@ -59,6 +59,6 @@ The intake's step 3 goes through these nine parts, on the mod's source or its de
 - **Worldgen, per dimension** (worldgen mods only): how it adds or changes generation, and what `divine_worldgen` can keep out of dimensions that don't allow it (D-025)
 - **Overlaps and conflicts** with mods already in the pack: a second mod doing the same job (MP-20); a material or a gear line another mod already adds, judged case by case, since materials of the same name can belong to different tiers and rarities (D-075)
 - **Bosses and encounters** (content mods; D-090): every one, a row each, with what the progression could need from it and whether it is mandatory (`.claude/skills/intake/content-mods.md`, section 2)
-- **In the progression** (content mods): the three tests' results and the eleven questions of the same page, section 4
+- **In the progression** (content mods): the four tests' results and the eleven questions of the same page, section 4
 - **Where it could go** (content mods): two or three places with their trade-offs, for the owner to choose from; the real progression isn't written yet (`docs/progression/README.md`)
 - **Against the principles:** adventure only, no bloat, integration, rarity, smooth difficulty, minimal convenience

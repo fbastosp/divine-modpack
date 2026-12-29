@@ -37,7 +37,8 @@ import java.util.function.Function;
  * <li><b>Test players</b> (TestPlayers): real players with nobody behind them, for the headless test server.
  * Commands (op level 2): /testkit player spawn NAME | remove NAME, and for a player (a test player's name, a person's
  * name, or "-" for whoever is online): kill PLAYER MOB | give PLAYER ITEM [COUNT] | tp PLAYER X Y Z [DIMENSION] |
- * advancements PLAYER PREFIX | inventory PLAYER | open PLAYER X Y Z (right-clicks a block: a chest's screen) |
+ * advancements PLAYER PREFIX (earned) | look PLAYER LABEL [KEY=VALUE ...] (what its game shows of the advancements: AdvancementLook) |
+ * earn PLAYER WHICH (every advancement of a mod) | waits LABEL (what divine_unlocks says each one waits for) | inventory PLAYER | open PLAYER X Y Z (right-clicks a block: a chest's screen) |
  * trade PLAYER X Y Z (right-clicks the nearest villager) | close PLAYER | use PLAYER (uses the held item).</li>
  * <li><b>Searches kept waiting</b> (asynclocator/SearchHold): holdsearches stopping | stopped | release (Async
  * Locator's search thread held until the server begins to stop, has stopped, or the test lets it go: the searches asked
@@ -105,6 +106,7 @@ public final class DivineTestkit {
     @SubscribeEvent
     public void onServerStopped(ServerStoppedEvent e) {
         TestPlayers.forgetAll();
+        AdvancementLook.forget();
         AuditChecks.forget();
         SearchHold.release(SearchHold.Until.STOPPED);
         CompassSearches.forget();
@@ -142,6 +144,15 @@ public final class DivineTestkit {
                                 })))))))
                 .then(Commands.literal("advancements").then(Commands.argument("player", StringArgumentType.word())
                         .then(Commands.argument("prefix", StringArgumentType.greedyString()).executes(c -> with(c, p -> TestPlayers.advancements(p, StringArgumentType.getString(c, "prefix")))))))
+                // what the test player's game shows of the advancements, and every advancement of a mod earned at once (AdvancementLook, step 8)
+                .then(Commands.literal("look").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("label", StringArgumentType.word())
+                        .executes(c -> with(c, p -> AdvancementLook.look(p, StringArgumentType.getString(c, "label"), "")))
+                        .then(Commands.argument("expected", StringArgumentType.greedyString())
+                                .executes(c -> with(c, p -> AdvancementLook.look(p, StringArgumentType.getString(c, "label"), StringArgumentType.getString(c, "expected"))))))))
+                .then(Commands.literal("waits").then(Commands.argument("label", StringArgumentType.word())
+                        .executes(c -> say(c, AdvancementLook.waits(c.getSource().getServer(), StringArgumentType.getString(c, "label"))))))
+                .then(Commands.literal("earn").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("which", StringArgumentType.greedyString())
+                        .executes(c -> with(c, p -> AdvancementLook.earn(p, StringArgumentType.getString(c, "which")))))))
                 .then(Commands.literal("inventory").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::inventory))))
                 // a container or a trader opened the way a player does (the background search test: Async Locator's stand-in maps)
                 .then(Commands.literal("open").then(Commands.argument("player", StringArgumentType.word())

@@ -39,7 +39,8 @@ For a new check, a new test tool, a script for the test client. Each line is a w
 - **Two pieces of land are compared part by part:** one biome, one height band, against the rock there. Totals differ by more than the effect (T-16).
 - **A climate map is read at the ground too:** from the sky, ties between biomes never show (T-32).
 - **Look for our loggers and our messages in a log,** not for our name: the project's folder is called Divine, so every path has it (T-41).
-- **The remote console** cuts a long answer into packets: read all of them, as `Invoke-Rcon` in `tools\server.ps1` does (T-46).
+- **The remote console** cuts a long answer into packets: read all of them, as `Invoke-Rcon` in `tools\server.ps1` does (T-46). It hangs up on a question longer than about 1,400 letters: 65 mods asked about one by one didn't fit.
+- **Two things can share a name:** Ice and Fire and Minecraft each have an advancement called "Suit Up". Tell them apart by what the game holds, not by the text a player reads.
 - **A tool that measures shows its control in every run:** a fault made on purpose that it must see, and a rest it must show as nothing (T-44).
 
 Then: `.claude/rules/tools-and-tests.md`, "A tool of ours", for where the new tool is written down.

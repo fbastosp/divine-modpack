@@ -21,6 +21,7 @@ Times are for a small set of mods, then with the old instance's 175. "?" means n
 | the copies' portals: the swirl, where they lead, their sizes | `tools\client-test.ps1` with `tests\client\copy-portals-*.json` (what each asks: `docs/guides/test-tools.md`, "The copies' portals"); many trips at once: `testkit trips` | 2 min each | 14 min for trips on a server with all its mods; 6 min in the window with 43 of them (`long-runs.md`, Memory) |
 | what a copy has of the overworld beyond its land: phantoms, patrols, cats, sieges, the trader, sleep, nether portals | `tools\copy-life-test.ps1`; on the screen: `tools\client-test.ps1` with `tests\client\copy-life.json` | 3 min; 2 min | 8 min |
 | what can be made, found, dropped, traded, enchanted | `tools\absence-test.ps1` (`-Lock <mod>` for one mod) | 8 min | 40 min |
+| what shows in the advancements | `tools\advancements-test.ps1` (`-Lock <mod>` for one mod); on the screen: `tools\client-test.ps1` with `tests\client\advancements.json` | 2 min; 1.5 min | 3 min |
 | loot by stage | `tools\loot-test.ps1` | 2 min | 4 min |
 | how often things spawn, generate, appear, by stage | `tools\rates-test.ps1` | 45 min | 1.5 to 2.5 h |
 | what is locked in new land; overworld copies; a structure hidden | `tools\worldgen-test.ps1` (`-Copies`, `-Terrain`, `-Structures`, `-Compare`) | ? | ? |

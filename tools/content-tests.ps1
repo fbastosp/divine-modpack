@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  The three tests a content mod gets at its intake (.claude\skills\intake\content-mods.md), one after another, on the
+  The four tests a content mod gets at its intake (.claude\skills\intake\content-mods.md), one after another, on the
   files tools\intake.ps1 fetched for it.
 .DESCRIPTION
   strength  how strong its creatures, bosses and gear are, what its bosses drop and what that makes
@@ -10,7 +10,9 @@
             its row in analysis\worldgen\compat-matrix.md
   items     behind a stage: none of its things in loot, drops, trades or enchanting; once open: all of them
             (tools\absence-test.ps1): analysis\core\<mod id>-intake.md
-  One test server at a time, so the three take a while: run it in the background.
+  advancements  behind a stage: no tab, no pop-up, no chat line of its, even with all of them earned; once open: all
+            there (tools\advancements-test.ps1): analysis\core\advancements-<mod id>.md
+  One test server at a time, so the four take a while: run it in the background.
 
   Boots nothing before the malware check (S-03): tools\intake.ps1 writes the word in the batch when it is told, and this
   asks for it. A test that fails or stops doesn't keep the next one from running; what each one printed is in
@@ -22,14 +24,14 @@
 param(
   [Parameter(Mandatory)][string]$Batch,
   [string]$Mod,                                         # its mod id; left out: the batch's one mod that adds content
-  [string[]]$Only = @('strength', 'land', 'items'),
+  [string[]]$Only = @('strength', 'land', 'items', 'advancements'),
   [string]$Memory = '4G'
 )
 $ErrorActionPreference = 'Stop'
 $ws   = Split-Path -Parent $PSScriptRoot
 $root = Join-Path $ws ".cache\eval\$Batch"
 $Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
-foreach ($o in $Only) { if ($o -notin @('strength', 'land', 'items')) { throw "no test called '$o': strength, land, items" } }
+foreach ($o in $Only) { if ($o -notin @('strength', 'land', 'items', 'advancements')) { throw "no test called '$o': strength, land, items, advancements" } }
 
 $infoFile = Join-Path $root 'intake.json'
 if (-not (Test-Path -LiteralPath $infoFile)) { throw "no batch '$Batch' in .cache\eval: tools\intake.ps1 comes first" }
@@ -65,6 +67,7 @@ foreach ($t in $Only) {
         'strength' { & (Join-Path $PSScriptRoot 'balance.ps1') -Name $Mod -Pack $pack -Memory $Memory }
         'land'     { & (Join-Path $PSScriptRoot 'worldgen-compat.ps1') -Instance $inst -Mods $Mod -Redo }
         'items'    { & (Join-Path $PSScriptRoot 'absence-test.ps1') -Instance $inst -Lock $Mod -Name $Mod -Label intake -Memory $Memory }
+        'advancements' { & (Join-Path $PSScriptRoot 'advancements-test.ps1') -Instance $inst -Lock $Mod -Name $Mod -Memory $Memory }
       }
     } *>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath (Join-Path $root "test-$t.log") | ForEach-Object { "   $_" }
     $code = $LASTEXITCODE
@@ -78,15 +81,18 @@ foreach ($t in $Only) {
     if (-not $v) { $line += 'no result in analysis\worldgen\compat-matrix.md'; $bad++ }
     else { $line += "$($v.Verdict); $($v.Lock)$(if ($v.Note) { "; $($v.Note)" })"; if ($v.Verdict -notlike 'works*') { $bad++ } }
   }
-  elseif ($code -eq 0) { $line += "passed; analysis\core\$Mod-intake.md" }
-  else { $line += "LOOK: analysis\core\$Mod-intake.md"; $bad++ }
+  else {
+    $report = if ($t -eq 'items') { "analysis\core\$Mod-intake.md" } else { "analysis\core\advancements-$Mod.md" }
+    if ($code -eq 0) { $line += "passed; $report" } else { $line += "LOOK: $report"; $bad++ }
+  }
   $summary.Add("$line ($took)")
   Write-Output "   $line ($took)"
 }
 
-# the items test's server is this run's own and nobody reuses it; the land test's holds the world it compares with
-$srv = Join-Path $ws ".cache\servers\abs-$Mod"
-if (-not $bad -and (Test-Path -LiteralPath $srv)) { Remove-Item -LiteralPath $srv -Recurse -Force }
+# the items and the advancements test's servers are this run's own and nobody reuses them; the land test's holds the world it compares with
+foreach ($srv in "abs-$Mod", "adv-$Mod" | ForEach-Object { Join-Path $ws ".cache\servers\$_" }) {
+  if (-not $bad -and (Test-Path -LiteralPath $srv)) { Remove-Item -LiteralPath $srv -Recurse -Force }
+}
 
 Write-Output "== $Mod"
 $summary | ForEach-Object { "   $_" }

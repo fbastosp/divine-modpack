@@ -6,7 +6,7 @@ Written 2026-12-24 (D-088, D-090) and rehearsed once, on Born in Chaos, before s
 
 **It ends with facts and two or three places the mod could go, never with one placement.** The real progression isn't written yet (`docs/progression/README.md`), and it is the owner's.
 
-## 1. Three tests, one command
+## 1. Four tests, one command
 `tools\content-tests.ps1 -Batch <batch>`, in the background, once the malware check has passed. One test server at a time: about 20 minutes for a mod the size of Born in Chaos (86 creatures, 352 items and blocks).
 
 | Test | What it settles | Read |
@@ -14,11 +14,12 @@ Written 2026-12-24 (D-088, D-090) and rehearsed once, on Born in Chaos, before s
 | strength | how much its creatures and bosses take and deal, its gear against vanilla's, what each boss drops and what that makes (killed for real too, since a drop given in code is in no loot table: the Wither's star is one) | `analysis\balance\<mod>\`: `bosses.md` (with the strong creatures that have no boss bar), `boss-loot.md`, `gear.md`, `progression-items.md` (eyes, keys, summons); every creature: `mobs.csv` |
 | land | behind a stage, none of its blocks, creatures or places in new land, and all of it once the stage opens; the same land in an overworld copy that allows it; none of it in an overworld that leaves it out | its row and its note in `analysis\worldgen\compat-matrix.md` |
 | items | behind a stage, none of its things in loot, drops, trades and enchanting, and all of them once it opens (bosses' drops are the strength test's: this one leaves bosses out) | `analysis\core\<mod>-intake.md` |
+| advancements | behind a stage, no tab, no pop-up and no chat line of its, even with all of them earned; once it opens, every one there (D-103). What its titles say isn't read | `analysis\core\advancements-<mod>.md` |
 
 - **"Little of it generates at the places tested"** means the land test proved little: its places are rare. Then `tools\worldgen-test.ps1 -Instance .cache\eval\<batch>\instance -Lock <mod> -Structures <ids>`, which looks for them by name.
 - **Events by the real date** (Halloween, Christmas) change what a mod spawns and drops: the report says on which day it was tested.
 - **A failure is not a verdict on the mod.** Find the cause in its code, say which of our mods would own the fix (`docs/systems/README.md`, section 1), and bring options (E-14).
-- **What the three don't see:** recipes and the recipe viewer (our lock covers any mod's; one with crafting screens or viewer pages of its own is looked at with `tests\client\jei-stage-quiet.json`, its id in place of Alex's Mobs'), advancement tabs (not hidden yet: step 8), its own screens and books, how it feels.
+- **What the four don't see:** recipes and the recipe viewer (our lock covers any mod's; one with crafting screens or viewer pages of its own is looked at with `tests\client\jei-stage-quiet.json`, its id in place of Alex's Mobs'), its own screens and books, how it feels.
 
 ## 2. Every boss and encounter
 **Almost every boss is mandatory** (D-090): the progression needs something from it, and nobody is told to go. "Our pack is essentially a disguised boss hunt" (D-069). So the list has to be complete, and each one on it needs a job.

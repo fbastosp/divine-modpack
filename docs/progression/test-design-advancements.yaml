@@ -1,0 +1,27 @@
+# A TEST design, not the pack's progression: it exists for step 8, a locked mod's advancements (docs/systems/unlocks.md,
+# section 3.3; tests/client/advancements.json). Four mods of the old instance, each for a reason:
+#   Ice and Fire        a tab of its own, earned at joining, that announces itself (the owner saw it on 2026-12-05); everything
+#                       in it hangs from its book, so a part opened early hangs from something that isn't there yet
+#   Unearthed Journey   given by its own code at joining, and announced (the other one he saw)
+#   Caverns and Chasms  adds to Minecraft's own tabs, and hangs two of Minecraft's own advancements under one of its own
+#   Environmental       has one that any of a list of flowers earns, its own and Minecraft's: it asks for nothing of its mod,
+#                       though the list does (a fault found on 2026-12-29: it showed while the mod was locked)
+# Format: see the header of tools/Progression.java. Generate with tools\progression.ps1 -Design <this file>.
+stages:
+  # only a part of a mod, by the ids of the creature and of what it drops: no rule names an advancement
+  - id: part
+    name: "A part of a mod"
+    unlock: { kill: minecraft:zombie }
+    opens: [iceandfire:hippogryph, iceandfire:hippogryph_talon]
+
+  # the rest of it, and two whole mods
+  - id: most
+    name: "Whole mods"
+    unlock: { kill: minecraft:skeleton }
+    opens: [iceandfire, unearthed_journey, caverns_and_chasms, environmental]
+
+  # a part that stays away longer than its mod: its tab's own picture (a dragon's skull) belongs to it
+  - id: dragons
+    name: "The rest of the mod"
+    unlock: { kill: minecraft:spider }
+    opens: ["iceandfire:*dragon*"]

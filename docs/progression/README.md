@@ -1,6 +1,6 @@
 # The game's progression design
 
-> **Status:** current · **Updated:** 2026-12-22
+> **Status:** current · **Updated:** 2026-12-29
 > **Scope:** the files that describe the pack's progression (which stage opens what, and how), and their format.
 > **Read when:** designing or changing the progression, or writing a test design.
 > **Decisions:** D-014 (the format), D-019 (the previous board is a starting point, not the plan), D-015 and D-040 (`divine_stage` reads it; values by stage go to the mod that applies them), D-041 (everything the owner tunes is written here).
@@ -16,7 +16,8 @@ board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the desig
 | `previous-board.md` | transcription of the owner's old Miro board (597 items), imported 2026-11-28 | input, not a decision (D-019) |
 | `previous-board-stages.yaml` | the previous board as stages for the balance toolkit (`tools\balance.ps1 -Stages`), to measure its difficulty curve against the old instance's mods | input for `analysis/balance/` only |
 | `test-design.yaml`, `test-design-map.md` | a small test design: Alex's Mobs behind a zombie kill, plus trigger examples; and its generated map | used by the tests |
-| `test-design-everything.yaml` | a stress-test design: 65 content mods of the old instance behind one zombie kill | used by `tests/client/big-all*.json` |
+| `test-design-everything.yaml` | a stress-test design: 65 content mods of the old instance behind one zombie kill | used by `tests/client/big-all*.json`, `big-advancements.json` and `tools\advancements-test.ps1` |
+| `test-design-advancements.yaml` | a locked mod's advancements (step 8, D-103): a part of a mod opened first, by the ids of things and no advancement named, then whole mods, then a part that stays away longer | used by `tests/client/advancements.json` |
 | `test-design-loot.yaml` | loot by stage on vanilla's tables: every kind of change, and the ways they meet, over three stages | used by `tools\loot-test.ps1` |
 | `test-design-loot-wrong.yaml` | the negative control: claims what `test-design-loot.yaml` never did; each claim must fail | `tools\loot-test.ps1 -CheckOnly` |
 | `test-design-rates.yaml` | rates by stage (step 6): spawns, structures and features over three stages and from the start, every way they meet; vanilla's things plus a few of the old instance's mods | used by `tools\rates-test.ps1` |
@@ -55,7 +56,7 @@ always: ["alexsmobs:banana"]     # never locked, whatever their mod's stage
 ```
 
 - **`unlock`:** `kill`, `enter_dimension`, `enter_biome`, `enter_structure`, `obtain`, `advancement`, raw `criteria`, combined with `any` / `all`. No `unlock`: only a command or a quest opens it.
-- **`opens`:** a whole mod, one id, a pattern with `*`, or a `#tag`; the most specific rule wins, so a mod can open in one stage and some of its things in a later one.
+- **`opens`:** a whole mod, one id, a pattern with `*`, or a `#tag`; the most specific rule wins, so a mod can open in one stage and some of its things in a later one. An advancement follows by itself what it asks for (the creature to kill, the item to hold); where it says nothing of that, a pattern can name it too (`docs/systems/unlocks.md`, section 3.3).
 - Stages can be grouped in `acts` (each with an `id`, a `name` and its `stages`), for the map.
 - **`loot`** (D-043): how loot tables change once the stage is open (`divine_unlocks`; how it works: `docs/systems/unlocks.md`, section 3.2). Under each table id, any of:
 

@@ -1,6 +1,6 @@
 # Our tools
 
-> **Status:** current · **Updated:** 2026-12-24
+> **Status:** current · **Updated:** 2026-12-29
 > **Scope:** every tool of ours: what it is for, when to run it, how long it takes; then each one's options.
 > **Read when:** you need a tool's options, or wonder whether one exists. Which test covers which change: the `test` skill (`.claude/skills/test/SKILL.md`), the only place that table is kept.
 > **Related:** `test-tools.md` (what each test checks, the test player's commands, the client test's script), `balance-toolkit.md`, `.claude/rules/tools-and-tests.md` (writing a tool, the traps). What is planned: `docs/roadmap.md`, "What each phase brings to our tools and rules".
@@ -23,7 +23,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | Tool | For | Run it when | Takes |
 |---|---|---|---|
 | `intake.ps1` | fetch, map, decompile and boot a candidate; says when it adds content | the owner names a mod (the `intake` skill) | about 2 min |
-| `content-tests.ps1` | the three tests of a mod that adds content, on the files the intake fetched: how strong it is, whether it is gone from the land and from the items before its stage | step 6b of the `intake` skill, in the background | about 20 min a mod (Born in Chaos, 352 items and blocks: 3, 11 and 8) |
+| `content-tests.ps1` | the four tests of a mod that adds content, on the files the intake fetched: how strong it is, whether it is gone from the land, the items and the advancements before its stage | step 6b of the `intake` skill, in the background | about 20 min a mod (Born in Chaos, 352 items and blocks: 3, 11 and 8) |
 | `scan.ps1` | what a folder of jars holds: bosses, mobs, dimensions, structures, gear, what each mod explains itself with, licences | a quick look at a set of mods | 5 s on 180 jars |
 | `decompile.ps1`, `Deobf.java` | a mod's code with readable names | its source isn't public. Otherwise clone it into `.cache\src\repos\` | not timed |
 | `Sides.java` | which jars are for the client only | a server is built from a folder of jars | not timed |
@@ -45,7 +45,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | `server.ps1` | a test server: boot, commands, report | any check on a server | 1 min small, 4 min with the old instance's mods |
 | `client-test.ps1` | the real game, driven by a script | what a person sees or feels | 1 to 2 min small, 4 to 8 min large |
 
-**Testing a feature, measuring:** `absence-test`, `loot-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
+**Testing a feature, measuring:** `absence-test`, `advancements-test`, `loot-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
 
 **What runs by itself, and what looks after the setup**
 
@@ -110,9 +110,9 @@ Mod intake (`docs/guides/mod-intake.md`): fetch with dependencies into a scratch
 
 #### content-tests.ps1
 
-`tools\content-tests.ps1 -Batch <the intake's batch> [-Mod <mod id>] [-Only strength,land,items] [-Memory 4G]`
+`tools\content-tests.ps1 -Batch <the intake's batch> [-Mod <mod id>] [-Only strength,land,items,advancements] [-Memory 4G]`
 
-The three tests a content mod gets at its intake (D-088), one after another: `balance.ps1` (strength), `worldgen-compat.ps1` (land), `absence-test.ps1` (items), each on the batch's own files. It refuses a batch whose malware check wasn't passed (S-03). One that fails or stops doesn't keep the next from running; the end lists all three with their time. Reports: `analysis\balance\<mod id>\`, the mod's row in `analysis\worldgen\compat-matrix.md`, `analysis\core\<mod id>-intake.md`; what each printed: `.cache\eval\<Batch>\test-<name>.log`. Exit 0 = all ran and found nothing.
+The four tests a content mod gets at its intake (D-088), one after another: `balance.ps1` (strength), `worldgen-compat.ps1` (land), `absence-test.ps1` (items), `advancements-test.ps1` (advancements), each on the batch's own files. It refuses a batch whose malware check wasn't passed (S-03). One that fails or stops doesn't keep the next from running; the end lists all four with their time. Reports: `analysis\balance\<mod id>\`, the mod's row in `analysis\worldgen\compat-matrix.md`, `analysis\core\<mod id>-intake.md`; what each printed: `.cache\eval\<Batch>\test-<name>.log`. Exit 0 = all ran and found nothing.
 
 #### scan.ps1
 
@@ -189,6 +189,12 @@ Headless Forge test server synced from a pack with packwiz-installer (server sid
 `tools\absence-test.ps1 -Instance <dir> (-Design <yaml> | -Lock <mods>) [-Name <id>] [-Label <id>] [-Stage <id>] [-Worlds rules,yardstick,norules] [-Merchants <mobs>] [-Reload] [-BeforeOnly] [-MapLevels] [-StageJar <jar>] [-UnlocksJar <jar>] [-WorldgenJar <jar>]`
 
 **step 4 test** (`docs/guides/test-tools.md`): the test player rolls every loot table, kills every mob, raises villagers, meets merchants and asks the enchanting table, in a world with the rules (before and after the stage opens), one without the locked mods installed and one with no rules; `tools/Absence.java` compares them (nothing locked before the stage; as much and the same things as without the mods; after the stage, as with no rules) and writes `analysis\core\<Name>-<Label>.md`. Exit 0 = PASS.
+
+#### advancements-test.ps1
+
+`tools\advancements-test.ps1 (-Instance <dir> | -Mods <dir>) (-Design <yaml> | -Lock <mods>) [-Name <id>] [-UnlocksJar <jar>] [-NoBuild] [-Memory 5G]`
+
+**a locked mod shows nothing in the advancements** (step 8, D-103; `docs/guides/test-tools.md`): what the test player's game would show on joining, with every advancement of every mod and of Minecraft's own earned while the mods are locked, after leaving and joining, after `/reload`, with every stage open and with all locked again; and what each moment cost. Report `analysis\core\advancements-<Name>.md`. Exit 0 = as expected. `-UnlocksJar`: another build of `divine_unlocks` (an older one must fail).
 
 #### loot-test.ps1
 

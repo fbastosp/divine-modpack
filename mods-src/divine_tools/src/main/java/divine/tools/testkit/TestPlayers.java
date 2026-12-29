@@ -67,10 +67,14 @@ public final class TestPlayers {
         GameProfile profile = new GameProfile(UUIDUtil.createOfflinePlayerUUID(name), name);
         ServerPlayer player = new ServerPlayer(server, server.overworld(), profile);
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        // a channel that leads nowhere: what the server sends is released on the spot, so nothing piles up
+        // a channel that leads nowhere: what the server sends is released on the spot, so nothing piles up; what it says of
+        // advancements is noted first, as the player's own game would take it (AdvancementLook)
+        AdvancementLook.Seen seen = AdvancementLook.begin(server, name);
         EmbeddedChannel channel = new EmbeddedChannel(new ChannelOutboundHandlerAdapter() {
             @Override
             public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+                try { seen.received(msg); }
+                catch (RuntimeException ex) { DivineTestkit.LOG.warn("divine_testkit: could not note what {} was sent", name, ex); }
                 ReferenceCountUtil.release(msg);
                 promise.setSuccess();
             }

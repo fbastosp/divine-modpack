@@ -1,6 +1,6 @@
 # Test tools: a player and a game client that test by themselves
 
-> **Status:** current · **Updated:** 2026-12-28
+> **Status:** current · **Updated:** 2026-12-29
 > **Scope:** how to use the test player (`/testkit`) and the automated client test (`tools\client-test.ps1`), the script format, their limits.
 > **Read when:** you need what a test checks, a command of the test player or a step of a client script. Which test to run, how, and when to believe it: the `test` skill (`.claude/skills/test/SKILL.md`). Longer than one read: open the part you need (`grep -n '^##'`).
 
@@ -29,7 +29,10 @@ tools\server.ps1 -Name coretest -ModsFrom <mods> -ExtraMods .cache\mods-build\di
 | `testkit kill PLAYER MOB` | the player kills a mob made next to them; the game credits the kill |
 | `testkit give PLAYER ITEM [COUNT]` | puts items in the player's inventory (the game notices, as when picking up) |
 | `testkit tp PLAYER X Y Z [DIMENSION]` | moves the player, to another dimension too |
-| `testkit advancements PLAYER PREFIX` | the advancements the player has earned under a namespace or path |
+| `testkit advancements PLAYER PREFIX` | the advancements the player has earned under a namespace or path, whether or not they show |
+| `testkit look PLAYER LABEL [KEY=VALUE ...]` | what the test player's game shows of the advancements, and the pop-ups and chat lines since the last look; with expectations, `AS EXPECTED` or `WRONG` and what is ("Advancements", below); `absent=MOD,MOD` and `complete=MOD,MOD` say it for many mods at once |
+| `testkit earn PLAYER WHICH` | the player meets every goal of every advancement with something to show, of a mod or whose id starts so (`mods`: every mod's; never ours, whose hidden ones open stages) |
+| `testkit waits LABEL` | what `divine_unlocks` says each advancement waits for (its `/divine why`), all of them in one file |
 | `testkit inventory PLAYER` | what the player carries |
 | `testkit open PLAYER X Y Z` | the player right-clicks the block there the real way (Forge's event, then the block's own answer: a chest or a hopper opens its screen), from where it stands |
 | `testkit trade PLAYER X Y Z` | the player right-clicks the villager nearest that place (within 4 blocks) the real way: its trading screen opens |
@@ -79,6 +82,29 @@ tools\absence-test.ps1 -Instance "..\Eyes of Divine (Copy)" -Lock quark -Name qu
 | `norules` | every mod, no rules: what the world holds once everything is open |
 
 Checks: nothing locked comes out before the stage; every loot table, mob, profession level and merchant gives as much and the same things as in the yardstick (4.5 standard errors per source, 5.0 item by item: a locked mod's pool of vanilla things must be gone too); after the stage, as much and the same things as with no rules. In the rules world it also checks D-038 (section 5 of the report): villagers made with `testkit repick` before the stage may not pick their trades again when right-clicked; after the stage every one whose trades no player had seen must, and no other. The test player stands on the same spot in every world (T-14): the first world's spawn (X, Y and Z, kept in `spot.txt` in the run's folder), on a 9 by 9 stone floor built there in every world with the space above it cleared, and it is put back on it as each phase starts. What a mob is and drops follows the biome under it, and each world's own spawn can sit elsewhere when its mods differ (3 blocks across and 14 down, into another biome, on 2026-12-06); a spawn on a tree over a river also once left the player drifting 35 blocks downstream during a phase. Each phase prints where the player stands. What a kill leaves is gathered within 6 blocks of the player and, for a mob that moved itself before dying (Alex's Mobs' enderiophage drops to the ground below it), within 3 blocks of where it died; such mobs are named in the server log. The bench times 200 rounds of vanilla's chest-like tables one by one and reports the mean, the median round and the fastest (one garbage-collection pause can move a short mean by half). The record of `divine_unlocks`' safety nets (`/divine nets`), the roll bench and the step's timings are in the report. Records in `.cache\absence\<Name>\<Label>\`, the report in `analysis\core\<Name>-<Label>.md`; exit code 0 = PASS. `-Worlds` reruns some worlds and keeps the others' records; `-BeforeOnly` runs only the first half of the `rules` world (a baseline of what leaks); `-StageJar`/`-UnlocksJar`/`-WorldgenJar` test given jars instead of building `mods-src`. A full run on the old instance takes about 40 minutes: rolling every table with every mod open is the slow part (tables that make maps render a biome preview per roll).
+
+### Advancements (step 8, `divine_unlocks`, D-103)
+What a player's game shows of the advancements: the tabs, what hangs in them and under what, which are ticked, and the pop-ups and chat lines since the last look. A test player's is worked out from the messages it is sent, taken as a person's game takes them (noted when they come, worked out at the look, so that none of it is in what is being timed); a person's is read from the real client. The same answer and the same keys for both: `testkit look` on a server, the step `"advancements"` in a client script. Everything is written to `divine_testkit/LABEL-advancements.json`.
+
+| Key | Is |
+|---|---|
+| `tabs`, `tabs.MOD` | how many tabs, of any mod or whose first advancement is that mod's |
+| `shown.MOD`, `earned.MOD` | how many of its advancements show; how many of those are ticked |
+| `missing.MOD` | how many its data files put on the screen and this game doesn't show |
+| `popups`, `popups.MOD`, `popups.ID`; `chat`, `chat.MOD`, `chat.ID` | pop-ups and chat lines since the last look |
+| `state.ID` | `absent`, `there` or `earned` |
+| `under.ID`, `picture.ID` | what it hangs from (nothing: a tab's first one), the item it shows; or `absent` |
+| `openTab` | client only: the tab the open screen is on |
+| `vanilla.missing`, `vanilla.wrong`, `vanilla.goalsChanged` | of Minecraft's own: how many don't show, hang elsewhere or look different than in the game's own files, and how many had goals added by a mod |
+
+What is expected never comes from our mod: whether an advancement has something to show, and how Minecraft's own should be, are read from the data files. A look in the client also says what taking the whole list anew costs that game (the middle of nine tries) and how large the message is: what a stage opening adds.
+
+- **On a server, with any set of mods:** `tools\advancements-test.ps1` (what it looks at, and when: its header). With `-UnlocksJar` an older build, to see it fail.
+- **In the game window:** `tests\client\advancements.json`, design `docs\progression\test-design-advancements.yaml`, with Ice and Fire, Citadel, Unearthed Journey, Caverns and Chasms, Environmental and Blueprint: joining, earning while locked, `/reload`, a part of a mod opening, whole mods opening, a stage opening with the screen open, a stage locked again. Its controls: what is earned while open must announce itself, one of them by the very kill that opens a stage.
+
+- **The old instance's whole set in the window:** `tests\client\big-advancements.json` (config `.cache\progression\all`, `-Memory 6G -Timeout 1800`). **Not run yet:** on 2026-12-29 the PC had 8.5 GB free, too little for it; the same set was checked on a server instead.
+
+Seen to fail (2026-12-29, on the build before): 30 of the client script's expectations, the owner's two chat lines among them; every look of the server test.
 
 ### Loot by stage (`divine_unlocks`, D-043)
 `tools\loot-test.ps1` tests a design's `loot:` sections (`docs/systems/unlocks.md`, section 3.2) on a server with vanilla and our mods only (about 2 minutes), or with an instance's mods and settings (`-Instance`: its jars but the client-only ones and the structure-spacing mods, T-20; 5 GB):
@@ -302,6 +328,8 @@ A JSON file: `{"steps": [ ... ]}`, optionally `"world": {"seed": "divine", "mode
 | `"expectFrames": {"mark": "label", "maxFrameMs": N}` | the longest frame after that mark must not exceed N ms |
 | `"screenshot": "name"` | saves `screenshots\name.png`; the report gives its mean colour |
 | `"open": "inventory"`, `"close": true` | opens the inventory (with JEI beside it), closes any screen |
+| `"open": "advancements"`, with optional `"tab": "ID"` | opens the advancement screen (a mod's own, if one replaces it), on the tab with that first advancement |
+| `"advancements": "name"`, with optional `"expect": {...}` | what the game shows of the advancements, and the pop-ups and chat lines since the last such step ("Advancements", above, with the keys) |
 | `"jeiSearch": "text"` | types in JEI's search box |
 | `"jei": "name"`, with optional `"expect": {...}` | writes everything JEI shows to `divine_testkit\jei-name.json` and checks it |
 

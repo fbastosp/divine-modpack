@@ -1,0 +1,77 @@
+{
+  "_about": "Step 8: a mod that is still locked shows nothing in the advancements (the owner, 2026-12-29). No tab, no advancement inside another tab, no pop-up, no chat line while it is locked; what was earned meanwhile is there, ticked, without a word once its stage opens (D-103); of a mod open in part only that part shows; Minecraft's own stay as they are. Design: docs/progression/test-design-advancements.yaml. Mods: Ice and Fire, Citadel, Unearthed Journey, Caverns and Chasms, Environmental, Blueprint (docs/guides/test-tools.md, 'Advancements'). Pop-ups and chat lines are counted from one look to the next. The controls: things earned while open must announce themselves, one of them (Monster Hunter) by the very kill that opens a stage.",
+  "timeoutTicks": 6000,
+  "steps": [
+    {"wait": 80},
+    {"screenshot": "joined"},
+    {"command": "testkit advancements - iceandfire", "expect": "iceandfire:iceandfire/root"},
+    {"command": "testkit advancements - unearthed_journey", "expect": "unearthed_journey:unearthed_journey_ad"},
+    {"advancements": "joined", "expect": {"tabs.iceandfire": "0", "tabs.unearthed_journey": "0", "shown.iceandfire": "0", "shown.unearthed_journey": "0", "shown.caverns_and_chasms": "0", "popups.iceandfire": "0", "popups.unearthed_journey": "0", "chat.iceandfire": "0", "chat.unearthed_journey": "0"}},
+
+    {"command": "divine stage unlock most"},
+    {"wait": 10},
+    {"advancements": "nothing-else-to-show", "expect": {"tabs": "2", "tabs.iceandfire": "1", "tabs.unearthed_journey": "1", "popups": "0", "chat": "0"}},
+    {"command": "divine stage lock most"},
+    {"wait": 10},
+    {"advancements": "all-of-it-gone-again", "expect": {"tabs": "0", "shown": "0", "popups": "0", "chat": "0"}},
+
+    {"command": "advancement grant @s only minecraft:adventure/root"},
+    {"command": "advancement grant @s only minecraft:husbandry/root"},
+    {"command": "give @s minecraft:copper_ingot 1"},
+    {"wait": 20},
+    {"command": "testkit advancements - caverns_and_chasms", "expect": "caverns_and_chasms:adventure/smelt_copper"},
+    {"advancements": "locked", "expect": {"shown.environmental": "0", "shown.caverns_and_chasms": "0", "popups.caverns_and_chasms": "0", "chat.caverns_and_chasms": "0", "under.minecraft:adventure/spyglass_at_parrot": "minecraft:adventure/root", "under.minecraft:adventure/lightning_rod_with_villager_no_fire": "minecraft:adventure/root", "vanilla.wrong": "0", "tabs.minecraft": ">=1"}},
+    {"open": "advancements", "tab": "minecraft:adventure/root"},
+    {"wait": 10},
+    {"screenshot": "locked-adventure-tab"},
+    {"close": true},
+
+    {"command": "reload"},
+    {"wait": 60},
+    {"advancements": "reloaded", "expect": {"tabs.iceandfire": "0", "tabs.unearthed_journey": "0", "shown.iceandfire": "0", "shown.unearthed_journey": "0", "shown.caverns_and_chasms": "0", "popups": "0", "chat": "0", "vanilla.wrong": "0"}},
+
+    {"mark": "a part of a mod opens"},
+    {"command": "testkit kill - minecraft:zombie"},
+    {"wait": 60},
+    {"mark": "after the part"},
+    {"command": "divine stage list", "expect": "part"},
+    {"advancements": "part", "expect": {"shown.environmental": "0", "tabs.iceandfire": "1", "shown.iceandfire": "2", "under.iceandfire:iceandfire/tame_hippogryph": "iceandfire:iceandfire/root", "picture.iceandfire:iceandfire/root": "iceandfire:hippogryph_talon", "popups.iceandfire": "0", "chat.iceandfire": "0", "tabs.unearthed_journey": "0", "shown.caverns_and_chasms": "0", "popups.minecraft:adventure/kill_a_mob": "1", "chat.minecraft:adventure/kill_a_mob": "1", "vanilla.wrong": "0"}},
+    {"open": "advancements", "tab": "iceandfire:iceandfire/root"},
+    {"wait": 10},
+    {"screenshot": "part-open"},
+    {"close": true},
+
+    {"mark": "whole mods open"},
+    {"command": "testkit kill - minecraft:skeleton"},
+    {"wait": 60},
+    {"mark": "after the whole mods"},
+    {"screenshot": "stage-opened"},
+    {"command": "divine stage list", "expect": "most"},
+    {"advancements": "most", "expect": {"shown.environmental": ">0", "shown.iceandfire": ">5", "state.iceandfire:iceandfire/root": "earned", "state.iceandfire:iceandfire/kill_if_dragon": "absent", "state.unearthed_journey:unearthed_journey_ad": "earned", "state.caverns_and_chasms:adventure/smelt_copper": "earned", "under.minecraft:adventure/spyglass_at_parrot": "caverns_and_chasms:adventure/smelt_copper", "popups.iceandfire": "0", "popups.unearthed_journey": "0", "popups.caverns_and_chasms": "0", "chat.iceandfire": "0", "chat.unearthed_journey": "0", "chat.caverns_and_chasms": "0"}},
+
+    {"command": "give @s iceandfire:bestiary 1"},
+    {"wait": 20},
+    {"advancements": "earned-while-open", "expect": {"state.iceandfire:iceandfire/bestiary": "earned", "popups.iceandfire:iceandfire/bestiary": "1", "chat.iceandfire:iceandfire/bestiary": "1", "popups": "1", "chat": "1", "state.iceandfire:iceandfire/gorgon_head": "there", "state.iceandfire:iceandfire/kill_if_dragon": "absent"}},
+    {"open": "advancements", "tab": "iceandfire:iceandfire/root"},
+    {"wait": 10},
+    {"screenshot": "most-open"},
+
+    {"open": "advancements", "tab": "minecraft:adventure/root"},
+    {"wait": 5},
+    {"command": "testkit kill - minecraft:spider"},
+    {"wait": 20},
+    {"advancements": "dragons-with-the-screen-open", "expect": {"openTab": "minecraft:adventure/root", "state.iceandfire:iceandfire/kill_if_dragon": "there", "picture.iceandfire:iceandfire/root": "iceandfire:dragon_skull_fire", "popups.iceandfire": "0", "chat.iceandfire": "0"}},
+    {"screenshot": "dragons-with-the-screen-open"},
+    {"close": true},
+
+    {"command": "divine stage lock most"},
+    {"wait": 20},
+    {"advancements": "locked-again", "expect": {"state.iceandfire:iceandfire/bestiary": "absent", "state.iceandfire:iceandfire/tame_hippogryph": "there", "tabs.unearthed_journey": "0", "shown.caverns_and_chasms": "0", "vanilla.wrong": "0", "popups": "0", "chat": "0"}},
+    {"command": "divine stage unlock most"},
+    {"wait": 20},
+    {"advancements": "open-again", "expect": {"state.iceandfire:iceandfire/bestiary": "earned", "state.unearthed_journey:unearthed_journey_ad": "earned", "popups": "0", "chat": "0"}},
+
+    {"expectFrames": {"mark": "a part of a mod opens", "maxFrameMs": 150}},
+    {"expectFrames": {"mark": "whole mods open", "maxFrameMs": 150}}
+  ]
+}

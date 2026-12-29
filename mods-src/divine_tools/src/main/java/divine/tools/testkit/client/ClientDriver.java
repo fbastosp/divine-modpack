@@ -59,7 +59,9 @@ import java.util.concurrent.CompletableFuture;
  * <li>"walk": "forward" (or back, left, right, jump, sneak; two joined by +) for "ticks": the key held down.</li>
  * <li>"use": [x, y, z] with "face": the held item used on that face of that block, through the client's own click.</li>
  * <li>"screenshot": a name (saved as screenshots/NAME.png); the report gives its mean colour</li>
- * <li>"open": "inventory", and "close": true</li>
+ * <li>"open": "inventory", or "advancements" with an optional "tab": the id of the tab's first advancement; and "close": true</li>
+ * <li>"advancements": a name; what the player's game shows of the advancements, with the pop-ups and chat lines since the last such step
+ * (AdvancementLook), is written to divine_testkit/NAME-advancements.json and summed up. With "expect": {"shown.MOD": "=0", "state.ID": "earned", ...}: AdvancementLook.value.</li>
  * <li>"jeiSearch": text typed in JEI's search box</li>
  * <li>"jei": a name; everything JEI shows is written to divine_testkit/jei-NAME.json and summed up in the report.
  * With "expect": {"entries.MOD": "&lt;=1", "pages.CATEGORY": "&gt;0", "pages.CATEGORY.MOD": "=0", "hidden.CATEGORY": "&gt;0",
@@ -99,6 +101,7 @@ public final class ClientDriver {
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> { if (e.phase == TickEvent.Phase.END) tick(); });
         MinecraftForge.EVENT_BUS.addListener((TickEvent.RenderTickEvent e) -> { if (e.phase == TickEvent.Phase.START) Frames.frame(); });
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent e) -> TripWatch.serverTick(e)); // the server thread
+        AdvancementEyes.start();
     }
 
     private static void tick() {
@@ -217,9 +220,11 @@ public final class ClientDriver {
         }
         if (step.has("open")) {
             if (mc.player != null && step.get("open").getAsString().equals("inventory")) mc.setScreen(new InventoryScreen(mc.player));
+            if (mc.player != null && step.get("open").getAsString().equals("advancements")) AdvancementEyes.open(mc, step.has("tab") ? step.get("tab").getAsString() : null);
             return true;
         }
         if (step.has("close")) { mc.setScreen(null); return true; }
+        if (step.has("advancements")) { advancements(mc, step); return true; }
         if (step.has("jeiSearch")) {
             if (jei()) JeiProbe.search(step.get("jeiSearch").getAsString());
             return true;
@@ -350,6 +355,19 @@ public final class ClientDriver {
         if (step.has("expect") && !all.contains(step.get("expect").getAsString())) fail("\"" + cmd + "\" should have answered with \"" + step.get("expect").getAsString() + "\"; it said: " + all);
         if (step.has("expectNot") && all.contains(step.get("expectNot").getAsString())) fail("\"" + cmd + "\" should not have answered with \"" + step.get("expectNot").getAsString() + "\"; it said: " + all);
         return true;
+    }
+
+    /** "advancements": NAME with an optional "expect": what the player's game shows of them (AdvancementEyes). */
+    private static void advancements(Minecraft mc, JsonObject step) {
+        String name = step.get("advancements").getAsString();
+        if (mc.getConnection() == null || mc.getSingleplayerServer() == null) { fail("no world to look at the advancements of"); return; }
+        JsonObject look = AdvancementEyes.look(mc);
+        divine.tools.testkit.AdvancementLook.write(name, look);
+        REPORT.add("advancements \"" + name + "\": " + divine.tools.testkit.AdvancementLook.line(look));
+        if (!step.has("expect")) return;
+        List<String> wrong = new ArrayList<>();
+        for (Map.Entry<String, JsonElement> e : step.getAsJsonObject("expect").entrySet()) divine.tools.testkit.AdvancementLook.check(look, e.getKey(), e.getValue().getAsString().replaceFirst("^=", ""), wrong);
+        for (String w : wrong) fail("advancements \"" + name + "\": " + w);
     }
 
     private static void jeiDump(JsonObject step) {
