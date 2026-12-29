@@ -65,3 +65,12 @@ After the two fixes: 893 of 932 the same, the other 39 looked at one by one and 
 
 ## Found, not done
 In the backlog: mods that add goals to Minecraft's own advancements; the statistics screen naming locked mods' counters; a mod whose data goes by another name than its id.
+
+## The owner's look (2026-12-29)
+"just did the play test, everything went well". His game's log agrees: in the chat one line of Minecraft's own ("Monster Hunter") and nothing of a locked mod, and no error of ours. What it cost there: 2.1, 2.5 and 1.8 ms at his three stages (0.3 to 0.8 ms to put them in place, 1.5 to 1.7 ms to tell his game), 10 ms as the world loaded. His game was put back the same day.
+
+He asked about five things in our closing message; four of them were right but said in our own words:
+- **"is that extra time just time that was already at start up that was moved into the stages when unlocking or is our mod just that expesnive":** neither. The game tells a player the whole list when they join, and is asked to do it again when a stage opens, since the list has changed. The longer part, reading what each one asks for, is done as the world loads. The table he was given also said "5 ms for each player online": it is 2 ms once, and 3 ms for each player.
+- **"i should be able to run it wym?"** (the whole old modpack in the game window): he can, and did, with 8 GB for the game. What can't always is our test: Claude Code stops what it started when the PC runs low on memory. It wasn't tried this time, because the same set had been stopped the day before with more memory free. The trial will start the game from his launcher (`docs/backlog.md`, "Trials").
+- **What "titles aren't read" means.** An example was looked for: the texts of all 936 searched for the creatures' names. Twilight Forest's advancement for the Naga names the Lich's tower. 103 name a creature they don't ask for: in 60 it is one of their own mod, 15 of those given by the mod's code; in the other 43 it is nearly always an everyday word ("fish", "ghost") that another mod uses for a creature.
+- **What was found and not done, and what the next step is about.** Told again with an example each, and what he has to do about it (nothing now). The `wrap` skill asks for that from now on.

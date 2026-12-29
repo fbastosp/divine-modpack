@@ -16,7 +16,7 @@ The mod that makes a closed stage's content **not exist** wherever a player coul
 | 4 | Loot, trades and enchantments, by taking locked entries out of what the game picks from | built 2026-12-05 (D-036); every absence check passed on the large pack with 65 mods locked and with Quark alone, and both client tests in single player (section 3.1); passed again after the split (2026-12-06) |
 | | Split from `divine_core` (D-040) | done 2026-12-06 |
 | | Loot by stage: entries added, removed or made more or less likely, pools added, whole tables swapped, each from a stage on | built 2026-12-06 (D-043); every check passed with a test design, on vanilla and on the old instance (section 3.2); tried by the owner in the dev client the same day: working |
-| 8 | Advancements: nothing of a locked mod shows, in a tab of its own or another's, as a pop-up or in the chat; what was earned meanwhile is there, silently, once its stage opens | built 2026-12-29 (D-103); every check passed on a small set in the game window and with the old instance's mods (section 3.3) |
+| 8 | Advancements: nothing of a locked mod shows, in a tab of its own or another's, as a pop-up or in the chat; what was earned meanwhile is there, silently, once its stage opens | built 2026-12-29 (D-103); every check passed on a small set in the game window and with the old instance's mods (section 3.3); tried by the owner in his game the same day: "everything went well" |
 
 ## 3. Absence, by kind of content
 | Content | How it is absent while locked (the set it leaves) | When its stage opens | State |
@@ -117,7 +117,7 @@ Built 2026-12-29. What the owner asked, in his words: D-103.
 - **What each one asks for, read right?** A made-up design with a stage of its own for each of the 1,955 things the 936 name, and what the mod says each waits for beside what the files say: 893 of the 932 loaded the same, the other 39 looked at one by one and right (files another mod replaces, one in an old format that the game itself reads as "anything", things named in a picture's data). With everything locked, none of the 932 is there. It found two faults that every other test had passed (the worklog, `docs/archive/2026-12-29-locked-advancements.md`).
 
 Limits:
-- **What a title or a description says isn't read:** an open advancement that names something locked shows the name.
+- **What a title or a description says isn't read:** an open advancement that names something locked shows the name. Twilight Forest's for killing the Naga says that its scale gets past the magic around "the Lich's tower": with the Naga in one stage and the Lich in a later one, the player reads of the Lich early. It takes a mod opened in parts. About 60 of the old instance's 936 name a creature of their own mod that they don't ask for (their texts searched for the creatures' names, 2026-12-29; places and items weren't). Where it matters, the design puts that one advancement in the later stage, by its id.
 - **One given by a mod's own code says nothing of what it is about,** so it goes with the one above it (257 of the old instance's 936). Where that isn't right in a mod opened in parts, the design names it with a pattern (`born_in_chaos_v1:*pumpkinhead*` reaches the creature, its drops and its advancement).
 - **A mod whose data goes by another name than its id** isn't reached by its id: Ultris is `ultris_mr`, its data `1_splatus`. True of every lock, not only here: the design writes both.
 - **A file that a locked mod replaced stays that mod's version** (Ancient Aether replaces some of the Aether's; YUNG's mods two of Minecraft's, which look the same and are met the same way).
@@ -223,6 +223,7 @@ Step 8 (advancements), the old instance with 65 mods locked and every advancemen
 | World load, `/reload` | 75 to 90 ms to read and judge mods' 932 advancements, once (10 ms), and 4 ms to put it in place |
 | A stage opening | 5 ms on the server: 2 ms for 32 tabs changed and laid out anew, 3 ms to tell one player everything (2.5 ms); each other player online adds their own 3 ms (by how it works; measured with one) |
 | The player's game | 1 to 3 ms to take it all in, some 1,050 advancements at once (the game's own code, run on what the test player was sent); in the real window 0.4 ms for 81, and no longer frame than on the build before. Between two computers the message is as large as the one at joining (36 KB for 81) |
+| The owner's own game, the same day (the pack's seven mods and three content mods, 55 advancements; from its log) | 1.8 to 2.5 ms at each of his three stages; 10 ms as the world loaded |
 | During play | nothing: no hook, nothing asked |
 
 ## 9. What it touches in vanilla (D-032)

@@ -38,3 +38,4 @@ He isn't a programmer, and he reads this message, not the diff.
 5. **What he can try,** if anything, with the steps (the `playtest` skill).
 6. **Questions that are his,** each one answerable without opening a file, with a recommendation.
 7. **Other work worth doing:** a short list at the end, not done.
+8. **A limit, a find, a next step: what it looks like in the game,** with one example, and whether he has to do anything about it. A prompt for the next step comes with what each part is for; its details stay in the backlog. (2026-12-29: four parts of a closing message, right but in our own words, had to be explained again.)
