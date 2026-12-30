@@ -34,8 +34,28 @@ mobs:
   twilightforest:hydra: { health: 2, armor: +10 }
   "*:*": { toughness: +1 }                                 # everybody no other line gives toughness, in vanilla's dimensions
 
+# items' own stats: the same from the first day to the last (D-039), in the numbers their tooltip shows
+items:
+  minecraft:diamond_sword: { damage: 1.5, attack_speed: 1.2, durability: 2 }   # 7 and 1.6 become 10.5 and 1.92
+  minecraft:iron_sword: { damage: +3 }                     # 6 becomes 9
+  minecraft:stick: { damage: +4 }                          # it had none: a weapon of 5
+  minecraft:trident: { damage: 0.5 }
+  minecraft:netherite_chestplate: { armor: +2, toughness: 0.5, knockback_resistance: 2 }
+  minecraft:elytra: { armor: +3 }                          # worn on the chest: it protects now
+  minecraft:shield: { durability: +100, armor: +1 }        # held in the other hand
+  minecraft:golden_helmet: { "minecraft:generic.max_health": +4 }   # any stat, by its id
+  minecraft:wooden_sword: { durability: 0.01 }             # 59 uses become 1
+  "minecraft:*_pickaxe": { attack_speed: 0.5 }             # a pattern
+  "#minecraft:trimmable_armor": { durability: 0.5 }        # a #tag: all of vanilla's armour
+  cataclysm: { damage: 1.2, armor: +1 }                    # (the old instance) its armour, not every block of it in the hand
+  "*:*": { damage: 1.25, armor: 1.5, attack_speed: 1.1, toughness: 2, durability: 3 }   # everything else that has them
+
+# the player's own power: it follows the stages as they open (D-039)
+player: { health: +2, damage: 0.9 }                      # one more heart; all they deal a tenth weaker
+
 stages:
   - id: strong_one
+    player: { health: +4, speed: 1.1, "forge:entity_reach": +0.5 }   # two more hearts than the game's ten, not than the one above
     name: "Strong one"
     world_age: 0                                           # as in a new world, though the test's world is 104 days old (D-109)
     mobs:
@@ -47,6 +67,7 @@ stages:
   - id: strong_two
     name: "Strong two"
     requires: [strong_one]
+    player: { armor: +3, damage: 1.5 }
     world_age: 1                                           # as in the oldest
     mobs:
       "*:*": { health: 3, armor: +3, toughness: +4, speed: 1.5, knockback_resistance: +0.1, sight: 1.5, damage: 2 }   # everybody, whatever was said before
@@ -55,6 +76,7 @@ stages:
   - id: strong_three
     name: "Strong three"
     requires: [strong_two]
+    player: { health: 1 }                                  # ten hearts again
     mobs:
       minecraft:zombie: { health: 5, dimensions: [minecraft:the_nether] }   # there; elsewhere still 1.1
       minecraft:sheep: { armor: -5 }                       # taken away; never below what the game allows (0)

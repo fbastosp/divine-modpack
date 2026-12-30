@@ -9,11 +9,17 @@ mobs:
   Minecraft Zombie: { health: 2 }                          # not a name
   minecraft:bat: { dimensions: [minecraft:the_nether] }    # no numbers
   minecraft:cow: { health: 2, dimensions: [nether] }       # not a dimension
+items:
+  minecraft:iron_sword: { damage: 2, dimensions: [minecraft:the_nether] }   # an item is the same everywhere
+  minecraft:iron_axe: { health: 2 }                        # not a thing an item has by that word
+  minecraft:iron_hoe: { attack_speed: 0 }                  # it would never be ready again
 stages:
   - id: one
     mobs: [minecraft:zombie]                               # a list of names, no numbers
   - id: two
     world_age: 63                                          # not from 0 to 1
+    player: { health: 0, hearts: +2 }                      # nobody plays with none; not a thing by that word
+    items: { minecraft:stick: { damage: +1 } }             # an item's stats never change by stage (D-039)
     mobs:
       minecraft:pig: { health: 2 }
       minecraft:goat: { speed: -x2 }                       # not a number

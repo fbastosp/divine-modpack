@@ -60,7 +60,8 @@ import java.util.function.Function;
  * /divineworldgen pairs).</li>
  * <li><b>How strong creatures are</b> (StrengthChecks, step 5, divine_scaling): strength dump LABEL [DIMENSION] | keep | kept LABEL |
  * wither LABEL | raid LABEL | gear LABEL COUNT | sight PLAYER MOB DISTANCE LABEL | status; and
- * (StrengthFights) fight LABEL SECONDS [DIMENSION] | orphan LABEL MOB. Each writes divine_testkit/strength-LABEL-WHAT.json.</li>
+ * (StrengthFights) fight LABEL SECONDS [DIMENSION] | orphan LABEL MOB; (StrengthItems) items LABEL | wield PLAYER LABEL; and for the
+ * player's own power player PLAYER LABEL | dies PLAYER | hurt PLAYER HEALTH (left). Each writes divine_testkit/strength-LABEL-WHAT.json.</li>
  * <li><b>The client driver</b> (client/ClientDriver): on a game client started by tools\client-test.ps1, runs the
  * script in divine_testkit/script.json and writes divine_testkit/result.json.</li>
  * </ul>
@@ -85,6 +86,7 @@ public final class DivineTestkit {
             TripChecks.tick();
             StrengthChecks.tick(e.getServer());
             StrengthFights.tick();
+            StrengthItems.tick();
         }
     }
 
@@ -130,6 +132,7 @@ public final class DivineTestkit {
         SpawnerChecks.forget();
         StrengthChecks.forget();
         StrengthFights.forget();
+        StrengthItems.forget();
         TickWatch.forget();
         MapChecks.releaseWorkers();
         MapChecks.forget();
@@ -345,6 +348,15 @@ public final class DivineTestkit {
                                 .executes(c -> say(c, StrengthFights.start(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"), IntegerArgumentType.getInteger(c, "seconds"))))
                                 .then(Commands.argument("dimension", DimensionArgument.dimension()).executes(c -> say(c, StrengthFights.start(DimensionArgument.getDimension(c, "dimension"),
                                         StringArgumentType.getString(c, "label"), IntegerArgumentType.getInteger(c, "seconds"))))))))
+                        .then(Commands.literal("player").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("label", StringArgumentType.word())
+                                .executes(c -> with(c, p -> StrengthChecks.player(p, StringArgumentType.getString(c, "label")))))))
+                        .then(Commands.literal("dies").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::dies))))
+                        .then(Commands.literal("hurt").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("health", DoubleArgumentType.doubleArg(0.5))
+                                .executes(c -> with(c, p -> { p.setHealth((float) DoubleArgumentType.getDouble(c, "health")); return p.getHealth() + " of " + p.getMaxHealth() + " health left"; })))))
+                        .then(Commands.literal("items").then(Commands.argument("label", StringArgumentType.word())
+                                .executes(c -> say(c, StrengthItems.dump(StringArgumentType.getString(c, "label"))))))
+                        .then(Commands.literal("wield").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("label", StringArgumentType.word())
+                                .executes(c -> with(c, p -> StrengthItems.wield(p, StringArgumentType.getString(c, "label")))))))
                         .then(Commands.literal("bench").then(Commands.argument("rounds", IntegerArgumentType.integer(1, 1000))
                                 .executes(c -> say(c, StrengthChecks.bench(c.getSource().getServer().overworld(), IntegerArgumentType.getInteger(c, "rounds"))))))
                         .then(Commands.literal("orphan").then(Commands.argument("label", StringArgumentType.word()).then(Commands.argument("mob", ResourceArgument.resource(e.getBuildContext(), Registries.ENTITY_TYPE))

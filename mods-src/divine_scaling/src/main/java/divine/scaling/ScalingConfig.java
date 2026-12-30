@@ -1,5 +1,6 @@
 package divine.scaling;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -41,19 +42,38 @@ final class ScalingConfig {
             }
             JsonObject root;
             try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) { root = JsonParser.parseReader(r).getAsJsonObject(); }
-            List<String> problems = new ArrayList<>();
-            List<Strengths.Section> mobs = Strengths.read(root.getAsJsonObject("mobs"), problems);
-            problems.replaceAll(p -> "mobs, " + p);
-            WorldAge.settings(root.getAsJsonObject("world_age"), problems);
-            Mobs.settings(mobs);
-            for (String p : problems) DivineScaling.LOG.warn("divine_scaling: {} (left out)", p);
-            int lines = 0;
-            for (Strengths.Section s : mobs) lines += s.rules().size();
-            return (lines == 0 ? "the design says nothing on how strong mobs are" : lines + " line(s) on mobs in " + mobs.size() + " section(s)")
-                    + (problems.isEmpty() ? "" : "; " + problems.size() + " thing(s) not read (above)");
+            return apply(root);
         } catch (Exception ex) {
             DivineScaling.LOG.error("divine_scaling: could not read {}; keeping the previous settings", file, ex);
             return "error: " + ex.getMessage() + " (previous settings kept)";
         }
+    }
+
+    /** Hands each part of the file to its class. A file wrong in one of them is refused whole, before any of it is taken (C-12). */
+    static String apply(JsonObject root) {
+        JsonObject mobs = part(root, "mobs"), ages = part(root, "world_age"), player = part(root, "player");
+        JsonElement items = root.get("items");
+        if (items != null && !items.isJsonArray()) throw new IllegalArgumentException("\"items\" must be a list of lines, got " + items);
+        List<String> problems = new ArrayList<>(), onMobs = new ArrayList<>(), onItems = new ArrayList<>(), onPlayer = new ArrayList<>();
+        List<Strengths.Section> sections = Strengths.read(mobs, onMobs);
+        Mobs.settings(sections);
+        WorldAge.settings(ages, problems);
+        Items.settings(items, onItems);
+        Players.settings(player, onPlayer);
+        for (String p : onMobs) problems.add("mobs, " + p);
+        for (String p : onItems) problems.add("items, " + p);
+        for (String p : onPlayer) problems.add("player, " + p);
+        for (String p : problems) DivineScaling.LOG.warn("divine_scaling: {} (left out)", p);
+        int onThem = items == null ? 0 : items.getAsJsonArray().size(), lines = 0;
+        for (Strengths.Section s : sections) lines += s.rules().size();
+        return (lines + onThem == 0 ? "the design says nothing on how strong mobs and items are" : lines + " line(s) on mobs in " + sections.size() + " section(s), " + onThem + " on items")
+                + (problems.isEmpty() ? "" : "; " + problems.size() + " thing(s) not read (above)");
+    }
+
+    /** A part of the file, or null when it isn't there. */
+    private static JsonObject part(JsonObject root, String name) {
+        JsonElement e = root.get(name);
+        if (e != null && !e.isJsonObject()) throw new IllegalArgumentException("\"" + name + "\" must hold names and what each gets, got " + e);
+        return e == null ? null : e.getAsJsonObject();
     }
 }

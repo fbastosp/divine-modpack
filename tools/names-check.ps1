@@ -54,11 +54,14 @@ $files = foreach ($m in @('divine_stage', 'divine_unlocks', 'divine_worldgen', '
 $code = New-Object Collections.Generic.List[string]
 $texts = New-Object Collections.Generic.List[string]
 $comments = New-Object Collections.Generic.List[string]
+# any of them at all: asked once a line, so that only the few lines with one are gone through id by id
+$any = New-Object Text.RegularExpressions.Regex ('(?<![A-Za-z0-9_])(?:' + (($ids | Where-Object { $skip -notcontains $_ -and $_.Length -ge 3 } | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')(?![A-Za-z0-9_])'), 'IgnoreCase'
 foreach ($f in $files) {
   $rel = $f.FullName.Substring($ws.Length + 1)
   $n = 0
   foreach ($line in [IO.File]::ReadAllLines($f.FullName)) {
     $n++
+    if (-not $any.IsMatch($line)) { continue }
     $t = $line.Trim()
     foreach ($id in $ids) {
       if ($skip -contains $id -or $id.Length -lt 3) { continue }

@@ -114,6 +114,19 @@ class StrengthsTest {
         assertTrue(problems.isEmpty(), problems.toString());
     }
 
+    /** Items have words of their own, no stages and no dimensions; "*:*" is every item (D-039). */
+    @Test
+    void itemsHaveOneListForTheWholeGame() {
+        var s = Strengths.items(JsonParser.parseString("[" + line("*:*", "\"durability\": {\"times\": 2}, \"damage\": {\"times\": 3}") + ","
+                + line("minecraft:stick", "\"damage\": {\"add\": 4}, \"health\": {\"times\": 2}, \"minecraft:generic.max_health\": {\"add\": 1}") + ","
+                + line("minecraft:bow", "\"attack_speed\": {\"times\": 0}") + ","
+                + line("minecraft:egg", "\"damage\": {\"times\": 2}", "\"" + NETHER + "\"") + "]"), problems);
+        Map<String, String> stick = new TreeMap<>();
+        Strengths.inForce(List.of(s), x -> x.naming(ResourceLocation.tryParse("minecraft:stick"), t -> false), null).forEach((k, n) -> stick.put(k, n.change().toString()));
+        assertEquals(Map.of("durability", "x2", "minecraft:generic.attack_damage", "+4", HEALTH, "+1"), stick);
+        assertEquals(3, problems.size(), problems.toString());
+    }
+
     /** One wrong line is left out and said; the others stay (C-12, C-31). */
     @Test
     void whatCantBeReadIsSaidAndTheRestStays() {

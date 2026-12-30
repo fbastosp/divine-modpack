@@ -3,6 +3,7 @@ package divine.scaling;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
+import divine.stage.StageNetwork;
 import divine.stage.Stages;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -13,17 +14,20 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -43,10 +47,11 @@ import java.util.List;
  * Mobs: which lines name them and what each gets is worked out in Mobs, when the world loads and when a stage opens; a mob
  * gets it as it joins the world for the first time (Spawned); what it does afterwards goes by the numbers it carries (Deeds,
  * and Turn for what no code says whose it is). How old vanilla takes the world to be, for its mobs' gear:
- * WorldAge (D-109). Its settings: config/divine_scaling.json (ScalingConfig).
+ * WorldAge (D-109). Items' own stats, the same in every stage: Items. The player's own power, by stage: Players. Its settings: config/divine_scaling.json (ScalingConfig).
  * <p>
  * Admin commands (op level 2), under divine_stage's /divine: strength (what is in force and what it cost), strength mob
- * KIND [DIMENSION] (what one that spawns now gets, and from which line), strength of TARGETS (what these mobs carry).
+ * KIND [DIMENSION] (what one that spawns now gets, and from which line), strength of TARGETS (what these mobs carry),
+ * strength item ITEM (what the design makes of it), strength told (whether a game told by this server answers the same).
  * They answer only whoever runs them (D-031).
  */
 @Mod(DivineScaling.MOD_ID)
@@ -56,27 +61,46 @@ public final class DivineScaling {
 
     public DivineScaling() {
         MinecraftForge.EVENT_BUS.register(this);
+        StageNetwork.addPart(MOD_ID, new StageNetwork.Part() { // a player's game elsewhere shows and counts items as this server does (C-13)
+            @Override
+            public byte[] write(ServerPlayer player, boolean full) { return full ? Items.tell() : null; }
+
+            @Override
+            public void read(byte[] data, boolean ownServer) { if (!ownServer && data != null) Items.hear(data); }
+        });
+        // /divine reload reads this mod's settings again too; items are worked out before players' games are told of them
+        Stages.beforeTelling(change -> {
+            if (change.stages()) return;
+            LOG.info("divine_scaling: {}", ScalingConfig.load());
+            Items.work(change.why());
+        });
         Stages.onChange(change -> {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-            if (!change.stages()) LOG.info("divine_scaling: {}", ScalingConfig.load()); // /divine reload reads this mod's settings again too
             WorldAge.follow(Stages.order());
+            Players.follow(server, Stages.order());
             if (server != null) Mobs.follow(server, change.why());
         });
         Stages.onDatapackReload(server -> {
             Mobs.tagsChanged();
+            Items.work("datapack reload");
             Mobs.follow(server, "datapack reload");
         });
     }
 
     /** This mod's settings, before the world's stages are read (they make the first follow()). */
     @SubscribeEvent
-    public void onServerAboutToStart(ServerAboutToStartEvent e) { LOG.info("divine_scaling: {}", ScalingConfig.load()); }
+    public void onServerAboutToStart(ServerAboutToStartEvent e) {
+        LOG.info("divine_scaling: {}", ScalingConfig.load());
+        Items.work("the world starts");
+    }
 
     @SubscribeEvent
     public void onServerStopped(ServerStoppedEvent e) {
         Mobs.forget();
         Spawned.forget();
         WorldAge.forget();
+        Items.forget();
+        Players.forget();
     }
 
     /** Last among the listeners: what a mob's own mod and the others do to it as it joins comes before. */
@@ -86,6 +110,13 @@ public final class DivineScaling {
         if (e.getEntity() instanceof LivingEntity mob) Spawned.joining(mob, e.loadedFromDisk());
         else if (!e.loadedFromDisk()) Deeds.brought(e.getEntity());
     }
+
+    @SubscribeEvent
+    public void onLogin(PlayerEvent.PlayerLoggedInEvent e) { if (e.getEntity() instanceof ServerPlayer p) Players.give(p); }
+
+    /** A player comes back to life, or from the End: the game makes a new one. */
+    @SubscribeEvent
+    public void onAgain(PlayerEvent.Clone e) { if (e.getEntity() instanceof ServerPlayer p && e.getOriginal() instanceof ServerPlayer was) Players.again(p, was, e.isWasDeath()); }
 
     /** A hit lands: last among the listeners, so what other mods make of it comes before, and before armour. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -99,10 +130,12 @@ public final class DivineScaling {
     @SubscribeEvent
     public void onCommands(RegisterCommandsEvent e) {
         e.getDispatcher().register(Commands.literal("divine").requires(s -> s.hasPermission(2)) // Brigadier joins it with the others'
-                .then(Commands.literal("strength").executes(c -> say(c, "strength: " + Mobs.summary() + "; " + Spawned.summary() + "; " + WorldAge.summary()))
+                .then(Commands.literal("strength").executes(c -> say(c, "strength: " + Mobs.summary() + "; " + Spawned.summary() + "; " + WorldAge.summary() + "; " + Items.summary() + "; " + Players.summary()))
                         .then(Commands.literal("mob").then(Commands.argument("kind", ResourceArgument.resource(e.getBuildContext(), Registries.ENTITY_TYPE))
                                 .executes(c -> kind(c, c.getSource().getLevel().dimension()))
                                 .then(Commands.argument("dimension", DimensionArgument.dimension()).executes(c -> kind(c, DimensionArgument.getDimension(c, "dimension").dimension())))))
+                        .then(Commands.literal("item").then(Commands.argument("item", ResourceArgument.resource(e.getBuildContext(), Registries.ITEM)).executes(DivineScaling::item)))
+                        .then(Commands.literal("told").executes(c -> say(c, Items.compareTold())))
                         .then(Commands.literal("of").then(Commands.argument("targets", EntityArgument.entities()).executes(DivineScaling::carried)))));
     }
 
@@ -114,6 +147,17 @@ public final class DivineScaling {
         List<String> parts = new ArrayList<>();
         s.from().forEach((stat, n) -> parts.add(stat + " " + n.change() + " (from " + n.from().from() + ": \"" + n.rule().text() + "\")"));
         return say(c, what + (parts.isEmpty() ? "nothing now" : String.join(", ", parts)));
+    }
+
+    /** What the design makes of an item, and from which line. */
+    private static int item(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        Item item = ResourceArgument.getResource(c, "item", Registries.ITEM).value();
+        Items.Strength s = Items.of(item);
+        String what = ForgeRegistries.ITEMS.getKey(item) + ": ";
+        if (s == null) return say(c, what + "no line of the design names it; as its mod made it");
+        List<String> parts = new ArrayList<>();
+        s.from().forEach((stat, n) -> parts.add(stat + " " + n.change() + " (\"" + n.rule().text() + "\")"));
+        return say(c, what + String.join(", ", parts));
     }
 
     /** What the targets carry from the design, and what each stat would be without it. The first ten. */

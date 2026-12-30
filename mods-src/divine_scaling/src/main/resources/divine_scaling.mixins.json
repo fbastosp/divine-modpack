@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "divine_scaling.refmap.json",
   "mixins": [
+    "ItemStackMixin",
     "LevelMixin",
     "NearestAttackableTargetGoalAccessor",
     "RaidAccessor",

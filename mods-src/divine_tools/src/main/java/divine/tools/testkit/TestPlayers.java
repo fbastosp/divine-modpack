@@ -147,6 +147,17 @@ public final class TestPlayers {
         return player.getGameProfile().getName() + " killed " + EntityType.getKey(type) + (living.isAlive() ? " (it is still alive)" : "");
     }
 
+    /** The player dies and comes back, the way the game does it when a person presses Respawn: a new player object. */
+    public static String dies(ServerPlayer player) {
+        String name = player.getGameProfile().getName();
+        player.setHealth(0);
+        player.die(player.damageSources().generic());
+        ServerPlayer again = player.getServer().getPlayerList().respawn(player, false);
+        again.connection.player = again;
+        PLAYERS.put(name, again);
+        return name + " died and came back with " + again.getHealth() + " of " + again.getMaxHealth();
+    }
+
     public static String give(ServerPlayer player, ItemStack stack) {
         ItemStack copy = stack.copy();
         boolean all = player.getInventory().add(copy);

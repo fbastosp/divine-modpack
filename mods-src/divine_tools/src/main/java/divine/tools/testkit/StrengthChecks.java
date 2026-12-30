@@ -93,7 +93,7 @@ final class StrengthChecks {
 
     private StrengthChecks() { }
 
-    static String status() { return StrengthFights.busy() ? StrengthFights.status() : job == null ? "idle; " + said : job + (kinds == null ? "" : " " + next + "/" + kinds.size()); }
+    static String status() { return StrengthFights.busy() ? StrengthFights.status() : StrengthItems.busy() ? "wield" : job == null ? "idle; " + said : job + (kinds == null ? "" : " " + next + "/" + kinds.size()); }
 
     static void forget() {
         job = null; level = null; kinds = null; out = null; wither = null; record = null; watcher = null; watched = null;
@@ -183,11 +183,35 @@ final class StrengthChecks {
                 LivingEntity mob = put(level, kind, spot(i));
                 if (mob == null) { o.addProperty("error", "not let into the world, or not a living thing"); continue; }
                 o.add("spawned", read(mob));
+                if (label.startsWith("norules")) o.add("samples", samples(kind, spot(i)));
                 batch.add(new One(o, mob));
             } catch (RuntimeException | LinkageError ex) { o.addProperty("error", ex.toString()); }
         }
         wait = SETTLE;
         if (batch.isEmpty()) brought.clear();
+    }
+
+    /**
+     * What else each stat comes to when more of the kind are made ready, not let into the world: some mods give their creatures
+     * stats by chance (an elephant with tusks or without), and two readings can agree by it. Only what differs is kept.
+     */
+    private static JsonObject samples(EntityType<?> kind, BlockPos at) {
+        java.util.Map<Attribute, java.util.Set<Double>> seen = new java.util.HashMap<>();
+        for (int i = 0; i < 8; i++) {
+            if (!(kind.create(level) instanceof Mob m)) break;
+            m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+            ForgeEventFactory.onFinalizeSpawn(m, level, level.getCurrentDifficultyAt(at), MobSpawnType.COMMAND, null, null);
+            for (Attribute a : ForgeRegistries.ATTRIBUTES) if (m.getAttributes().hasAttribute(a)) seen.computeIfAbsent(a, k -> new java.util.TreeSet<>()).add(m.getAttributeValue(a));
+            m.discard();
+        }
+        JsonObject o = new JsonObject();
+        seen.forEach((a, values) -> {
+            if (values.size() < 2) return;
+            JsonArray l = new JsonArray();
+            values.forEach(l::add);
+            o.add(String.valueOf(ForgeRegistries.ATTRIBUTES.getKey(a)), l);
+        });
+        return o;
     }
 
     /** One creature the way a command spawns it: made ready (its variant, what it wears), then let into the world. */
@@ -293,6 +317,14 @@ final class StrengthChecks {
         return "kept: " + write(name + "-kept", root, list.size() + " creatures");
     }
 
+    /** The test player's own stats, as they are now. */
+    static String player(ServerPlayer p, String name) {
+        JsonObject root = new JsonObject();
+        root.add("limits", limits());
+        root.add("player", read(p));
+        return "player: " + write(name + "-player", root, p.getHealth() + " of " + p.getMaxHealth() + " health");
+    }
+
     // ------------------------------------------------------------------ the Wither, from blocks
     static String wither(ServerLevel in, String name) {
         if (job != null) return "busy: " + status();
@@ -395,6 +427,7 @@ final class StrengthChecks {
         record = new JsonObject();
         record.addProperty("id", EntityType.getKey(kind).toString());
         record.addProperty("distance", distance);
+        record.addProperty("sees", mob.getAttributeValue(Attributes.FOLLOW_RANGE)); // vanilla itself lets some zombies see farther, by chance
         return EntityType.getKey(kind) + " looks for " + player.getGameProfile().getName() + " " + distance + " blocks away";
     }
 

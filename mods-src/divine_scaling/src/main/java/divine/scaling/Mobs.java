@@ -124,9 +124,7 @@ final class Mobs {
         for (Strengths.Section s : sections) for (Strengths.Rule r : s.rules()) {
             Set<String> stats = used.get(r);
             if (stats == null) {
-                String mod = r.target().rule().ns() != null ? r.target().rule().ns() : r.text().contains(":") ? r.text().substring(r.text().startsWith("#") ? 1 : 0, r.text().indexOf(':')) : "";
-                DivineScaling.LOG.warn("divine_scaling: mobs, {}, {}: no creature is called that{}", s.from(), r.text(),
-                        mod.isEmpty() || mod.contains("*") || ModList.get().isLoaded(mod) ? "" : " (" + mod + " isn't installed)");
+                DivineScaling.LOG.warn("divine_scaling: mobs, {}, {}: no creature is called that{}", s.from(), r.text(), missing(r));
                 continue;
             }
             for (String stat : r.gives().keySet())
@@ -137,8 +135,14 @@ final class Mobs {
         return out;
     }
 
+    /** Why a line may name nobody: " (somemod isn't installed)", or nothing (a typo). */
+    static String missing(Strengths.Rule r) {
+        String text = r.text(), mod = r.target().rule().ns() != null ? r.target().rule().ns() : text.contains(":") ? text.substring(text.startsWith("#") ? 1 : 0, text.indexOf(':')) : "";
+        return mod.isEmpty() || mod.contains("*") || ModList.get().isLoaded(mod) ? "" : " (" + mod + " isn't installed)";
+    }
+
     /** The game's stat of this id, or null. */
-    private static Attribute statOf(String id) {
+    static Attribute statOf(String id) {
         ResourceLocation key = ResourceLocation.tryParse(id);
         return key == null ? null : ForgeRegistries.ATTRIBUTES.getValue(key);
     }

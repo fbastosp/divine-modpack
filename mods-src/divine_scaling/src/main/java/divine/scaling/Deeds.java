@@ -8,11 +8,12 @@ import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TraceableEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.entity.PartEntity;
 
 /**
  * What a mob does, as strong as the design says (D-106): one number is changed, once, as it passes through the game. The
- * number is the one the mob spawned with; it carries it in the game's own saved data, under the same mark (Spawned.MARK),
+ * number is the one the mob spawned with (a player's is the one in force: Players); it carries it in the game's own saved data, under the same mark (Spawned.MARK),
  * and hands it to what it brings into the world, so that an arrow is as strong as its shooter was, also when the shooter is
  * gone. docs/systems/scaling.md, section 4.2.
  * <p>
@@ -26,6 +27,7 @@ final class Deeds {
 
     /** The number this creature or thing carries for one kind of deed, or null: as the mod made it. */
     static Change carried(Entity e, String deed) {
+        if (e instanceof Player) return Players.deed(deed); // follows the stages, not the day they came
         CompoundTag data = e.getPersistentData();
         if (!data.contains(Spawned.MARK, Tag.TAG_COMPOUND)) return null;
         return Change.load(data.getCompound(Spawned.MARK).getCompound(deed));
@@ -49,7 +51,13 @@ final class Deeds {
     static float hit(LivingEntity victim, DamageSource source, float amount) {
         Entity dealer = dealer(victim, source);
         Change number = dealer == null ? null : carried(dealer, DAMAGE);
-        return number == null ? amount : (float) Math.max(0, number.of(amount));
+        return number == null ? amount : changed(amount, number);
+    }
+
+    /** A hit of nothing stays nothing (a snowball, a flinch); certain death stays a number the game can count with. */
+    static float changed(float amount, Change number) {
+        if (amount <= 0 || Float.isInfinite(amount) || Float.isNaN(amount)) return amount;
+        return (float) Math.max(0, Math.min(Float.MAX_VALUE, number.of(amount)));
     }
 
     /**

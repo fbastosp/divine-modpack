@@ -62,6 +62,8 @@ import java.util.concurrent.CompletableFuture;
  * <li>"open": "inventory", or "advancements" with an optional "tab": the id of the tab's first advancement; and "close": true</li>
  * <li>"advancements": a name; what the player's game shows of the advancements, with the pop-ups and chat lines since the last such step
  * (AdvancementLook), is written to divine_testkit/NAME-advancements.json and summed up. With "expect": {"shown.MOD": "=0", "state.ID": "earned", ...}: AdvancementLook.value.</li>
+ * <li>"tooltip": an item's id; its tooltip as this game draws it, uses included. "me": true; the player's health, armour and
+ * attack as this game has them. With "expect": a text, or a list of texts found one after the other.</li>
  * <li>"jeiSearch": text typed in JEI's search box</li>
  * <li>"jei": a name; everything JEI shows is written to divine_testkit/jei-NAME.json and summed up in the report.
  * With "expect": {"entries.MOD": "&lt;=1", "pages.CATEGORY": "&gt;0", "pages.CATEGORY.MOD": "=0", "hidden.CATEGORY": "&gt;0",
@@ -224,6 +226,8 @@ public final class ClientDriver {
             return true;
         }
         if (step.has("close")) { mc.setScreen(null); return true; }
+        if (step.has("tooltip")) { seen(step, "tooltip of " + step.get("tooltip").getAsString(), tooltip(mc, step.get("tooltip").getAsString())); return true; }
+        if (step.has("me")) { seen(step, "the player, as this game has them", me(mc)); return true; }
         if (step.has("advancements")) { advancements(mc, step); return true; }
         if (step.has("jeiSearch")) {
             if (jei()) JeiProbe.search(step.get("jeiSearch").getAsString());
@@ -313,6 +317,36 @@ public final class ClientDriver {
         if (ModList.get().isLoaded("jei") && JeiProbe.ready()) return true;
         fail("step " + index + " needs JEI, which isn't running");
         return false;
+    }
+
+    /** Reports what was seen; with "expect" (a text, or a list of texts), each must be in it, one after the other. */
+    private static void seen(JsonObject step, String what, String text) {
+        REPORT.add(what + ": " + text);
+        if (!step.has("expect")) return;
+        int from = 0;
+        for (JsonElement e : step.get("expect").isJsonArray() ? step.getAsJsonArray("expect") : List.of(step.get("expect"))) {
+            int at = text.indexOf(e.getAsString(), from);
+            if (at < 0) { fail(what + ": \"" + e.getAsString() + "\" expected" + (from == 0 ? "" : " after what came before") + ", got: " + text); return; }
+            from = at + e.getAsString().length();
+        }
+    }
+
+    /** An item's tooltip, line by line, as this game would draw it (with F3+H's extra lines: its uses). */
+    private static String tooltip(Minecraft mc, String id) {
+        net.minecraft.world.item.Item item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(net.minecraft.resources.ResourceLocation.tryParse(id));
+        net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(item);
+        if (stack.isDamageableItem()) stack.setDamageValue(1); // the game says how many uses are left only of a used one
+        List<String> lines = new ArrayList<>();
+        for (Component c : stack.getTooltipLines(mc.player, net.minecraft.world.item.TooltipFlag.Default.ADVANCED)) if (!c.getString().isBlank()) lines.add(c.getString().trim());
+        return String.join(" | ", lines);
+    }
+
+    /** What this game knows of its own player: what the hearts and the armour bar are drawn from. */
+    private static String me(Minecraft mc) {
+        if (mc.player == null) return "nobody";
+        return String.format(java.util.Locale.ROOT, "health %.1f of %.1f, armour %d, attack damage %.2f, attack speed %.2f, speed %.4f", mc.player.getHealth(), mc.player.getMaxHealth(), mc.player.getArmorValue(),
+                mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE), mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED),
+                mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED));
     }
 
     /** Runs a server command at the player's place with full rights and waits for its answer. */

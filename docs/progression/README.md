@@ -33,7 +33,7 @@ board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the desig
 | `test-design-biomes.yaml`, `test-design-biomes-b.yaml` | biome values in the lists (D-061 to D-065): never, times, land in the overworld (vanilla, Terralith, Foolish, Tectonic) and `only` with `times` in the plain copy; a world made with the first must keep its map when the pack holds the second | `tools\biome-test.ps1 -Design ... -DesignB ...` |
 | `test-design-biomes-wrong.yaml` | the negative control: claims what `test-design-biomes.yaml` never did; each claim must fail | `tools\biome-test.ps1 -CheckOnly -Design ...` |
 | `test-design-biomes-bwg.yaml` (and `-b`), `-tropics.yaml` (and `-b`), `-nether.yaml` (`-b`, `-wrong`), `-blueprint.yaml`, `-old.yaml` (and `-b`), `-dense.yaml`, `-climate.yaml` (and `-b`) | TerraBlender's regions (Biomes We've Gone); the owner's example (a copy with Tectonic and commoner Biomes We've Gone biomes); BCLib's chances; Blueprint's slices; the old instance; the measure's dense spread; climate zones' width | `tools\biome-test.ps1` (`docs/guides/test-tools.md`) |
-| `test-design-strength.yaml` | how strong mobs are (step 5, D-108): every way a line can be written and two can meet, from the start and over three stages; vanilla's mobs plus a few of the old instance's | used by `tools\strength-test.ps1` |
+| `test-design-strength.yaml` | how strong mobs, items and the player are (step 5, D-108): every way a line can be written and two can meet, from the start and over three stages; vanilla's mobs plus a few of the old instance's | used by `tools\strength-test.ps1` |
 | `test-design-strength-lies.yaml` | the negative control: claims what `test-design-strength.yaml` never did; each claim must fail | `tools\strength-test.ps1 -CheckOnly` |
 | `test-design-strength-wrong.yaml` | one mistake a line: the generator must refuse each with its reason | the start of every `tools\strength-test.ps1`, or `-GeneratorOnly` |
 | `test-design-sides.yaml` | single player, the client and the built-in server kept apart (C-02): two stages in a chain (the second opens in the same call as the first) and one vanilla potion locked by its id until the first | used by `tests/client/sides.json` |
@@ -41,7 +41,7 @@ board with the owner (see `docs/backlog.md`). Miro is retired (D-012): the desig
 ## How it is used (D-041)
 **Everything the owner tunes is written in this one design file;** the generator writes every mod's settings from it, and nobody edits a mod's settings file by hand.
 1. The owner says what he wants in chat ("move the Aether after the Nether"), or edits the YAML.
-2. `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_stage.json` (what `divine_stage` reads), `<Out>\config\divine_unlocks.json` (loot by stage), `<Out>\config\divine_worldgen.json` (rates by stage), `<Out>\config\divine_scaling.json` (how strong mobs are) and `<Out>\map.md` (a Mermaid picture, never edited by hand). It writes nothing on an error: a stage listed twice, one that requires a stage that doesn't exist, stages that require each other in a circle, the same thing opened by two stages, a loot change, a rate or a strength it can't read. It doesn't yet know whether an id exists in the pack: that is the checker's (step 7); the game logs a loot rule, a rate or a line on mobs that names something it doesn't have. As they are built, it will also write `divine_worldgen.json`'s copies and dimensions, and the rest of `divine_scaling.json` (items, the player).
+2. `tools\progression.ps1 -Design <yaml> -Out <dir>` checks the design and writes `<Out>\config\divine_stage.json` (what `divine_stage` reads), `<Out>\config\divine_unlocks.json` (loot by stage), `<Out>\config\divine_worldgen.json` (rates by stage), `<Out>\config\divine_scaling.json` (how strong mobs, items and the player are) and `<Out>\map.md` (a Mermaid picture, never edited by hand). It writes nothing on an error: a stage listed twice, one that requires a stage that doesn't exist, stages that require each other in a circle, the same thing opened by two stages, a loot change, a rate or a strength it can't read. It doesn't yet know whether an id exists in the pack: that is the checker's (step 7); the game logs a loot rule, a rate or a line on mobs that names something it doesn't have. As they are built, it will also write `divine_worldgen.json`'s copies and dimensions, and the rest of `divine_scaling.json` (what mobs and items do beyond their stats).
 3. Boot test, then the test player and the client tests (`docs/guides/test-tools.md`).
 
 ## Format
@@ -125,6 +125,20 @@ stages:
   - **Dimensions:** where the mob spawns. `"*:*"` means what it does for spawns and structures: the three vanilla dimensions and the overworld copies, unless the line names dimensions (D-079).
   - **The game's limits:** 1,024 health, 30 armour, 20 toughness, unless a mod lifts them (`docs/mods/attribute-limits.md`). A number cut by one is said in the server's log.
   - The generator notes two stages that can open in either order and set the same thing, and `map.md` shows what a mob gets once each stage is open.
+- **`items`** (step 5, D-039): items' own stats, **at the top of the file only:** an item is the same from the first day to the last, and later stages bring stronger ones (`divine_scaling`; how it works: `docs/systems/scaling.md`, section 4.4).
+
+```yaml
+items:
+  minecraft:diamond_sword: { damage: 1.5, attack_speed: 1.2, durability: 2 }   # its tooltip: 10.5 and 1.92
+  minecraft:stick: { damage: +4 }          # it had none: a weapon of 5
+  cataclysm: { damage: 0.9, armor: +1 }    # a whole mod: its weapons, its armour
+  "*:*": { durability: 1.5 }               # everything that wears out
+```
+
+  - **The things:** `damage` (a weapon's own hit), `attack_speed`, `armor`, `toughness`, `knockback_resistance`, `durability` (how many uses), or any stat an item gives, by its id (`"minecraft:generic.max_health": +4`). A bow's damage is its arrows': that comes with the item powers.
+  - **The numbers** as for mobs, on what the tooltip shows. Each stands on its own; the line naming the item most precisely wins, thing by thing.
+  - Only a line with the item's own id can give it what it doesn't have; a wider one adds to those that have it.
+- **`player`** (step 5, D-039): every player's own power, at the top or under a stage; it follows the stages as they open (`docs/systems/scaling.md`, section 4.5): `player: { health: +4, damage: 1.1 }`. The things: `health`, `damage` (of all they deal), `armor`, `toughness`, `speed`, `attack_speed`, `knockback_resistance`, or any stat by its id (`"forge:entity_reach": +0.5`). For each, the stage opened last that says it wins, against what the game gives: `+2` at the start and `+4` in a stage is four, not six.
 - **`world_age`** (step 5, D-109): how old vanilla takes the world to be for its mobs: what they wear, zombie leaders, phantoms (`divine_scaling`). A number from `0` (as in a new world) to `1` (as in the oldest), at the top of the file or under a stage; the stage opened last that says one wins. **Without any, as vanilla has it:** better with the days played and the time spent in a place, which D-039 rules out for this pack, so the real design will want `world_age: 0` at the top and more from later stages.
 - **`reach`** (D-083): how far the finders look for a structure or a biome (`divine_worldgen`; how it works: `docs/systems/worldgen.md`, section 15). **At the top of the file only.** Every finder has a limit of its own (a map and a player's `/locate` walk 100 rings of the structure's grid, each compass its own radius), so an encounter the progression requires can be out of reach by bad luck; the design sets a distance in blocks, or `unlimited`:
 
@@ -173,7 +187,7 @@ biomes:
   - **`patch_size`:** one number for every kind of patch, or one per kind: `regions` (TerraBlender's cells), `slices` (Blueprint's), `cells` (BCLib's; the End's four kinds also apart: `cells_land`, `cells_void`, `cells_center`, `cells_barrens`), `climate` (how wide the warm, cold, dry and wet zones are, for any map laid out by climate; the ground's shape, and so oceans and mountains, keeps its size). Regions and slices take sizes in doublings only: 1.5 comes to 2, and the generator says so.
   - The generator refuses shares' old words (`mods`, `biome`, `share_cell`: shares are deleted, D-062), a factor of 0 (write `never`), a biome named never and given land or a factor, shares of the ground over 100%. `measure: { step, half }` is a test's knob (how the measure spreads its places).
   - The generator's map (`map.md`) lists the values; the world's own record is `data/divine_worldgen_biomes.json` in its folder (`/divineworldgen biomes values`).
-- Planned, not in the format yet (D-041): the other values under a stage (the player's power) and the settings that don't change with stages (overworld copies and their portals, item stats, starting items to take away).
+- Planned, not in the format yet (D-041): what mobs and items do beyond their stats and their damage, and the settings that don't change with stages (overworld copies and their portals, starting items to take away).
 
 ## One stage, end to end (an example)
 The owner's example (2026-12-06): a stage in which Alex's Mobs' Nether creatures appear, with everything of theirs, and some mobs get other stats and spawn rates from then on.

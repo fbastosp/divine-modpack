@@ -54,3 +54,45 @@ Two hooks on the game's own sum (`Level.getCurrentDifficultyAt`, and `WorldGenRe
 **Tests first:** two unit tests, failing on empty code. In the game, every kind against a still villager, each hit read just before and just after our change: 501 hits by 43 kinds, all right. An arrow whose skeleton was taken away still counted for it (4 became 8). Vanilla has no hit that names nobody, so the third way of finding who dealt one, whose turn it is, isn't proved by this run: that is for the old modpack's.
 
 **Two faults of the test kit:** the fights cleared away two of the creatures that stay, and the status line gave the wrong message. Fixed after the run (five checks failed by the first; run again with step 3).
+
+## Steps 1 and 2 with the old modpack's mods
+151 mod files on a server (the client-only ones and the structure spacing left out), with its settings: 1,048 kinds of living creature.
+
+**605,584 checks, 605,579 held** (25 minutes, most of it the server starting and every kind being spawned eight times). The five:
+- two hits of the fights, below;
+- a husk that saw 55 blocks far where about 52 were expected: vanilla gives each zombie a little more or less by chance. The test asks that very husk now;
+- an ice dragon's attack, chance as well (below);
+- the nine creatures that stay weren't found right after their portal, the Nether's land there still being made. The next reading has all nine in the Nether, as strong as before. The test waits for them now.
+
+More of it:
+- **The stats:** chance in three readings: Alex's Mobs gives an elephant tusks, and with them 110 health instead of 85, by the toss of a coin, and Ice and Fire's dragons come at an age of their own; two readings without rules had happened to agree. The test kit takes eight more samples of each kind now.
+- **Ten creatures hunt from a distance of their own** whatever they see (`sight` makes them follow longer, not notice from farther): Alex's Mobs' bison, grizzly bear, rattlesnake, rhinoceros and tiger, the five golems of Brass-Amber BattleTowers. The checker lists them.
+- **The damage,** with everything at twice: 3,622 hits by 532 kinds, in one round of ten seconds each against a still villager. By whom, as the game says: 3,359 name a creature, 13 a thing, **45 nobody**; 205 are effects at work on the villager, left alone. Of the 3,417 that should be doubled, 3,415 were. Among the 45 that name nobody: the Lich's bolts, Umvuthi's sunbeam, the Invoker's burst, the Awful Ghast's explosions, Quark's foxhound. The two missed (Born in Chaos' thornshell crab, Unearthed Journey's diodon) strike back at whoever hits them, from inside their own "I was hurt" step, and name nobody (read in their code): in no turn of their own, the kind the survey said it wouldn't reach. When a mob hits them in its own turn, what comes back isn't counted as that mob's doing to itself.
+- **Cost, with every one of its 1,047 kinds named by the design:** finding who is named, 22 ms when the world loads; a stage opening, 8 to 21 ms; a mob given its strength, 8 to 9 millionths of a second as it spawns; one that isn't named, under one.
+
+## Step 3: items' own stats, and the player's power (both small, tested together)
+**The checklist, where it differs:**
+- **Hooks (points 3 and 8):** two on the game's item stack, where it is asked for its stats and its uses. For the first Forge has an event, but it hands the stats back in no fixed order, and a sword's tooltip could then show its speed above its damage. So the answer is changed after the event.
+- **The two sides (C-02, C-13, C-14, C-15):** the first part of this mod that a player's own game needs: tooltips, uses, how fast a sword is ready. The server tells the design's lines on items with the stages; a game on another PC works out its own answers; the message starts with its format's number and is limited in size. In single player there is one table and only the server writes it.
+- **Items take no stage and no dimension** (D-039): the generator refuses both, saying why.
+
+**Decided while building (small, all in the document):**
+- numbers are on what the tooltip shows. "Twice" on the hidden -2.4 of a sword's speed would make it slower;
+- only a line with the item's own id gives it what it doesn't have. Without that rule, `cataclysm: { armor: +1 }` gave armour to every block of the mod held in the hand;
+- the player's number for a hit is the one in force as it lands; their hearts are saved with them, because the game reads a player's health before any mod acts and would cut it to 20.
+
+**Tests first:** the item numbers, 7 tests, 5 failing on empty code. The player's part was written together with its tests, so two mistakes were planted in it to see them caught: both were.
+
+**Found on rereading, before any run:** a hit written as the largest number there is (certain death, in several mods) doubled would have become "infinite", which the game's sums can't take. Capped, and a hit of nothing stays nothing; three tests, seen failing first.
+
+**On vanilla: 49,347 checks, all held** (4 minutes; steps 1 and 2 asked again with them). All 1,255 items read before, after, and with every stage open after a `/reload`: 59 with other stats, 66 with other uses, each as the design says and in the tooltip's order. In the test player's hands a diamond sword hits for 10.5 and is ready 1.92 times a second; the villager lost 9.45, the player's own `damage: 0.9` on top. A wooden sword with a hundredth of its uses broke at the first. The player: one, two and no hearts more, by stage; full stays full (24 of 24 after dying), hurt stays hurt (22.5 of 24 after leaving and joining).
+
+**The negative control:** 27 false claims on mobs, items, the player and the world's age, each caught (1,493 checks failing); a claim that was only another way to say the same (six times 1.5 is six and three) held.
+
+**What the first run turned up:**
+- **Items count for mobs too.** Four creatures were born in the golden helmet, to which the design gives two hearts, and had them. The game's own way, and worth knowing for a design (`scaling.md`, 4.4). The checker had taken it for ours on the mob; an item's stat says by its name now that it is the item's.
+- **The test skipped what it didn't find:** after the restart nobody had brought the test player back, and the phases after it had no reading of them, without a word. Now a missing reading fails.
+
+**Found by reading, not by a test:** a game that joins a server elsewhere is told the lines on items before that server's `#tags` arrive, so a line on a `#tag` would have found no item there. Worked out once more when they come. In single player it can't happen. A real second game was never tried (backlog, P6). And a settings file wrong only in its last part had already replaced the first ones, where our rule is that a bad file changes nothing (C-12): every part's shape is checked first now, with a unit test seen failing.
+
+**Cost:** asking a stack for its uses, 35 billionths of a second without a design and 49 with one that names every item; for what it gives in the hand, 94 and 593. Most items give nothing and can't be given anything: they are let through at once now, and the average of all is 350 to 420. The game asks when something is put on or taken in hand and while its tooltip shows, not every tick.

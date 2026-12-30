@@ -28,14 +28,34 @@ mobs:
   twilightforest:hydra: { health: 2, armor: +10 }
   "*:*": { toughness: +1 }
 
+# items' own stats: the same from the first day to the last (D-039), in the numbers their tooltip shows
+items:
+  minecraft:diamond_sword: { damage: 1.6, attack_speed: 1.3, durability: 3 }   # LIES: 1.5, 1.2 and 2
+  minecraft:iron_sword: { damage: 1.5 }                    # no lie: +3 said another way (6 x 1.5 is 9). It must hold
+  minecraft:stick: { damage: +5 }                          # LIE: +4
+  minecraft:trident: { damage: 0.5 }
+  minecraft:netherite_chestplate: { armor: +2, toughness: 0.5, knockback_resistance: 2 }
+  minecraft:elytra: { armor: +4 }                          # LIE: +3; worn on the chest: it protects now
+  minecraft:shield: { durability: +100, armor: +1 }        # held in the other hand
+  minecraft:golden_helmet: { "minecraft:generic.max_health": +4 }   # any stat, by its id
+  minecraft:wooden_sword: { durability: 0.1 }              # LIE: 0.01
+  "minecraft:*_pickaxe": { attack_speed: 0.5 }             # a pattern
+  "#minecraft:trimmable_armor": { durability: 0.5 }        # a #tag: all of vanilla's armour
+  cataclysm: { damage: 1.2, armor: +1 }                    # (the old instance)
+  "*:*": { damage: 1.25, armor: 1.5, attack_speed: 1.1, toughness: 2, durability: 2 }   # LIE: 3
+
+player: { health: +4, damage: 1 }                        # LIES: +2 and 0.9
+
 stages:
   - id: strong_one
+    player: { health: +6, speed: 1.1, "forge:entity_reach": +0.5 }   # LIE: +4 (as if stages added up)
     world_age: 0.5                                         # LIE: it was 0
     mobs:
       minecraft:zombie: { health: 3 }                      # LIE: as if stages multiplied (1.5 x 2)
       minecraft:cow: { health: x1, armor: +2 }             # LIE, by what is missing: every vanilla mob got +2 armour, not only the cow
   - id: strong_two
     requires: [strong_one]
+    player: { armor: +3, damage: 1.5 }
     world_age: 0.2                                         # LIE: it was 1
     mobs:
       "*:*": { health: 3, armor: +3, toughness: +4, speed: 1.5, knockback_resistance: +0.1, sight: 1.5, damage: 2.5 }   # LIE, the last: damage was 2
@@ -43,6 +63,7 @@ stages:
       minecraft:sheep: { sight: 2 }                        # LIE: the sheep saw as far as the others
   - id: strong_three
     requires: [strong_two]
+    player: { health: 1 }
     mobs:
       minecraft:zombie: { health: 5 }                      # LIE: only in the Nether
       minecraft:sheep: { armor: -5 }
