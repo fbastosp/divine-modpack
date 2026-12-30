@@ -180,6 +180,7 @@ final class StrengthChecks {
             o.add("tags", tags);
             out.add(o);
             try {
+                o.add("made", made(kind));
                 LivingEntity mob = put(level, kind, spot(i));
                 if (mob == null) { o.addProperty("error", "not let into the world, or not a living thing"); continue; }
                 o.add("spawned", read(mob));
@@ -189,6 +190,16 @@ final class StrengthChecks {
         }
         wait = SETTLE;
         if (batch.isEmpty()) brought.clear();
+    }
+
+    /** Every stat a kind of creature is registered with, and its number: what one starts from before chance, its size or its mod's settings. */
+    @SuppressWarnings("unchecked")
+    private static JsonObject made(EntityType<?> kind) {
+        JsonObject o = new JsonObject();
+        if (!net.minecraft.world.entity.ai.attributes.DefaultAttributes.hasSupplier(kind)) return o;
+        var has = net.minecraft.world.entity.ai.attributes.DefaultAttributes.getSupplier((EntityType<? extends LivingEntity>) kind);
+        for (Attribute a : ForgeRegistries.ATTRIBUTES) if (has.hasAttribute(a)) o.addProperty(String.valueOf(ForgeRegistries.ATTRIBUTES.getKey(a)), has.getBaseValue(a));
+        return o;
     }
 
     /**

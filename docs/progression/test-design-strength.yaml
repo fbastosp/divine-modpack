@@ -57,6 +57,7 @@ items:
   minecraft:shield: { durability: +100, armor: +1 }        # held in the other hand
   minecraft:golden_helmet: { "minecraft:generic.max_health": +4 }   # any stat, by its id
   minecraft:wooden_sword: { durability: 0.01 }             # 59 uses become 1
+  minecraft:book: { armor: 2, durability: 2 }              # it has neither: the log says that this line does nothing
   "minecraft:*_pickaxe": { attack_speed: 0.5 }             # a pattern
   "#minecraft:trimmable_armor": { durability: 0.5 }        # a #tag: all of vanilla's armour
   cataclysm: { damage: 1.2, armor: +1, power: 0.5, cooldown: 2 }   # (the old instance) its armour, not every block of it in the hand; what its weapons do beside their hit

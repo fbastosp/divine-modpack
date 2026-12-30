@@ -62,6 +62,8 @@ import java.util.concurrent.CompletableFuture;
  * <li>"open": "inventory", or "advancements" with an optional "tab": the id of the tab's first advancement; and "close": true</li>
  * <li>"advancements": a name; what the player's game shows of the advancements, with the pop-ups and chat lines since the last such step
  * (AdvancementLook), is written to divine_testkit/NAME-advancements.json and summed up. With "expect": {"shown.MOD": "=0", "state.ID": "earned", ...}: AdvancementLook.value.</li>
+ * <li>"click": true; the held item used in the air, through the client's own click; with "ticks", the key held down that long. "ready": an item's id; whether this game lets it be used
+ * again ("yes", or "not yet" and how much of the wait is left), with "expect"</li>
  * <li>"hover": the number of a slot of the open screen: the mouse put over it (in the inventory: 5 to 8 the armour, 36 to 44 the hotbar), for a screenshot of its tooltip</li>
  * <li>"tooltip": an item's id; its tooltip as this game draws it, uses included, then what it gives ("attack_damage 10.5"), for a mod may draw that as pictures. "me": true; the player's health, armour,
  * attack speed and walking speed as this game has them. With "expect": a text, or a list of texts found one after the other; with "expectAll": a list, in any order.</li>
@@ -227,6 +229,16 @@ public final class ClientDriver {
             return true;
         }
         if (step.has("close")) { mc.setScreen(null); return true; }
+        if (step.has("click")) { // the held item used in the air, through the client's own click; with "ticks", the key held down that long (a bow, a staff that charges)
+            if (step.has("ticks")) {
+                boolean down = stepTicks <= step.get("ticks").getAsInt();
+                mc.options.keyUse.setDown(down);
+                return !down;
+            }
+            if (mc.player != null && mc.gameMode != null) REPORT.add("used " + mc.player.getMainHandItem() + " in the air: " + mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND));
+            return true;
+        }
+        if (step.has("ready")) { seen(step, "ready to be used again: " + step.get("ready").getAsString(), ready(mc, step.get("ready").getAsString())); return true; }
         if (step.has("hover")) { hover(mc, step.get("hover").getAsInt()); return true; }
         if (step.has("tooltip")) { seen(step, "tooltip of " + step.get("tooltip").getAsString(), tooltip(mc, step.get("tooltip").getAsString())); return true; }
         if (step.has("me")) { seen(step, "the player, as this game has them", me(mc)); return true; }
@@ -365,6 +377,13 @@ public final class ClientDriver {
         net.minecraftforge.fml.util.ObfuscationReflectionHelper.setPrivateValue(net.minecraft.client.MouseHandler.class, mc.mouseHandler, x, "f_91507_"); // xpos
         net.minecraftforge.fml.util.ObfuscationReflectionHelper.setPrivateValue(net.minecraft.client.MouseHandler.class, mc.mouseHandler, y, "f_91508_"); // ypos
         REPORT.add("the mouse over slot " + slot + ": " + s.getItem());
+    }
+
+    /** Whether this game lets its player use an item again, and how much of the wait is left (the grey over it). */
+    private static String ready(Minecraft mc, String id) {
+        net.minecraft.world.item.Item item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(net.minecraft.resources.ResourceLocation.tryParse(id));
+        if (mc.player == null) return "nobody";
+        return mc.player.getCooldowns().isOnCooldown(item) ? String.format(java.util.Locale.ROOT, "not yet, %.0f%% of the wait left", 100 * mc.player.getCooldowns().getCooldownPercent(item, 0)) : "yes";
     }
 
     /** What this game knows of its own player: what the hearts and the armour bar are drawn from (what they hit for it isn't told). */

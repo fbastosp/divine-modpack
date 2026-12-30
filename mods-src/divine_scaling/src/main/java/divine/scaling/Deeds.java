@@ -1,8 +1,10 @@
 package divine.scaling;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import divine.scaling.mixin.MobEffectInstanceAccessor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -12,6 +14,7 @@ import net.minecraft.world.entity.TraceableEntity;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.entity.PartEntity;
 
 /**
@@ -25,15 +28,23 @@ import net.minecraftforge.entity.PartEntity;
  * <p>
  * Nothing here looks around: each method is called by the game's own step for that kind of thing, as it happens. Damage and
  * healing through Forge's events (DivineScaling); effects, burning and explosions, which have none that lets the number be
- * changed, through one hook each (mixin/LivingEntityMixin, EntityMixin, ServerLevelMixin). Server thread.
+ * changed, through one hook each (mixin/LivingEntityMixin, EntityMixin, ServerLevelMixin).
+ * <p>
+ * The server's own thread only (here()): a player's game does the same things in its own world, and creatures are made on the
+ * threads that make land too, where some give themselves an effect. Whose turn it is says nothing there.
  */
 public final class Deeds {
     static final String DAMAGE = "damage", EFFECTS = "effects", HEALING = "healing", EXPLOSION = "explosion", POWER = "power", COOLDOWN = "cooldown";
 
     /** in the mark of a thing an item brought into the world: that item's numbers */
     private static final String ITEM = "item";
+    /** in the mark of a thing a player brought: it goes by the player's number, the one in force as it lands */
+    private static final String PLAYERS = "player";
 
     private Deeds() { }
+
+    /** Whether this happens in a server's world, on the server's own thread. */
+    static boolean here(Level level) { return level instanceof ServerLevel s && s.getServer().isSameThread(); }
 
     // ------------------------------------------------------------------ whose it is, and its number
     /** The number this creature or thing carries for one kind of deed, or null: as the mod made it. */
@@ -41,7 +52,8 @@ public final class Deeds {
         if (e instanceof Player) return Players.deed(deed); // follows the stages, not the day they came
         CompoundTag data = e.getPersistentData();
         if (!data.contains(Spawned.MARK, Tag.TAG_COMPOUND)) return null;
-        return Change.load(data.getCompound(Spawned.MARK).getCompound(deed));
+        CompoundTag mark = data.getCompound(Spawned.MARK);
+        return mark.contains(PLAYERS) ? Players.deed(deed) : Change.load(mark.getCompound(deed));
     }
 
     /** The number of the item that brought this thing into the world, or null. */
@@ -51,11 +63,17 @@ public final class Deeds {
         return data.contains(Spawned.MARK, Tag.TAG_COMPOUND) ? Change.load(data.getCompound(Spawned.MARK).getCompound(ITEM).getCompound(deed)) : null;
     }
 
-    /** The number of the item whose doing this is, or null: of the thing that touched ({@code thing}, an arrow), else of the item whose code runs, else of the thing whose turn it is. */
-    private static Change items(Entity thing, String deed) {
+    /**
+     * The number of the item whose doing this is, or null: of the thing that touched ({@code thing}, an arrow), else of the item
+     * whose code runs, else of the thing whose turn it is. {@code named}: who does it, as the game says. Another creature than the
+     * item's user answers what the item did, with thorns or a poisoned skin: that is its own doing.
+     */
+    private static Change items(Entity thing, Entity named, String deed) {
         Change its = itemsOwn(thing, deed);
         if (its != null) return its;
-        return Turn.item() != null ? Turn.item().get(deed) : itemsOwn(Turn.whose(), deed);
+        Entity whose = Turn.whose(), user = Turn.item() == null && whose instanceof TraceableEntity t ? t.getOwner() : whose;
+        if (named instanceof LivingEntity && user instanceof LivingEntity && named != user) return null;
+        return Turn.item() != null ? Turn.item().get(deed) : itemsOwn(whose, deed);
     }
 
     /**
@@ -67,6 +85,7 @@ public final class Deeds {
         Entity by = thing instanceof TraceableEntity t ? t.getOwner() : null;
         if (by == null) by = Turn.whose();
         CompoundTag carries = by == null || by == thing ? new CompoundTag() : by.getPersistentData().getCompound(Spawned.MARK).copy();
+        if (by instanceof Player && Players.speaks()) carries.putBoolean(PLAYERS, true);
         if (Turn.item() != null) { // an item's own code brings it: a bow's arrow, a thrown potion
             CompoundTag its = new CompoundTag();
             Turn.item().forEach((deed, number) -> its.put(deed, number.save()));
@@ -96,7 +115,7 @@ public final class Deeds {
     // ------------------------------------------------------------------ as it happens
     /** A hit lands, after every other mod's say in it and before armour: what it comes to with its dealer's number. */
     static float hit(LivingEntity victim, DamageSource source, float amount) {
-        Change item = items(source.getDirectEntity(), POWER), number = onAnother(victim, named(source), DAMAGE);
+        Change item = items(source.getDirectEntity(), source.getEntity(), POWER), number = onAnother(victim, named(source), DAMAGE);
         if (item != null) amount = changed(amount, item);
         return number == null ? amount : changed(amount, number);
     }
@@ -105,11 +124,15 @@ public final class Deeds {
      * An effect is about to be given to a creature. Returns it lasting as long as its giver's number makes it, or null: not
      * given at all. The one the mod made is left alone, it may give it to others too. What works in an instant (a healing
      * potion's) has no length to change.
+     * <p>
+     * Two are left as asked. A good one on a player that names nobody, in another's turn: what they wear or hold answers a blow
+     * with it (a Totem of Undying). And one made from another as that one takes hold, for as long as it lasts: its length was
+     * changed already.
      */
     public static MobEffectInstance effect(LivingEntity on, MobEffectInstance given, Entity by) {
-        if (on.level().isClientSide || given.getClass() != MobEffectInstance.class) return given;
-        Change item = items(by, EFFECTS), number = onAnother(on, by, EFFECTS);
-        if (item == null && number == null || given.getDuration() == 0) return given;
+        if (!here(on.level()) || given.getClass() != MobEffectInstance.class) return given;
+        Change item = items(by, by, EFFECTS), number = by == null && on instanceof Player && given.getEffect().isBeneficial() ? null : onAnother(on, by, EFFECTS);
+        if (item == null && number == null || given.getDuration() == 0 || given.getDuration() == taking) return given;
         int now = item == null ? given.getDuration() : lasting(given.getDuration(), item);
         if (number != null) now = lasting(now, number);
         if (now == 0) return null;
@@ -119,29 +142,41 @@ public final class Deeds {
         return e;
     }
 
+    /** how long the effect lasts that takes hold now, when its length was changed; else 0. Server thread. */
+    private static int taking;
+
+    /** Gives a creature an effect as effect() left it ({@code now}): the rest of the game's own step ({@code give}). */
+    public static <R> R given(MobEffectInstance asked, MobEffectInstance now, Entity by, Operation<R> give) {
+        if (now == asked) return give.call(now, by);
+        int before = taking;
+        taking = now.getDuration();
+        try { return give.call(now, by); } finally { taking = before; }
+    }
+
     /** A creature is about to be set on fire: for how many seconds, with the number of whoever does it for the effects they leave. */
     public static int fire(Entity on, int seconds) {
-        if (seconds <= 0 || on.level().isClientSide || !(on instanceof LivingEntity)) return seconds;
-        Change item = items(null, EFFECTS), number = onAnother(on, null, EFFECTS);
+        if (seconds <= 0 || !(on instanceof LivingEntity) || !here(on.level())) return seconds;
+        Change item = items(null, null, EFFECTS), number = onAnother(on, null, EFFECTS);
         if (item != null) seconds = burning(seconds, item);
         return number == null ? seconds : burning(seconds, number);
     }
 
     /**
      * A creature is healed: by how much, with the number of whoever's turn it is, itself nearly always, or of the item that does
-     * it. The Wither's filling up before its fight is no healing: without it, it would begin at a third of its health
-     * (Spawned.healthAfter).
+     * it. A player healed in another's turn heals by what they wear or hold, not by who strikes them. The Wither's filling up
+     * before its fight is no healing: without it, it would begin at a third of its health (Spawned.healthAfter).
      */
     static float healed(LivingEntity who, float amount) {
         if (who instanceof WitherBoss w && w.getInvulnerableTicks() > 0) return amount;
         Entity healer = doer(null);
-        Change item = items(null, HEALING), number = healer == null ? null : carried(healer, HEALING);
+        Change item = items(null, null, HEALING), number = healer == null || who instanceof Player && healer != who ? null : carried(healer, HEALING);
         if (item != null) amount = changed(amount, item);
         return number == null ? amount : changed(amount, number);
     }
 
     /** Something is about to explode: how big, with the number of whoever is named, or whose turn it is. */
-    public static float explosion(Entity source, DamageSource damage, float radius) {
+    public static float explosion(ServerLevel in, Entity source, DamageSource damage, float radius) {
+        if (!here(in)) return radius;
         Entity who = doer(source != null ? source : damage != null ? named(damage) : null);
         Change number = who == null ? null : carried(who, EXPLOSION);
         return number == null ? radius : changed(radius, number);

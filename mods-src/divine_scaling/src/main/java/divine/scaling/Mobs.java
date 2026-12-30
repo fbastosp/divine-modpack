@@ -1,6 +1,7 @@
 package divine.scaling;
 
 import divine.stage.Stages;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -10,7 +11,9 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
+import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -18,10 +21,12 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
@@ -62,7 +67,7 @@ final class Mobs {
     static void settings(List<Strengths.Section> mobs) {
         sections = mobs;
         named = null;
-        Spawned.newSettings();
+        CUT.clear();
     }
 
     /** The #tags may name other mobs now. */
@@ -77,7 +82,7 @@ final class Mobs {
         Map<ResourceKey<Level>, Map<EntityType<?>, Strength>> next = new HashMap<>();
         if (!named.isEmpty()) {
             Map<BitSet, Map<EntityType<?>, Strength>> same = new HashMap<>(); // dimensions that the same lines reach share one table
-            for (ResourceKey<Level> dim : server.levelKeys()) next.put(dim, same.computeIfAbsent(reaching(dim), k -> table(active, dim)));
+            for (ResourceKey<Level> dim : dimensions(server)) next.put(dim, same.computeIfAbsent(reaching(dim), k -> table(active, dim)));
         }
         tables = Map.copyOf(next);
         int most = 0;
@@ -87,10 +92,18 @@ final class Mobs {
         if (!sections.isEmpty()) DivineScaling.LOG.info("divine_scaling: {}", lastChange);
     }
 
+    /** Every dimension of the world. The stages are read as the overworld is made, before the others are: the world's own list has them all. */
+    private static Set<ResourceKey<Level>> dimensions(MinecraftServer server) {
+        Set<ResourceKey<Level>> out = new HashSet<>(server.levelKeys());
+        for (ResourceKey<LevelStem> d : server.registryAccess().registryOrThrow(Registries.LEVEL_STEM).registryKeySet()) out.add(Registries.levelStemToLevel(d));
+        return out;
+    }
+
     /** The server stopped: nothing of this world is kept (C-08). The settings are read again with the next. */
     static void forget() {
         tables = Map.of();
         named = null;
+        CUT.clear();
         lastChange = "never";
     }
 
@@ -172,11 +185,28 @@ final class Mobs {
             from.forEach((what, number) -> {
                 if (number.change().nothing()) return;
                 if (Strengths.DEEDS.contains(what)) deeds.put(what, number.change());
-                else if (hasStat(has, what)) gifts.add(new Gift(statOf(what), number.change().modifier()));
+                else if (hasStat(has, what)) {
+                    Gift gift = new Gift(statOf(what), number.change().modifier());
+                    gifts.add(gift);
+                    limit(n.id(), gift, has.getBaseValue(gift.stat()));
+                }
             });
             out.put(n.type(), new Strength(List.copyOf(gifts), Map.copyOf(deeds), from));
         }
         return Collections.unmodifiableMap(out);
+    }
+
+    /** "minecraft:warden, minecraft:generic.max_health" -> what the design asks of a creature as its kind is made, and the most the game allows */
+    private static final Map<String, String> CUT = new TreeMap<>();
+
+    /** Whether the game's limits cut what the design gives: said once per kind and stat, here where the work is done and not as one spawns. */
+    private static void limit(ResourceLocation id, Gift gift, double base) {
+        if (!(gift.stat() instanceof RangedAttribute r)) return;
+        double wanted = Spawned.withoutLimit(base, List.of(gift.modifier()));
+        if (wanted <= r.getMaxValue() * (1 + 1e-9)) return;
+        String what = id + ", " + ForgeRegistries.ATTRIBUTES.getKey(r), how = Change.plain(wanted) + " wanted, " + Change.plain(r.getMaxValue()) + " allowed";
+        if (CUT.put(what, how) == null)
+            DivineScaling.LOG.warn("divine_scaling: {}: {} by the game (a mod can lift its limits: docs/mods/attribute-limits.md)", what, how);
     }
 
     /** What a mob of this kind that spawns in this dimension now gets, or null when no line of the design ever names it. */
@@ -192,5 +222,9 @@ final class Mobs {
         return here.get(type);
     }
 
-    static String summary() { return lastChange; }
+    static String summary() {
+        List<String> cut = new ArrayList<>();
+        CUT.forEach((what, how) -> cut.add(what + ": " + how));
+        return lastChange + "; cut by the game's limits: " + (cut.isEmpty() ? "nothing" : String.join(", ", cut));
+    }
 }

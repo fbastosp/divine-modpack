@@ -79,4 +79,12 @@ class WorldAgeTest {
         assertEquals(3, problems.size(), problems.toString());
         assertTrue(problems.stream().anyMatch(p -> p.contains("one")), problems.toString());
     }
+
+    /** The part by stage must hold stages: anything else is said, not passed over (C-12). */
+    @Test
+    void whatIsNoListOfStagesIsSaid() {
+        design("{\"from_start\": 0, \"by_stage\": 1}", "one");
+        assertEquals(1, problems.size(), problems.toString());
+        assertEquals(72_000, WorldAge.days(1234));
+    }
 }

@@ -32,5 +32,5 @@ public abstract class ServerLevelMixin {
 
     /** An explosion is as big as the number of whoever sets it off makes it (Deeds.explosion): changed here, before the server makes it and tells the players' games. */
     @ModifyVariable(method = "explode", at = @At("HEAD"), argsOnly = true)
-    private float divine$explosion(float radius, Entity source, DamageSource damage) { return Deeds.explosion(source, damage, radius); }
+    private float divine$explosion(float radius, Entity source, DamageSource damage) { return Deeds.explosion((ServerLevel) (Object) this, source, damage, radius); }
 }

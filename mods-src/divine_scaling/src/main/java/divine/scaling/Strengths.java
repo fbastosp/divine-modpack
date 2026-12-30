@@ -115,15 +115,21 @@ final class Strengths {
 
     private Strengths() { }
 
-    /** Reads the lines on mobs: {"from_start": [lines], "by_stage": {stage: [lines]}}. A line, or a number, that can't be read is left out and said in {@code problems}. */
+    /** Reads {"from_start": x, "by_stage": {stage: x}} (null: nothing): what is said by whom, in order; "" is the start. For mobs, the player and the world's age alike. */
+    static Map<String, JsonElement> said(JsonObject o, List<String> problems) {
+        Map<String, JsonElement> out = new LinkedHashMap<>();
+        if (o == null) return out;
+        if (o.has("from_start")) out.put("", o.get("from_start"));
+        JsonElement byStage = o.get("by_stage");
+        if (byStage != null && byStage.isJsonObject()) byStage.getAsJsonObject().entrySet().forEach(e -> out.put(e.getKey(), e.getValue()));
+        else if (byStage != null) problems.add("by_stage must hold stages, each with what it says, got " + byStage);
+        return out;
+    }
+
+    /** Reads the lines on mobs: a list of them from the start and by stage. A line, or a number, that can't be read is left out and said in {@code problems}. */
     static List<Section> read(JsonObject mobs, List<String> problems) {
         List<Section> out = new ArrayList<>();
-        if (mobs == null) return out;
-        if (mobs.has("from_start")) out.add(section(null, mobs.get("from_start"), MOBS, problems));
-        JsonElement byStage = mobs.get("by_stage");
-        if (byStage != null && byStage.isJsonObject())
-            for (Map.Entry<String, JsonElement> e : byStage.getAsJsonObject().entrySet()) out.add(section(e.getKey(), e.getValue(), MOBS, problems));
-        else if (byStage != null) problems.add("by_stage must hold stages, each with its list of lines, got " + byStage);
+        said(mobs, problems).forEach((stage, lines) -> out.add(section(stage.isEmpty() ? null : stage, lines, MOBS, problems)));
         return List.copyOf(out);
     }
 

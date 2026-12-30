@@ -42,6 +42,8 @@ public final class StageNetwork {
      */
     private static final String VERSION = "1";
     private static SimpleChannel channel;
+    /** the most bytes of one follower's part: the game lets a message of a million through (C-15) */
+    private static final int MOST = 900_000;
 
     /** A follower's share of what players' games are told with the stages. */
     public interface Part {
@@ -91,7 +93,7 @@ public final class StageNetwork {
             for (int i = 0; i < m; i++) rules.add(new String[] { buf.readUtf(64), buf.readUtf(256) });
             int p = Math.min(buf.readVarInt(), 64);
             Map<String, byte[]> parts = new LinkedHashMap<>();
-            for (int i = 0; i < p; i++) parts.put(buf.readUtf(64), buf.readByteArray(65536));
+            for (int i = 0; i < p; i++) parts.put(buf.readUtf(64), buf.readByteArray(MOST));
             return new StagesMessage(open, rules, parts);
         }
 
@@ -136,7 +138,9 @@ public final class StageNetwork {
         for (Registered r : PARTS) {
             try {
                 byte[] data = r.part().write(player, full);
-                if (data != null) parts.put(r.id(), data);
+                if (data == null) continue;
+                if (data.length > MOST) DivineStage.LOG.error("divine_stage: {} has {} bytes to tell {}, more than the {} a message can take: left out, their game shows what it would without", r.id(), data.length, player.getGameProfile().getName(), MOST);
+                else parts.put(r.id(), data);
             } catch (RuntimeException ex) { DivineStage.LOG.error("divine_stage: {} could not add its part for {}", r.id(), player.getGameProfile().getName(), ex); }
         }
         channel.send(PacketDistributor.PLAYER.with(() -> player), new StagesMessage(Stages.open(), rules, parts));

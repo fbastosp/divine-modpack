@@ -105,10 +105,10 @@ public final class DivineScaling {
             else if (!e.loadedFromDisk()) Deeds.brought(e.getEntity());
         }
 
-        /** A creature is healed: last among the listeners too. Forge asks on both sides; only the server's counts. */
+        /** A creature is healed: last among the listeners too. */
         @SubscribeEvent(priority = EventPriority.LOWEST)
         public void onHeal(LivingHealEvent e) {
-            if (e.getEntity().level().isClientSide) return;
+            if (!Deeds.here(e.getEntity().level())) return;
             float now = Deeds.healed(e.getEntity(), e.getAmount());
             if (now != e.getAmount()) e.setAmount(now);
         }
@@ -116,7 +116,7 @@ public final class DivineScaling {
         /** A hit lands: last among the listeners, so what other mods make of it comes before, and before armour. */
         @SubscribeEvent(priority = EventPriority.LOWEST)
         public void onHurt(LivingHurtEvent e) {
-            if (e.getEntity().level().isClientSide()) return;
+            if (!Deeds.here(e.getEntity().level())) return;
             float now = Deeds.hit(e.getEntity(), e.getSource(), e.getAmount());
             if (now != e.getAmount()) e.setAmount(now);
         }

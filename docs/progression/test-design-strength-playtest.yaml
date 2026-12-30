@@ -1,6 +1,7 @@
 # The owner's look at step 5 (how strong mobs, items and the player are, D-108 to D-110): numbers large enough to be seen in
-# a few minutes of play. Not a design for the pack. With L_Ender's Cataclysm (and Lionfish API, which it needs) from the old
-# instance, for one boss and one weapon with a power of its own; without them its two lines do nothing.
+# a few minutes of play. Not a design for the pack. With L_Ender's Cataclysm (and Lionfish API and Curios, which it needs:
+# the second it doesn't declare, and without it the game stops while loading) from the old instance, for one boss and one
+# weapon with a power of its own; without them its two lines do nothing.
 
 # from the world's start
 mobs:

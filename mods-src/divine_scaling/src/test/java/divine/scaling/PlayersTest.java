@@ -42,6 +42,13 @@ class PlayersTest {
         assertEquals(2, problems.size(), problems.toString());
     }
 
+    /** The part by stage must hold stages: anything else is said, not passed over (C-12). */
+    @Test
+    void whatIsNoListOfStagesIsSaid() {
+        assertEquals(Map.of(Strengths.HEALTH, "+2"), with("{\"from_start\": {\"health\": {\"add\": 2}}, \"by_stage\": [1]}", "one"));
+        assertEquals(1, problems.size(), problems.toString());
+    }
+
     /** More hearts come full to someone who is at full health, and empty to someone who is hurt; fewer take only what no longer fits. */
     @Test
     void currentHealth() {

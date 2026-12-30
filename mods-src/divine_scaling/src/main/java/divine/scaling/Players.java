@@ -35,10 +35,7 @@ final class Players {
     /** Reads {"from_start": {thing: number}, "by_stage": {stage: {thing: number}}} (null: none). What can't be read is left out and said. */
     static Map<String, Map<String, Change>> read(JsonObject o, List<String> problems) {
         Map<String, Map<String, Change>> out = new LinkedHashMap<>();
-        if (o == null) return out;
-        if (o.has("from_start")) out.put("", things("from the start", o.get("from_start"), problems));
-        if (o.has("by_stage") && o.get("by_stage").isJsonObject())
-            for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("by_stage").entrySet()) out.put(e.getKey(), things(e.getKey(), e.getValue(), problems));
+        Strengths.said(o, problems).forEach((stage, gives) -> out.put(stage, things(stage.isEmpty() ? "from the start" : stage, gives, problems)));
         return out;
     }
 
@@ -66,6 +63,9 @@ final class Players {
 
     /** The server stopped (C-08). */
     static void forget() { now = Map.of(); }
+
+    /** Whether the design says anything of the player, in any stage: what they bring into the world is marked as theirs only then (Deeds.brought). */
+    static boolean speaks() { return !said.isEmpty(); }
 
     /** The number in force for one kind of what players do, or null. */
     static Change deed(String deed) { return now.get(deed); }
@@ -95,7 +95,7 @@ final class Players {
     /** Back to life, or back from the End: a new player to the game, with none of the old one's stats. */
     static void again(ServerPlayer p, ServerPlayer was, boolean died) {
         give(p);
-        if (!died && was.getHealth() > p.getHealth()) p.setHealth(was.getHealth()); // the game had cut it to what fits without ours
+        if (!died) p.setHealth(was.getHealth()); // the game had cut it to what fits without ours: full, by its count
     }
 
     /** More hearts come full to who is at full health, empty to who is hurt; fewer take only what no longer fits. */

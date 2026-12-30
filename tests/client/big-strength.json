@@ -58,6 +58,14 @@
     {"wait": 10},
     {"screenshot": "big-strength-ignitium"},
     {"close": true},
+    {"command": "item replace entity @s weapon.mainhand with minecraft:ender_pearl 4"},
+    {"wait": 10},
+    {"click": true},
+    {"wait": 30},
+    {"ready": "minecraft:ender_pearl", "expect": "not yet"},
+    {"wait": 40},
+    {"ready": "minecraft:ender_pearl", "expect": "yes"},
+    {"command": "divine strength item cataclysm:the_incinerator", "expect": "power x0.5"},
     {"command": "divine strength told", "expect": "answers the same"},
     {"command": "divine strength"}
   ]

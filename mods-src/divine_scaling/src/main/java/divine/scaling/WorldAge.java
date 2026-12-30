@@ -31,11 +31,7 @@ public final class WorldAge {
     /** Reads {"from_start": 0, "by_stage": {"stage": 0.5}} (null: none). A number that can't be read is left out and said. */
     static void settings(JsonObject o, List<String> problems) {
         Map<String, Double> read = new HashMap<>();
-        if (o != null) {
-            if (o.has("from_start")) read("", o.get("from_start"), read, problems);
-            if (o.has("by_stage") && o.get("by_stage").isJsonObject())
-                for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("by_stage").entrySet()) read(e.getKey(), e.getValue(), read, problems);
-        }
+        Strengths.said(o, problems).forEach((stage, number) -> read(stage, number, read, problems));
         said = Map.copyOf(read);
     }
 

@@ -11,19 +11,14 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.raid.Raider;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 
 /**
  * A mob is given its strength once, as it joins the world for the first time, and keeps it (the owner, 2026-12-02): the
@@ -41,8 +36,6 @@ final class Spawned {
 
     // what it did, for /divine strength; the numbers of this world only
     private static long asked, askedNanos, given, givenNanos;
-    /** "minecraft:zombie, minecraft:generic.max_health" -> what the design asked and the game allows */
-    private static final Map<String, String> CUT = new TreeMap<>();
     private static final Set<EntityType<?>> FAILED = new HashSet<>();
 
     private Spawned() { }
@@ -65,13 +58,14 @@ final class Spawned {
     /** Returns whether the mob got something. */
     private static boolean give(LivingEntity mob, Mobs.Strength strength, boolean fromDisk) {
         CompoundTag data = mob.getPersistentData();
-        if (fromDisk || data.contains(MARK, Tag.TAG_COMPOUND)) {
+        if (data.contains(MARK, Tag.TAG_COMPOUND)) {
             look(mob); // its behaviour is made anew each time it is read, its stats are not
             return false;
         }
         CompoundTag carries = new CompoundTag();
-        strength.deeds().forEach((deed, number) -> carries.put(deed, number.save()));
         data.put(MARK, carries);
+        if (fromDisk) return false; // it was here before the design named its kind: it stays as it was, through a portal too
+        strength.deeds().forEach((deed, number) -> carries.put(deed, number.save()));
         if (strength.nothing()) return false;
         float health = mob.getHealth(), before = mob.getMaxHealth();
         for (Mobs.Gift g : strength.gifts()) {
@@ -79,7 +73,6 @@ final class Spawned {
             if (stat == null) continue; // its kind has it, this one doesn't
             stat.removeModifier(Change.MARK);
             stat.addPermanentModifier(g.modifier());
-            if (g.stat() instanceof RangedAttribute r && stat.getValue() >= r.getMaxValue()) cut(mob, stat, r);
         }
         float after = mob.getMaxHealth();
         if (after != before && health > 0) {
@@ -112,17 +105,6 @@ final class Spawned {
                 ((NearestAttackableTargetGoalAccessor) hunt).divine$conditions().range(((TargetGoalInvoker) hunt).divine$followDistance());
     }
 
-    // ------------------------------------------------------------------ the game's limits
-    /** The stat stands at the most the game allows: whether the design asked for more, said once per kind and stat. */
-    private static void cut(LivingEntity mob, AttributeInstance stat, RangedAttribute limit) {
-        double wanted = withoutLimit(stat.getBaseValue(), stat.getModifiers());
-        if (wanted <= limit.getMaxValue() * (1 + 1e-9)) return;
-        String what = EntityType.getKey(mob.getType()) + ", " + net.minecraftforge.registries.ForgeRegistries.ATTRIBUTES.getKey(limit);
-        String how = Change.plain(wanted) + " wanted, " + Change.plain(limit.getMaxValue()) + " allowed";
-        if (CUT.put(what, how) == null)
-            DivineScaling.LOG.warn("divine_scaling: {}: {} by the game (a mod can lift its limits: docs/mods/attribute-limits.md)", what, how);
-    }
-
     /** A stat as the game works it out (AttributeInstance.calculateValue), before the limit. */
     static double withoutLimit(double base, Collection<AttributeModifier> modifiers) {
         double added = base;
@@ -134,25 +116,14 @@ final class Spawned {
     }
 
     // ------------------------------------------------------------------ the record
-    /** What was said to be cut belongs to the settings it was cut from. */
-    static void newSettings() { CUT.clear(); }
-
     /** The server stopped (C-08). */
     static void forget() {
         asked = askedNanos = given = givenNanos = 0;
-        CUT.clear();
         FAILED.clear();
-    }
-
-    private static String cuts() {
-        List<String> out = new ArrayList<>();
-        CUT.forEach((what, how) -> out.add(what + ": " + how));
-        return String.join("; ", out);
     }
 
     static String summary() {
         return "given to " + given + " mob(s) as they spawned" + (given == 0 ? "" : ", " + Math.round(givenNanos / 100.0 / given) / 10.0 + " microseconds each")
-                + "; looked up for " + asked + " more" + (asked == 0 ? "" : ", " + Math.round(askedNanos / 10.0 / asked) / 100.0 + " microseconds each")
-                + "; cut by the game's limits: " + (CUT.isEmpty() ? "nothing" : cuts());
+                + "; looked up for " + asked + " more" + (asked == 0 ? "" : ", " + Math.round(askedNanos / 10.0 / asked) / 100.0 + " microseconds each");
     }
 }

@@ -16,7 +16,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.fml.ModList;
+import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.io.ByteArrayInputStream;
@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,14 +113,17 @@ public final class Items {
     private static Map<Item, Strength> of(Strengths.Section section, boolean say) {
         if (section.rules().isEmpty()) return Map.of();
         Map<Item, Strength> out = new IdentityHashMap<>();
-        Set<Strengths.Rule> used = Collections.newSetFromMap(new IdentityHashMap<>());
+        Map<Strengths.Rule, Set<String>> does = new IdentityHashMap<>(); // a line that names some item -> what of it one of them has
         AttributeSupplier player = DefaultAttributes.getSupplier(EntityType.PLAYER);
         for (Item item : ForgeRegistries.ITEMS) {
             ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
             Set<String> tags = item.builtInRegistryHolder().tags().map(t -> t.location().toString()).collect(Collectors.toSet());
             List<Strengths.Rule> naming = section.naming(id, tags::contains);
             if (naming.isEmpty()) continue;
-            used.addAll(naming);
+            for (Strengths.Rule r : naming) {
+                Set<String> known = does.computeIfAbsent(r, k -> new HashSet<>());
+                if (say) for (String stat : r.gives().keySet()) if (!known.contains(stat) && has(item, stat, r)) known.add(stat);
+            }
             Map<String, Strengths.Number> from = Strengths.inForce(List.of(section), s -> naming, null);
             Map<Attribute, Own> stats = new IdentityHashMap<>();
             List<Own> anew = new ArrayList<>();
@@ -140,11 +144,36 @@ public final class Items {
             out.put(item, new Strength(Collections.unmodifiableMap(stats), List.copyOf(anew), durability, deeds.isEmpty() ? null : Map.copyOf(deeds), from));
         }
         if (say) for (Strengths.Rule r : section.rules()) {
-            if (!used.contains(r)) DivineScaling.LOG.warn("divine_scaling: items, {}: no item is called that{}", r.text(), Mobs.missing(r));
-            for (String stat : r.gives().keySet())
-                if (!stat.equals(Strengths.DURABILITY) && !Strengths.DEEDS.contains(stat) && Mobs.statOf(stat) == null) DivineScaling.LOG.warn("divine_scaling: items, {}: the game knows no such stat: {}", r.text(), stat);
+            Set<String> known = does.get(r);
+            if (known == null) {
+                DivineScaling.LOG.warn("divine_scaling: items, {}: no item is called that{}", r.text(), Mobs.missing(r));
+                continue;
+            }
+            for (String stat : r.gives().keySet()) if (!known.contains(stat))
+                DivineScaling.LOG.warn("divine_scaling: items, {}: none of the items it names has {}{}", r.text(), stat, stat.equals(Strengths.DURABILITY) || Mobs.statOf(stat) != null ? "" : " (the game knows no such stat)");
         }
         return Collections.unmodifiableMap(out);
+    }
+
+    /**
+     * Whether a line does something to this item with what it says of this stat: the item has it, as its mod made it, or is given
+     * it. What an item does (its power, a wait) can't be told beforehand: taken as had.
+     */
+    private static boolean has(Item item, String stat, Strengths.Rule line) {
+        if (Strengths.DEEDS.contains(stat)) return true;
+        try {
+            ItemStack stack = new ItemStack(item);
+            if (stat.equals(Strengths.DURABILITY)) return item.getMaxDamage(stack) > 0;
+            Attribute a = Mobs.statOf(stat);
+            if (a == null) return false;
+            if (line.gives().get(stat).adds() && line.target().rule().exact() != null) return true;
+            for (EquipmentSlot slot : EquipmentSlot.values()) // past our own say in it (ItemStackMixin)
+                if (ForgeHooks.getAttributeModifiers(stack, slot, item.getAttributeModifiers(slot, stack)).containsKey(a)) return true;
+            return false;
+        } catch (RuntimeException ex) { // another mod's item that can't be asked here: no reason to complain of the line
+            DivineScaling.LOG.debug("divine_scaling: {} could not be asked for its stats", item, ex);
+            return true;
+        }
     }
 
     // ------------------------------------------------------------------ what the game asks

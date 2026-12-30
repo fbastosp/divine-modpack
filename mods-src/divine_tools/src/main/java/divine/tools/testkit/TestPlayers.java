@@ -101,7 +101,7 @@ public final class TestPlayers {
         for (ServerPlayer p : List.copyOf(PLAYERS.values())) {
             if (p.hasDisconnected()) { PLAYERS.values().remove(p); continue; }
             try { p.doTick(); }
-            catch (RuntimeException ex) { DivineTestkit.LOG.warn("divine_testkit: test player {} could not tick", p.getGameProfile().getName(), ex); }
+            catch (RuntimeException | LinkageError ex) { DivineTestkit.LOG.warn("divine_testkit: test player {} could not tick", p.getGameProfile().getName(), ex); }
         }
     }
 
@@ -156,6 +156,15 @@ public final class TestPlayers {
         again.connection.player = again;
         PLAYERS.put(name, again);
         return name + " died and came back with " + again.getHealth() + " of " + again.getMaxHealth();
+    }
+
+    /** Steps into the End's exit portal: the game makes a new player, with everything the old one had. */
+    static String leavesTheEnd(ServerPlayer player) {
+        String name = player.getGameProfile().getName();
+        ServerPlayer again = player.getServer().getPlayerList().respawn(player, true);
+        again.connection.player = again;
+        PLAYERS.put(name, again);
+        return name + " came back from the End with " + again.getHealth() + " of " + again.getMaxHealth();
     }
 
     /** This test player as they are, or brought back to life if they died for good. */

@@ -94,17 +94,21 @@ final class StrengthUses {
 
     static String start(ServerLevel in, String name) {
         if (busy()) return "busy: " + status();
-        level = in;
-        label = name;
-        items = new ArrayList<>();
-        for (Item i : ForgeRegistries.ITEMS) if (hasCode(i)) items.add(i);
-        next = 0;
-        out = new JsonArray();
+        forget();
+        List<Item> all = new ArrayList<>();
+        for (Item i : ForgeRegistries.ITEMS) if (hasCode(i)) all.add(i);
         for (int i = 0; i < PLAYERS; i++) {
             String who = "Trier" + i;
-            TestPlayers.spawn(in.getServer(), who);
-            players.add(TestPlayers.get(who));
+            String said = TestPlayers.spawn(in.getServer(), who);
+            ServerPlayer p = TestPlayers.get(who);
+            if (p == null) { forget(); return "no player " + who + ": " + said; }
+            players.add(p);
         }
+        level = in;
+        label = name;
+        next = 0;
+        out = new JsonArray();
+        items = all; // last: from now on it goes on with every tick, and a joining player can take several
         return items.size() + " items with code of their own, tried by " + PLAYERS + " players";
     }
 
@@ -116,7 +120,7 @@ final class StrengthUses {
         for (Class<?> c = item.getClass(); c != null && c != Item.class; c = c.getSuperclass()) {
             if (c == BlockItem.class) continue;
             try { for (var m : c.getDeclaredMethods()) if (CODE.contains(m.getName())) return true; }
-            catch (LinkageError ex) { return false; } // names a class of a mod that isn't there
+            catch (RuntimeException | LinkageError ex) { return true; } // it names a class of the client, or of a mod that isn't there: its methods can't be listed, so it is tried
         }
         return false;
     }
@@ -264,7 +268,7 @@ final class StrengthUses {
     static void joins(EntityJoinLevelEvent e) {
         if (items == null || e.getLevel() != level || e.getEntity() instanceof LivingEntity) return;
         Try t = of(e.getEntity().position());
-        if (t != null && (itemsCode() || itemsThing(t))) e.getEntity().addTag(BROUGHT);
+        if (t != null) attempt(t, () -> { if (itemsCode() || itemsThing(t)) e.getEntity().addTag(BROUGHT); });
     }
 
     static void before(LivingHurtEvent e) { if (items != null) before = e.getAmount(); }

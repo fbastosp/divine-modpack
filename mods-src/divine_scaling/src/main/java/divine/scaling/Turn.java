@@ -1,5 +1,6 @@
 package divine.scaling;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -12,12 +13,11 @@ import java.util.Map;
  * breath that hurts "by magic", a spell's lightning (docs/systems/scaling.md, section 5: the one idea that makes it general).
  * <p>
  * Noted by one hook around the game's own turn (mixin/ServerLevelMixin), and undone at its end whatever happens in it (C-06).
- * Server thread only: a client's creatures have turns of their own and note nothing. A player's own doings mostly don't come
- * in a turn (the game runs them as the player's messages arrive), so nobody's turn it is then.
+ * Server thread only, writing and reading (Deeds.here): a client's creatures have turns of their own and note nothing. A player's own doings mostly don't come
+ * in a turn (the game runs them as the player's messages arrive): nobody's turn it is then, but for what their item does (item()).
  * <p>
  * And which item's doing it is (D-110): while the game runs an item's own code, because somebody uses it, hits with it, holds or
- * wears it, what happens is that item's (mixin/ItemStackMixin and its neighbours). Only for items whose doings the design says
- * something of; the others leave what was noted as it was.
+ * wears it, what happens is that item's (mixin/ItemDoingMixin and its neighbours), in the turn of whoever uses it.
  */
 public final class Turn {
     private static Entity whose;
@@ -40,15 +40,19 @@ public final class Turn {
     /** what the design says of the item whose own code the game runs now, by kind of deed; or null */
     private static Map<String, Change> item;
 
-    /** The game begins to run an item's own code. Returns what was noted before, for itemEnds(). A player's own game notes nothing. */
-    public static Map<String, Change> itemBegins(ItemStack stack, Level level) {
-        if (level.isClientSide) return null;
-        Map<String, Change> before = item, its = Items.deeds(stack.getItem());
+    /**
+     * Runs an item's own code ({@code code}, with {@code args}) for whoever uses it: what happens in it is that item's doing and
+     * theirs, also when nobody is named. An item the design says nothing of leaves the one noted before, whose code may have led
+     * here. Undone at its end whatever happens in it (C-06). A player's own game notes nothing. {@code user}: null when nobody does.
+     */
+    public static <R> R item(ItemStack stack, Level level, Entity user, Operation<R> code, Object... args) {
+        if (level.isClientSide) return code.call(args);
+        Map<String, Change> itemBefore = item, its = Items.deeds(stack.getItem());
+        Entity whoseBefore = whose;
         if (its != null) item = its;
-        return before;
+        if (user != null) whose = user;
+        try { return code.call(args); } finally { item = itemBefore; whose = whoseBefore; }
     }
-
-    public static void itemEnds(Map<String, Change> before, Level level) { if (!level.isClientSide) item = before; }
 
     /** What the design says of the item whose doing this is, or null. */
     static Map<String, Change> item() { return item; }

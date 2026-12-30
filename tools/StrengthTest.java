@@ -217,6 +217,31 @@ public class StrengthTest {
         return out;
     }
 
+    /** "a line's text, a stat": lines that name items of which none has the stat, nor is given it */
+    static final Set<String> IDLE = new TreeSet<>();
+
+    static void idle(Map<String, Object> without) {
+        for (Line l : ITEMS) for (Map.Entry<String, Num> e : l.gives().entrySet()) {
+            String stat = e.getKey();
+            if (!stat.contains(":") && !stat.equals("durability")) continue; // a power: nobody can tell beforehand
+            boolean names = false, has = false;
+            for (Object o : list(without.get("items"))) {
+                Map<String, Object> it = map(o);
+                Set<String> tags = new TreeSet<>();
+                for (Object t : list(it.get("tags"))) tags.add(String.valueOf(t));
+                if (precision(l.match(), String.valueOf(it.get("id")), tags) == 0) continue;
+                names = true;
+                if (it.get("error") != null) has = true;
+                else if (stat.equals("durability")) has |= (Double) it.get("uses") > 0;
+                else {
+                    has |= e.getValue().add() && l.match().equals(it.get("id"));
+                    if (it.get("slots") != null) for (Object slot : map(it.get("slots")).values()) for (Object m : list(slot)) has |= stat.equals(list(m).get(0));
+                }
+            }
+            if (names && !has) IDLE.add(l.match() + ", " + stat);
+        }
+    }
+
     /** How long the game draws the bar of a thing with half its uses gone: 13 when new. */
     static double bar(double uses) { return Math.round(13.0F - ((int) uses / 2) * 13.0F / (int) uses); }
 
@@ -258,6 +283,33 @@ public class StrengthTest {
         return "Items, " + name + ": " + all + " read, the stats of " + changed + " and the uses of " + uses + " changed by the design";
     }
 
+    /**
+     * Single cases the test kit makes (StrengthCases), a line each. What comes back from whoever is struck is theirs, a totem's
+     * gifts and thorns; what follows from an effect already changed isn't changed again; a hit that names nobody goes by the item
+     * and by who uses it; a creature older than the design stays as it was; another thread's doings are nobody's.
+     */
+    static void cases(String name, List<String> open, List<String> lines, List<String> singles) {
+        Num item = onItem("power", "minecraft:name_tag", Set.of()), theirs = ofPlayer("damage", open);
+        Map<String, String> should = new LinkedHashMap<>();
+        should.put("threads", "in its turn effect 200, burning 120, healed 2.0; from another thread effect 100, burning 60, healed 1.0");
+        should.put("totem", "regeneration 900, absorption 100, fire resistance 800, healed 4.0, the striker's weakness 200");
+        should.put("chain", "the first 200, the one made as long 200, the one with a time of its own 80");
+        should.put("answer", "the arrow takes 6.0 and leaves an effect of 200; what strikes back takes 2.0 and leaves one of 100");
+        should.put("item", "3 became " + rounded(becomes("hit", "", becomes("hit", "", 3, item), theirs)) + ", 2 by what it brought became " + rounded(becomes("hit", "", becomes("hit", "", 2, item), theirs)));
+        should.put("older", "([\\d.]+) health, \\1 beyond a portal");
+        for (String line : lines) {
+            int k = line.indexOf(": ");
+            if (k < 0) continue;
+            String what = line.substring(0, k), said = line.substring(k + 2).trim(), want = should.remove(what);
+            check("each single case comes out right", want != null && (want.contains("\\1") ? said.matches(want) : said.equals(want)), name + ", " + what + ": " + said + (want == null ? "" : "; should be " + want.replace("([\\d.]+) health, \\1", "the same health")));
+            singles.add("Single case, " + name + ", " + line);
+        }
+        for (String what : should.keySet()) check("each single case comes out right", false, name + ", " + what + ": never tried");
+    }
+
+    /** As the kit writes it: to a thousandth, a game's number. */
+    static String rounded(double v) { return String.valueOf(Math.round((float) v * 1000) / 1000F); }
+
     static void player(String name, List<String> open, Map<String, Object> f, List<String> singles) {
         Map<String, Object> p = map(f.get("player")), limits = map(f.get("limits"));
         boolean rules = !name.startsWith("norules");
@@ -270,6 +322,7 @@ public class StrengthTest {
         double health = (Double) p.get("health"), max = (Double) p.get("maxHealth");
         if (name.equals("died")) check("a player comes back at full health", same(health, max) && max > 20, name + ": " + show(health) + " of " + show(max));
         if (name.equals("rejoined")) check("a player who left hurt comes back as hurt", Math.abs(health - 22.5) < 0.01, name + ": " + show(health) + " of " + show(max) + ", left with 22.5");
+        if (name.equals("fromtheend")) check("a player who left hurt comes back as hurt", Math.abs(health - 21.5) < 0.01, name + ": " + show(health) + " of " + show(max) + ", stepped out of the End with 21.5");
         singles.add("The player, " + name + ": " + show(health) + " of " + show(max) + " health" + has);
     }
 
@@ -325,6 +378,8 @@ public class StrengthTest {
     /** how many failures of each check are listed: java -Dshown=100000 for all of them */
     static final int SHOWN = Integer.getInteger("shown", 12);
     static final Map<String, Map<String, Object>> CUT = new TreeMap<>();
+    /** what the log must say was cut: the design asks more of a kind, as it is made, than the game allows */
+    static final Set<String> TOLD = new TreeSet<>();
     /** creatures with a hunting behaviour that looks from a distance of its own, whatever they see */
     static final Set<String> OWN_DISTANCE = new TreeSet<>();
 
@@ -377,6 +432,10 @@ public class StrengthTest {
             map(spawned.get("stats")).forEach((stat, v) -> {
                 Num num = named ? wanted(stat, id, tags, dim, open) : null;
                 stat(STAT, at, stat, map(v), num, limits, id);
+                if (num != null && !num.nothing() && m.get("made") != null && map(m.get("made")).get(stat) != null && !list(limits.get(stat)).isEmpty()) {
+                    double asks = sum((Double) map(m.get("made")).get(stat), List.of(), num), most = (Double) list(limits.get(stat)).get(1);
+                    if (asks > most * (1 + 1e-9)) TOLD.add(id + ", " + stat);
+                }
                 Map<String, Object> after = later == null || !alive ? null : map(map(later.get("stats")).get(stat));
                 if (after != null) stat(LATER, at, stat, after, num, limits, id);
                 SEEN.computeIfAbsent(key, k -> new TreeMap<>()).computeIfAbsent(stat, k -> new TreeSet<>()).add(show(sum((Double) map(v).get("base"), list(map(v).get("on")), null)));
@@ -534,6 +593,7 @@ public class StrengthTest {
             if (hold != null && it != null) wield(name, p.getValue(), hold, it, singles);
             Map<String, Object> tries = json(data.resolve("strength-" + name + "-uses.json"));
             if (tries != null) singles.add(uses(name, p.getValue(), tries));
+            if (Files.exists(data.resolve(name + "-cases.txt"))) cases(name, p.getValue(), Files.readAllLines(data.resolve(name + "-cases.txt"), StandardCharsets.UTF_8), singles);
             Map<String, Object> who = json(data.resolve("strength-" + name + "-player.json"));
             if (!name.equals("portal")) check("every phase read the player", who != null, name + ": no reading of the player");
             if (who != null) player(name, p.getValue(), who, singles);
@@ -565,6 +625,12 @@ public class StrengthTest {
             rows.add("| " + name + " | " + (p.getValue().isEmpty() ? "-" : String.join(", ", p.getValue())) + " | " + read + " |");
         }
         withoutOurs();
+        if (json(data.resolve("strength-norules-items.json")) != null) idle(json(data.resolve("strength-norules-items.json")));
+        if (Files.exists(data.resolve("ready.txt"))) {
+            String said = Files.readString(data.resolve("ready.txt"), StandardCharsets.UTF_8).trim();
+            check("every dimension's table of creatures is ready as the world starts", said.matches(".*: (\\d+) of \\1 dimensions"), said);
+            singles.add("The tables, " + said);
+        }
         if (Files.exists(data.resolve("last.txt"))) {
             String last = Files.readString(data.resolve("last.txt"), StandardCharsets.UTF_8).trim();
             long ours = last.lines().filter(l -> l.matches(".*DivineScaling.Last[^>]* > [^>]*LastInLine[^>]*")).count();
@@ -679,8 +745,9 @@ public class StrengthTest {
                 Map<String, Object> g = map(x);
                 String kind = String.valueOf(g.get("kind")), what = String.valueOf(g.get("what")), who = String.valueOf(g.get("who"));
                 boolean items = Boolean.TRUE.equals(g.get("item")), own = Boolean.TRUE.equals(g.get("own")), self = Boolean.TRUE.equals(g.get("self")), hit = kind.equals("hit");
-                Num its = !items && !kind.equals("cooldown") ? null : onItem(hit ? "power" : kind.equals("cooldown") ? "cooldown" : kind.equals("healing") ? "healing" : kind.equals("explosion") ? "none" : "effects", id, tags);
-                Num theirs = who.equals("-") || own || self ? null : who.equals("minecraft:player") ? hit ? ofPlayer("damage", open) : null
+                boolean answers = !who.equals("-") && !who.equals("minecraft:player") && "-".equals(g.get("by")); // another creature is named: thorns, what a struck one gives back
+                Num its = !items && !kind.equals("cooldown") || answers ? null : onItem(hit ? "power" : kind.equals("cooldown") ? "cooldown" : kind.equals("healing") ? "healing" : kind.equals("explosion") ? "none" : "effects", id, tags);
+                Num theirs = own || self || who.equals("-") && !items ? null : who.equals("minecraft:player") || who.equals("-") ? hit ? ofPlayer("damage", open) : null // nobody named: whoever uses the item
                         : wanted(hit ? "damage" : kind.equals("explosion") ? "explosion" : "effects", who, tagsOf(who), dim, open);
                 int n = ((Double) g.get("times")).intValue();
                 times.merge(kind, n, Integer::sum);
@@ -758,13 +825,14 @@ public class StrengthTest {
         List<String> all = new ArrayList<>();
         try (var files = Files.list(run)) { for (Path p : files.filter(f -> f.getFileName().toString().matches("server.*\\.log")).sorted().toList()) all.addAll(Files.readAllLines(p, StandardCharsets.ISO_8859_1)); }
         check("the log", !all.isEmpty(), "no server log");
-        Set<String> said = new TreeSet<>();
+        Set<String> said = new TreeSet<>(), idle = new TreeSet<>();
         for (String l : all) {
             if (!l.contains("divine_scaling")) continue;
             // (a mod that complains of every jar names ours too)
             if (l.contains("/ERROR]") && l.replaceAll("divine_\\w+-[\\d.]+\\.jar", "").contains("divine_scaling")) check("no error of ours in the log", false, l);
             if (l.contains("no creature is called that") || l.contains("no item is called that")) check("a line that names nobody names a mod that isn't there", l.contains("isn't installed"), l);
             if (l.contains("none of the creatures it names has") || l.contains("the game knows no such stat")) check("no stat that nobody has", false, l);
+            if (l.contains(": none of the items it names has ")) idle.add(l.substring(l.indexOf("divine_scaling: items, ") + 23).trim().replace(": none of the items it names has ", ", "));
             int k = l.indexOf("divine_scaling: ");
             if (l.contains(" wanted, ") && k > 0) {
                 said.add(l.substring(k + 16, l.indexOf(": ", k + 16)));
@@ -773,8 +841,12 @@ public class StrengthTest {
             }
         }
         check("no error of ours in the log", true, "");
-        for (String c : CUT.keySet()) check("the log says what the game's limit cut", said.contains(c), c + ": not said");
-        for (String c : said) if (!CUT.containsKey(c)) notes.add(c + ": the log says it was cut; none of those read was (a rider, or what one wears by chance)");
+        for (String c : TOLD) check("the log says what the game's limit cut", said.contains(c), c + ": not said");
+        for (String c : CUT.keySet()) if (!said.contains(c)) notes.add(c + ": cut by the game's limit and not said: this one has more than its kind is made with");
+        for (String c : said) if (!CUT.containsKey(c)) notes.add(c + ": the log says it would be cut; none of those read was");
+        // lines on items that change nothing, since no item they name has that stat
+        for (String c : IDLE) check("the log says which lines on items do nothing", idle.contains(c), c + ": not said");
+        for (String c : idle) check("the log says which lines on items do nothing", IDLE.contains(c), c + ": said, and some item has it");
     }
 
     // ------------------------------------------------------------------ small things

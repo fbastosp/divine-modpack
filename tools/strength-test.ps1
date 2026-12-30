@@ -175,9 +175,9 @@ function Again {
   if ($order.Count -lt 2) { return 'not tried: a design of one stage' }
   foreach ($x in $order[($order.Count - 1)..1]) { Send "divine stage lock $x" | Out-Null }
   $said = @((Send 'testkit strength dies Tester'), (Send 'testkit strength player Tester died'), (Send 'testkit strength hurt Tester 22.5'), (Send 'testkit player remove Tester'),
-    (Send 'testkit player spawn Tester'), (Send 'testkit strength player Tester rejoined'))
+    (Send 'testkit player spawn Tester'), (Send 'testkit strength player Tester rejoined'), (Send 'testkit strength hurt Tester 21.5'), (Send 'testkit strength leavestheend Tester'), (Send 'testkit strength player Tester fromtheend'))
   foreach ($x in $order[1..($order.Count - 1)]) { Send "divine stage unlock $x" | Out-Null }
-  foreach ($x in 'died', 'rejoined') { $phases.Add("$x|$($order[0])") }
+  foreach ($x in 'died', 'rejoined', 'fromtheend') { $phases.Add("$x|$($order[0])") }
   ($said | ForEach-Object { $_ -replace '^.*testkit: ', '' }) -join '; '
 }
 function Read-Items([string]$label) {
@@ -208,8 +208,11 @@ try {
   Write-Output "   $(Send 'divine reload')"
   Phase 'base' @() -Everywhere
   Read-Items 'base'
+  $cases = (Send 'testkit strength cases Tester') -replace '^.*?testkit: ', ''
+  [IO.File]::WriteAllText((Join-Path $runDir 'data\base-cases.txt'), $cases + "`n", $utf8)
+  Write-Output ($cases -split "`n" | ForEach-Object { "   [base] $_" })
   Write-Output "   [base] $(Read-Game 'wield Tester base')"
-  Write-Output "   [base] $(Read-Game 'uses base')"
+  Write-Output "   [base] $(Read-Game 'uses base' 45)"
   if (-not $ItemsOnly) {
   Write-Output "   [base] $((Send 'testkit strength keep') -replace '^.*testkit: ', '')"
   Kept 'base'
@@ -256,6 +259,9 @@ try {
     $again = $bootArgs.Clone(); $again.KeepWorld = $true; $again.ExtraConfig = @($stageCfg, $scalingCfg)
     $r = Invoke-Native { & $server @again }
     if ($r.Code -ne 0) { Write-Output $r.Out; throw 'the server did not start again' }
+    $ready = (Send 'testkit strength ready') -replace '^.*testkit: ', ''
+    [IO.File]::WriteAllText((Join-Path $runDir 'data\ready.txt'), $ready + "`n", $utf8)
+    Write-Output "   [restarted] $ready"
     $phases.Add('restarted|')
     # their land is read in the background once the server runs: asked until they are there, 30 s at most
     for ($k = 0; $k -lt 15; $k++) { Start-Sleep -Seconds 2; if ((Send 'testkit strength kept restarted') -match 'kept: [1-9]') { break } }

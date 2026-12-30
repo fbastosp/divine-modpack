@@ -164,6 +164,9 @@ public final class DivineTestkit {
     public void onServerAboutToStart(net.minecraftforge.event.server.ServerAboutToStartEvent e) { LastInLine.comesIn(); }
 
     @SubscribeEvent
+    public void onServerStarted(net.minecraftforge.event.server.ServerStartedEvent e) { if (net.minecraftforge.fml.ModList.get().isLoaded("divine_scaling")) StrengthCases.started(e.getServer()); }
+
+    @SubscribeEvent
     public void onServerStopping(ServerStoppingEvent e) {
         SearchHold.release(SearchHold.Until.STOPPING);
     }
@@ -401,11 +404,14 @@ public final class DivineTestkit {
                         .then(Commands.literal("player").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("label", StringArgumentType.word())
                                 .executes(c -> with(c, p -> StrengthChecks.player(p, StringArgumentType.getString(c, "label")))))))
                         .then(Commands.literal("dies").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::dies))))
+                        .then(Commands.literal("leavestheend").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, TestPlayers::leavesTheEnd))))
                         .then(Commands.literal("hurt").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("health", DoubleArgumentType.doubleArg(0.5))
                                 .executes(c -> with(c, p -> { p.setHealth((float) DoubleArgumentType.getDouble(c, "health")); return p.getHealth() + " of " + p.getMaxHealth() + " health left"; })))))
                         .then(Commands.literal("items").then(Commands.argument("label", StringArgumentType.word())
                                 .executes(c -> say(c, StrengthItems.dump(StringArgumentType.getString(c, "label"))))))
                         .then(Commands.literal("last").executes(c -> say(c, LastInLine.order())))
+                        .then(Commands.literal("cases").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, StrengthCases::all))))
+                        .then(Commands.literal("ready").executes(c -> say(c, StrengthCases.ready())))
                         .then(Commands.literal("uses").then(Commands.argument("label", StringArgumentType.word())
                                 .executes(c -> say(c, StrengthUses.start(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"))))))
                         .then(Commands.literal("wield").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("label", StringArgumentType.word())
