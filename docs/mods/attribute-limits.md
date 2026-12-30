@@ -1,7 +1,7 @@
 # Mods that lift the game's limits on health, armour and damage: a survey
 
-> **Status:** current · **Updated:** 2026-12-29
-> **Scope:** mods for Forge 1.20.1 that let a stat go above what the game allows, each judged from its page and, for the main ones, its code. Nothing was run. The one chosen goes through mod intake (`docs/guides/mod-intake.md`) and gets its own page here.
+> **Status:** current · **Updated:** 2026-12-30
+> **Scope:** mods for Forge 1.20.1 that let a stat go above what the game allows, each judged from its page and, for the main ones, its code. Nothing was run for the survey; the pick then went through mod intake and has its own page: `attributefix.md`.
 > **Asked by:** the owner, 2026-12-29: "we need to do a deep search for mods that lift the limit, there is attributefix and others".
 > **Serves:** `docs/systems/scaling.md` (mob, item and player strength).
 
@@ -60,7 +60,7 @@ None is needed to make a mob tougher: its health does that. They are for the day
 Unlimiter (Fabric, up to 1.16), Attribute Reset (NeoForge 1.21.1), AttributesFix (no 1.20.1 version), and mods that sell the player extra stats (Infinite Stats, Infinite Stat System). [Max Health Fix](https://modrinth.com/mod/max-health-fix) is about another fault: a player whose worn items give extra health loses it on joining. To look at when the player's own power is built.
 
 ## The pick
-**AttributeFix.** It does this one job, costs nothing in play, is what other mods are tested with, and its source is public. Several of the others are built on it or work around it.
+**AttributeFix.** Its intake is done (2026-12-30: `attributefix.md`): recommended. It does this one job, costs nothing in play, is what other mods are tested with, and its source is public. Several of the others are built on it or work around it.
 
 Whichever mod lifts the limit, or none, `divine_scaling` says in the log when a number of the design is cut by it, so that a boss never stays weaker than written without anybody knowing.
 
