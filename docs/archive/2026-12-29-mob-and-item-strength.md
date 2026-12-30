@@ -199,3 +199,18 @@ A server with 151 of its jars, 33 minutes: 2,204 items with code of their own, e
 **The test's own misreadings,** the most of them: a bomb that is gone before what it does is done; an effect made from another, left as asked on purpose; a villager struck by lightning, a witch from then on, healing itself by the witches' line; dragons, a sea serpent and the Void Worm filling up as they are made, which is no healing (as the Wither before its fight); a number of ticks beyond what the game can count. The kit tells each of them apart now.
 
 **A second look after the mending,** the creatures and items concerned with others of the same mods (243 kinds, 408 items, 12 minutes): 56,811 of 56,816. The five left are one item's, Legendary Monsters' Fiery Jaw, and the mod is right: its breath of fire hurts in its caster's name and goes by the jaw's number, then the player's (6.5 became 8.775). It enters the world at the world's centre and jumps to its caster a moment later, so the kit, which went by place, didn't know whose it was. It goes by who is acting now.
+
+### In the game window with the old modpack's mods, the powers in
+`big-strength.json`, 6 minutes: every expectation holds, the tooltips' numbers among them this time (asked of the game as Quark draws them), an ender pearl's wait three times as long, and the longest frame after a stage opening 21 and 33 thousandths of a second. The pictures were looked at.
+
+**What it costs while playing,** the crowded fight again (`big-strength-cost.json`), without `divine_scaling` and with it, every creature and item named by 1.0001, now with the powers:
+
+| | Without | With |
+|---|---:|---:|
+| Frames a second, standing still for 20 s | 117 | 117 |
+| Frames a second in the fight, three times 20 s | 108, 116, 116 | 111, 112, 115 |
+| The server's tick standing still, ms (it has 50) | 13.9 | 13.3 |
+| The server's tick in the fight, ms, three times | 29.1, 23.7, 22.7 | 30.5, 28.7, 23.0 |
+| The longest frame in the fight, ms | 37 | 33 |
+
+**No difference that can be measured,** as before the powers: over the two evenings' runs the fight had 111 and 113 frames a second without the mod, 114 and 113 with it, and the tick 26.3 and 25.2 against 24.4 and 27.4. By itself (the small set, a design that names everything): 10 billionths of a second at each creature's turn, 27 to 34 for each thing carried, 0.17 millionths for an effect given instead of 0.05.
