@@ -106,3 +106,20 @@ More of it:
 
 ### In the game window
 `tests\client\strength.json`, our mods only: seven tooltips as a player's game draws them, the hearts, the armour bar and the attack speed as the stages open, then screenshots with the mouse over the sword and the chestplate, looked at. First with the stick's fault still in, to see the check catch it: the only one of its expectations that failed. Then with it mended: all of them hold. The pictures show twelve hearts once `strong_one` opens, ten armour, "10.5 Attack Damage" over "1.92 Attack Speed", and half a bar under a diamond sword with half of its doubled uses gone.
+
+**With the old modpack's 172 mods** (`big-strength.json`, 6 GB, 6 minutes): the hearts, the armour and the speed follow the stages as on vanilla. The longest frame after `strong_one` opened took 26 thousandths of a second, after `strong_two`, which changes every creature, 55, and that one came three seconds later. Standing still, 101 frames a second before the stages and 115 after. As the world loaded, 122 thousandths of a second for its 12,384 items and 44 for its 1,047 creatures.
+
+The check of the tooltips failed there on every item, vanilla's too, by a fault of its own: Quark takes the numbers' text out and draws them as pictures. The screenshots, looked at one by one, show them right: 10.5 and 1.92 on the diamond sword, 16.8 and 1.43 on The Incinerator, 7 armour and 8 toughness on Ignitium's helmet. The step asks this game for the same numbers now, as Quark does; not run again with the old modpack since.
+
+### What it costs while playing
+The same crowded fight twice in the window with the old modpack's 172 mods (`big-strength-cost.json`; 128 zombies, 128 skeletons, a player who can't be hurt), without `divine_scaling` and with it, every creature and item named by 1.0001, so that all of its work is done and nothing plays differently:
+
+| | Without | With |
+|---|---:|---:|
+| Frames a second, standing still for 20 s | 117 | 117 |
+| Frames a second in the fight, three times 20 s | 110, 111, 112 | 112, 116, 115 |
+| The server's tick standing still, ms (it has 50) | 13.7 | 11.2 |
+| The server's tick in the fight, ms, three times | 26.5, 30.4, 22.1 | 27.6, 23.4, 22.1 |
+| The longest frame in the fight, ms | 28 | 45 |
+
+**No difference that can be measured:** two runs differ more by chance (how the fight goes) than by the mod. What it adds, measured by itself: 12 to 15 billionths of a second at each turn of each creature, so about five millionths of a second a tick for this crowd. A small window (1280 by 720, a view of 8 chunks), one run each. To be asked again once the powers are in.

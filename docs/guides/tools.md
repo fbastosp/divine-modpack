@@ -15,7 +15,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | `setup.ps1` | the toolchain in `.cache\` | a new PC, or `.cache` is gone | not timed (long the first time) |
 | `pw.ps1` | every change to `pack/` | a mod comes in, goes, or changes version | seconds |
 | `progression.ps1` | the design file into each mod's settings, and its map | the design changed | seconds |
-| `build-mod.ps1` | build one of our mods, unit tests included | after any change in `mods-src/` | seconds (4 min in a fresh cache) |
+| `build-mod.ps1` | build one of our mods, or several side by side, unit tests included | after any change in `mods-src/` | 15 s, all six 1 min (4 min in a fresh cache) |
 | `sync-client.ps1` | the pack into the owner's game | before he plays (the `playtest` skill) | not timed |
 
 **Getting to know a mod**
@@ -85,7 +85,9 @@ Turn the progression design file into what the game reads (D-014, D-015): `<Out>
 
 #### build-mod.ps1
 
-`tools\build-mod.ps1 <project>`
+`tools\build-mod.ps1 <project>[,<project>...] [-AtOnce 3]`
+
+Several: `divine_stage` first (the others compile against its jar), then the rest side by side, three at a time (each takes about 1 GB of memory while it builds). The jars come out in the order asked. Gradle runs a mod's unit tests when something of that mod changed since they last passed.
 
 Build a Forge mod in `mods-src\` with the portable Gradle 8.8; every Gradle cache stays in `.cache\gradle-home`. First build of a fresh cache ~4 min (ForgeGradle sets up Minecraft), later builds seconds. Every build runs the mod's unit tests (`src\test\java`, D-054): a failing test fails the build.
 

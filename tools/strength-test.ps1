@@ -62,11 +62,6 @@ function Invoke-Native([scriptblock]$Block) {
   [pscustomobject]@{ Out = ($o -join "`n"); Code = $code }
 }
 function Send([string]$cmd) { (& $server -Name $srvName -Rcon $cmd -RconTimeoutSec 600) -join ' ' }
-function Build([string]$project) {
-  $r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') $project }
-  if ($r.Code -ne 0) { throw "build of $project failed:`n$($r.Out)" }
-  ($r.Out -split "`n" | Where-Object { $_ -match "$project-.*\.jar$" } | Select-Object -Last 1).Trim()
-}
 
 # ---------------------------------------------------------------- the generator refuses mistakes, each with its reason
 if (-not $CheckOnly) {
@@ -93,8 +88,11 @@ if ($CheckOnly) {
 } else {
   if (Test-Path -LiteralPath $runDir) { Remove-Item -LiteralPath $runDir -Recurse -Force }
   New-Item -ItemType Directory -Force -Path (Join-Path $runDir 'data') | Out-Null
-  Write-Output '== our mods (divine_stage first: the others compile against it)'
-  $jars = @('divine_stage', 'divine_scaling', 'divine_tools' | ForEach-Object { Build $_ })
+  Write-Output '== our mods'
+  $r = Invoke-Native { & (Join-Path $PSScriptRoot 'build-mod.ps1') divine_stage, divine_scaling, divine_tools }
+  if ($r.Code -ne 0) { throw "a build failed:`n$($r.Out)" }
+  $jars = @($r.Out -split "`n" | Where-Object { $_ -match 'divine_\w+-[\d.]+\.jar$' } | ForEach-Object { $_.Trim() })
+  if ($jars.Count -ne 3) { throw "three jars were expected, got: $($jars -join ', ')" }
 }
 
 Write-Output "== the design's settings: $Design"

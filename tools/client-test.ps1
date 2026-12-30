@@ -125,11 +125,10 @@ $modJars = @()
 if ($ModsFrom) { $modJars += Get-ChildItem -LiteralPath $ModsFrom -Filter *.jar | ForEach-Object { $_.FullName } }
 $modJars += $ExtraMods | ForEach-Object { (Resolve-Path -LiteralPath $_).Path }
 if (-not $NoOwnMods) {
-  foreach ($m in 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_scaling', 'divine_patches', 'divine_tools') { # divine_stage first: the others compile against it
-    $built = & (Join-Path $PSScriptRoot 'build-mod.ps1') $m | Select-Object -Last 1
-    if (-not $built -or -not (Test-Path -LiteralPath $built)) { throw "could not build $m" }
-    $modJars += $built
-  }
+  $names = 'divine_stage', 'divine_unlocks', 'divine_worldgen', 'divine_scaling', 'divine_patches', 'divine_tools'
+  $built = @(& (Join-Path $PSScriptRoot 'build-mod.ps1') $names)   # one jar for each, side by side
+  if ($built.Count -ne $names.Count) { throw "could not build all of $($names -join ', '): $($built -join ', ')" }
+  $modJars += $built
 }
 foreach ($j in $modJars) { Copy-Item -LiteralPath $j -Destination (Join-Path $gameDir 'mods') -Force }
 foreach ($c in $ExtraConfig) {

@@ -63,7 +63,7 @@ import java.util.concurrent.CompletableFuture;
  * <li>"advancements": a name; what the player's game shows of the advancements, with the pop-ups and chat lines since the last such step
  * (AdvancementLook), is written to divine_testkit/NAME-advancements.json and summed up. With "expect": {"shown.MOD": "=0", "state.ID": "earned", ...}: AdvancementLook.value.</li>
  * <li>"hover": the number of a slot of the open screen: the mouse put over it (in the inventory: 5 to 8 the armour, 36 to 44 the hotbar), for a screenshot of its tooltip</li>
- * <li>"tooltip": an item's id; its tooltip as this game draws it, uses included. "me": true; the player's health, armour,
+ * <li>"tooltip": an item's id; its tooltip as this game draws it, uses included, then what it gives ("attack_damage 10.5"), for a mod may draw that as pictures. "me": true; the player's health, armour,
  * attack speed and walking speed as this game has them. With "expect": a text, or a list of texts found one after the other; with "expectAll": a list, in any order.</li>
  * <li>"jeiSearch": text typed in JEI's search box</li>
  * <li>"jei": a name; everything JEI shows is written to divine_testkit/jei-NAME.json and summed up in the report.
@@ -334,17 +334,29 @@ public final class ClientDriver {
         }
     }
 
-    /** An item's tooltip, line by line, as this game would draw it (with F3+H's extra lines: its uses). */
+    /**
+     * An item's tooltip, line by line, as this game would draw it (with F3+H's extra lines: its uses), then what it gives as
+     * this game answers it: a mod that draws the numbers as pictures (Quark) takes their lines out and asks for these.
+     */
     private static String tooltip(Minecraft mc, String id) {
         net.minecraft.world.item.Item item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(net.minecraft.resources.ResourceLocation.tryParse(id));
         net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(item);
         if (stack.isDamageableItem()) stack.setDamageValue(1); // the game says how many uses are left only of a used one
         List<String> lines = new ArrayList<>();
         for (Component c : stack.getTooltipLines(mc.player, net.minecraft.world.item.TooltipFlag.Default.ADVANCED)) if (!c.getString().isBlank()) lines.add(c.getString().trim());
-        return String.join(" | ", lines);
+        List<String> gives = new ArrayList<>();
+        for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) stack.getAttributeModifiers(slot).entries().forEach(e -> {
+            var m = e.getValue();
+            boolean own = mc.player != null && slot == net.minecraft.world.entity.EquipmentSlot.MAINHAND && m.getOperation() == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION
+                    && (e.getKey() == net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE || e.getKey() == net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
+            gives.add(net.minecraftforge.registries.ForgeRegistries.ATTRIBUTES.getKey(e.getKey()).getPath().replace("generic.", "") + " "
+                    + net.minecraft.world.item.ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(m.getAmount() + (own ? mc.player.getAttributeBaseValue(e.getKey()) : 0)));
+        });
+        return String.join(" | ", lines) + " || it gives: " + (gives.isEmpty() ? "nothing" : String.join(", ", gives));
     }
 
-    /** The mouse put over a slot of the open screen, for this game only: the PC's own pointer stays where it is. The next frames draw what a person would see there. */
+    /** The mouse put over
+ a slot of the open screen, for this game only: the PC's own pointer stays where it is. The next frames draw what a person would see there. */
     private static void hover(Minecraft mc, int slot) {
         if (!(mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen) || slot < 0 || slot >= screen.getMenu().slots.size()) { fail("no screen open with a slot " + slot); return; }
         net.minecraft.world.inventory.Slot s = screen.getMenu().slots.get(slot);

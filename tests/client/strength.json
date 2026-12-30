@@ -3,9 +3,9 @@
   "timeoutTicks": 9000,
   "steps": [
     {"wait": 60},
-    {"tooltip": "minecraft:diamond_sword", "expect": ["10.5 Attack Damage", "1.92 Attack Speed", "Durability: 3121 / 3122"]},
+    {"tooltip": "minecraft:diamond_sword", "expect": ["10.5 Attack Damage", "1.92 Attack Speed", "Durability: 3121 / 3122", "it gives: attack_damage 10.5, attack_speed 1.92"]},
     {"tooltip": "minecraft:iron_sword", "expect": ["9 Attack Damage", "1.76 Attack Speed"]},
-    {"tooltip": "minecraft:stick", "expect": "5 Attack Damage"},
+    {"tooltip": "minecraft:stick", "expect": ["5 Attack Damage", "it gives: attack_damage 5"]},
     {"tooltip": "minecraft:netherite_chestplate", "expect": ["+10 Armor", "+1.5 Armor Toughness", "+2 Knockback Resistance"]},
     {"tooltip": "minecraft:elytra", "expect": ["+3 Armor"]},
     {"tooltip": "minecraft:golden_helmet", "expect": "+4 Max Health"},

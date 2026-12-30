@@ -1,6 +1,6 @@
 # `divine_scaling`: how strong mobs, the player and items are (step 5)
 
-> **Status:** current, the one document for this system. Built and tested: mobs' base stats, the damage of all they do, items' stats, the player's own power, vanilla's better gear by stage. Not built: what mobs and items do beyond that (section 5), which waits for the owner's choice (section 6) · **Updated:** 2026-12-30
+> **Status:** current, the one document for this system. Built and tested, on vanilla and with the old modpack's mods: mobs' base stats, the damage of all they do, items' stats, the player's own power, vanilla's better gear by stage. Not checked yet by a second reader (D-107). Not built: what mobs and items do beyond that (section 5), which waits for the owner's choice (section 6) · **Updated:** 2026-12-30
 > **Scope:** what `divine_scaling` owns, the shape its values take, what mobs and items do beyond their stats and how much of it one general way reaches, what is decided and what waits on the owner.
 > **Read when:** working on mob stats, special powers, the player's power, item stats, or difficulty.
 > **Code:** `mods-src/divine_scaling` (section 4) · **Decisions:** D-039, D-040, D-043, D-044, D-101, D-106 to D-109 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
@@ -16,10 +16,10 @@ A mod that follows `divine_stage` like `divine_unlocks` and `divine_worldgen` do
 | The damage of everything a mob does: plain hits, projectiles, spells, breath, explosions | by who dealt it, as the hit lands, with what the mob was given when it spawned (section 4.2) | wanted: the owner, 2026-12-29, D-106 |
 | What a mob or an item does beyond its stats and its damage | section 5: what one general way reaches | **which ones: open** (section 6) |
 | Item stats: attack damage and speed, armour, toughness, durability and related | **a general mechanism of fixed tuning**, by item, tag or mod: an existing item's stats never change with a stage; later stages bring new, stronger items | D-039, D-040 (the owner: "item stats would be part of divine scaling, we should have a general mechanism that tweaks items and related stats") |
-| The player's own power: caps and bonuses | by stage | D-039 |
+| The player's own power: their stats and all they deal | by stage, following the stages as they open (section 4.5) | D-039 |
 | Vanilla's local difficulty (mobs' gear and enchantments rising with the world's age and the time spent in a chunk) | a number for each stage, from 0 (as in a new world) to 1 (as in the oldest); as vanilla where none is written | D-109 |
 
-Built in this order (the owner, 2026-12-29): mobs' base stats, the damage of everything a mob does, items' base stats, the powers he picks, the player's own power. Each is tested before the next, on a made-up design; the real numbers come in P5, from the study of other packs (D-089) and the pack's own mods.
+Built in this order (the owner, 2026-12-29): mobs' base stats, the damage of everything a mob does, items' base stats, the powers they pick, the player's own power (built before the powers, which waited for that pick). Each is tested before the next, on a made-up design; the real numbers come in P5, from the study of other packs (D-089) and the pack's own mods.
 
 ## 2. How a strength is written, and what it means
 One number for each thing (D-108):
@@ -111,7 +111,7 @@ Measured on Normal, in a world 104 days old: at 0 none of 2,000 zombies wears ar
 - **Something it doesn't have:** a line that names the item by its id can give it (a stick with `damage: +4` is a weapon of 5; an elytra with `armor: +3` protects). A wider line (a mod, a pattern, a `#tag`, `*:*`) adds only to items that have it: `cataclysm: { armor: +1 }` is that mod's armour, not every block of it held in the hand. What doesn't wear out never starts to.
 - **`*:*`** is every item.
 - **While tuning:** after `/divine reload` tooltips and uses are new at once; what somebody wears or holds counts anew once it is put on or taken in hand again.
-- **In a mob's hands too.** The game counts an item for whoever holds or wears it: a zombie with the sword hits harder by it, a husk born in the helmet of the test design has its four extra health. That comes on top of the mob's own line.
+- **In a mob's hands too.** The game counts an item for whoever holds or wears it: a zombie with the sword hits harder by it, a husk born in the helmet of the test design can hold four more health. That comes on top of the mob's own line.
 - **A player's game elsewhere** (a server on another PC) is told the design's lines with the stages, and works out the same answers for its tooltips; once more when the server's `#tags` arrive, which at joining is after. In single player there is one table for both. (That such a game answers the same is asked in every test; a real second game was never tried.)
 
 **What it costs:** once as the world loads, with a design that names every item: 25 thousandths of a second for vanilla's 1,255, 55 to 160 for the old modpack's 12,384. While playing, 10 to 60 billionths of a second each time the game asks for a thing's uses, and 0.1 to 0.3 millionths when it asks what a thing gives, which is when it is put on, taken in hand or its tooltip shows.
@@ -129,6 +129,9 @@ The same words and numbers as a mob's, for every player alike, at the top or und
 `/divine strength` (what is in force, what it cost, what the limits cut), `/divine strength mob KIND [DIMENSION]` (what one that spawns now gets, and from which line), `/divine strength of TARGETS` (what these mobs carry), `/divine strength item ITEM` (what the design makes of it), `/divine strength told` (whether a game told by this server would answer the same). Operators only.
 
 **Code** (`mods-src/divine_scaling/src/main/java/divine/scaling/`): `DivineScaling` (set-up, the moment a creature joins, commands), `ScalingConfig` (reads `config/divine_scaling.json`), `Strengths` (the lines, and which number is in force: pure logic), `Target` (what a line names), `Change` (one number), `Mobs` (who is named, what each gets), `Spawned` (gives it), `Deeds` and `Turn` (4.2), `WorldAge` (4.3), `Items` and `ItemNumbers` (4.4), `Players` (4.5), `mixin/` (three small openings into the game, a hunting behaviour's distance and a raid's count; one hook for 4.2, two for 4.3, two for 4.4: on the item stack, and on the item for its bar). Unit tests: `ChangeTest`, `StrengthsTest`, `SpawnedTest`, `WorldAgeTest`, `ItemNumbersTest`, `PlayersTest`, `DeedsTest`, `ScalingConfigTest`. The test in the game: `tools\strength-test.ps1` (`docs/guides/test-tools.md`).
+
+### 4.7 What it costs while playing
+**Nothing that can be measured** (2026-12-30): the same crowded fight in the game window with the old modpack's 172 mods, without this mod and with it at work on every creature and item: 111 frames a second against 114, the server's tick 26 against 24 thousandths of a second. The two runs differ by chance more than by the mod. What it does pay is paid once, as the world loads (about a sixth of a second for that pack) and as a stage opens (up to 21 thousandths). `tests\client\big-strength-cost.json`; the numbers: the worklog, `docs/archive/2026-12-29-mob-and-item-strength.md`.
 
 ## 5. What mobs and items do beyond their stats
 Read from the code of every mod in the old instance: 1,039 creatures and 12,335 items. Nothing was run. Checked against the hits the test arena measured: the list explains 89 of 93 creatures; the other four are of the kinds it can't see (a held weapon, two bosses made of a datapack's commands, a creature another mod brings to life).
