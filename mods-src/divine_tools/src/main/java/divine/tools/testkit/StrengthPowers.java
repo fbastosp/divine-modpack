@@ -52,13 +52,13 @@ public final class StrengthPowers {
 
     // ------------------------------------------------------------------ asked: outside every other hook
     public static boolean effectAsked(LivingEntity on, MobEffectInstance e, Entity by) {
-        if (!reads() || on.level().isClientSide) return false;
+        if (!reads() || on.level().isClientSide || by == null && stray(on)) return false;
         OPEN.push(new Asked("effect", BuiltInRegistries.MOB_EFFECT.getKey(e.getEffect()) + " " + (e.getAmplifier() + 1) + (e.getEffect().isInstantenous() ? " instant" : ""), e.getDuration(), on, by, on.position(), own(on, by)));
         return true;
     }
 
     public static boolean fireAsked(Entity on, int seconds) {
-        if (!reads() || on.level().isClientSide || !(on instanceof LivingEntity)) return false;
+        if (!reads() || on.level().isClientSide || !(on instanceof LivingEntity) || stray(on)) return false;
         OPEN.push(new Asked("burning", "burning", seconds, on, null, on.position(), own(on, null)));
         return true;
     }
@@ -92,10 +92,19 @@ public final class StrengthPowers {
     static void healsBefore(LivingHealEvent e) { healing = e.getAmount(); }
 
     static void healsAfter(LivingHealEvent e) {
-        if (!reads() || e.getEntity().level().isClientSide) return;
+        if (!reads() || e.getEntity().level().isClientSide || stray(e.getEntity())) return;
         Asked a = new Asked("healing", "healing", healing, e.getEntity(), null, e.getEntity().position(), true);
         a.after = e.isCanceled() ? 0 : e.getAmount();
         written(a);
+    }
+
+    /**
+     * Something happens to a creature of a fight, not to the villager or a player, that names nobody and comes from another creature
+     * or thing, by its class among the calls: a fireball from the next floor. Whose it was can't be told: not read.
+     */
+    private static boolean stray(Entity on) {
+        if (on instanceof Villager || on instanceof net.minecraft.world.entity.player.Player) return false;
+        return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(l -> l.anyMatch(f -> Entity.class.isAssignableFrom(f.getDeclaringClass()) && !f.getDeclaringClass().isInstance(on)));
     }
 
     /** By its own doing: it says so, or nobody is named and it is its own turn (for the villager, whose own tick() is then among the calls that led here; the others give themselves what names nobody). */

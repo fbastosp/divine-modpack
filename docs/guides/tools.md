@@ -15,7 +15,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | `setup.ps1` | the toolchain in `.cache\` | a new PC, or `.cache` is gone | not timed (long the first time) |
 | `pw.ps1` | every change to `pack/` | a mod comes in, goes, or changes version | seconds |
 | `progression.ps1` | the design file into each mod's settings, and its map | the design changed | seconds |
-| `build-mod.ps1` | build one of our mods, or several side by side, unit tests included | after any change in `mods-src/` | 15 s, all six 1 min (4 min in a fresh cache) |
+| `build-mod.ps1` | build one of our mods, or several side by side, unit tests included | after any change in `mods-src/` | 15 s, all six 1 min (4 min in a fresh cache); nothing changed since: under a second |
 | `sync-client.ps1` | the pack into the owner's game | before he plays (the `playtest` skill) | not timed |
 
 **Getting to know a mod**
@@ -85,9 +85,9 @@ Turn the progression design file into what the game reads (D-014, D-015): `<Out>
 
 #### build-mod.ps1
 
-`tools\build-mod.ps1 <project>[,<project>...] [-AtOnce 3]`
+`tools\build-mod.ps1 <project>[,<project>...] [-AtOnce 3] [-Force]`
 
-Several: `divine_stage` first (the others compile against its jar), then the rest side by side, three at a time (each takes about 1 GB of memory while it builds). The jars come out in the order asked. Gradle runs a mod's unit tests when something of that mod changed since they last passed.
+Several: `divine_stage` first (the others compile against its jar), then the rest side by side, three at a time (each takes about 1 GB of memory while it builds). The jars come out in the order asked. Gradle runs a mod's unit tests when something of that mod changed since they last passed. A mod whose files are the same as at its last good build isn't built at all (its fingerprint is in `.cache\mods-build\<mod>-built.txt`; `-Force` builds it all the same): every test tool builds our mods first, and that took half a minute each time.
 
 Build a Forge mod in `mods-src\` with the portable Gradle 8.8; every Gradle cache stays in `.cache\gradle-home`. First build of a fresh cache ~4 min (ForgeGradle sets up Minecraft), later builds seconds. Every build runs the mod's unit tests (`src\test\java`, D-054): a failing test fails the build.
 
@@ -221,7 +221,7 @@ Whether locking a mod locks all it brings, whatever name its things carry, and k
 
 `tools\strength-test.ps1 [-Design <yaml>] [-Name <id>] [-Instance <dir>] [-ItemsOnly | -PowersOnly] [-NoRestart] [-CheckOnly] [-GeneratorOnly]`
 
-**how strong mobs, items and the player are** (`divine_scaling`, step 5; `docs/guides/test-tools.md`): a design's `mobs:`, `items:`, `player:` and `world_age:` on a vanilla server with our mods only (or an instance's mods and settings, `-Instance`: a shorter way through, below); in each phase (no lines, the lines with no stage, each stage, all locked again, after a restart, all reopened in the reverse order, after `/reload`) every kind of living creature is spawned and its stats read as it joins and half a second later; `tools/StrengthTest.java` works out by itself what each should have. Also creatures that stay (through every stage, a portal and the restart), the Wither from blocks, a raid's count, from how far a husk notices a player, every kind fighting a villager for ten seconds, every item's stats and uses, a player who wears and hits with some, dies, and joins again. With `-Instance`: the overworld only, no phase with everything locked again, no restart, fights only with every stage open. `-ItemsOnly`: items and the player, without the creatures. `-PowersOnly`: the fights and every item with code of its own tried by a player, without the stats. First, a design with a mistake on every line must be refused, each with its reason (`-GeneratorOnly`: that alone, 2 s). Default design `docs\progression\test-design-strength.yaml`; report `analysis\scaling\strength-<Name>.md`. `-CheckOnly`: the last run against another design (the negative control `test-design-strength-lies.yaml` must fail). Exit 0 = PASS.
+**how strong mobs, items and the player are** (`divine_scaling`, step 5; `docs/guides/test-tools.md`): a design's `mobs:`, `items:`, `player:` and `world_age:` on a vanilla server with our mods only (or an instance's mods and settings, `-Instance`: a shorter way through, below); in each phase (no lines, the lines with no stage, each stage, all locked again, after a restart, all reopened in the reverse order, after `/reload`) every kind of living creature is spawned and its stats read as it joins and half a second later; `tools/StrengthTest.java` works out by itself what each should have. Also creatures that stay (through every stage, a portal and the restart), the Wither from blocks, a raid's count, from how far a husk notices a player, every kind fighting a villager for ten seconds, every item's stats and uses, a player who wears and hits with some, dies, joins again and steps out of the End, and single cases that no fight shows (a Totem of Undying, thorns, an effect that brings another). With `-Instance`: the overworld only, no phase with everything locked again, no restart, fights only with every stage open. `-ItemsOnly`: items and the player, without the creatures. `-PowersOnly`: the fights and every item with code of its own tried by a player, without the stats. First, a design with a mistake on every line must be refused, each with its reason (`-GeneratorOnly`: that alone, 2 s). Default design `docs\progression\test-design-strength.yaml`; report `analysis\scaling\strength-<Name>.md`. `-CheckOnly`: the last run against another design (the negative control `test-design-strength-lies.yaml` must fail). Exit 0 = PASS.
 
 #### balance.ps1
 

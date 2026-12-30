@@ -1,9 +1,9 @@
 # `divine_scaling`: how strong mobs, the player and items are (step 5)
 
-> **Status:** current, the one document for this system. Built and tested, on vanilla and with the old modpack's mods: mobs' base stats, the damage of all they do, items' stats, the player's own power, vanilla's better gear by stage. Not checked yet by a second reader (D-107). Not built: what mobs and items do beyond that (section 5), which waits for the owner's choice (section 6) · **Updated:** 2026-12-30
+> **Status:** current, the one document for this system. **Done:** mobs' base stats, the damage of all they do, items' stats, the player's own power, vanilla's better gear by stage, and what mobs and items do beyond their stats (section 4.6). Tested on vanilla and with the old modpack's mods, and read by an agent that didn't write it (D-107). The real numbers come in P5, with the pack's own mods · **Updated:** 2026-12-30
 > **Scope:** what `divine_scaling` owns, the shape its values take, what mobs and items do beyond their stats and how much of it one general way reaches, what is decided and what waits on the owner.
 > **Read when:** working on mob stats, special powers, the player's power, item stats, or difficulty.
-> **Code:** `mods-src/divine_scaling` (section 4) · **Decisions:** D-039, D-040, D-043, D-044, D-101, D-106 to D-109 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
+> **Code:** `mods-src/divine_scaling` (section 4) · **Decisions:** D-039, D-040, D-043, D-044, D-101, D-106 to D-110 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
 > **The lists behind section 5:** every boss, strong creature and item of the old modpack with its powers, `analysis/balance/eyes-of-divine/powers.md` (made by `tools\powers.ps1`). How it was done and checked: `docs/archive/2026-12-29-mob-and-item-powers.md`.
 > **Not here:** spawn rates, structure rarity and ore amounts (`docs/systems/worldgen.md`); loot by stage (`docs/systems/unlocks.md`); who owns each value, ours or existing mods (`docs/systems/README.md`, "Values by stage").
 
@@ -64,18 +64,18 @@ What reading the game's code settled (2026-12-29; nothing run):
 | When | What happens | Where |
 |---|---|---|
 | the world loads, `/divine reload`, `/reload` | which lines of the design name which kind of creature (its id, its `#tags`, its mod). A line that names nobody, or a stat nobody has, is said in the log | `Mobs.name` |
-| then, and each time a stage opens | what each named kind gets now, in each dimension (dimensions the same lines reach share one table) | `Mobs.follow` |
+| then, and each time a stage opens | what each named kind gets now, in each dimension of the world (dimensions the same lines reach share one table) | `Mobs.follow` |
 | a creature joins the world | one lookup by its kind. A kind no line ever names: nothing more. A named one, the first time: its numbers, its health, its mark | `Spawned.joining`, last among Forge's listeners to that moment, so that what its own mod does to it comes before |
 
-- **The mark:** a mob that crosses a portal is a new creature to the game, with everything copied. So a mob of a kind the design names carries a small note, saved with it, that it has had its strength, also when that was "nothing now". Mobs that were in a world before the design named them stay as they were.
+- **The mark:** a mob that crosses a portal is a new creature to the game, with everything copied. So a mob of a kind the design names carries a small note, saved with it, that it has had its strength, also when that was "nothing now". Mobs that were in a world before the design named them stay as they were, through a portal too.
 - **Times is the game's last step:** it multiplies whatever the stat comes to, also when the mob's own mod sets it later (a slime's size, a dragon that grows).
 - **Current health:** full stays full; a wounded one keeps its share. The Wither, summoned at a third of its health and gaining 220 while it charges, misses the same amount instead, so that it is full when the fight starts.
 - **`sight`:** the game copies the distance into a mob's hunting behaviour before its stats can change, so the behaviour is told again (also each time the mob is read from disk).
 - **A raid's bar** counts its raiders before they join the world; it is told what they got.
-- **The game's limits** (`docs/mods/attribute-limits.md`): a number cut by one is said in the log, once for each kind and stat, and by `/divine strength`.
+- **The game's limits** (`docs/mods/attribute-limits.md`): a number cut by one is said in the log as the tables are made, once for each kind and stat, and by `/divine strength`. It goes by what a kind starts from: a creature that its own mod makes stronger as it spawns may be cut without a word.
 - **Not changed:** the player (section 4.5), the armour stand.
 
-**What it doesn't reach:** creatures moved by their own code instead of the speed stat; creatures that hunt by a distance of their own (`sight` then only makes them follow longer; ten in the old modpack: five of Alex's Mobs', the five golems of Brass-Amber BattleTowers); "bosses" that aren't living creatures to the game.
+**What it doesn't reach:** creatures moved by their own code instead of the speed stat; creatures that hunt by a distance of their own (`sight` then only makes them follow longer; ten in the old modpack: five of Alex's Mobs', the five golems of Brass-Amber BattleTowers; and vanilla's piglins, piglin brutes, hoglins and zoglins, which look for players 16 blocks around them); "bosses" that aren't living creatures to the game.
 
 **What it costs,** with every one of the old modpack's 1,047 kinds named: 22 thousandths of a second as the world loads, 8 to 21 as a stage opens, 8 to 9 millionths of a second for each mob that spawns.
 
@@ -108,18 +108,18 @@ Measured on Normal, in a world 104 days old: at 0 none of 2,000 zombies wears ar
 
 - **In the numbers people see.** A diamond sword holds "+6 damage" and "-2.4 speed", and its tooltip says 7 and 1.6, the player's own 1 and 4 counted in. `damage: 1.5` makes it 10.5, `attack_speed: 1.2` makes it 1.92: a faster sword is faster.
 - **Nothing is written into the item.** The game asks a stack for its stats in two places (what it gives to whoever wears or holds it; how many uses it has), and there the answer is changed, after every other mod's say in it; and in a third, the bar under a worn thing, which the game reckons from the item's own number. So tooltip, bar and use agree, and an item found before the design changed is as one found after.
-- **Something it doesn't have:** a line that names the item by its id can give it (a stick with `damage: +4` is a weapon of 5; an elytra with `armor: +3` protects). A wider line (a mod, a pattern, a `#tag`, `*:*`) adds only to items that have it: `cataclysm: { armor: +1 }` is that mod's armour, not every block of it held in the hand. What doesn't wear out never starts to.
+- **Something it doesn't have:** a line that names the item by its id can give it (a stick with `damage: +4` is a weapon of 5; an elytra with `armor: +3` protects). A wider line (a mod, a pattern, a `#tag`, `*:*`) adds only to items that have it: `cataclysm: { armor: +1 }` is that mod's armour, not every block of it held in the hand. What doesn't wear out never starts to. A line that changes nothing, since none of the items it names has that stat (a bow has no `damage`), is said in the log.
 - **`*:*`** is every item.
-- **While tuning:** after `/divine reload` tooltips and uses are new at once; what somebody wears or holds counts anew once it is put on or taken in hand again.
+- **While tuning:** after `/divine reload` tooltips and uses are new at once; what somebody wears or holds counts anew once it is put on or taken in hand again. A stat whose line was deleted stays on whoever held the thing until they hold another weapon, die or join again.
 - **In a mob's hands too.** The game counts an item for whoever holds or wears it: a zombie with the sword hits harder by it, a husk born in the helmet of the test design can hold four more health. That comes on top of the mob's own line.
 - **A player's game elsewhere** (a server on another PC) is told the design's lines with the stages, and works out the same answers for its tooltips; once more when the server's `#tags` arrive, which at joining is after. In single player there is one table for both. (That such a game answers the same is asked in every test; a real second game was never tried.)
 
 **What it costs:** once as the world loads, with a design that names every item: 25 thousandths of a second for vanilla's 1,255, 55 to 160 for the old modpack's 12,384. While playing, 10 to 60 billionths of a second each time the game asks for a thing's uses, and 0.1 to 0.3 millionths when it asks what a thing gives, which is when it is put on, taken in hand or its tooltip shows.
 
-**What it doesn't reach:** a bow's and a crossbow's damage, which is the arrow's (with the item powers, section 5); mods that read an item's numbers from its class instead of asking the stack (a mob choosing the better of two swords; one library's helper among the old modpack's mods). And one fault of the game's own, for any mod's item: extra hearts given by something worn are empty after joining the world again. Max Health Fix mends it (`docs/mods/attribute-limits.md`); only needed if the design gives hearts that way. Read, not tested.
+**What it doesn't reach:** a bow's and a crossbow's damage, which is the arrow's (with the item powers, section 5); mods that read an item's numbers from its class instead of asking the stack (a mob choosing the better of two swords; one library's helper among the old modpack's mods); what is worn in a slot that another mod adds (Curios), if it gives its stats that mod's own way: a line on the Aether's gloves changes nothing. And one fault of the game's own, for any mod's item: extra hearts given by something worn are empty after joining the world again. Max Health Fix mends it (`docs/mods/attribute-limits.md`); only needed if the design gives hearts that way. Read, not tested.
 
 ### 4.5 The player's own power (built 2026-12-30)
-The same words and numbers as a mob's, for every player alike, at the top or under a stage. Unlike a mob's, **it follows the stages as they open:** put on whoever is there when one does, and on whoever joins or comes back to life. `damage` is of all they deal, by the number in force as the hit lands.
+The same words and numbers as a mob's, for every player alike, at the top or under a stage. Unlike a mob's, **it follows the stages as they open:** put on whoever is there when one does, and on whoever joins or comes back to life. `damage` is of all they deal, by the number in force as the hit lands: also a hit that names nobody, when the code of an item they use deals it, or a thing they brought into the world.
 
 - **Hearts:** more come full to someone at full health and empty to someone who is hurt; fewer take only what no longer fits. After dying a player comes back full; back from the End, or joining again, as hurt as before.
 - **Saved with the player,** since the game reads a player's health before any mod acts, and would cut it to 20 if the extra hearts weren't there yet.
@@ -136,14 +136,25 @@ The same words and numbers as a mob's, for every player alike, at the top or und
 | item: `power` | every hit that isn't its plain one: arrows, what it throws, a beam, an extra hit | health | as a hit lands (4.2) |
 | item: `cooldown` | how long it takes to be ready again | seconds | `ItemCooldowns.addCooldown`, on the server, which tells the player's game |
 
-- **Whose doing it is:** a mob's, as for its damage (4.2). An item's, while the game runs the item's own code (somebody uses it, hits with it, holds, wears or carries it), and by what that code brings into the world, which carries the item's numbers as an arrow carries its shooter's.
+- **Whose doing it is:** a mob's, as for its damage (4.2). An item's, while the game runs the item's own code (somebody uses it, hits with it, holds, wears or carries it), and by what that code brings into the world, which carries the item's numbers as an arrow carries its shooter's. An item's code runs in the turn of whoever uses it, so a hit in it that names nobody is theirs.
+- **What answers a blow isn't the striker's.** In a mob's turn, a good effect or a healing that a player gets and that names nobody comes from what they wear or hold: a Totem of Undying gives what it always gives, whoever struck. And thorns, as an arrow lands, hurt the archer as they always do: they don't take the bow's number.
+- **One number, once:** an effect that brings another as it takes hold, for as long as it lasts itself (Born in Chaos' Lifesteal brings Wither), was changed already; the second is left as asked.
 - **The item's number comes first, then that of whoever uses it:** with a bow at `power: 2` and the player at `damage: 0.9`, an arrow of 6 hits for 10.8.
 - **A weapon's plain hit is its `damage`,** never its power.
 - **What a mob gives itself stays as it is** (a witch's own potion lasts what it lasts); what an item does to its own user counts (a golden apple).
 - **The Wither's filling up before its fight isn't healing:** with `healing: 0` it would start at a third of its health.
 - **What works in an instant** (a healing potion) has no length; what never ends still doesn't.
 
-**What it doesn't reach:** section 5.1, "Not", row by row; an arrow or a potion from a dispenser (nobody's item code runs).
+**What it doesn't reach:** section 5.1, "Not", row by row; what no item's own code does: an arrow or a potion from a dispenser, a skeleton shooting with a bow (its arrows follow the skeleton alone).
+
+**What to know when writing numbers** (found by the second reader, 2026-12-30):
+- **An effect that a mod renews from what is left of it** counts the number again at each hit. With `effects: 2`, seven quick hits of Born in Chaos' Frostbitten Blade come to 24 minutes instead of 7 seconds; Species' Wicked Dope does the same with every effect its user has. Two items among twenty mods searched; nothing in the game tells such a renewal from a new effect. Leave `effects` off those.
+- **A bad effect that a worn thing gives its own wearer** as it answers a blow, and names nobody, goes by the striker's number.
+- **A weapon whose special goes by its wielder's attack damage** (Cataclysm's Infernal Forge and a few more) gets `damage` and `power` both.
+- **A potion's tooltip** goes on showing the mod's time when `effects` changes how long it lasts. A small hook could mend it, if the pack ever changes potions.
+- **The game's own debug screen (F3)** works out "Local Difficulty" by itself: it shows vanilla's number whatever `world_age` says.
+
+**What it costs,** measured with a design that names everything: an effect given takes 0.17 to 0.24 millionths of a second instead of 0.05; for each thing a player carries 20 billionths of a second a tick, 34 when the design names it, so with full pockets at most 25 millionths of a second in every second. A creature set on fire, an explosion, a cooldown, a healing: less than an effect, and they are rarer.
 
 ### 4.7 Asking it, and the code
 `/divine strength` (what is in force, what it cost, what the limits cut), `/divine strength mob KIND [DIMENSION]` (what one that spawns now gets, and from which line), `/divine strength of TARGETS` (what these mobs carry), `/divine strength item ITEM` (what the design makes of it), `/divine strength told` (whether a game told by this server would answer the same). Operators only.
@@ -162,11 +173,11 @@ Read from the code of every mod in the old instance: 1,039 creatures and 12,335 
 | Power | How it works | Reached |
 |---|---|---|
 | **Damage of anything a mob does** (built: 4.2) | a hit passes one place in the game | 546 of the 547 places where a creature attacks: 483 say who did it, 63 don't but happen in its turn (Frostmaw's ice breath, the Invoker's burst). No creature takes a player's health in any other way |
-| **Effects it leaves on others:** poison, slowness, wither, burning | one place each; how long they last can be changed (their level is a whole number, too coarse for a factor) | 243 creatures give effects, 90 set on fire. Not: about 60 places that act while the mob is being struck, most of them on itself (Born in Chaos) |
-| **Healing itself** | one place in the game (`LivingHealEvent`) | 170 creatures (the Wither, the Naga, Ignis). Not: healing written as "set my health", such as all of Prehistoric Fauna's dinosaurs (66) |
-| **The size of its explosions** | one place, unless a mod built its own explosion (Ignis) | 49 creatures. Their damage is in the first row |
-| **An item's special power:** beams, thrown things, spells, an extra hit | in the item's turn | 533 of the 576 items that have one, 18 of them arrows, which follow their bow (The Incinerator's flames, Void Forge's runes, dragonsteel's extra hit) |
-| **An item's cooldown** | one place in the game, by item | all 171 items that have one, in 27 mods |
+| **Effects it leaves on others:** poison, slowness, wither, burning (built: 4.6) | one place each; how long they last can be changed (their level is a whole number, too coarse for a factor) | 243 creatures give effects, 90 set on fire. Not: about 60 places that act while the mob is being struck, most of them on itself (Born in Chaos) |
+| **Healing itself** (built: 4.6) | one place in the game (`LivingHealEvent`) | 170 creatures (the Wither, the Naga, Ignis). Not: healing written as "set my health", such as all of Prehistoric Fauna's dinosaurs (66) |
+| **The size of its explosions** (built: 4.6) | one place, unless a mod built its own explosion (Ignis) | 49 creatures. Their damage is in the first row |
+| **An item's special power:** beams, thrown things, spells, an extra hit (built: 4.6) | in the item's turn | 533 of the 576 items that have one, 18 of them arrows, which follow their bow (The Incinerator's flames, Void Forge's runes, dragonsteel's extra hit) |
+| **An item's cooldown** (built: 4.6) | one place in the game, by item | all 171 items that have one, in 27 mods |
 | **How far a hit throws you** | one place for the usual way, none for the rest | in part: 167 creatures push, by one way or the other |
 
 ### 5.2 What needs work mod by mod
@@ -182,11 +193,8 @@ Read from the code of every mod in the old instance: 1,039 creatures and 12,335 
 - **Bosses made of a datapack's commands** (Ultris: 947 functions), beyond their stats and the hits that say who (`damage ... by`): "instant damage" handed to everyone nearby has no owner and no turn.
 
 ## 6. Waiting on the owner
-1. **Which powers are worth building,** beside damage. Claude's pick: effects, healing and explosion size for mobs; power, cooldown, effects and healing for items. Not picked: how far a hit throws you (reached only in part) and how fast a projectile flies (an arrow's damage follows its speed, so it would change twice). What section 5.2 lists waits for a design that needs it, a mod's own settings first.
-
-   How it works, in the owner's words "register the instant that happens" (2026-12-29): one number is changed, once, as it passes through the game. A cave spider's code says "poison this player for 7 seconds"; every mod gives that order through the same door in the game; there we see who gave it, look up its line, and with `effects: 2` the game gives 14 seconds. Nothing is raised for a while, nothing of ours runs on afterwards, and no other mob is touched. Each kind of thing has its door: a hit, an effect, a healing, an explosion, a cooldown.
-2. **What else the player's own power should cover.** Built: their stats and all they deal, by stage. The old list of wishes (2026-12-02) also names caps, enchantment levels and a death penalty; each would be a mechanism of its own, so none is built without a word.
-3. **Which mod lifts the game's limits** (1,024 health, 30 armour). Claude's pick: AttributeFix, through its intake (`docs/mods/attribute-limits.md`). It holds nothing up: whichever mod does it, or none, a number of the design that the limit cuts is said in the log.
+1. **What else the player's own power should cover.** Built: their stats and all they deal, by stage. The old list of wishes (2026-12-02) also names caps, enchantment levels and a death penalty; each would be a mechanism of its own, so none is built without a word.
+2. **AttributeFix in the pack?** It lifts the game's limits (1,024 health, 30 armour); recommended after its intake (`docs/mods/attributefix.md`). It holds nothing up: whichever mod does it, or none, a number of the design that the limit cuts is said in the log.
 
 ## 7. To see while building
 - Bosses with rules of their own: several forms, a limit on the damage they take, health set again by their code, strength set by the number of players (Dungeon Now Loading).

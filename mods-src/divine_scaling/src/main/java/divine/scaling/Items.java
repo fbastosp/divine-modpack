@@ -170,7 +170,7 @@ public final class Items {
             for (EquipmentSlot slot : EquipmentSlot.values()) // past our own say in it (ItemStackMixin)
                 if (ForgeHooks.getAttributeModifiers(stack, slot, item.getAttributeModifiers(slot, stack)).containsKey(a)) return true;
             return false;
-        } catch (RuntimeException ex) { // another mod's item that can't be asked here: no reason to complain of the line
+        } catch (RuntimeException | LinkageError ex) { // another mod's item that can't be asked here: no reason to complain of the line
             DivineScaling.LOG.debug("divine_scaling: {} could not be asked for its stats", item, ex);
             return true;
         }

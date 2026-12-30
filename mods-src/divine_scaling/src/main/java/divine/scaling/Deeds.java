@@ -106,10 +106,14 @@ public final class Deeds {
     /** What a hit, or an explosion, names: whoever is behind it, else what touched (an arrow whose shooter is gone), or null. */
     private static Entity named(DamageSource source) { return source.getEntity() != null ? source.getEntity() : source.getDirectEntity(); }
 
-    /** The number for what is done to a creature by another; null for what it does to itself (poison, burning, a fall come in its own turn). */
+    /**
+     * The number for what is done to a creature by another; null for what it does to itself: poison, burning, a fall come in its
+     * own turn, and what a thing of its own does to it is its own doing too (the ender pearl it threw).
+     */
     private static Change onAnother(Entity on, Entity named, String deed) {
         Entity who = doer(named);
-        return who == null || who == on ? null : carried(who, deed);
+        boolean itself = who == on || who instanceof TraceableEntity its && !(who instanceof LivingEntity) && its.getOwner() == on;
+        return who == null || itself ? null : carried(who, deed);
     }
 
     // ------------------------------------------------------------------ as it happens

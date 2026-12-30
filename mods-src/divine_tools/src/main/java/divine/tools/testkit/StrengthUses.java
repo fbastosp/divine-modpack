@@ -51,11 +51,11 @@ import java.util.TreeMap;
  * whether it was the item's doing, which the kit tells by itself: a method of an item's class is among the calls that led
  * there, or it comes from a thing that such a call brought into the world. For tools\StrengthTest.java.
  * <p>
- * uses LABEL: eight players at a time, each on a stone floor of its own high above the spawn, about three seconds an item.
+ * uses LABEL: sixteen players at a time, each on a stone floor of its own high above the spawn, about three seconds an item.
  * Server thread.
  */
 final class StrengthUses {
-    private static final int PLAYERS = 8, HEIGHT = 200, LENGTH = 66, PAIRS = 12;
+    private static final int PLAYERS = 16, HEIGHT = 200, LENGTH = 66, PAIRS = 12;
     /** the methods an item's own code is in, as the running game names them: use, useOn, finishUsingItem, hurtEnemy, releaseUsing, onUseTick, interactLivingEntity, inventoryTick; and Forge's */
     private static final Set<String> CODE = Set.of("m_7203_", "m_6225_", "m_5922_", "m_7579_", "m_5551_", "m_5929_", "m_6880_", "m_6883_",
             "use", "useOn", "finishUsingItem", "hurtEnemy", "releaseUsing", "onUseTick", "interactLivingEntity", "inventoryTick",
@@ -119,10 +119,28 @@ final class StrengthUses {
         if (food != null && !food.getEffects().isEmpty()) return true;
         for (Class<?> c = item.getClass(); c != null && c != Item.class; c = c.getSuperclass()) {
             if (c == BlockItem.class) continue;
-            try { for (var m : c.getDeclaredMethods()) if (CODE.contains(m.getName())) return true; }
-            catch (RuntimeException | LinkageError ex) { return true; } // it names a class of the client, or of a mod that isn't there: its methods can't be listed, so it is tried
+            if (OWN.computeIfAbsent(c, StrengthUses::ownCode)) return true;
         }
         return false;
+    }
+
+    /** a class of items -> whether it has such a method itself */
+    private static final Map<Class<?>, Boolean> OWN = new java.util.HashMap<>();
+
+    /** Read from the class's file: asked of the class itself, one that names a class of the client can't list its methods here (a quarter of a big pack's items). */
+    private static boolean ownCode(Class<?> c) {
+        boolean[] has = new boolean[1];
+        try (java.io.InputStream in = c.getResourceAsStream(c.getName().substring(c.getName().lastIndexOf('.') + 1) + ".class")) {
+            if (in == null) return true; // made while the game runs: tried
+            new org.objectweb.asm.ClassReader(in).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                @Override
+                public org.objectweb.asm.MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] thrown) {
+                    has[0] |= CODE.contains(name) && (access & org.objectweb.asm.Opcodes.ACC_ABSTRACT) == 0;
+                    return null;
+                }
+            }, org.objectweb.asm.ClassReader.SKIP_CODE | org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+            return has[0];
+        } catch (java.io.IOException | RuntimeException | LinkageError ex) { return true; } // can't be read: tried
     }
 
     // ------------------------------------------------------------------ one try after another
@@ -134,7 +152,7 @@ final class StrengthUses {
             for (int i = 0; i < PLAYERS && next < items.size(); i++) {
                 BlockPos s = level.getSharedSpawnPos();
                 players.set(i, TestPlayers.alive(players.get(i)));
-                Try t = new Try(items.get(next++), players.get(i), new BlockPos(s.getX() + (i % 4) * 48 - 72, HEIGHT, s.getZ() + (i / 4) * 48 - 24));
+                Try t = new Try(items.get(next++), players.get(i), new BlockPos(s.getX() + (i % 4) * 48 - 72, HEIGHT, s.getZ() + (i / 4) * 48 - 72));
                 attempt(t, () -> begin(t));
                 batch.add(t); // from now on it is read
             }

@@ -7,7 +7,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -15,7 +14,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Marker;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
@@ -169,14 +167,16 @@ final class StrengthCases {
 
     /** Something with twice as long effects gives one that, as it takes hold, gives two more: one for as long as itself has left, one for a time of its own. */
     private static String chain(ServerLevel in) {
-        MobEffect first = new MobEffect(MobEffectCategory.HARMFUL, 0) {
+        MobEffect first = MobEffects.MOVEMENT_SLOWDOWN;
+        LivingEntity on = creature(in, new Pig(EntityType.PIG, in) {
             @Override
-            public void addAttributeModifiers(LivingEntity on, AttributeMap stats, int level) {
-                on.addEffect(new MobEffectInstance(MobEffects.WITHER, on.getEffect(this).getDuration()));
-                on.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40));
+            protected void onEffectAdded(MobEffectInstance e, Entity by) {
+                super.onEffectAdded(e, by);
+                if (e.getEffect() != first) return;
+                addEffect(new MobEffectInstance(MobEffects.WITHER, getEffect(first).getDuration()));
+                addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40));
             }
-        };
-        LivingEntity on = creature(in, new Pig(EntityType.PIG, in));
+        });
         turn(in, twice("effects"), () -> on.addEffect(new MobEffectInstance(first, 100)));
         return "the first " + lasts(on, first) + ", the one made as long " + lasts(on, MobEffects.WITHER) + ", the one with a time of its own " + lasts(on, MobEffects.WEAKNESS);
     }

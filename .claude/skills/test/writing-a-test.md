@@ -13,6 +13,9 @@ For a new check, a new test tool, a script for the test client. Each line is a w
 - **"Enough" is how many the data should hold,** not a share alone: 9% of 500 rolls is 44 (T-18).
 - **Two samples can agree by chance:** some mods toss a coin for a creature's stats (an elephant with tusks or without). What may be random is read many times before it is called fixed (2026-12-30).
 - **What a person sees is asked of what draws it,** not only of the number behind it: every sword's uses were right, and the bar under it was drawn from another number (2026-12-30).
+- **What comes out at the end, not only each step:** an effect that brings another was changed twice, each time by the right number: right at every step, and four times as long instead of twice (2026-12-30).
+- **A victim that reacts:** the villager of the fights has no totem, no armour and no thorns, so nobody saw that what those do counted as the striker's doing (2026-12-30).
+- **Whoever writes the code and its checker misreads the design once for both.** What the checker expects is for the second reader too (D-107): both took a hit that names nobody for nobody's (2026-12-30).
 
 ## The moment
 - **Bring the moment about; don't wait for luck.** If the check needs a search still running when the server stops, hold the thread that runs it (`testkit holdsearches`, `holdworkers`) (T-42).

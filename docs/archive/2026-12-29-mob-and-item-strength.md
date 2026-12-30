@@ -159,3 +159,28 @@ Mobs: `effects`, `healing`, `explosion`. Items: `power`, `cooldown`, `effects`, 
 **Two more faults, found by thinking the first one through:**
 1. **Who is asked last was chance for our mod too.** Its three listeners asked for the last place, and so does one of the old modpack's (a guard of Chaos Persists that limits hits by a share of health): which of the two came first could change from start to start. They come in once all mods are there now, and the test looks at the order itself.
 2. **Creatures are made on other threads.** Land is made on several, creatures with it, and some give themselves an effect or are healed as they are made (vanilla's spiders, Ice and Fire's dragons). There our hooks asked whose turn it was, and got whoever was moving on the main thread at that instant. Shown by a test (an effect from another thread came out twice as long), then mended: only the server's own thread counts.
+
+## The second reader (D-107)
+An agent that didn't write the code read all of the mod, what it leans on in `divine_stage` and the generator, the design's format, the decisions, the code principles and the game's code behind each hook, for 29 minutes (about 680,000 tokens). It ran nothing. Nine findings, each checked again here before anything was changed; all nine were real. The first eight were seen to happen in the game or in a unit test with the mod as it was, then mended:
+
+| What it found | With the mod as it was | Now |
+|---|---|---|
+| **A Totem of Undying took the number of whoever struck.** Its effects name nobody and come in the striker's turn. With a mob at `effects: 0` it would have given nothing | with ×2: regeneration 1,800 ticks | 900, as the game gives it; a healing of 4 stays 4 |
+| **A number counted twice along a chain:** an effect that brings another, for as long as it lasts itself (Born in Chaos' Lifesteal brings Wither) | 100 asked: the first 200, the second 400 | 200 and 200 |
+| **Back from the End, full of health** for whoever has more than ten hearts: the game cuts their health to 20 before ours are there, and 20 of 20 looked full | left with 21.5 of 24, came back with 24 | 21.5 |
+| **A hit that names nobody didn't count for the player,** though `damage` says "all they deal" (Ice and Fire's tools hit a second time that way) | 3 became 4.5, by the item alone | 4.05: the item's, then the player's |
+| **What strikes back took the item's number:** thorns, as an arrow lands | the archer hurt by 4 | by 2, as the game gives it |
+| **Every dimension but the overworld had its table made as its first creature came,** while people play: the stages are read before the game makes the others | ready at the start: 1 of 3 | 3 of 3 |
+| **What the game's limits cut was found and written to the log as each kind first spawned** | in play | as the tables are made |
+| **A creature older than the design got its strength at its first portal** | a zombie's 20 health became 40 beyond it | 20 |
+| After `/divine reload`, a stat from a deleted line stays on whoever holds the thing | while tuning only | said in `scaling.md`, 4.4 |
+
+Smaller ones, mended too: a part "by stage" that isn't one was passed over without a word in two of the three places that read it (one reader for all three now, less code than before); a design with some 3,600 items named one by one would have made a message too long to be let in, and nobody could have joined; a line on items that changes nothing is said in the log, as for mobs.
+
+**Said as limits instead** (`scaling.md`): an effect that a mod renews from what is left of it (two items among twenty mods) grows at each hit; piglins and their kin look 16 blocks far whatever `sight` says; Curios' slots; potions' tooltips; weapons whose special goes by the wielder's attack; F3's own sum.
+
+**What it says of the tests:** each thing done was compared by itself, so a number that counts twice along a chain was right each time; the victim never reacted (a villager without totem, armour or thorns); and one misreading was shared by the mod and its checker. The single cases are there for that now.
+
+**A fault of the mending itself, caught by the test:** once what a player throws was marked as theirs, an ender pearl's fall, which names nobody, counted as the player hitting somebody else: 5 became 6.75 where the pearl's own number makes 7.5. What a thing does to whoever it belongs to is their own doing now, as poison and falls are. The other failure of that run was the test's: a fireball strayed from the next floor and set a camel on fire, for as long as the design says, and the kit took it for the camel's own doing. Such strays aren't read any more.
+
+**The full check on vanilla after all of it:** 52,891 of 52,893, those two; then the powers alone, with both mended. The false claims, 52 now: each caught, and the true one among them holds. The items' tries take sixteen players at a time and only items with code of their own (asked of the class's file; a class that names something of the client's couldn't list its methods, and a quarter of the old modpack's items was tried for that alone).

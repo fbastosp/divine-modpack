@@ -20,7 +20,8 @@
   The test's world is set to day 104. Beside that, each checked by itself: how old vanilla takes that world to be, and what
   2000 zombies wear by it (D-109); the damage of everything a mob does: every kind fights a still villager for
   -FightSeconds, at the start and with every stage open, and each hit is read before and after our change; a few creatures that stay, whose strength may not change with a stage, a portal or
-  the restart; the Wither summoned from blocks; a raid's count; how far a husk notices a player.
+  the restart; the Wither summoned from blocks; a raid's count; how far a husk notices a player; single cases that no
+  fight shows (testkit strength cases: what the second reader found, 2026-12-30).
   tools\StrengthTest.java works out what each creature should have, by itself, and checks all of it.
   Report: analysis\scaling\strength-<Name>.md; the readings, phases and server logs stay in .cache\strength-test\<Name>\.
   Exit 0 = every check held. Vanilla: 3 GB, about 4 minutes. -Instance: its jars but the client-only ones and the

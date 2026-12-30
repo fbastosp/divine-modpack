@@ -188,7 +188,7 @@ biomes:
   - **`patch_size`:** one number for every kind of patch, or one per kind: `regions` (TerraBlender's cells), `slices` (Blueprint's), `cells` (BCLib's; the End's four kinds also apart: `cells_land`, `cells_void`, `cells_center`, `cells_barrens`), `climate` (how wide the warm, cold, dry and wet zones are, for any map laid out by climate; the ground's shape, and so oceans and mountains, keeps its size). Regions and slices take sizes in doublings only: 1.5 comes to 2, and the generator says so.
   - The generator refuses shares' old words (`mods`, `biome`, `share_cell`: shares are deleted, D-062), a factor of 0 (write `never`), a biome named never and given land or a factor, shares of the ground over 100%. `measure: { step, half }` is a test's knob (how the measure spreads its places).
   - The generator's map (`map.md`) lists the values; the world's own record is `data/divine_worldgen_biomes.json` in its folder (`/divineworldgen biomes values`).
-- Planned, not in the format yet (D-041): what mobs and items do beyond their stats and their damage, and the settings that don't change with stages (overworld copies and their portals, starting items to take away).
+- Planned, not in the format yet (D-041): the settings that don't change with stages (overworld copies and their portals, starting items to take away).
 
 ## One stage, end to end (an example)
 The owner's example (2026-12-06): a stage in which Alex's Mobs' Nether creatures appear, with everything of theirs, and some mobs get other stats and spawn rates from then on.
