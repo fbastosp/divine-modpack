@@ -17,6 +17,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.entity.PartEntity;
 
+import java.util.UUID;
+
 /**
  * What a mob does, as strong as the design says (D-106, D-110): one number is changed, once, as it passes through the game.
  * The number is the one the mob spawned with (a player's is the one in force: Players); it carries it in the game's own saved
@@ -40,6 +42,8 @@ public final class Deeds {
     private static final String ITEM = "item";
     /** in the mark of a thing a player brought: it goes by the player's number, the one in force as it lands */
     private static final String PLAYERS = "player";
+    /** in the mark of anything brought into the world: the creature that brought it, by the game's own id */
+    private static final String BY = "by";
 
     private Deeds() { }
 
@@ -71,9 +75,19 @@ public final class Deeds {
     private static Change items(Entity thing, Entity named, String deed) {
         Change its = itemsOwn(thing, deed);
         if (its != null) return its;
-        Entity whose = Turn.whose(), user = Turn.item() == null && whose instanceof TraceableEntity t ? t.getOwner() : whose;
-        if (named instanceof LivingEntity && user instanceof LivingEntity && named != user) return null;
+        Entity whose = Turn.whose(); // an item's code runs in its user's turn, what it brought has its own
+        if (named instanceof LivingEntity && whose != null && whose != named) {
+            UUID user = whose instanceof LivingEntity ? whose.getUUID() : maker(whose);
+            if (user != null && !user.equals(named.getUUID())) return null;
+        }
         return Turn.item() != null ? Turn.item().get(deed) : itemsOwn(whose, deed);
+    }
+
+    /** The creature a thing in the world belongs to, by its id: who the game says owns it, else who brought it; or null. */
+    private static UUID maker(Entity thing) {
+        if (thing instanceof TraceableEntity t && t.getOwner() != null) return t.getOwner().getUUID();
+        CompoundTag mark = thing.getPersistentData().getCompound(Spawned.MARK);
+        return mark.hasUUID(BY) ? mark.getUUID(BY) : null;
     }
 
     /**
@@ -94,7 +108,9 @@ public final class Deeds {
             CompoundTag its = Turn.whose().getPersistentData().getCompound(Spawned.MARK).getCompound(ITEM);
             if (!its.isEmpty()) carries.put(ITEM, its.copy());
         }
-        if (!carries.isEmpty()) thing.getPersistentData().put(Spawned.MARK, carries);
+        if (carries.isEmpty()) return;
+        if (by instanceof LivingEntity) carries.putUUID(BY, by.getUUID()); // (what a thing brings has its maker's in the copy)
+        thing.getPersistentData().put(Spawned.MARK, carries);
     }
 
     /** Whose doing it is that something happens: who is named, else whose turn it is, or null. */
@@ -112,8 +128,8 @@ public final class Deeds {
      */
     private static Change onAnother(Entity on, Entity named, String deed) {
         Entity who = doer(named);
-        boolean itself = who == on || who instanceof TraceableEntity its && !(who instanceof LivingEntity) && its.getOwner() == on;
-        return who == null || itself ? null : carried(who, deed);
+        if (who == null || who == on || !(who instanceof LivingEntity) && on.getUUID().equals(maker(who))) return null;
+        return carried(who, deed);
     }
 
     // ------------------------------------------------------------------ as it happens

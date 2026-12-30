@@ -399,6 +399,8 @@ public final class DivineTestkit {
                                 .executes(c -> say(c, StrengthChecks.wither(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"))))))
                         .then(Commands.literal("fight").then(Commands.argument("label", StringArgumentType.word()).then(Commands.argument("seconds", IntegerArgumentType.integer(1, 120))
                                 .executes(c -> say(c, StrengthFights.start(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"), IntegerArgumentType.getInteger(c, "seconds"))))
+                                .then(Commands.literal("only").then(Commands.argument("pattern", StringArgumentType.greedyString()).executes(c -> say(c, StrengthFights.start(c.getSource().getServer().overworld(),
+                                        StringArgumentType.getString(c, "label"), IntegerArgumentType.getInteger(c, "seconds"), StringArgumentType.getString(c, "pattern"))))))
                                 .then(Commands.argument("dimension", DimensionArgument.dimension()).executes(c -> say(c, StrengthFights.start(DimensionArgument.getDimension(c, "dimension"),
                                         StringArgumentType.getString(c, "label"), IntegerArgumentType.getInteger(c, "seconds"))))))))
                         .then(Commands.literal("player").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("label", StringArgumentType.word())
@@ -413,7 +415,8 @@ public final class DivineTestkit {
                         .then(Commands.literal("cases").then(Commands.argument("player", StringArgumentType.word()).executes(c -> with(c, StrengthCases::all))))
                         .then(Commands.literal("ready").executes(c -> say(c, StrengthCases.ready())))
                         .then(Commands.literal("uses").then(Commands.argument("label", StringArgumentType.word())
-                                .executes(c -> say(c, StrengthUses.start(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"))))))
+                                .executes(c -> say(c, StrengthUses.start(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"), null)))
+                                .then(Commands.argument("pattern", StringArgumentType.greedyString()).executes(c -> say(c, StrengthUses.start(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"), StringArgumentType.getString(c, "pattern")))))))
                         .then(Commands.literal("wield").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("label", StringArgumentType.word())
                                 .executes(c -> with(c, p -> StrengthItems.wield(p, StringArgumentType.getString(c, "label")))))))
                         .then(Commands.literal("bench").then(Commands.argument("rounds", IntegerArgumentType.integer(1, 1000))

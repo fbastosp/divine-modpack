@@ -43,10 +43,13 @@ param(
   [switch]$NoRestart,
   [switch]$ItemsOnly,         # items and the player only: no creature is read and none fights
   [switch]$PowersOnly,        # the fights and the items' tries only: no stats of creatures or items
+  [string]$Items,             # with -PowersOnly, to look at some again after a fix: only the items whose id fits this pattern are tried...
+  [string]$Mobs,              # ...and only such creatures fight (nobody, when only -Items is given)
   [switch]$CheckOnly,
   [switch]$GeneratorOnly
 )
 $ErrorActionPreference = 'Stop'
+$onlyMobs = if ($Mobs) { " only $Mobs" } else { '' }
 if (-not $Memory) { $Memory = if ($Instance) { '6G' } else { '3G' } }
 $ws = Split-Path -Parent $PSScriptRoot
 if (-not $Design) { $Design = Join-Path $ws 'docs\progression\test-design-strength.yaml' }
@@ -213,14 +216,14 @@ try {
   [IO.File]::WriteAllText((Join-Path $runDir 'data\base-cases.txt'), $cases + "`n", $utf8)
   Write-Output ($cases -split "`n" | ForEach-Object { "   [base] $_" })
   Write-Output "   [base] $(Read-Game 'wield Tester base')"
-  Write-Output "   [base] $(Read-Game 'uses base' 45)"
+  Write-Output "   [base] $(Read-Game ("uses base $Items".Trim()) 45)"
   if (-not $ItemsOnly) {
   Write-Output "   [base] $((Send 'testkit strength keep') -replace '^.*testkit: ', '')"
   Kept 'base'
   if (-not $Instance) { $bench = (Send 'testkit strength bench 40') -replace '^.*testkit: ', ''
   [IO.File]::WriteAllText((Join-Path $runDir 'data\bench.txt'), "without a design: $b0`nwith one: $bench`n", $utf8)
   Write-Output "   [base] $bench"
-  Write-Output "   [base] $(Read-Game "fight base $FightSeconds")" }
+  if ($Mobs -or -not $Items) { Write-Output "   [base] $(Read-Game "fight base $FightSeconds$onlyMobs")" } }
   if (-not $PowersOnly) {
   Write-Output "   [base] an arrow whose shooter is gone: $(Read-Game 'orphan base-orphan minecraft:skeleton')"
   Write-Output "   [base] $(Read-Game 'wither base')"
@@ -234,8 +237,8 @@ try {
     if ($s -eq $order[-1]) { Phase $s $open -Everywhere } else { Phase $s $open }
     Kept $s
   }
-  if (-not $ItemsOnly) {
-    Write-Output "   [$($order[-1])] $(Read-Game "fight $($order[-1]) $FightSeconds")"
+  if (-not $ItemsOnly -and ($Mobs -or -not $Items)) {
+    Write-Output "   [$($order[-1])] $(Read-Game "fight $($order[-1]) $FightSeconds$onlyMobs")"
     Write-Output "   [$($order[-1])] $(Read-Game "wither $($order[-1])")"
   }
   Set-Sight $order[-1]

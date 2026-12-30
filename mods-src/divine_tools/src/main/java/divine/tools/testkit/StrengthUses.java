@@ -51,14 +51,17 @@ import java.util.TreeMap;
  * whether it was the item's doing, which the kit tells by itself: a method of an item's class is among the calls that led
  * there, or it comes from a thing that such a call brought into the world. For tools\StrengthTest.java.
  * <p>
- * uses LABEL: sixteen players at a time, each on a stone floor of its own high above the spawn, about three seconds an item.
+ * uses LABEL [PATTERN]: sixteen players at a time, each on a stone floor of its own high above the spawn, about three seconds an item.
  * Server thread.
  */
 final class StrengthUses {
     private static final int PLAYERS = 16, HEIGHT = 200, LENGTH = 66, PAIRS = 12;
-    /** the methods an item's own code is in, as the running game names them: use, useOn, finishUsingItem, hurtEnemy, releaseUsing, onUseTick, interactLivingEntity, inventoryTick; and Forge's */
+    /**
+     * the methods an item's own code is in, as the running game names them: use, useOn, finishUsingItem, hurtEnemy, releaseUsing,
+     * onUseTick, interactLivingEntity, inventoryTick; and Forge's. (Not by their readable names: a method called "use" of an item's
+     * class may be its mod's event handler, as the bandage's of Majrusz's Difficulty is.)
+     */
     private static final Set<String> CODE = Set.of("m_7203_", "m_6225_", "m_5922_", "m_7579_", "m_5551_", "m_5929_", "m_6880_", "m_6883_",
-            "use", "useOn", "finishUsingItem", "hurtEnemy", "releaseUsing", "onUseTick", "interactLivingEntity", "inventoryTick",
             "onArmorTick", "onInventoryTick", "onLeftClickEntity", "onEntitySwing", "onStopUsing", "onItemUseFirst");
     /** on a thing an item brought into the world, and on what that brings in turn */
     private static final String BROUGHT = "divine_kit_item";
@@ -70,6 +73,8 @@ final class StrengthUses {
         Villager target;
         String error;
         boolean attacking;
+        /** the kinds of thing this item brought into the world: some are gone before what they do is done */
+        final Set<Class<?>> brought = new java.util.HashSet<>();
         final Map<String, JsonObject> seen = new TreeMap<>();
 
         Try(Item item, ServerPlayer player, BlockPos at) { this.item = item; this.player = player; this.at = at; }
@@ -92,11 +97,13 @@ final class StrengthUses {
 
     static void forget() { level = null; items = null; out = null; batch.clear(); players.clear(); }
 
-    static String start(ServerLevel in, String name) {
+    /** {@code only}: a pattern for the items' ids, to try some again (null: every one with code of its own). */
+    static String start(ServerLevel in, String name, String only) {
         if (busy()) return "busy: " + status();
         forget();
         List<Item> all = new ArrayList<>();
-        for (Item i : ForgeRegistries.ITEMS) if (hasCode(i)) all.add(i);
+        java.util.function.Predicate<String> wanted = only == null ? x -> true : java.util.regex.Pattern.compile(only).asMatchPredicate();
+        for (Item i : ForgeRegistries.ITEMS) if (wanted.test(String.valueOf(ForgeRegistries.ITEMS.getKey(i))) && hasCode(i)) all.add(i);
         for (int i = 0; i < PLAYERS; i++) {
             String who = "Trier" + i;
             String said = TestPlayers.spawn(in.getServer(), who);
@@ -275,18 +282,25 @@ final class StrengthUses {
         return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(l -> l.anyMatch(f -> Item.class.isAssignableFrom(f.getDeclaringClass()) && CODE.contains(f.getMethodName()) || f.getDeclaringClass() == Item.class && f.getMethodName().equals("m_5922_")));
     }
 
-    /** Whether something an item brought into the world is doing this now: it is among the calls, by its class, and there is one of them here. */
+    /** Whether something an item brought into the world is doing this now: it is among the calls, by its class. */
     private static boolean itemsThing(Try t) {
-        List<Entity> brought = level.getEntities((Entity) null, new AABB(t.at).inflate(23), e -> e.getTags().contains(BROUGHT));
-        if (brought.isEmpty()) return false;
-        return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(l -> l.anyMatch(f -> brought.stream().anyMatch(e -> f.getDeclaringClass().isInstance(e) && f.getDeclaringClass() != Entity.class && f.getDeclaringClass() != LivingEntity.class)));
+        if (t.brought.isEmpty()) return false;
+        return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(l -> l.anyMatch(f -> f.getDeclaringClass() != Entity.class && f.getDeclaringClass() != LivingEntity.class
+                && t.brought.stream().anyMatch(c -> f.getDeclaringClass().isAssignableFrom(c))));
     }
+
+    /** Whether this happens as a player touches a thing (playerTouch): the player's own step, nobody's turn. */
+    private static boolean touched() { return StackWalker.getInstance().walk(l -> l.anyMatch(f -> f.getMethodName().equals("m_6123_"))); }
 
     /** A thing joins the world: whether an item brought it, or a thing that an item brought. */
     static void joins(EntityJoinLevelEvent e) {
         if (items == null || e.getLevel() != level || e.getEntity() instanceof LivingEntity) return;
         Try t = of(e.getEntity().position());
-        if (t != null) attempt(t, () -> { if (itemsCode() || itemsThing(t)) e.getEntity().addTag(BROUGHT); });
+        if (t != null) attempt(t, () -> {
+            if (!itemsCode() && !itemsThing(t)) return;
+            e.getEntity().addTag(BROUGHT);
+            t.brought.add(e.getEntity().getClass());
+        });
     }
 
     static void before(LivingHurtEvent e) { if (items != null) before = e.getAmount(); }
@@ -322,6 +336,7 @@ final class StrengthUses {
             n.addProperty("by", kind(by));
             n.addProperty("item", items);
             n.addProperty("own", own);
+            if (touched()) n.addProperty("touch", true);
             n.addProperty("times", 0);
             n.add("pairs", new JsonArray());
             return n;

@@ -75,13 +75,17 @@ final class StrengthFights {
 
     static void forget() { level = null; kinds = null; out = null; batch.clear(); }
 
-    static String start(ServerLevel in, String name, int seconds) {
+    static String start(ServerLevel in, String name, int seconds) { return start(in, name, seconds, null); }
+
+    /** {@code only}: a pattern for the creatures' ids, to see some again (null: every kind). */
+    static String start(ServerLevel in, String name, int seconds, String only) {
         if (busy()) return "busy: " + status();
         level = in;
         label = name;
         length = seconds * 20;
         kinds = new ArrayList<>();
         for (EntityType<?> t : ForgeRegistries.ENTITY_TYPES) if (DefaultAttributes.hasSupplier(t) && t != EntityType.PLAYER && t != EntityType.ARMOR_STAND) kinds.add(t);
+        if (only != null) kinds.removeIf(t -> !EntityType.getKey(t).toString().matches(only));
         kinds.sort(Comparator.comparing(t -> EntityType.getKey(t).toString()));
         next = 0;
         out = new JsonArray();

@@ -47,7 +47,7 @@ final class StrengthCases {
         List<String> out = new ArrayList<>();
         for (Map.Entry<String, Function<ServerLevel, String>> c : List.<Map.Entry<String, Function<ServerLevel, String>>>of(
                 Map.entry("threads", StrengthCases::threads), Map.entry("totem", l -> totem(l, p)), Map.entry("chain", StrengthCases::chain),
-                Map.entry("answer", StrengthCases::answer), Map.entry("item", l -> item(l, p)), Map.entry("older", StrengthCases::older))) {
+                Map.entry("answer", StrengthCases::answer), Map.entry("item", l -> item(l, p)), Map.entry("holding", StrengthCases::holding), Map.entry("older", StrengthCases::older))) {
             String said;
             try { said = c.getValue().apply(in); }
             catch (RuntimeException | LinkageError ex) {
@@ -203,24 +203,58 @@ final class StrengthCases {
 
     /**
      * A player uses an item (a name tag) on a creature, and the item's code hurts it by 3 without saying who does it; then
-     * something that this code brought into the world does the same, by 2, in its own turn.
+     * something that this code brought into the world does the same, by 2, in its own turn; to that creature, and to the player.
      */
     private static String item(ServerLevel in, ServerPlayer p) {
-        float[] took = new float[2];
+        float[] took = new float[3];
         Entity[] brought = new Entity[1];
+        MobEffectInstance safe = p.getEffect(MobEffects.DAMAGE_RESISTANCE);
+        p.removeEffect(MobEffects.DAMAGE_RESISTANCE);
         Pig named = creature(in, new Pig(EntityType.PIG, in) {
             @Override
             public void setCustomName(Component name) { // the item's code calls this
                 took[0] = takes(this, () -> hurt(damageSources().generic(), 3));
-                brought[0] = thing(in, () -> took[1] = takes(this, () -> hurt(damageSources().generic(), 2)));
+                brought[0] = thing(in, () -> {
+                    took[1] = takes(this, () -> hurt(damageSources().generic(), 2));
+                    took[2] = takes(p, () -> p.hurt(damageSources().generic(), 2));
+                });
                 in.addFreshEntity(brought[0]);
             }
         });
         new ItemStack(Items.NAME_TAG).setHoverName(Component.literal("case")).interactLivingEntity(p, named, InteractionHand.MAIN_HAND);
         if (brought[0] == null) return "the item's code never ran";
+        p.setHealth(p.getMaxHealth());
         in.tickNonPassenger(brought[0]);
+        p.setHealth(p.getMaxHealth());
         brought[0].discard();
-        return "3 became " + took[0] + ", 2 by what it brought became " + took[1];
+        if (safe != null) p.addEffect(new MobEffectInstance(safe));
+        return "3 became " + took[0] + ", 2 by what it brought became " + took[1] + ", 2 on whoever used it " + took[2];
+    }
+
+    /**
+     * A creature with twice as long effects and twice the healing holds another, as Cataclysm's Ignis holds what it has caught: as
+     * it sees to where it sits, it gives it an effect and heals itself. The game has that done in the held one's turn.
+     */
+    private static String holding(ServerLevel in) {
+        LivingEntity holder = creature(in, new Pig(EntityType.PIG, in) {
+            @Override
+            protected void positionRider(Entity held, MoveFunction how) {
+                if (!(held instanceof LivingEntity it)) return;
+                it.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100));
+                heal(1);
+            }
+        });
+        LivingEntity held = creature(in, new Pig(EntityType.PIG, in) {
+            @Override
+            public void tick() { getVehicle().positionRider(this); }
+        });
+        holder.getPersistentData().put(MARK, twice("effects", "healing"));
+        holder.setHealth(5);
+        if (!held.startRiding(holder, true)) return "it couldn't be held";
+        held.removeAllEffects();
+        holder.setHealth(5);
+        in.tickNonPassenger(held);
+        return "what it holds has an effect of " + lasts(held, MobEffects.WEAKNESS) + ", it healed by " + (holder.getHealth() - 5);
     }
 
     /** A zombie that was in the world before the design named its kind: read from disk without a mark of the mod; then through a portal. */

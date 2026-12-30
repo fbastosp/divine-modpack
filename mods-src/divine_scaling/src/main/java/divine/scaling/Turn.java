@@ -33,6 +33,16 @@ public final class Turn {
 
     public static void ends(Entity before) { whose = before; }
 
+    /**
+     * A creature sees to where whoever it carries sits. The game has that done in the rider's turn, but it is the carrier's doing:
+     * a boss that holds what it has caught burns it there, and drinks from it (Cataclysm's Ignis).
+     */
+    public static void carries(Entity carrier, Entity rider, Operation<Void> code) {
+        if (!Deeds.here(carrier.level())) { code.call(rider); return; }
+        Entity before = begins(carrier);
+        try { code.call(rider); } finally { ends(before); }
+    }
+
     /** Whose turn it is now, or null. */
     static Entity whose() { return whose; }
 

@@ -53,7 +53,9 @@ public final class StrengthPowers {
     // ------------------------------------------------------------------ asked: outside every other hook
     public static boolean effectAsked(LivingEntity on, MobEffectInstance e, Entity by) {
         if (!reads() || on.level().isClientSide || by == null && stray(on)) return false;
-        OPEN.push(new Asked("effect", BuiltInRegistries.MOB_EFFECT.getKey(e.getEffect()) + " " + (e.getAmplifier() + 1) + (e.getEffect().isInstantenous() ? " instant" : ""), e.getDuration(), on, by, on.position(), own(on, by)));
+        // given as another takes hold, for as long as that one came out: made from it
+        boolean made = OPEN.stream().anyMatch(outer -> outer.kind.equals("effect") && outer.after != outer.before && outer.after == e.getDuration());
+        OPEN.push(new Asked("effect", BuiltInRegistries.MOB_EFFECT.getKey(e.getEffect()) + " " + (e.getAmplifier() + 1) + (made ? " made from another" : e.getEffect().isInstantenous() ? " instant" : ""), e.getDuration(), on, by, on.position(), own(on, by)));
         return true;
     }
 
@@ -92,10 +94,16 @@ public final class StrengthPowers {
     static void healsBefore(LivingHealEvent e) { healing = e.getAmount(); }
 
     static void healsAfter(LivingHealEvent e) {
-        if (!reads() || e.getEntity().level().isClientSide || stray(e.getEntity())) return;
+        if (!reads() || e.getEntity().level().isClientSide || stray(e.getEntity()) || born(e.getEntity())) return;
         Asked a = new Asked("healing", "healing", healing, e.getEntity(), null, e.getEntity().position(), true);
         a.after = e.isCanceled() ? 0 : e.getAmount();
         written(a);
+    }
+
+    /** A creature heals as it is made, in nobody's turn: many fill up so (dragons, a sea serpent). That is no healing, and stays as it is. */
+    private static boolean born(Entity on) {
+        if (on instanceof Villager || on instanceof net.minecraft.world.entity.player.Player) return false;
+        return StackWalker.getInstance().walk(l -> l.noneMatch(f -> f.getMethodName().equals("m_8119_") || f.getMethodName().equals("m_6083_"))); // tick, rideTick
     }
 
     /**
