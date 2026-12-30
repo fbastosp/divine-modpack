@@ -1,6 +1,6 @@
 # The game's progression design
 
-> **Status:** current · **Updated:** 2026-12-29
+> **Status:** current · **Updated:** 2026-12-30
 > **Scope:** the files that describe the pack's progression (which stage opens what, and how), and their format.
 > **Read when:** designing or changing the progression, or writing a test design.
 > **Decisions:** D-014 (the format), D-019 (the previous board is a starting point, not the plan), D-015 and D-040 (`divine_stage` reads it; values by stage go to the mod that applies them), D-041 (everything the owner tunes is written here).

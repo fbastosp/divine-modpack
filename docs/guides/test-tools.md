@@ -1,6 +1,6 @@
 # Test tools: a player and a game client that test by themselves
 
-> **Status:** current · **Updated:** 2026-12-29
+> **Status:** current · **Updated:** 2026-12-30
 > **Scope:** how to use the test player (`/testkit`) and the automated client test (`tools\client-test.ps1`), the script format, their limits.
 > **Read when:** you need what a test checks, a command of the test player or a step of a client script. Which test to run, how, and when to believe it: the `test` skill (`.claude/skills/test/SKILL.md`). Longer than one read: open the part you need (`grep -n '^##'`).
 

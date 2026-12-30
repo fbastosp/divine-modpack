@@ -154,7 +154,7 @@ The same words and numbers as a mob's, for every player alike, at the top or und
 - **A potion's tooltip** goes on showing the mod's time when `effects` changes how long it lasts. A small hook could mend it, if the pack ever changes potions.
 - **The game's own debug screen (F3)** works out "Local Difficulty" by itself: it shows vanilla's number whatever `world_age` says.
 
-**What it costs,** measured with a design that names everything: an effect given takes 0.17 to 0.24 millionths of a second instead of 0.05; for each thing a player carries 20 billionths of a second a tick, 34 when the design names it, so with full pockets at most 25 millionths of a second in every second. A creature set on fire, an explosion, a cooldown, a healing: less than an effect, and they are rarer.
+**What it costs,** measured with a design that names everything: an effect given takes 0.17 to 0.24 millionths of a second instead of 0.05; for each thing a player carries 20 billionths of a second a tick, 34 when the design names it, so with full pockets at most 25 millionths of a second in every second. A creature set on fire, an explosion or a cooldown takes less than an effect, a healing about as much, and all of them are rarer.
 
 ### 4.7 Asking it, and the code
 `/divine strength` (what is in force, what it cost, what the limits cut), `/divine strength mob KIND [DIMENSION]` (what one that spawns now gets, and from which line), `/divine strength of TARGETS` (what these mobs carry), `/divine strength item ITEM` (what the design makes of it), `/divine strength told` (whether a game told by this server would answer the same). Operators only.

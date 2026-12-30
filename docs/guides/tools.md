@@ -1,6 +1,6 @@
 # Our tools
 
-> **Status:** current · **Updated:** 2026-12-29
+> **Status:** current · **Updated:** 2026-12-30
 > **Scope:** every tool of ours: what it is for, when to run it, how long it takes; then each one's options.
 > **Read when:** you need a tool's options, or wonder whether one exists. Which test covers which change: the `test` skill (`.claude/skills/test/SKILL.md`), the only place that table is kept.
 > **Related:** `test-tools.md` (what each test checks, the test player's commands, the client test's script), `balance-toolkit.md`, `.claude/rules/tools-and-tests.md` (writing a tool, the traps). What is planned: `docs/roadmap.md`, "What each phase brings to our tools and rules".

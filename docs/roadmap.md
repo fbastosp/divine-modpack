@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** current · **Updated:** 2026-12-29
+> **Status:** current · **Updated:** 2026-12-30
 > **Scope:** the order of the work: seven phases, why in this order, what each needs from the owner, and what each brings to our tools and rules; the owner's future prompts in his own words, each with an enhanced version; ideas for the game not designed yet.
 > **Read when:** starting a session (what comes next, and why), planning work, or before giving Claude one of the future prompts.
 > **Not here:** the open items themselves (`backlog.md`, each tagged with its phase); decisions (`decisions.md`); principles (`vision.md`, part 2); how each of our mods works (`systems/`).
