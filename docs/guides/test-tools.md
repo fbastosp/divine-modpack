@@ -150,6 +150,16 @@ tools\client-test.ps1 -Name strength -Script tests\client\strength.json `
   -ExtraConfig .cache\progression\strength\config\divine_stage.json, .cache\progression\strength\config\divine_scaling.json
 ```
 
+With the old instance's mods: the same with `tests\client\big-strength.json`, which also asks some of the mods' items and that no stage opening freezes the picture. Its `config\` and `defaultconfigs\` are copied into `.cache\client\big-strength\` first, and Structurify is left out:
+
+```
+$jars = Get-ChildItem "..\Eyes of Divine (Copy)\mods" -Filter *.jar | Where-Object Name -notmatch 'structurify' | ForEach-Object FullName
+tools\client-test.ps1 -Name big-strength -Keep -NewWorld -Memory 6G -Timeout 1800 -ExtraMods $jars -Script tests\client\big-strength.json `
+  -ExtraConfig .cache\progression\strength\config\divine_stage.json, .cache\progression\strength\config\divine_scaling.json
+```
+
+**What it costs while playing:** `tests\client\big-strength-cost.json`, a crowded fight, run twice in the same way: with our mods and the settings of `tests\client\big-strength-cost\` (everything named, by 1.0001: all of the work and none of the effect), and with `-NoOwnMods` and our other five jars from `.cache\mods-build\` among `-ExtraMods`. Compare the server's tick and the frames.
+
 The test kit's commands for it: `testkit strength dump LABEL [DIMENSION]`, `keep`, `kept LABEL`, `wither LABEL`, `raid LABEL`, `gear LABEL COUNT`, `sight PLAYER MOB DISTANCE LABEL`, `fight LABEL SECONDS [DIMENSION]`, `orphan LABEL MOB`, `bench ROUNDS` (what the note of whose turn it is costs), `items LABEL`, `wield PLAYER LABEL`, `player PLAYER LABEL`, `dies PLAYER`, `hurt PLAYER HEALTH`, `status`. What the mod itself says: `/divine strength`, `/divine strength mob KIND [DIMENSION]` (what one that spawns now gets, and from which line), `/divine strength of TARGETS` (what these carry), `/divine strength item ITEM`, `/divine strength told`.
 
 ### Rates by stage (`divine_worldgen`, step 6, D-043)
@@ -361,8 +371,9 @@ A JSON file: `{"steps": [ ... ]}`, optionally `"world": {"seed": "divine", "mode
 | `"compass": "explorer"` or `"nature"`, with optional `"expect"`, `"expectNot"` | what the compass in the player's main hand shows on the client, watched for three seconds: its needle (the direction the compass's own item property gives, once a tick: `needle steady` when it settles, `needle wandering` when it keeps moving; judged on the last half of the samples) and whether its screen text would show coordinates and a distance (`numbers shown` or `numbers hidden`). Written for Explorer's Compass 1.4.0 and Nature's Compass 1.12.0 |
 | `"expectFrames": {"mark": "label", "maxFrameMs": N}` | the longest frame after that mark must not exceed N ms |
 | `"screenshot": "name"` | saves `screenshots\name.png`; the report gives its mean colour |
-| `"tooltip": "minecraft:diamond_sword"` | the item's tooltip as this game draws it, its uses included. With `"expect"`: a text, or a list of texts found one after the other |
-| `"me": true` | the player's health, armour, attack and speed as this game has them (what the hearts and the armour bar are drawn from). With `"expect"`, as above |
+| `"tooltip": "minecraft:diamond_sword"` | the item's tooltip as this game draws it, its uses included. With `"expect"`: a text, or a list of texts found one after the other; with `"expectAll"`: a list, in any order |
+| `"hover": 36` | the mouse put over that slot of the open screen (in the inventory 5 to 8 are the armour, 36 to 44 the hotbar), in this game only; a screenshot after it shows the tooltip as drawn |
+| `"me": true` | the player's health, armour, attack speed and walking speed as this game has them (what the hearts and the armour bar are drawn from). With `"expect"`, as above |
 | `"open": "inventory"`, `"close": true` | opens the inventory (with JEI beside it), closes any screen |
 | `"open": "advancements"`, with optional `"tab": "ID"` | opens the advancement screen (a mod's own, if one replaces it), on the tab with that first advancement |
 | `"advancements": "name"`, with optional `"expect": {...}` | what the game shows of the advancements, and the pop-ups and chat lines since the last such step ("Advancements", above, with the keys) |

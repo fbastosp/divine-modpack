@@ -39,8 +39,9 @@ import java.util.zip.GZIPOutputStream;
 /**
  * Items' own stats, from the design, the same from the first day to the last (D-039, D-040): what a weapon hits for and how
  * fast, what armour takes off, how long a thing lasts, or any stat an item gives, by its id. An item is asked for them in
- * two places of the game (mixin/ItemStackMixin), and answers what the design makes of what its mod gave; nothing is written
- * into the item, so its tooltip, its bar and its use agree, and a stack made before is as one made after.
+ * two places of the game (mixin/ItemStackMixin), and once more for the bar of a worn one (mixin/ItemMixin); it answers what the
+ * design makes of what its mod gave. Nothing is written into the item, so its tooltip, its bar and its use agree, and a stack
+ * made before is as one made after.
  * docs/systems/scaling.md, section 4.4.
  * <p>
  * Which lines name which item is worked out when the settings or the #tags load. The game of a player elsewhere needs the
@@ -51,8 +52,15 @@ import java.util.zip.GZIPOutputStream;
  * table (C-04).
  */
 public final class Items {
-    /** the game's ids for a weapon's own damage and speed, which its tooltip shows with the player's counted in (Item.BASE_ATTACK_...) */
-    private static final UUID DAMAGE = UUID.fromString("CB3F55D3-645C-4F38-A497-9C13A33DB5CF"), SPEED = UUID.fromString("FA233E1C-4180-4865-B01B-BCCE9785ACA3");
+    /**
+     * The game's ids for a weapon's own damage and speed, which its tooltip shows with the player's counted in. The very objects:
+     * the tooltip knows them by identity, and an equal one would show as "+4 Attack Damage". The game shows them only to a kind of item.
+     */
+    private static final class Main extends Item {
+        static final UUID DAMAGE = BASE_ATTACK_DAMAGE_UUID, SPEED = BASE_ATTACK_SPEED_UUID;
+
+        private Main() { super(new Properties()); } // never made
+    }
 
     /** the name of a stat an item was given: whoever wears it, a mob as well, shows where it comes from */
     private static final String GIVEN = Change.NAME + " item";
@@ -122,7 +130,7 @@ public final class Items {
                 Attribute stat = Mobs.statOf(e.getKey());
                 if (stat == null) continue; // said below
                 boolean shown = stat == Attributes.ATTACK_DAMAGE || stat == Attributes.ATTACK_SPEED;
-                Own own = new Own(stat, c, stat == Attributes.ATTACK_SPEED ? SPEED : DAMAGE, shown && player.hasAttribute(stat) ? player.getBaseValue(stat) : 0);
+                Own own = new Own(stat, c, stat == Attributes.ATTACK_SPEED ? Main.SPEED : Main.DAMAGE, shown && player.hasAttribute(stat) ? player.getBaseValue(stat) : 0);
                 stats.put(stat, own);
                 if (c.adds() && e.getValue().rule().target().rule().exact() != null) anew.add(own);
             }

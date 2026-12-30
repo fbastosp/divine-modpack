@@ -26,7 +26,7 @@ import java.util.Map;
  * Items' own stats as the game has them (step 5, divine_scaling), for tools\StrengthTest.java. Nothing here asks the mod
  * under test.
  * <ul>
- * <li>items LABEL: every item: how many uses, and what it gives in each slot, in the order the game hands it out.</li>
+ * <li>items LABEL: every item: how many uses, what it gives in each slot, in the order the game hands it out, and its bar once half worn.</li>
  * <li>wield PLAYER LABEL: the test player holds some and hits a villager with each, rested; wears others; uses one up.</li>
  * </ul>
  * Server thread.
@@ -76,6 +76,10 @@ final class StrengthItems {
                     slots.add(s.getName(), l);
                 }
                 if (slots.size() > 0) o.add("slots", slots);
+                if (stack.getMaxDamage() > 1) { // half worn: how long the game draws its bar (13 when new)
+                    stack.setDamageValue(stack.getMaxDamage() / 2);
+                    o.addProperty("bar", stack.getBarWidth());
+                }
             } catch (RuntimeException | LinkageError ex) { o.addProperty("error", ex.toString()); }
             out.add(o);
         }

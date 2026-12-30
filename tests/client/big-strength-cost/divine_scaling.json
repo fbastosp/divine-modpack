@@ -1,0 +1,7 @@
+{
+  "_about": "For tests/client/big-strength-cost.json: every creature, every item and the player named, each number so close to 1 that nothing plays differently. All of divine_scaling's work is done and none of it shows: what is left is its cost.",
+  "mobs": { "from_start": [ { "match": "*:*", "gives": { "health": { "times": 1.0001 }, "armor": { "times": 1.0001 }, "speed": { "times": 1.0001 }, "sight": { "times": 1.0001 }, "damage": { "times": 1.0001 } } } ] },
+  "world_age": {},
+  "items": [ { "match": "*:*", "gives": { "damage": { "times": 1.0001 }, "armor": { "times": 1.0001 }, "durability": { "times": 1.0001 } } } ],
+  "player": { "from_start": { "damage": { "times": 1.0001 } } }
+}

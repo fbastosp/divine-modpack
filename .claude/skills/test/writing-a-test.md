@@ -11,6 +11,8 @@ For a new check, a new test tool, a script for the test client. Each line is a w
 - **From vanilla only when its moment came:** what a tag holds and which trade a villager picks change with the mods. Otherwise "not judged" (T-40).
 - **Read the yardstick with the same facts** as what is compared to it: one dumped before the rules load lacks what only the rules ask for (T-17).
 - **"Enough" is how many the data should hold,** not a share alone: 9% of 500 rolls is 44 (T-18).
+- **Two samples can agree by chance:** some mods toss a coin for a creature's stats (an elephant with tusks or without). What may be random is read many times before it is called fixed (2026-12-30).
+- **What a person sees is asked of what draws it,** not only of the number behind it: every sword's uses were right, and the bar under it was drawn from another number (2026-12-30).
 
 ## The moment
 - **Bring the moment about; don't wait for luck.** If the check needs a search still running when the server stops, hold the thread that runs it (`testkit holdsearches`, `holdworkers`) (T-42).
@@ -34,6 +36,7 @@ For a new check, a new test tool, a script for the test client. Each line is a w
 - **A client "without our mods" still needs the test driver:** `-NoOwnMods -ExtraMods <the divine_tools jar>` (T-10).
 
 ## Reading what came out
+- **A reading that isn't there fails,** it is never skipped: after a restart nobody had brought the test player back, and four phases passed without them, silently (2026-12-30).
 - **Keep the test's own work out of the measure:** put a mark before it inspects anything (T-06).
 - **A freeze is counted from one tick's start to the next one's, and asked whom it waits for** (`testkit ticks`): a watch that timed only the inside of each tick missed what came between two, and only the kept stack told that a wait of up to 20 s was the game's own, not ours (T-49).
 - **Two pieces of land are compared part by part:** one biome, one height band, against the rock there. Totals differ by more than the effect (T-16).

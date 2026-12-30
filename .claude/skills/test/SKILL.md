@@ -24,7 +24,7 @@ Times are for a small set of mods, then with the old instance's 175. "?" means n
 | what can be made, found, dropped, traded, enchanted | `tools\absence-test.ps1` (`-Lock <mod>` for one mod) | 8 min | 40 min |
 | what shows in the advancements | `tools\advancements-test.ps1` (`-Lock <mod>` for one mod); on the screen: `tools\client-test.ps1` with `tests\client\advancements.json` | 2 min; 1.5 min | 3 min |
 | loot by stage | `tools\loot-test.ps1` | 2 min | 4 min |
-| how strong mobs are, by stage | `tools\strength-test.ps1` | 4 min | ? |
+| how strong mobs, items and the player are, by stage | `tools\strength-test.ps1` (`-ItemsOnly`: without the creatures); on the screen: `tools\client-test.ps1` with `tests\client\strength.json`, or `big-strength.json` with the old instance's mods | 6 min (2 min); 2.5 min | 25 min (7 min); about 6 min |
 | how often things spawn, generate, appear, by stage | `tools\rates-test.ps1` | 45 min | 1.5 to 2.5 h |
 | what is locked in new land; overworld copies; a structure hidden | `tools\worldgen-test.ps1` (`-Copies`, `-Terrain`, `-Structures`, `-Compare`) | ? | ? |
 | a copy that should equal a mod's own world, block for block | `tools\worldgen-1to1.ps1` | 5 min | |

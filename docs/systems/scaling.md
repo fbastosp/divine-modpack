@@ -54,7 +54,7 @@ stages:
 What reading the game's code settled (2026-12-29; nothing run):
 - **Stats:** all 1,056 mobs of the old instance have them, so one mechanism reaches every mob. 60 have health, damage or armour changed by their own mod as they spawn: ours has to come after. The game allows no more than 1,024 health and 30 armour, whatever is asked, unless a mod lifts it. The old instance had two: AttributeFix, and Dungeon Now Loading for health alone. Every mod that does it, compared: `docs/mods/attribute-limits.md`.
 - **Damage:** changing the damage stat would miss most of it. Of the places in the mods' code where a creature hurts another, 196 follow the stat and 190 hold a number of their own (the Hydra's bite: 48). Forge asks about every hit as it lands (`LivingHurtEvent`), whoever dealt it and however, so damage is changed there. The stat itself is then left alone, or a plain hit would be changed twice.
-- **Items:** the game asks for a stack's damage, attack speed and armour in one place (`ItemStack.getAttributeModifiers`, with Forge's event) and for its durability in one other (`ItemStack.getMaxDamage`): all 413 weapons and 442 armour pieces with such stats, and their tooltips with them.
+- **Items:** the game asks for a stack's damage, attack speed and armour in one place (`ItemStack.getAttributeModifiers`, with Forge's event) and for its durability in one other (`ItemStack.getMaxDamage`; only the bar under a worn thing is reckoned elsewhere, section 4.4): all 413 weapons and 442 armour pieces with such stats, and their tooltips with them.
 - **Vanilla's local difficulty:** worked out in one place (`Level.getCurrentDifficultyAt`), and in one more while land is made (`WorldGenRegion`).
 
 ## 4. How it works
@@ -73,7 +73,11 @@ What reading the game's code settled (2026-12-29; nothing run):
 - **`sight`:** the game copies the distance into a mob's hunting behaviour before its stats can change, so the behaviour is told again (also each time the mob is read from disk).
 - **A raid's bar** counts its raiders before they join the world; it is told what they got.
 - **The game's limits** (`docs/mods/attribute-limits.md`): a number cut by one is said in the log, once for each kind and stat, and by `/divine strength`.
-- **Not changed:** the player (a step of its own), the armour stand.
+- **Not changed:** the player (section 4.5), the armour stand.
+
+**What it doesn't reach:** creatures moved by their own code instead of the speed stat; creatures that hunt by a distance of their own (`sight` then only makes them follow longer; ten in the old modpack: five of Alex's Mobs', the five golems of Brass-Amber BattleTowers); "bosses" that aren't living creatures to the game.
+
+**What it costs,** with every one of the old modpack's 1,047 kinds named: 22 thousandths of a second as the world loads, 8 to 21 as a stage opens, 8 to 9 millionths of a second for each mob that spawns.
 
 ### 4.2 The damage of everything a mob does (step 2, built 2026-12-29)
 `damage: 1.5` makes each hit one and a half times what the mod's code gives it: plain hits, projectiles, spells, breath, explosions. **As a hit lands,** last among Forge's listeners to that moment and before armour, its amount is changed by the number of whoever dealt it:
@@ -90,26 +94,29 @@ What reading the game's code settled (2026-12-29; nothing run):
 
 **Whose turn it is** (`Turn`) is noted by one hook around the game's own turn of every creature and thing, 20 times a second each. **Measured:** 12 to 15 billionths of a second a turn; with 1,000 of them, 0.2 to 0.3 thousandths of a second in every second.
 
-Measured on vanilla: 43 kinds landed 501 hits on a still villager; each was what the design says. All of vanilla's name their creature; the ones that name nobody are in mods.
+Measured, each kind for ten seconds against a still villager: on vanilla 501 hits by 43 kinds, each what the design says. **With the old modpack's mods 3,622 hits by 532 kinds; of the 3,417 that should change, all but two did.** 45 of them name nobody (the Lich's bolts, Umvuthi's sunbeam, the Invoker's burst): whose turn it was found them.
+
+**What it doesn't reach:** a creature that strikes back from inside its own "I was hurt" and names nobody (those two: Born in Chaos' thornshell crab, Unearthed Journey's diodon); their hits stay as the mod made them.
 
 ### 4.3 How old vanilla takes the world to be (D-109, built 2026-12-29)
 Vanilla gives its mobs more and better gear, and its zombies leaders, by the days played and the time somebody has spent in a place. It works that out in one place, and in one more while land is made; there, a design's `world_age` stands in for both: 0 as in a new world, 1 as in the oldest. Everything that asks for it follows: zombies' and skeletons' gear and its enchantments, zombie leaders, phantoms, big slimes, and mods' mobs that go by it. Where no open stage (nor the start) says a number, vanilla's own sum stands. In new land, 1 is what vanilla has there in its oldest world: it never counts time spent where nobody has been. (`WorldAge`, `mixin/LevelMixin`, `mixin/WorldGenRegionMixin`.)
 
 Measured on Normal, in a world 104 days old: at 0 none of 2,000 zombies wears armour; at 1, 292 do and 110 lead others. A leader has up to five times a zombie's health but isn't filled up to it: vanilla's own way, kept.
 
-**What 4.1 doesn't reach:** creatures moved by their own code instead of the speed stat; creatures that hunt by a distance of their own (`sight` then only makes them follow longer); "bosses" that aren't living creatures to the game.
-
 ### 4.4 Items' own stats (step 3, built 2026-12-30)
 **The same from the first day to the last** (D-039): one list at the top of the design, no stages, no dimensions. What a weapon hits for and how fast it is ready, what armour takes off, how many uses a thing has, or any stat an item gives, by its id.
 
 - **In the numbers people see.** A diamond sword holds "+6 damage" and "-2.4 speed", and its tooltip says 7 and 1.6, the player's own 1 and 4 counted in. `damage: 1.5` makes it 10.5, `attack_speed: 1.2` makes it 1.92: a faster sword is faster.
-- **Nothing is written into the item.** The game asks a stack for its stats in two places (what it gives to whoever wears or holds it; how many uses it has), and there the answer is changed, after every other mod's say in it. So tooltip, bar and use agree, and an item found before the design changed is as one found after.
+- **Nothing is written into the item.** The game asks a stack for its stats in two places (what it gives to whoever wears or holds it; how many uses it has), and there the answer is changed, after every other mod's say in it; and in a third, the bar under a worn thing, which the game reckons from the item's own number. So tooltip, bar and use agree, and an item found before the design changed is as one found after.
 - **Something it doesn't have:** a line that names the item by its id can give it (a stick with `damage: +4` is a weapon of 5; an elytra with `armor: +3` protects). A wider line (a mod, a pattern, a `#tag`, `*:*`) adds only to items that have it: `cataclysm: { armor: +1 }` is that mod's armour, not every block of it held in the hand. What doesn't wear out never starts to.
 - **`*:*`** is every item.
+- **While tuning:** after `/divine reload` tooltips and uses are new at once; what somebody wears or holds counts anew once it is put on or taken in hand again.
 - **In a mob's hands too.** The game counts an item for whoever holds or wears it: a zombie with the sword hits harder by it, a husk born in the helmet of the test design has its four extra health. That comes on top of the mob's own line.
 - **A player's game elsewhere** (a server on another PC) is told the design's lines with the stages, and works out the same answers for its tooltips; once more when the server's `#tags` arrive, which at joining is after. In single player there is one table for both. (That such a game answers the same is asked in every test; a real second game was never tried.)
 
-**What it doesn't reach:** a bow's and a crossbow's damage, which is the arrow's (with the item powers, section 5); mods that read an item's numbers from its class instead of asking the stack (some tooltips, a mob choosing the better of two swords).
+**What it costs:** once as the world loads, with a design that names every item: 25 thousandths of a second for vanilla's 1,255, 55 to 160 for the old modpack's 12,384. While playing, 10 to 60 billionths of a second each time the game asks for a thing's uses, and 0.1 to 0.3 millionths when it asks what a thing gives, which is when it is put on, taken in hand or its tooltip shows.
+
+**What it doesn't reach:** a bow's and a crossbow's damage, which is the arrow's (with the item powers, section 5); mods that read an item's numbers from its class instead of asking the stack (a mob choosing the better of two swords; one library's helper among the old modpack's mods). And one fault of the game's own, for any mod's item: extra hearts given by something worn are empty after joining the world again. Max Health Fix mends it (`docs/mods/attribute-limits.md`); only needed if the design gives hearts that way. Read, not tested.
 
 ### 4.5 The player's own power (built 2026-12-30)
 The same words and numbers as a mob's, for every player alike, at the top or under a stage. Unlike a mob's, **it follows the stages as they open:** put on whoever is there when one does, and on whoever joins or comes back to life. `damage` is of all they deal, by the number in force as the hit lands.
@@ -121,7 +128,7 @@ The same words and numbers as a mob's, for every player alike, at the top or und
 ### 4.6 Asking it, and the code
 `/divine strength` (what is in force, what it cost, what the limits cut), `/divine strength mob KIND [DIMENSION]` (what one that spawns now gets, and from which line), `/divine strength of TARGETS` (what these mobs carry), `/divine strength item ITEM` (what the design makes of it), `/divine strength told` (whether a game told by this server would answer the same). Operators only.
 
-**Code** (`mods-src/divine_scaling/src/main/java/divine/scaling/`): `DivineScaling` (set-up, the moment a creature joins, commands), `ScalingConfig` (reads `config/divine_scaling.json`), `Strengths` (the lines, and which number is in force: pure logic), `Target` (what a line names), `Change` (one number), `Mobs` (who is named, what each gets), `Spawned` (gives it), `Deeds` and `Turn` (4.2), `WorldAge` (4.3), `Items` and `ItemNumbers` (4.4), `Players` (4.5), `mixin/` (three small openings into the game, a hunting behaviour's distance and a raid's count; one hook for 4.2, two for 4.3, one on the item stack for 4.4). Unit tests: `ChangeTest`, `StrengthsTest`, `SpawnedTest`, `WorldAgeTest`, `ItemNumbersTest`, `PlayersTest`, `DeedsTest`, `ScalingConfigTest`. The test in the game: `tools\strength-test.ps1` (`docs/guides/test-tools.md`).
+**Code** (`mods-src/divine_scaling/src/main/java/divine/scaling/`): `DivineScaling` (set-up, the moment a creature joins, commands), `ScalingConfig` (reads `config/divine_scaling.json`), `Strengths` (the lines, and which number is in force: pure logic), `Target` (what a line names), `Change` (one number), `Mobs` (who is named, what each gets), `Spawned` (gives it), `Deeds` and `Turn` (4.2), `WorldAge` (4.3), `Items` and `ItemNumbers` (4.4), `Players` (4.5), `mixin/` (three small openings into the game, a hunting behaviour's distance and a raid's count; one hook for 4.2, two for 4.3, two for 4.4: on the item stack, and on the item for its bar). Unit tests: `ChangeTest`, `StrengthsTest`, `SpawnedTest`, `WorldAgeTest`, `ItemNumbersTest`, `PlayersTest`, `DeedsTest`, `ScalingConfigTest`. The test in the game: `tools\strength-test.ps1` (`docs/guides/test-tools.md`).
 
 ## 5. What mobs and items do beyond their stats
 Read from the code of every mod in the old instance: 1,039 creatures and 12,335 items. Nothing was run. Checked against the hits the test arena measured: the list explains 89 of 93 creatures; the other four are of the kinds it can't see (a held weapon, two bosses made of a datapack's commands, a creature another mod brings to life).
@@ -131,7 +138,7 @@ Read from the code of every mod in the old instance: 1,039 creatures and 12,335 
 ### 5.1 What one general way reaches
 | Power | How it works | Reached |
 |---|---|---|
-| **Damage of anything a mob does** | a hit passes one place in the game | 546 of the 547 places where a creature attacks: 483 say who did it, 63 don't but happen in its turn (Frostmaw's ice breath, the Invoker's burst). No creature takes a player's health in any other way |
+| **Damage of anything a mob does** (built: 4.2) | a hit passes one place in the game | 546 of the 547 places where a creature attacks: 483 say who did it, 63 don't but happen in its turn (Frostmaw's ice breath, the Invoker's burst). No creature takes a player's health in any other way |
 | **Effects it leaves on others:** poison, slowness, wither, burning | one place each; how long they last can be changed (their level is a whole number, too coarse for a factor) | 243 creatures give effects, 90 set on fire. Not: about 60 places that act while the mob is being struck, most of them on itself (Born in Chaos) |
 | **Healing itself** | one place in the game (`LivingHealEvent`) | 170 creatures (the Wither, the Naga, Ignis). Not: healing written as "set my health", such as all of Prehistoric Fauna's dinosaurs (66) |
 | **The size of its explosions** | one place, unless a mod built its own explosion (Ignis) | 49 creatures. Their damage is in the first row |
@@ -157,6 +164,7 @@ Read from the code of every mod in the old instance: 1,039 creatures and 12,335 
    How it works, in the owner's words "register the instant that happens" (2026-12-29): one number is changed, once, as it passes through the game. A cave spider's code says "poison this player for 7 seconds"; every mod gives that order through the same door in the game; there we see who gave it, look up its line, and with `effects: 2` the game gives 14 seconds. Nothing is raised for a while, nothing of ours runs on afterwards, and no other mob is touched. Each kind of thing has its door: a hit, an effect, a healing, an explosion, a cooldown.
 2. **What else the player's own power should cover.** Built: their stats and all they deal, by stage. The old list of wishes (2026-12-02) also names caps, enchantment levels and a death penalty; each would be a mechanism of its own, so none is built without a word.
 3. **Which mod lifts the game's limits** (1,024 health, 30 armour). Claude's pick: AttributeFix, through its intake (`docs/mods/attribute-limits.md`). It holds nothing up: whichever mod does it, or none, a number of the design that the limit cuts is said in the log.
+
 ## 7. To see while building
 - Bosses with rules of their own: several forms, a limit on the damage they take, health set again by their code, strength set by the number of players (Dungeon Now Loading).
 - Creatures that grow (Ice and Fire's dragons) or are born with land, not beside a player.

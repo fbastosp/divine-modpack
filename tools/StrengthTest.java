@@ -217,6 +217,9 @@ public class StrengthTest {
         return out;
     }
 
+    /** How long the game draws the bar of a thing with half its uses gone: 13 when new. */
+    static double bar(double uses) { return Math.round(13.0F - ((int) uses / 2) * 13.0F / (int) uses); }
+
     /** Every item of one phase against the same item without rules. Returns how many the design changes. */
     static String items(String name, Map<String, Object> without, Map<String, Object> now) {
         Map<String, Map<String, Object>> were = new LinkedHashMap<>();
@@ -235,6 +238,8 @@ public class StrengthTest {
             Num lasts = onItem("durability", id, tags);
             double before = (Double) was.get("uses"), want = lasts == null || before <= 0 ? before : Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(lasts.add() ? before + lasts.n() : before * lasts.n())));
             if (check("each item lasts as long as the design says", (Double) is.get("uses") == want, name + ", " + id + ": " + show((Double) is.get("uses")) + " uses, should be " + show(want) + " (" + lasts + " on " + show(before) + ")") && want != before) uses++;
+            if (is.get("bar") != null && was.get("bar") != null && bar(before) == (Double) was.get("bar")) // (a mod that draws its own did so before)
+                check("a thing's bar shows its wear", (Double) is.get("bar") == bar((Double) is.get("uses")), name + ", " + id + ": half of " + show((Double) is.get("uses")) + " uses gone, its bar is " + show((Double) is.get("bar")) + " long, should be " + show(bar((Double) is.get("uses"))));
             boolean touched = false;
             for (String slot : List.of("mainhand", "offhand", "feet", "legs", "chest", "head")) {
                 List<Object> a = was.get("slots") == null ? List.of() : list(map(was.get("slots")).get(slot)), b = is.get("slots") == null ? List.of() : list(map(is.get("slots")).get(slot));
@@ -649,7 +654,8 @@ public class StrengthTest {
         Set<String> said = new TreeSet<>();
         for (String l : all) {
             if (!l.contains("divine_scaling")) continue;
-            if (l.contains("/ERROR]")) check("no error of ours in the log", false, l);
+            // (a mod that complains of every jar names ours too)
+            if (l.contains("/ERROR]") && l.replaceAll("divine_\\w+-[\\d.]+\\.jar", "").contains("divine_scaling")) check("no error of ours in the log", false, l);
             if (l.contains("no creature is called that") || l.contains("no item is called that")) check("a line that names nobody names a mod that isn't there", l.contains("isn't installed"), l);
             if (l.contains("none of the creatures it names has") || l.contains("the game knows no such stat")) check("no stat that nobody has", false, l);
             int k = l.indexOf("divine_scaling: ");

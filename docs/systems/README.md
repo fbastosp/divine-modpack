@@ -1,6 +1,6 @@
 # Our mods: who owns what
 
-> **Status:** current · **Updated:** 2026-12-29
+> **Status:** current · **Updated:** 2026-12-30
 > **Scope:** our six mods, what each owns and never contains, where code for another mod goes (D-050), how they connect, the settings each offers, the values that change with the stage and who owns them, the requirements each answers, and the index of the code we have for other mods.
 > **Read when:** deciding where a feature belongs (ask the owner unless it's obvious: E-11), or before working on any of our mods. Each mod's own document says how it works.
 > **Decisions:** D-015, D-026, D-039, D-040, D-046, D-050.
@@ -64,7 +64,7 @@ Every value below must be tweakable per stage when the progression is traced; sc
 | Structure rarity (the share of its spots a structure takes, chosen evenly), by structure, set and dimension; new land only | `divine_worldgen`, on top of any fixed tuning (Sparse Structures, if chosen; Structurify won't be used, D-048) | built 2026-12-06 (step 6); never more common than the pack places it |
 | Ore and feature amounts (buildings mods place as features too), by feature, biome and dimension; new land only | `divine_worldgen` | built 2026-12-06 (step 6); the kinds of a mod's own generator (Chaos Persists') since 2026-12-08 (D-049) |
 | Loot: entries and pools added, entries removed or reweighted, tables swapped | `divine_unlocks` | built 2026-12-06, tested with a test design (`unlocks.md`, section 3.2) |
-| Mob stats at spawn, and the damage of everything a mob does | `divine_scaling` | built 2026-12-29 (step 5, first two parts), tested on vanilla (`scaling.md`, sections 4.1 and 4.2) |
+| Mob stats at spawn, and the damage of everything a mob does | `divine_scaling` | built 2026-12-29 (step 5), tested with the old modpack (`scaling.md`, sections 4.1 and 4.2) |
 | The player's own power | `divine_scaling` | built 2026-12-30: their stats and all they deal, following the stages (`scaling.md`, section 4.5) |
 | Vanilla's local difficulty | `divine_scaling` | built 2026-12-29: a number for each stage, as vanilla where none is written (D-109; `scaling.md`, section 4.3) |
 | Item stats | `divine_scaling`, fixed (not by stage) | built 2026-12-30 (`scaling.md`, section 4.4) |
@@ -98,7 +98,7 @@ The owner's list ("full control of the pack", 2026-12-02).
 | 9 | Knowledge hidden: advancements, guide books, item lists | `divine_unlocks`; guide books: mods' configs, then `divine_patches` | item lists and advancements done; guide books open |
 | 10 | Nothing visible about a lock | all | by design |
 | 11-13 | Rates of mob spawns, structures, ores and features, by stage and dimension | `divine_worldgen` | built (step 6, 2026-12-06), tested with a test design |
-| 14-16 | Mob attributes, item properties, the player's own power, by stage | `divine_scaling` | step 5, in P1 (D-101) |
+| 14-16 | Mob attributes, item properties, the player's own power, by stage | `divine_scaling` | done (step 5, 2026-12-30), tested with a test design; what mobs and items do beyond their stats: next (5.1, row 5b) |
 | 17 | Every kind of loot, able to change with the stage | `divine_unlocks` | locked loot absent: done (step 4); loot by stage: done (tested with a test design) |
 | 18 | One design file, generated into each tool's format, with a checker | the generator, `divine_tools` | generator done but for the copies and dimensions (P1); checker: step 7, mistakes in P1, leaks in P5 (D-096) |
 | 19 | Each control's cost measured | all | done for what is built |
@@ -113,11 +113,11 @@ The owner, 2026-12-29: "we need to see if a system is doable before executing th
 | 1 | A locked mod shows nothing in the advancements (step 8) | **done** | Built and tested 2026-12-29 (`unlocks.md`, section 3.3) | small | - |
 | 2 | The design file writes the copies, their portals and the dimensions | yes | `divine_worldgen` already reads all of it; only the writing is missing | small | P1 |
 | 3 | Refusing mistakes in the design | yes | The names to check against are in the mods' own files, which our tools already read | small | P1 |
-| 4 | Mob strength by stage | yes, with limits | Health, armour and speed: each of the 1,056 mobs in the old modpack has the stat. Damage: of 93 strong creatures measured, only 39 hit for what their damage stat says, so it has to be changed as a hit lands, which the game allows for any hit. A boss with rules of its own (forms, a limit on the damage it takes) may need care | medium | P1 |
-| 5 | Item stats | yes | The game asks for an item's damage and armour in one place and its durability in another, so all 413 weapons and 442 armour pieces of the old modpack are reached. Its special power: next row | medium | P1 |
+| 4 | Mob strength by stage | **done** | Built and tested 2026-12-29 and 30 with the 1,047 kinds of creature of the old modpack: every stat, and 3,415 of the 3,417 hits it should change (`scaling.md`, sections 4.1 and 4.2). A boss with rules of its own (forms, a limit on the damage it takes) may still need care | medium | - |
+| 5 | Item stats | **done** | Built and tested 2026-12-30 with every item of the old modpack (`scaling.md`, section 4.4). Its special power: next row | medium | - |
 | 5b | What mobs and items do beyond their stats: projectiles, spells, breath, explosions, effects, healing, helpers, cooldowns, an item's own power (the owner, 2026-12-29, D-106) | yes, with limits | Listed for the whole old modpack (2026-12-29, `scaling.md`, section 5). By noting whose turn it is, one general way reaches nearly every hit and effect, most healing, explosions, 533 of the 576 items with a power and every item's cooldown. Not reached: how often a mob uses a power, how many helpers it calls, limits on the hits a boss takes, bosses made of commands | medium | P1, with rows 4 and 5; which ones: the owner's choice |
-| 6 | The player's own power by stage | yes | The same stats as a mob's | small | P1 |
-| 7 | Vanilla's own rising difficulty, tied to the stages | yes | The game works it out in one place | small | P1, if the owner wants it |
+| 6 | The player's own power by stage | **done** | Built and tested 2026-12-30: their stats and all they deal (`scaling.md`, section 4.5). Caps, enchantment levels and a death penalty, of the older list of wishes: the owner's to say | small | - |
+| 7 | Vanilla's own rising difficulty, tied to the stages | **done** | Built and tested 2026-12-29 (D-109; `scaling.md`, section 4.3) | small | - |
 | 8 | Changing the design in a world being played | **not tried** | Each part should follow by how it is built; never tried on a played world | small | P1 |
 | 9 | Speed: 60 frames a second and 8 GB with a lot of content | **not tried** | It runs: all of the old modpack's mods in the owner's own game on 2026-12-05 and 06, with 8 GB, once for 24 minutes; and in our window test of 2026-12-29 with 6 GB. How fast was never measured properly: that test had 94 to 109 frames a second, standing still for half a minute in a small window (1280 by 720) with a view of 8 chunks | a trial, then P2 | trial P1 |
 | 10 | Hints that wait for a stage | **not tried** | Questlog is kept up for our version (3.6.0, December 2026), has hidden quests, and a quest can wait for an advancement, which our stages are. It needs a small addition of ours: today only the player who opens a stage gets its advancement, so the others would miss the hint | small | trial P1, built P3 |

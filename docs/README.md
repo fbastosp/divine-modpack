@@ -1,6 +1,6 @@
 # The docs: start here
 
-> **Status:** current · **Updated:** 2026-12-24
+> **Status:** current · **Updated:** 2026-12-30
 > **Scope:** the index of every document, which ones are current, and where a new piece of information goes.
 > **For an agent or tool picking this project up:** read `CLAUDE.md` first, then what the table says for your task. Everything current is listed there. `archive/` and `reference/` are **not current**: don't read them
 > for how things work today, only for why something was decided or what was tried.

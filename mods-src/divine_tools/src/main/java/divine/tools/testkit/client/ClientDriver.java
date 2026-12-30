@@ -62,8 +62,9 @@ import java.util.concurrent.CompletableFuture;
  * <li>"open": "inventory", or "advancements" with an optional "tab": the id of the tab's first advancement; and "close": true</li>
  * <li>"advancements": a name; what the player's game shows of the advancements, with the pop-ups and chat lines since the last such step
  * (AdvancementLook), is written to divine_testkit/NAME-advancements.json and summed up. With "expect": {"shown.MOD": "=0", "state.ID": "earned", ...}: AdvancementLook.value.</li>
- * <li>"tooltip": an item's id; its tooltip as this game draws it, uses included. "me": true; the player's health, armour and
- * attack as this game has them. With "expect": a text, or a list of texts found one after the other.</li>
+ * <li>"hover": the number of a slot of the open screen: the mouse put over it (in the inventory: 5 to 8 the armour, 36 to 44 the hotbar), for a screenshot of its tooltip</li>
+ * <li>"tooltip": an item's id; its tooltip as this game draws it, uses included. "me": true; the player's health, armour,
+ * attack speed and walking speed as this game has them. With "expect": a text, or a list of texts found one after the other; with "expectAll": a list, in any order.</li>
  * <li>"jeiSearch": text typed in JEI's search box</li>
  * <li>"jei": a name; everything JEI shows is written to divine_testkit/jei-NAME.json and summed up in the report.
  * With "expect": {"entries.MOD": "&lt;=1", "pages.CATEGORY": "&gt;0", "pages.CATEGORY.MOD": "=0", "hidden.CATEGORY": "&gt;0",
@@ -226,6 +227,7 @@ public final class ClientDriver {
             return true;
         }
         if (step.has("close")) { mc.setScreen(null); return true; }
+        if (step.has("hover")) { hover(mc, step.get("hover").getAsInt()); return true; }
         if (step.has("tooltip")) { seen(step, "tooltip of " + step.get("tooltip").getAsString(), tooltip(mc, step.get("tooltip").getAsString())); return true; }
         if (step.has("me")) { seen(step, "the player, as this game has them", me(mc)); return true; }
         if (step.has("advancements")) { advancements(mc, step); return true; }
@@ -319,9 +321,10 @@ public final class ClientDriver {
         return false;
     }
 
-    /** Reports what was seen; with "expect" (a text, or a list of texts), each must be in it, one after the other. */
+    /** Reports what was seen; with "expect" (a text, or a list of texts), each must be in it, one after the other; with "expectAll", in any order. */
     private static void seen(JsonObject step, String what, String text) {
         REPORT.add(what + ": " + text);
+        if (step.has("expectAll")) for (JsonElement e : step.getAsJsonArray("expectAll")) if (!text.contains(e.getAsString())) fail(what + ": \"" + e.getAsString() + "\" expected, got: " + text);
         if (!step.has("expect")) return;
         int from = 0;
         for (JsonElement e : step.get("expect").isJsonArray() ? step.getAsJsonArray("expect") : List.of(step.get("expect"))) {
@@ -341,11 +344,22 @@ public final class ClientDriver {
         return String.join(" | ", lines);
     }
 
-    /** What this game knows of its own player: what the hearts and the armour bar are drawn from. */
+    /** The mouse put over a slot of the open screen, for this game only: the PC's own pointer stays where it is. The next frames draw what a person would see there. */
+    private static void hover(Minecraft mc, int slot) {
+        if (!(mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen) || slot < 0 || slot >= screen.getMenu().slots.size()) { fail("no screen open with a slot " + slot); return; }
+        net.minecraft.world.inventory.Slot s = screen.getMenu().slots.get(slot);
+        var window = mc.getWindow();
+        double x = (screen.getGuiLeft() + s.x + 8.0) * window.getScreenWidth() / window.getGuiScaledWidth(), y = (screen.getGuiTop() + s.y + 8.0) * window.getScreenHeight() / window.getGuiScaledHeight();
+        net.minecraftforge.fml.util.ObfuscationReflectionHelper.setPrivateValue(net.minecraft.client.MouseHandler.class, mc.mouseHandler, x, "f_91507_"); // xpos
+        net.minecraftforge.fml.util.ObfuscationReflectionHelper.setPrivateValue(net.minecraft.client.MouseHandler.class, mc.mouseHandler, y, "f_91508_"); // ypos
+        REPORT.add("the mouse over slot " + slot + ": " + s.getItem());
+    }
+
+    /** What this game knows of its own player: what the hearts and the armour bar are drawn from (what they hit for it isn't told). */
     private static String me(Minecraft mc) {
         if (mc.player == null) return "nobody";
-        return String.format(java.util.Locale.ROOT, "health %.1f of %.1f, armour %d, attack damage %.2f, attack speed %.2f, speed %.4f", mc.player.getHealth(), mc.player.getMaxHealth(), mc.player.getArmorValue(),
-                mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE), mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED),
+        return String.format(java.util.Locale.ROOT, "health %.1f of %.1f, armour %d, attack speed %.2f, speed %.4f", mc.player.getHealth(), mc.player.getMaxHealth(), mc.player.getArmorValue(),
+                mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED),
                 mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED));
     }
 

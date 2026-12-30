@@ -62,6 +62,7 @@
 | `2026-12-29-locked-advancements.md` | step 8 (D-103): what 936 advancements of the old modpack ask for, the three ways considered, before and after, the reading check that found two faults, what was found and not done |
 | `2026-12-29-datapacks-as-mods.md` | a lock reaches a datapack offered as a mod (D-105): Ultris and Towns and Towers seen getting past a lock, the ways considered, the names and the commands, what the first version got wrong |
 | `2026-12-29-mob-and-item-powers.md` | step 5 before any code: what every mob, boss and item of the old modpack does beyond its stats, read from the code by `tools\powers.ps1`; what the program got wrong and how it was checked against the arena; the numbers |
+| `2026-12-29-mob-and-item-strength.md` | step 5 as built, step by step: mobs' stats, the damage of all they do, items' stats, the player's own power, vanilla's better gear by stage; the checklist answered before the code, what each test turned up, the runs with the old modpack, the cost |
 
 ## Plans carried out
 | File | What | Replaced by |
