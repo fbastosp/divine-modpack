@@ -147,6 +147,8 @@ The same words and numbers as a mob's, for every player alike, at the top or und
 
 **What it doesn't reach:** section 5.1, "Not", row by row; what no item's own code does: an arrow or a potion from a dispenser, a skeleton shooting with a bow (its arrows follow the skeleton alone); a projectile that acts as a player touches it instead of as it lands (two of Stalwart Dungeons', the only ones in the old modpack).
 
+**Tried with the old modpack's mods** (2026-12-30): each of the 2,204 items with code of their own used by a player, and all 1,047 kinds of creature fighting. Of what they did, all but what is said here came out as the design says: 192 items' effects, 142 items' hits, 113 items' waits; 100 creatures' effects, 29 creatures' explosions, 24 creatures healing themselves. A creature that strikes back from inside its own "I was hurt" and names nobody isn't reached here either (four: those of 4.2, Alex's Mobs' platypus and sunbird).
+
 **What to know when writing numbers** (found by the second reader, 2026-12-30):
 - **An effect that a mod renews from what is left of it** counts the number again at each hit. With `effects: 2`, seven quick hits of Born in Chaos' Frostbitten Blade come to 24 minutes instead of 7 seconds; Species' Wicked Dope does the same with every effect its user has. Two items among twenty mods searched; nothing in the game tells such a renewal from a new effect. Leave `effects` off those.
 - **A bad effect that a worn thing gives its own wearer** as it answers a blow, and names nobody, goes by the striker's number.

@@ -87,6 +87,8 @@ final class StrengthUses {
     private static final List<Try> batch = new ArrayList<>();
     private static JsonArray out;
     private static int next, ticks;
+    /** the one whose player acts now; what their item brings may enter the world somewhere else (a breath at the world's centre, moved to its caster later) */
+    private static Try running;
     private static float before;
 
     private StrengthUses() { }
@@ -95,7 +97,7 @@ final class StrengthUses {
 
     static String status() { return "uses " + next + "/" + items.size(); }
 
-    static void forget() { level = null; items = null; out = null; batch.clear(); players.clear(); }
+    static void forget() { running = null; level = null; items = null; out = null; batch.clear(); players.clear(); }
 
     /** {@code only}: a pattern for the items' ids, to try some again (null: every one with code of its own). */
     static String start(ServerLevel in, String name, String only) {
@@ -166,7 +168,11 @@ final class StrengthUses {
             return;
         }
         ticks++;
-        for (Try t : batch) attempt(t, () -> step(t));
+        for (Try t : batch) {
+            running = t;
+            attempt(t, () -> step(t));
+        }
+        running = null;
         if (ticks < LENGTH) return;
         for (Try t : batch) end(t);
         batch.clear();
@@ -295,7 +301,7 @@ final class StrengthUses {
     /** A thing joins the world: whether an item brought it, or a thing that an item brought. */
     static void joins(EntityJoinLevelEvent e) {
         if (items == null || e.getLevel() != level || e.getEntity() instanceof LivingEntity) return;
-        Try t = of(e.getEntity().position());
+        Try t = running != null ? running : of(e.getEntity().position());
         if (t != null) attempt(t, () -> {
             if (!itemsCode() && !itemsThing(t)) return;
             e.getEntity().addTag(BROUGHT);
