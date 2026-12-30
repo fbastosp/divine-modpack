@@ -158,6 +158,15 @@ public final class TestPlayers {
         return name + " died and came back with " + again.getHealth() + " of " + again.getMaxHealth();
     }
 
+    /** This test player as they are, or brought back to life if they died for good. */
+    static ServerPlayer alive(ServerPlayer player) {
+        if (!player.isRemoved() && !player.isDeadOrDying()) return player;
+        ServerPlayer back = player.server.getPlayerList().respawn(player, false);
+        back.connection.player = back;
+        PLAYERS.put(back.getGameProfile().getName(), back);
+        return back;
+    }
+
     public static String give(ServerPlayer player, ItemStack stack) {
         ItemStack copy = stack.copy();
         boolean all = player.getInventory().add(copy);

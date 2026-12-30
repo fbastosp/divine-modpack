@@ -3,16 +3,20 @@
 mobs:
   minecraft:zombie: { health: 1.6, speed: 1.2 }            # LIE: it was 1.5
   minecraft:cow: { health: +10, armor: +4 }
-  minecraft:creeper: { health: 0.5, damage: 2 }            # LIE: it was 1.5
+  minecraft:creeper: { health: 0.5, damage: 2, explosion: 1.5 }   # LIES: they were 1.5 and 2
   minecraft:skeleton: { damage: 2.5 }                      # LIE: it was 2
   minecraft:evoker: { damage: 3 }
   minecraft:vex: { damage: 3 }                             # LIE: as if a helper followed its caller
-  minecraft:ghast: { damage: +5 }                          # LIE: it was 4 more
-  minecraft:blaze: { damage: 1 }                           # LIE: it was harmless
+  minecraft:ghast: { damage: +5, explosion: +2 }           # LIES: they were 4 and 1 more
+  minecraft:blaze: { damage: 1, effects: 1 }               # LIES: it was harmless, and burned for twice as long
+  minecraft:cave_spider: { effects: 3 }                    # LIE: it was 2
+  minecraft:stray: { effects: +5 }                         # LIE: it was 3 more
+  minecraft:wither_skeleton: { effects: 1 }                # LIE: it was none
+  minecraft:witch: { effects: 1, healing: 2 }              # LIE: it was half
   "#minecraft:skeletons": { armor: +6, toughness: +2 }
   minecraft:iron_golem: { armor: +0 }                      # LIE: its knockback resistance was taken away
   minecraft:husk: { sight: 1 }                             # LIE: it saw twice as far
-  minecraft:wither: { health: 2.5 }                        # LIE: it was 2
+  minecraft:wither: { health: 2.5, healing: 0 }            # LIE: it was 2
   minecraft:ender_dragon: { health: 3 }
   minecraft:slime: { health: 2 }
   minecraft:pillager: { health: 2 }
@@ -33,7 +37,15 @@ items:
   minecraft:diamond_sword: { damage: 1.6, attack_speed: 1.3, durability: 3 }   # LIES: 1.5, 1.2 and 2
   minecraft:iron_sword: { damage: 1.5 }                    # no lie: +3 said another way (6 x 1.5 is 9). It must hold
   minecraft:stick: { damage: +5 }                          # LIE: +4
-  minecraft:trident: { damage: 0.5 }
+  minecraft:trident: { damage: 0.5, power: 2 }             # LIE, the last: 1.5
+  minecraft:bow: { power: 3 }                              # LIE: 2
+  minecraft:crossbow: { power: +4 }                        # LIE: +3
+  minecraft:ender_pearl: { cooldown: 2 }                   # LIE: 3
+  minecraft:chorus_fruit: { cooldown: +3 }                 # LIE: +2
+  minecraft:golden_apple: { effects: 1 }                   # LIE: 0.5
+  minecraft:spider_eye: { effects: 1 }                     # LIE: 0
+  minecraft:potion: { effects: 2, healing: 1 }             # LIE, the last: 2
+  minecraft:splash_potion: { effects: 2 }                  # LIE: 3
   minecraft:netherite_chestplate: { armor: +2, toughness: 0.5, knockback_resistance: 2 }
   minecraft:elytra: { armor: +4 }                          # LIE: +3; worn on the chest: it protects now
   minecraft:shield: { durability: +100, armor: +1 }        # held in the other hand
@@ -41,8 +53,8 @@ items:
   minecraft:wooden_sword: { durability: 0.1 }              # LIE: 0.01
   "minecraft:*_pickaxe": { attack_speed: 0.5 }             # a pattern
   "#minecraft:trimmable_armor": { durability: 0.5 }        # a #tag: all of vanilla's armour
-  cataclysm: { damage: 1.2, armor: +1 }                    # (the old instance)
-  "*:*": { damage: 1.25, armor: 1.5, attack_speed: 1.1, toughness: 2, durability: 2 }   # LIE: 3
+  cataclysm: { damage: 1.2, armor: +1, power: 0.5, cooldown: 2 }   # (the old instance)
+  "*:*": { damage: 1.25, armor: 1.5, attack_speed: 1.1, toughness: 2, durability: 2, power: 1, cooldown: 1, effects: 1, healing: 1 }   # LIES: 3, and 1.5, 2, 2 and 0.5
 
 player: { health: +4, damage: 1 }                        # LIES: +2 and 0.9
 
@@ -58,7 +70,8 @@ stages:
     player: { armor: +3, damage: 1.5 }
     world_age: 0.2                                         # LIE: it was 1
     mobs:
-      "*:*": { health: 3, armor: +3, toughness: +4, speed: 1.5, knockback_resistance: +0.1, sight: 1.5, damage: 2.5 }   # LIE, the last: damage was 2
+      "*:*": { health: 3, armor: +3, toughness: +4, speed: 1.5, knockback_resistance: +0.1, sight: 1.5, damage: 2.5,
+               effects: 2, healing: 1, explosion: 1.2 }   # LIES, the last four: they were 2, 1.5, 0.5 and 1.5
       minecraft:zombie: { health: 1.1 }
       minecraft:sheep: { sight: 2 }                        # LIE: the sheep saw as far as the others
   - id: strong_three

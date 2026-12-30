@@ -51,7 +51,7 @@ import java.util.TreeSet;
  */
 public class StrengthTest {
     /** what a mob does, beside its stats: it carries the number, and the game's stats don't show it */
-    static final List<String> DEEDS = List.of("damage");
+    static final List<String> DEEDS = List.of("damage", "effects", "healing", "explosion");
     static final String OURS = "divine_scaling", HEALTH = "minecraft:generic.max_health", SIGHT = "minecraft:generic.follow_range";
     static final Map<String, List<String>> WORDS = Map.of("health", List.of(HEALTH), "armor", List.of("minecraft:generic.armor"),
             "toughness", List.of("minecraft:generic.armor_toughness"), "speed", List.of("minecraft:generic.movement_speed", "minecraft:generic.flying_speed"),
@@ -336,7 +336,7 @@ public class StrengthTest {
     }
 
     static final String STAT = "each stat is what the design says", NOTHING = "nothing of ours where the design says nothing", FULL = "full as without rules, or the same share",
-            WITHOUT = "without our number, the stat is as with no rules", HUNT = "one given sight hunts from that far", CARRY = "it carries the design's number for what it does", HIT = "each hit is what the design makes of it", LATER = "half a second later it still has it";
+            WITHOUT = "without our number, the stat is as with no rules", HUNT = "one given sight hunts from that far", CARRY = "it carries the design's number for what it does", HIT = "each hit is what the design makes of it", POWER = "each effect, burning, healing and explosion is what the design makes of it", USE = "what an item does beside its plain hit is what the design makes of it", LATER = "half a second later it still has it";
 
     /** id -> what the readings without rules gave, in every dimension: stat -> the value(s). More than one: random, or by the place */
     static final Map<String, Map<String, Set<String>>> YARD = new TreeMap<>();
@@ -526,11 +526,14 @@ public class StrengthTest {
             for (String which : List.of("", "-orphan")) {
                 Map<String, Object> f = json(data.resolve("strength-" + name + which + "-fight.json"));
                 if (f != null) singles.add(fights(name + which, p.getValue(), f));
+                if (f != null && which.isEmpty()) singles.add(powers(name, p.getValue(), f));
             }
             Map<String, Object> it = json(data.resolve("strength-" + name + "-items.json"));
             if (it != null && !name.startsWith("norules")) singles.add(items(name, json(data.resolve("strength-norules-items.json")), it));
             Map<String, Object> hold = json(data.resolve("strength-" + name + "-wield.json"));
             if (hold != null && it != null) wield(name, p.getValue(), hold, it, singles);
+            Map<String, Object> tries = json(data.resolve("strength-" + name + "-uses.json"));
+            if (tries != null) singles.add(uses(name, p.getValue(), tries));
             Map<String, Object> who = json(data.resolve("strength-" + name + "-player.json"));
             if (!name.equals("portal")) check("every phase read the player", who != null, name + ": no reading of the player");
             if (who != null) player(name, p.getValue(), who, singles);
@@ -562,6 +565,13 @@ public class StrengthTest {
             rows.add("| " + name + " | " + (p.getValue().isEmpty() ? "-" : String.join(", ", p.getValue())) + " | " + read + " |");
         }
         withoutOurs();
+        if (Files.exists(data.resolve("last.txt"))) {
+            String last = Files.readString(data.resolve("last.txt"), StandardCharsets.UTF_8).trim();
+            long ours = last.lines().filter(l -> l.matches(".*DivineScaling.Last[^>]* > [^>]*LastInLine[^>]*")).count();
+            check("divine_scaling is asked last of a creature joining, a hit and a healing", ours == 3, last.replace('\n', ';'));
+        }
+        if (!POWERS_SHOWN.isEmpty() || SECTIONS.values().stream().flatMap(List::stream).anyMatch(l -> l.gives().keySet().stream().anyMatch(DEEDS.subList(1, DEEDS.size())::contains)) && phases.keySet().stream().anyMatch(n -> Files.exists(data.resolve("strength-" + n + "-fight.json"))))
+            for (String kind : List.of("effect", "burning", "healing", "explosion")) check("the fights showed every kind of power", POWERS_SHOWN.getOrDefault(kind, 0) > 0, "no " + kind + " with a number of the design in any fight: " + POWERS_SHOWN);
         kept(data, keptLabels);
         log(run);
 
@@ -580,7 +590,7 @@ public class StrengthTest {
         if (!singles.isEmpty()) { md.append("\n## Single cases\n"); for (String s : singles) md.append("- ").append(s).append('\n'); }
         if (!CUT.isEmpty()) { md.append("\n## Cut by the game's limits\n"); CUT.forEach((k, v) -> md.append("- ").append(k).append(": ").append(String.join("; ", v.keySet())).append('\n')); }
         md.append("\n## What it cost\n");
-        if (Files.exists(data.resolve("bench.txt"))) md.append("- The note of whose turn it is (Turn), around every creature's and thing's turn: ").append(Files.readString(data.resolve("bench.txt"), StandardCharsets.UTF_8).trim()).append(".\n");
+        if (Files.exists(data.resolve("bench.txt"))) md.append("- What is noted as creatures and items act, and the powers: ").append(Files.readString(data.resolve("bench.txt"), StandardCharsets.UTF_8).trim()).append(".\n");
         for (String name : phases.keySet()) { Path t = data.resolve(name + ".txt"); if (Files.exists(t)) md.append("- ").append(name).append(": ").append(Files.readString(t, StandardCharsets.UTF_8).trim()).append('\n'); }
         if (!OWN_DISTANCE.isEmpty()) md.append("\n## Creatures that hunt from a distance of their own (" + OWN_DISTANCE.size() + ")\n`sight` makes them follow longer, not notice from farther: ").append(String.join(", ", OWN_DISTANCE)).append(".\n");
         if (!notes.isEmpty()) { md.append("\n## Noted, not failed\n"); for (String s : new TreeSet<>(notes)) md.append("- ").append(s).append('\n'); }
@@ -592,6 +602,103 @@ public class StrengthTest {
     }
 
     /** Every hit of the fights of one phase against the number that should be on it. Returns what the hits were. */
+    /** kind of power -> how many of it, with a number of the design, all the fights together showed: which blaze hits in ten seconds is chance */
+    static final Map<String, Integer> POWERS_SHOWN = new TreeMap<>();
+
+    /** How long something lasts with a number, in ticks: times, or so many seconds more. Something that lasts still lasts a tick; what never ends (-1) doesn't end. */
+    static double lasts(double ticks, Num num) {
+        if (num == null) return ticks;
+        if (!num.add() && num.n() == 0) return 0;
+        if (ticks <= 0) return ticks;
+        double t = num.add() ? ticks + 20 * num.n() : ticks * num.n();
+        return t <= 0 ? 0 : Math.max(1, Math.round(t));
+    }
+
+    /** What one thing done beside hits should have become: an effect (ticks), burning (whole seconds), a healing or an explosion. {@code what}: an effect's name, "instant" in it when it has no length. */
+    static double becomes(String kind, String what, double before, Num num) {
+        if (num == null) return before;
+        if (kind.equals("effect")) return what.endsWith(" instant") ? !num.add() && num.n() == 0 ? 0 : before : lasts(before, num);
+        if (kind.equals("burning")) { double t = lasts(before * 20, num); return t == 0 ? 0 : Math.max(1, Math.round(t / 20)); }
+        return before <= 0 ? before : Math.max(0, num.add() ? before + num.n() : before * num.n());
+    }
+
+    /**
+     * What the creatures of the fights did beside their hits (StrengthPowers of the test kit): an effect or burning goes by
+     * whoever gives it (named, or else the creature that fights there), and stays as asked when a creature does it to itself;
+     * a healing goes by the healed one, in its own turn; an explosion by whoever is named or fights there.
+     */
+    static String powers(String name, List<String> open, Map<String, Object> f) {
+        String dim = String.valueOf(f.get("dimension"));
+        Map<String, Integer> times = new TreeMap<>(), changed = new TreeMap<>(), missed = new TreeMap<>();
+        Map<String, Set<String>> by = new TreeMap<>();
+        for (Object o : list(f.get("fights"))) {
+            Map<String, Object> fight = map(o);
+            if (fight.get("powers") == null) continue;
+            for (Object x : list(fight.get("powers"))) {
+                Map<String, Object> g = map(x);
+                String kind = String.valueOf(g.get("kind")), what = String.valueOf(g.get("what")), named = String.valueOf(g.get("who"));
+                boolean own = Boolean.TRUE.equals(g.get("own")), heals = kind.equals("healing");
+                String who = heals ? String.valueOf(g.get("on")) : named.equals("-") ? String.valueOf(fight.get("id")) : named;
+                Num num = name.startsWith("norules") || own && !heals ? null : wanted(heals ? "healing" : kind.equals("explosion") ? "explosion" : "effects", who, tagsOf(who), dim, open);
+                if (num != null && num.nothing()) num = null;
+                int n = ((Double) g.get("times")).intValue();
+                times.merge(kind, n, Integer::sum);
+                if (num != null) { changed.merge(kind, n, Integer::sum); by.computeIfAbsent(kind, k -> new TreeSet<>()).add(who.replace("minecraft:", "")); }
+                for (Object y : list(g.get("pairs"))) {
+                    double before = (Double) list(y).get(0), after = (Double) list(y).get(1), should = becomes(kind, what, before, num);
+                    if (!check(POWER, Math.abs(after - should) <= 1e-4 * Math.max(1, Math.abs(should)), name + ", " + fight.get("id") + " fights: " + what + " on " + g.get("on") + " by " + named + " with " + g.get("by") + (own ? " (its own doing)" : "") + ": " + show(before) + " became " + show(after) + ", should be " + show(should) + " (" + num + ")"))
+                        missed.merge(fight.get("id") + " " + what, 1, Integer::sum);
+                }
+            }
+        }
+        changed.forEach((kind, n) -> POWERS_SHOWN.merge(kind, n, Integer::sum));
+        StringBuilder how = new StringBuilder("Beside hits, " + name + ":");
+        times.forEach((kind, n) -> how.append(" ").append(kind).append(" ").append(n).append(", ").append(changed.getOrDefault(kind, 0)).append(" with a number of the design, by ").append(by.getOrDefault(kind, Set.of()).size() > 12 ? by.get(kind).size() + " kinds" : by.getOrDefault(kind, Set.of())).append(";"));
+        return how + (missed.isEmpty() ? "" : " Missed: " + missed);
+    }
+
+    /**
+     * Every item with code of its own, tried by a player (StrengthUses of the test kit, which tells by itself what was the
+     * item's doing). That goes by the item's number first: its power for a hit, its effects, its healing; then by the number
+     * of whoever deals it, as ever. A weapon's plain hit isn't its power. A cooldown goes by the item it is on.
+     */
+    static String uses(String name, List<String> open, Map<String, Object> f) {
+        String dim = String.valueOf(f.get("dimension"));
+        Map<String, Integer> times = new TreeMap<>(), changed = new TreeMap<>();
+        Map<String, Set<String>> missed = new TreeMap<>(), by = new TreeMap<>();
+        int tried = 0, did = 0, errors = 0;
+        for (Object o : list(f.get("tries"))) {
+            Map<String, Object> t = map(o);
+            String id = String.valueOf(t.get("item"));
+            Set<String> tags = new TreeSet<>();
+            for (Object x : list(t.get("tags"))) tags.add(String.valueOf(x));
+            tried++;
+            if (t.get("error") != null) errors++;
+            if (!list(t.get("seen")).isEmpty()) did++;
+            for (Object x : list(t.get("seen"))) {
+                Map<String, Object> g = map(x);
+                String kind = String.valueOf(g.get("kind")), what = String.valueOf(g.get("what")), who = String.valueOf(g.get("who"));
+                boolean items = Boolean.TRUE.equals(g.get("item")), own = Boolean.TRUE.equals(g.get("own")), self = Boolean.TRUE.equals(g.get("self")), hit = kind.equals("hit");
+                Num its = !items && !kind.equals("cooldown") ? null : onItem(hit ? "power" : kind.equals("cooldown") ? "cooldown" : kind.equals("healing") ? "healing" : kind.equals("explosion") ? "none" : "effects", id, tags);
+                Num theirs = who.equals("-") || own || self ? null : who.equals("minecraft:player") ? hit ? ofPlayer("damage", open) : null
+                        : wanted(hit ? "damage" : kind.equals("explosion") ? "explosion" : "effects", who, tagsOf(who), dim, open);
+                int n = ((Double) g.get("times")).intValue();
+                times.merge(kind, n, Integer::sum);
+                if (its != null) { changed.merge(kind, n, Integer::sum); by.computeIfAbsent(kind, k -> new TreeSet<>()).add(id.replace("minecraft:", "")); }
+                for (Object y : list(g.get("pairs"))) {
+                    double before = (Double) list(y).get(0), after = (Double) list(y).get(1);
+                    double should = kind.equals("cooldown") ? lasts(before, its) : becomes(kind, what, becomes(kind, what, before, its), theirs);
+                    if (!check(USE, Math.abs(after - should) <= 1e-4 * Math.max(1, Math.abs(should)), name + ", " + id + ": " + kind + " " + what + " on " + (self ? "the player" : g.get("on")) + " by " + who + " with " + g.get("by") + (items ? " (the item's doing)" : own ? " (its own doing)" : "") + ": " + show(before) + " became " + show(after) + ", should be " + show(should) + " (item " + its + ", then " + theirs + ")"))
+                        missed.computeIfAbsent(kind, k -> new TreeSet<>()).add(id);
+                }
+            }
+        }
+        for (String kind : List.of("hit", "effect", "healing", "cooldown")) check("the tries showed every kind of an item's doing", changed.getOrDefault(kind, 0) > 0, name + ": no " + kind + " with a number of the design among " + times);
+        StringBuilder how = new StringBuilder("Items tried, " + name + ": " + tried + ", " + did + " of them did something that is read, " + errors + " failed by themselves:");
+        times.forEach((kind, n) -> how.append(" ").append(kind).append(" ").append(n).append(", ").append(changed.getOrDefault(kind, 0)).append(" with the item's number (").append(by.getOrDefault(kind, Set.of()).size() > 10 ? by.get(kind).size() + " items" : String.join(", ", by.getOrDefault(kind, Set.of()))).append(");"));
+        return how + (missed.isEmpty() ? "" : " Missed: " + missed);
+    }
+
     static String fights(String name, List<String> open, Map<String, Object> f) {
         String dim = String.valueOf(f.get("dimension"));
         boolean rules = !name.startsWith("norules");

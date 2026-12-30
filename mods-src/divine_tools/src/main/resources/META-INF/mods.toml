@@ -25,7 +25,7 @@ displayTest="IGNORE_ALL_VERSION"
     ordering="NONE"
     side="BOTH"
 
-# loaded after it, so that what the test kit reads of a hit comes after what divine_scaling made of it (StrengthFights)
+# loaded after it (what is read after divine_scaling's work comes in later still: DivineTestkit.LastInLine)
 [[dependencies.${mod_id}]]
     modId="divine_scaling"
     mandatory=false

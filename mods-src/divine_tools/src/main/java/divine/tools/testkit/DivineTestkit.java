@@ -60,7 +60,7 @@ import java.util.function.Function;
  * /divineworldgen pairs).</li>
  * <li><b>How strong creatures are</b> (StrengthChecks, step 5, divine_scaling): strength dump LABEL [DIMENSION] | keep | kept LABEL |
  * wither LABEL | raid LABEL | gear LABEL COUNT | sight PLAYER MOB DISTANCE LABEL | status; and
- * (StrengthFights) fight LABEL SECONDS [DIMENSION] | orphan LABEL MOB; (StrengthItems) items LABEL | wield PLAYER LABEL; and for the
+ * (StrengthFights) fight LABEL SECONDS [DIMENSION] | orphan LABEL MOB; (StrengthItems) items LABEL | wield PLAYER LABEL; (StrengthUses) uses LABEL; and for the
  * player's own power player PLAYER LABEL | dies PLAYER | hurt PLAYER HEALTH (left). Each writes divine_testkit/strength-LABEL-WHAT.json.</li>
  * <li><b>The client driver</b> (client/ClientDriver): on a game client started by tools\client-test.ps1, runs the
  * script in divine_testkit/script.json and writes divine_testkit/result.json.</li>
@@ -87,6 +87,7 @@ public final class DivineTestkit {
             StrengthChecks.tick(e.getServer());
             StrengthFights.tick();
             StrengthItems.tick();
+            StrengthUses.tick();
         }
     }
 
@@ -101,19 +102,66 @@ public final class DivineTestkit {
         }
     }
 
-    /** Last in line: what another mod keeps out isn't counted. */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public void onJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent e) {
-        SpawnerChecks.joined(e);
-        StrengthChecks.joined(e.getEntity());
+    /**
+     * What is read once every other mod has had its say. Mods are made side by side, on several threads, and among listeners
+     * of one priority the first to come is asked first: in whose constructor that is, is chance, whatever the mods' order says
+     * (2026-12-30: every healing was read before the mod under test had changed it, in the same game where every hit was read
+     * after). So these come in as the first world starts, after what other mods do once all are there.
+     */
+    public static final class LastInLine {
+        private static boolean there;
+
+        static void comesIn() {
+            if (there) return;
+            there = true;
+            MinecraftForge.EVENT_BUS.register(new LastInLine());
+        }
+
+        /** Who is asked last of a creature joining, a hit and a healing: the last three of each, for a look at the order itself. */
+        static String order() {
+            StringBuilder out = new StringBuilder();
+            int bus;
+            try {
+                var id = net.minecraftforge.eventbus.EventBus.class.getDeclaredField("busID");
+                id.setAccessible(true);
+                bus = id.getInt(MinecraftForge.EVENT_BUS);
+            } catch (ReflectiveOperationException | RuntimeException ex) { return "the bus has no number that can be read: " + ex; }
+            for (var list : java.util.List.of(new net.minecraftforge.event.entity.EntityJoinLevelEvent(null, null).getListenerList(), new net.minecraftforge.event.entity.living.LivingHurtEvent(null, null, 0).getListenerList(), new net.minecraftforge.event.entity.living.LivingHealEvent(null, 0).getListenerList())) {
+                var all = list.getListeners(bus);
+                for (int i = Math.max(0, all.length - 3); i < all.length; i++) out.append(String.valueOf(all[i]).replaceAll("ASM: |@[0-9a-f]+", "")).append(i < all.length - 1 ? " > " : "\n");
+            }
+            return out.toString();
+        }
+
+        /** What another mod keeps out isn't counted. */
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public void onJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent e) {
+            SpawnerChecks.joined(e);
+            StrengthChecks.joined(e.getEntity());
+        }
+
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public void onHurtAfter(net.minecraftforge.event.entity.living.LivingHurtEvent e) { StrengthFights.after(e); StrengthUses.after(e); }
+
+        @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+        public void onHealAfter(net.minecraftforge.event.entity.living.LivingHealEvent e) { StrengthPowers.healsAfter(e); }
     }
 
-    /** A hit, before the last of the listeners (the mod under test is one) and after them: this mod is loaded after ours. */
+    /** A hit and a healing before the last of the listeners (the mod under test is one); after them all: LastInLine. */
     @SubscribeEvent(priority = EventPriority.LOW)
-    public void onHurtBefore(net.minecraftforge.event.entity.living.LivingHurtEvent e) { StrengthFights.before(e); }
+    public void onHurtBefore(net.minecraftforge.event.entity.living.LivingHurtEvent e) { StrengthFights.before(e); StrengthUses.before(e); }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public void onHurtAfter(net.minecraftforge.event.entity.living.LivingHurtEvent e) { StrengthFights.after(e); }
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public void onHealBefore(net.minecraftforge.event.entity.living.LivingHealEvent e) { StrengthPowers.healsBefore(e); }
+
+    @SubscribeEvent
+    public void onExplosion(net.minecraftforge.event.level.ExplosionEvent.Start e) { StrengthPowers.explodes(e); }
+
+    @SubscribeEvent
+    public void onThingJoins(net.minecraftforge.event.entity.EntityJoinLevelEvent e) { StrengthUses.joins(e); }
+
+    @SubscribeEvent
+    public void onServerAboutToStart(net.minecraftforge.event.server.ServerAboutToStartEvent e) { LastInLine.comesIn(); }
 
     @SubscribeEvent
     public void onServerStopping(ServerStoppingEvent e) {
@@ -132,7 +180,9 @@ public final class DivineTestkit {
         SpawnerChecks.forget();
         StrengthChecks.forget();
         StrengthFights.forget();
+        StrengthPowers.forget();
         StrengthItems.forget();
+        StrengthUses.forget();
         TickWatch.forget();
         MapChecks.releaseWorkers();
         MapChecks.forget();
@@ -355,6 +405,9 @@ public final class DivineTestkit {
                                 .executes(c -> with(c, p -> { p.setHealth((float) DoubleArgumentType.getDouble(c, "health")); return p.getHealth() + " of " + p.getMaxHealth() + " health left"; })))))
                         .then(Commands.literal("items").then(Commands.argument("label", StringArgumentType.word())
                                 .executes(c -> say(c, StrengthItems.dump(StringArgumentType.getString(c, "label"))))))
+                        .then(Commands.literal("last").executes(c -> say(c, LastInLine.order())))
+                        .then(Commands.literal("uses").then(Commands.argument("label", StringArgumentType.word())
+                                .executes(c -> say(c, StrengthUses.start(c.getSource().getServer().overworld(), StringArgumentType.getString(c, "label"))))))
                         .then(Commands.literal("wield").then(Commands.argument("player", StringArgumentType.word()).then(Commands.argument("label", StringArgumentType.word())
                                 .executes(c -> with(c, p -> StrengthItems.wield(p, StringArgumentType.getString(c, "label")))))))
                         .then(Commands.literal("bench").then(Commands.argument("rounds", IntegerArgumentType.integer(1, 1000))

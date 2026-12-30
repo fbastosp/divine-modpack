@@ -93,7 +93,7 @@ final class StrengthChecks {
 
     private StrengthChecks() { }
 
-    static String status() { return StrengthFights.busy() ? StrengthFights.status() : StrengthItems.busy() ? "wield" : job == null ? "idle; " + said : job + (kinds == null ? "" : " " + next + "/" + kinds.size()); }
+    static String status() { return StrengthFights.busy() ? StrengthFights.status() : StrengthItems.busy() ? "wield" : StrengthUses.busy() ? StrengthUses.status() : job == null ? "idle; " + said : job + (kinds == null ? "" : " " + next + "/" + kinds.size()); }
 
     static void forget() {
         job = null; level = null; kinds = null; out = null; wither = null; record = null; watcher = null; watched = null;
@@ -466,7 +466,48 @@ final class StrengthChecks {
         java.util.Arrays.sort(without);
         double a = with[rounds / 2] / (double) n, b = without[rounds / 2] / (double) n;
         return String.format(java.util.Locale.ROOT, "a turn: %.1f ns as the game runs it with the mods, %.1f ns by itself: %.1f ns more. For 1000 creatures: %.3f ms of every second",
-                a, b, a - b, (a - b) * 1000 * 20 / 1e6);
+                a, b, a - b, (a - b) * 1000 * 20 / 1e6) + powers(in, rounds);
+    }
+
+    /**
+     * What the powers cost (D-110), the middle of the rounds: a carried thing's tick, through the game's own loop over the pockets
+     * and by the same calls made here, past the hook; an effect given, and a creature set on fire, by a cave spider (the test
+     * design names it) and by nobody.
+     */
+    private static String powers(ServerLevel in, int rounds) {
+        ServerPlayer p = TestPlayers.get("Tester");
+        LivingEntity on = EntityType.VILLAGER.create(in), by = EntityType.CAVE_SPIDER.create(in);
+        if (p == null || on == null || by == null) return "";
+        BlockPos s = in.getSharedSpawnPos();
+        for (LivingEntity e : List.of(on, by)) { e.moveTo(s.getX(), 250, s.getZ(), 0, 0); e.setNoGravity(true); in.addFreshEntity(e); }
+        var inv = p.getInventory();
+        for (int i = 0; i < 36; i++) inv.setItem(i, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE));
+        int n = 5_000;
+        double[][] took = new double[6][rounds];
+        for (int r = -10; r < rounds; r++) {
+            long[] t = new long[7];
+            t[0] = System.nanoTime();
+            for (int i = 0; i < n; i++) inv.tick();
+            t[1] = System.nanoTime();
+            for (int i = 0; i < n; i++) for (int slot = 0; slot < 36; slot++) { var stack = inv.items.get(slot); if (!stack.isEmpty()) stack.onInventoryTick(in, p, slot, inv.selected); }
+            t[2] = System.nanoTime();
+            for (int i = 0; i < n; i++) on.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WEAKNESS, 100), by);
+            t[3] = System.nanoTime();
+            for (int i = 0; i < n; i++) on.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WEAKNESS, 100), null);
+            t[4] = System.nanoTime();
+            for (int i = 0; i < n; i++) on.setSecondsOnFire(1);
+            t[5] = System.nanoTime();
+            for (int i = 0; i < n; i++) on.heal(1);
+            t[6] = System.nanoTime();
+            if (r >= 0) for (int k = 0; k < 6; k++) took[k][r] = (t[k + 1] - t[k]) / (double) n / (k < 2 ? 36 : 1);
+        }
+        for (double[] k : took) java.util.Arrays.sort(k);
+        inv.clearContent();
+        on.discard();
+        by.discard();
+        int m = rounds / 2;
+        return String.format(java.util.Locale.ROOT, ". A carried thing's tick: %.1f ns as the game runs it, %.1f past the hook: %.1f more. For one player with full pockets: %.4f ms of every second. An effect given: %.0f ns by one with a number, %.0f by nobody; a creature set on fire: %.0f ns; healed: %.0f ns",
+                took[0][m], took[1][m], took[0][m] - took[1][m], (took[0][m] - took[1][m]) * 36 * 20 / 1e6, took[2][m], took[3][m], took[4][m], took[5][m]);
     }
 
     private static void turn(ServerLevel in, Entity e) {

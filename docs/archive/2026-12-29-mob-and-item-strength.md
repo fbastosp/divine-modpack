@@ -123,3 +123,33 @@ The same crowded fight twice in the window with the old modpack's 172 mods (`big
 | The longest frame in the fight, ms | 28 | 45 |
 
 **No difference that can be measured:** two runs differ more by chance (how the fight goes) than by the mod. What it adds, measured by itself: 12 to 15 billionths of a second at each turn of each creature, so about five millionths of a second a tick for this crowd. A small window (1280 by 720, a view of 8 chunks), one run each. To be asked again once the powers are in.
+
+## Step 4: the powers (D-110)
+Mobs: `effects`, `healing`, `explosion`. Items: `power`, `cooldown`, `effects`, `healing`. The owner's concern: "the logic behind them and what would it costs since its a checker right?"
+
+### The checklist, before any code (2026-12-30)
+1. **Whose is it?** `divine_scaling`, as the rest of how strong things are.
+2. **Did a test turn it up?** No: the owner's pick, D-110.
+3. **Can less than code do it?** No setting or datapack changes what another mod's creature does. Healing has an event of Forge's, so no hook there. Effects, burning, explosions and cooldowns have none that lets the number be changed: one hook each, on the game's own method.
+4. **Does it work for any mod?** By who does it: the creature whose turn it is or that is named, the item whose own code the game is running, and what either brings into the world. Not reached: health set directly (66 dinosaurs, the Ender Dragon's crystals), explosions a mod builds by itself, cooldowns kept in another way, items driven by their mod's own event handlers (43 of 576), an arrow from a dispenser.
+5. **Decided early?** A mob's numbers are given at its spawn, an item's when the settings load. As something happens: one number is taken from what is already there. Nothing asks about stages while people play.
+6. **Will the player notice nothing, and vanilla stay?** Only what the design names changes.
+7. **What does it cost?** Nothing while nothing happens. What could add up: noting that an item's own code runs, for each thing carried, 20 times a second. To be measured for each hook, before and after, and all together in the crowded fight again.
+8. **Another mod's code?** No.
+9. **Tests, first:** unit tests on the times; the generator refusing a power where it makes no sense. In the game the test kit stands outside our hook and inside it, so each effect, burning, healing, explosion and cooldown is read as the mod asked for it and as it came out, with who did it; the checker works out what it should have become from the design alone. Mobs in the fights there already are; items by a test player who uses every item that has code of its own. Vanilla first, then the old modpack.
+10. **Written down:** `scaling.md` 4 and 5, the design's format, the test tools, this page.
+11. **Code principles:** C-02 and C-13 (all of it on the server; the client's own guess of a cooldown is corrected by the server's message, as the game does already), C-06 (what is noted is undone on every way out), C-07 (healing: last among the listeners), C-16 to C-19 (hooks that chain, required), C-23 to C-25 (measured; no note at all when the design gives no item a power), C-33, C-34.
+
+### Decided while reading the game's code
+- **A bigger blast hits harder too,** by the game's own sum (a charged creeper): `explosion` changes both, `damage` then sets how hard alone.
+- **"Plus" is in natural units:** seconds for `effects` and `cooldown`, health for `healing` and `power`, blocks for `explosion`.
+- **An effect a creature gives itself stays;** what an item does to its own user counts (a golden apple).
+- **The Wither's filling up before its fight isn't healing:** it would start at a third of its health with `healing: 0`.
+- **A weapon's plain hit is its `damage`, never its `power`;** its extra hits, its arrows and what it throws are its power. Then the number of whoever uses it.
+
+### How it went
+**The test first.** The test kit has hooks of its own now (`divine_tools`, never shipped): one stands outside every other mod's hook on giving an effect, setting on fire, exploding and starting a cooldown, one inside them all, so each is written down as it was asked and as it came out. In the fights of vanilla's 79 creatures that is about 160 things in a round: a cave spider's poison, a stray's slowness, blazes and burning zombies setting on fire, creepers, ghasts, the Wither healing itself. Without our hooks: 132 of 325 checks failing, all of them numbers of the design not applied.
+
+**Mobs, with the hooks:** effects, burning and explosions right at once. Healing wasn't, by the test: a witch healed 4 where 8 should. **The test read too early.** Mods are made side by side on several threads, and of two listeners of the same priority the one that comes first is asked first; the kit's "after" had come in before our mod. For hits the same reading had been right in every run, by luck. The kit's last readings come in once all mods are there now.
+
+**Items:** every item with code of its own (or that gives an effect when eaten) is tried by one of eight test players: worn or held, a villager hit with it, used on the villager, on the floor and in the air, held in use as long as a bow or a drink takes, let go. The kit tells by itself whether what happens is the item's doing: a method of an item's class is among the calls that led there, or it comes from a thing such a call brought into the world. On vanilla: arrows, a thrown trident, what apples, a pufferfish and rotten flesh give, thrown and lingering potions, an ender pearl's fall and its wait. Without our hooks for items: 38 of 405 checks failing.

@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "divine.tools.testkit.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "divine_tools.refmap.json",
+  "mixins": [
+    "EntityWatch",
+    "ItemCooldownsWatch",
+    "LivingEntityWatch",
+    "ServerLevelWatch"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

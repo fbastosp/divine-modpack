@@ -150,4 +150,16 @@ class StrengthsTest {
         assertTrue(Strengths.read(new JsonObject(), problems).isEmpty());
         assertTrue(problems.isEmpty());
     }
+
+    @Test
+    void aPowerIsWrittenWhereItMakesSense() {
+        List<String> problems = new ArrayList<>();
+        Map<String, Change> mob = Strengths.gives(JsonParser.parseString("{\"effects\": {\"times\": 2}, \"healing\": {\"times\": 0}, \"explosion\": {\"add\": 1}, \"power\": {\"times\": 2}, \"cooldown\": {\"times\": 2}}").getAsJsonObject(), Strengths.MOBS, "a mob", problems);
+        assertEquals(java.util.Set.of("effects", "healing", "explosion"), mob.keySet());
+        assertEquals(2, problems.size(), "a mob has no power or cooldown by those words: " + problems);
+        problems.clear();
+        Map<String, Change> item = Strengths.gives(JsonParser.parseString("{\"power\": {\"times\": 0.5}, \"cooldown\": {\"add\": 2}, \"effects\": {\"times\": 2}, \"healing\": {\"times\": 2}, \"explosion\": {\"times\": 2}}").getAsJsonObject(), Strengths.ITEMS, "an item", problems);
+        assertEquals(java.util.Set.of("power", "cooldown", "effects", "healing"), item.keySet());
+        assertEquals(1, problems.size(), "an item has no explosion by that word: " + problems);
+    }
 }

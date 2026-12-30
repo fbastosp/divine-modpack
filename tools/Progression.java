@@ -703,9 +703,9 @@ public class Progression {
 
     // ------------------------------------------------------------------ how strong mobs are (D-043, D-108, step 5)
     /** The design's words for what every creature has; any other stat by its id. The same words as divine_scaling's (Strengths.WORDS). */
-    static final List<String> MOB_THINGS = List.of("damage", "health", "armor", "toughness", "speed", "knockback_resistance", "sight");
-    /** The same for items: damage is a weapon's own hit here, a stat of the game (Strengths.ITEMS). */
-    static final List<String> ITEM_THINGS = List.of("damage", "attack_speed", "armor", "toughness", "knockback_resistance", "durability");
+    static final List<String> MOB_THINGS = List.of("damage", "health", "armor", "toughness", "speed", "knockback_resistance", "sight", "effects", "healing", "explosion");
+    /** The same for items: damage is a weapon's own hit here, a stat of the game; what else it does is its power (Strengths.ITEMS). */
+    static final List<String> ITEM_THINGS = List.of("damage", "attack_speed", "armor", "toughness", "knockback_resistance", "durability", "power", "cooldown", "effects", "healing");
     /** lines on mobs from the world's start: the top of the design file */
     static List<Object> startMobs = new ArrayList<>();
     /** lines on items: the top of the design file only (D-039) */

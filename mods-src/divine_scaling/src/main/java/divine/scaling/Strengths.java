@@ -35,8 +35,8 @@ final class Strengths {
             READY = "minecraft:generic.attack_speed", ARMOR = "minecraft:generic.armor", TOUGHNESS = "minecraft:generic.armor_toughness",
             FIRM = "minecraft:generic.knockback_resistance", DURABILITY = "durability";
 
-    /** What a mob does, beside its stats (Deeds): words of the design that are no stat of the game. */
-    static final Set<String> DEEDS = Set.of(Deeds.DAMAGE);
+    /** What a mob or an item does, beside its stats (Deeds): words of the design that are no stat of the game. */
+    static final Set<String> DEEDS = Set.of(Deeds.DAMAGE, Deeds.EFFECTS, Deeds.HEALING, Deeds.EXPLOSION, Deeds.POWER, Deeds.COOLDOWN);
 
     /** The design's words for one kind of thing, and what each stands for: stats of the game, or itself. Any other stat is written by its id. */
     record Words(Map<String, List<String>> all) {
@@ -51,10 +51,12 @@ final class Strengths {
 
     /** A mob has the speed it uses, walking or flying, or both. */
     static final Words MOBS = Words.of("health", HEALTH, "armor", ARMOR, "toughness", TOUGHNESS, "speed", WALKING + " " + FLYING, "knockback_resistance", FIRM, "sight", SIGHT,
-            Deeds.DAMAGE, Deeds.DAMAGE);
+            Deeds.DAMAGE, Deeds.DAMAGE, Deeds.EFFECTS, Deeds.EFFECTS, Deeds.HEALING, Deeds.HEALING, Deeds.EXPLOSION, Deeds.EXPLOSION);
     static final Words PLAYER = Words.of("health", HEALTH, "armor", ARMOR, "toughness", TOUGHNESS, "speed", WALKING, "attack_speed", READY, "knockback_resistance", FIRM,
             Deeds.DAMAGE, Deeds.DAMAGE);
-    static final Words ITEMS = Words.of("damage", ATTACK, "attack_speed", READY, "armor", ARMOR, "toughness", TOUGHNESS, "knockback_resistance", FIRM, DURABILITY, DURABILITY);
+    /** An item's `damage` is its plain hit, a stat; what else it does is its power. */
+    static final Words ITEMS = Words.of("damage", ATTACK, "attack_speed", READY, "armor", ARMOR, "toughness", TOUGHNESS, "knockback_resistance", FIRM, DURABILITY, DURABILITY,
+            Deeds.POWER, Deeds.POWER, Deeds.COOLDOWN, Deeds.COOLDOWN, Deeds.EFFECTS, Deeds.EFFECTS, Deeds.HEALING, Deeds.HEALING);
 
     /** One line. {@code gives}: stat id, or deed, to number. {@code order}: its place in the section. */
     record Rule(String text, Target target, Set<String> dimensions, Map<String, Change> gives, int order) {

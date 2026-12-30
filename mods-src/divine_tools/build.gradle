@@ -3,6 +3,7 @@
 plugins {
     id 'idea'
     id 'net.minecraftforge.gradle' version '6.0.54'
+    id 'org.spongepowered.mixin' version '0.7.38'
 }
 
 version = mod_version
@@ -36,7 +37,16 @@ minecraft {
     }
 }
 
+// The test kit's own hooks, to see what is asked of the game before any mod changes it (testkit/mixin)
+mixin {
+    add sourceSets.main, "${mod_id}.refmap.json"
+    config "${mod_id}.mixins.json"
+}
+
+jarJar.enable()
+
 repositories {
+    mavenCentral()
     maven { name = 'Jared (JEI)'; url = 'https://maven.blamejared.com/' }
 }
 
@@ -45,6 +55,12 @@ dependencies {
     // JEI's API, to look at what JEI shows (client/JeiProbe); JEI itself stays optional
     compileOnly "mezz.jei:jei-1.20.1-common-api:15.20.0.118"
     compileOnly "mezz.jei:jei-1.20.1-forge-api:15.20.0.118"
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    // MixinExtras (D-052), inside the jar with a version range, as in our other mods
+    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${mixinextras_version}"))
+    implementation(jarJar("io.github.llamalad7:mixinextras-forge:${mixinextras_version}")) {
+        jarJar.ranged(it, "[${mixinextras_version},)")
+    }
 }
 
 tasks.named('processResources', ProcessResources).configure {
@@ -69,12 +85,28 @@ tasks.named('jar', Jar).configure {
                 'Specification-Version'   : '1',
                 'Implementation-Title'    : project.name,
                 'Implementation-Version'  : project.jar.archiveVersion,
-                'Implementation-Vendor'   : mod_authors
+                'Implementation-Vendor'   : mod_authors,
+                'MixinConfigs'            : "${mod_id}.mixins.json"
         ])
     }
     finalizedBy 'reobfJar'
+    archiveClassifier = 'slim' // the plain half; the jar to use is the one with MixinExtras inside (jarJar, below)
+}
+
+reobf {
+    jarJar { }
+}
+
+tasks.named('jarJar') {
+    archiveClassifier = ''
+    finalizedBy 'reobfJarJar'
+}
+
+tasks.named('assemble') {
+    dependsOn 'jarJar'
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    options.incremental = false // Mixin writes its name table from the classes compiled in this run: always everything
 }

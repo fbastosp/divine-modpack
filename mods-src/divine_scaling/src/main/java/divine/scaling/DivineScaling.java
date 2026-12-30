@@ -26,6 +26,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingHealEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
@@ -33,6 +34,8 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import org.slf4j.Logger;
@@ -61,6 +64,7 @@ public final class DivineScaling {
 
     public DivineScaling() {
         MinecraftForge.EVENT_BUS.register(this);
+        FMLJavaModLoadingContext.get().getModEventBus().addListener((FMLLoadCompleteEvent e) -> MinecraftForge.EVENT_BUS.register(new Last()));
         StageNetwork.addPart(MOD_ID, new StageNetwork.Part() { // a player's game elsewhere shows and counts items as this server does (C-13)
             @Override
             public byte[] write(ServerPlayer player, boolean full) { return full ? Items.tell() : null; }
@@ -87,6 +91,37 @@ public final class DivineScaling {
         });
     }
 
+    /**
+     * What must come after every other mod's say. Mods are made side by side on several threads, and among listeners of the
+     * lowest priority the first to come is asked first: which mod that is would be chance, another at each start. So these
+     * come in once all mods are there (C-07).
+     */
+    public static final class Last {
+        /** Last among the listeners: what a mob's own mod and the others do to it as it joins comes before. */
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public void onJoin(EntityJoinLevelEvent e) {
+            if (e.getLevel().isClientSide()) return;
+            if (e.getEntity() instanceof LivingEntity mob) Spawned.joining(mob, e.loadedFromDisk());
+            else if (!e.loadedFromDisk()) Deeds.brought(e.getEntity());
+        }
+
+        /** A creature is healed: last among the listeners too. Forge asks on both sides; only the server's counts. */
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public void onHeal(LivingHealEvent e) {
+            if (e.getEntity().level().isClientSide) return;
+            float now = Deeds.healed(e.getEntity(), e.getAmount());
+            if (now != e.getAmount()) e.setAmount(now);
+        }
+
+        /** A hit lands: last among the listeners, so what other mods make of it comes before, and before armour. */
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public void onHurt(LivingHurtEvent e) {
+            if (e.getEntity().level().isClientSide()) return;
+            float now = Deeds.hit(e.getEntity(), e.getSource(), e.getAmount());
+            if (now != e.getAmount()) e.setAmount(now);
+        }
+    }
+
     /** This mod's settings, before the world's stages are read (they make the first follow()). */
     @SubscribeEvent
     public void onServerAboutToStart(ServerAboutToStartEvent e) {
@@ -103,28 +138,12 @@ public final class DivineScaling {
         Players.forget();
     }
 
-    /** Last among the listeners: what a mob's own mod and the others do to it as it joins comes before. */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public void onJoin(EntityJoinLevelEvent e) {
-        if (e.getLevel().isClientSide()) return;
-        if (e.getEntity() instanceof LivingEntity mob) Spawned.joining(mob, e.loadedFromDisk());
-        else if (!e.loadedFromDisk()) Deeds.brought(e.getEntity());
-    }
-
     @SubscribeEvent
     public void onLogin(PlayerEvent.PlayerLoggedInEvent e) { if (e.getEntity() instanceof ServerPlayer p) Players.give(p); }
 
     /** A player comes back to life, or from the End: the game makes a new one. */
     @SubscribeEvent
     public void onAgain(PlayerEvent.Clone e) { if (e.getEntity() instanceof ServerPlayer p && e.getOriginal() instanceof ServerPlayer was) Players.again(p, was, e.isWasDeath()); }
-
-    /** A hit lands: last among the listeners, so what other mods make of it comes before, and before armour. */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public void onHurt(LivingHurtEvent e) {
-        if (e.getEntity().level().isClientSide()) return;
-        float now = Deeds.hit(e.getEntity(), e.getSource(), e.getAmount());
-        if (now != e.getAmount()) e.setAmount(now);
-    }
 
     // ------------------------------------------------------------------ the commands
     @SubscribeEvent

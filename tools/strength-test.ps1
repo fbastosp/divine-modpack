@@ -25,7 +25,7 @@
   Report: analysis\scaling\strength-<Name>.md; the readings, phases and server logs stay in .cache\strength-test\<Name>\.
   Exit 0 = every check held. Vanilla: 3 GB, about 4 minutes. -Instance: its jars but the client-only ones and the
   structure-spacing mods (T-20), and its settings, 6 GB; one test at a time on this PC (T-09).
-  -ItemsOnly: items and the player, without the creatures. -NoRestart: without the restart (an instance's second boot takes minutes). -CheckOnly: no server; the last run checked
+  -ItemsOnly: items and the player, without the creatures. -PowersOnly: what creatures and items do, without their stats (3 minutes). -NoRestart: without the restart (an instance's second boot takes minutes). -CheckOnly: no server; the last run checked
   again against -Design (with one that claims what never happened, to see the checks fail: T-15); the report goes to
   .cache\strength-test\<Name>\check.md. -GeneratorOnly: the design with mistakes, nothing else (2 seconds).
 .EXAMPLE
@@ -41,6 +41,7 @@ param(
   [int]$FightSeconds = 10,   # how long each kind fights a still villager
   [switch]$NoRestart,
   [switch]$ItemsOnly,         # items and the player only: no creature is read and none fights
+  [switch]$PowersOnly,        # the fights and the items' tries only: no stats of creatures or items
   [switch]$CheckOnly,
   [switch]$GeneratorOnly
 )
@@ -72,7 +73,8 @@ if (-not $CheckOnly) {
     'minecraft:zombie: a number for each thing', '"helth" is not one of', 'drowned.health: a mob with no health', 'stray.armor: a number was expected',
     "witch: a mob's damage is more", 'Minecraft Zombie: not a mod', 'minecraft:bat: no numbers', 'cow.dimensions: not a dimension', 'one.mobs must map mobs', 'goat.speed: a number was expected', 'two.world_age: a number from 0',
     'items.minecraft:iron_sword: an item is the same in every dimension', 'items.minecraft:iron_axe: "health" is not one of', 'items.minecraft:iron_hoe.attack_speed: a weapon at 0', 'two: "items" can''t sit under a stage',
-    'two.player.health: nobody plays with none', 'two.player: "hearts" is not one of')
+    'two.player.health: nobody plays with none', 'two.player: "hearts" is not one of',
+    'parrot: "cooldown" is not one of', 'items.minecraft:bread: "explosion" is not one of')
   $missing = @($expected | Where-Object { -not $r.Out.Contains($_) })
   $said = [regex]::Matches($r.Out, '(?m)^error: ').Count
   if ($r.Code -eq 0 -or $missing.Count -or $said -ne $expected.Count -or (Test-Path -LiteralPath $wrongOut)) {
@@ -156,18 +158,18 @@ function Read-Game([string]$cmd, [int]$minutes = 15) {
 }
 function Phase([string]$phase, [string[]]$open, [switch]$Everywhere) {
   $t = Get-Date
-  if (-not $ItemsOnly) { Write-Output "   [$phase] $(Read-Game "dump $phase")" }
-  if ($Everywhere -and -not $Instance -and -not $ItemsOnly) {
+  if (-not $ItemsOnly -and (-not $PowersOnly -or $phase -eq 'norules')) { Write-Output "   [$phase] $(Read-Game "dump $phase")" } # (without rules: who has which #tags)
+  if ($Everywhere -and -not $Instance -and -not $ItemsOnly -and -not $PowersOnly) {
     Write-Output "   [$phase] the Nether: $(Read-Game "dump $phase-nether minecraft:the_nether"); the End: $(Read-Game "dump $phase-end minecraft:the_end")"
   }
-  if (-not $ItemsOnly) { Write-Output "   [$phase] $((Send "testkit strength gear $phase 2000") -replace '^.*testkit: ', '')" }
+  if (-not $ItemsOnly -and -not $PowersOnly) { Write-Output "   [$phase] $((Send "testkit strength gear $phase 2000") -replace '^.*testkit: ', '')" }
   Write-Output "   [$phase] $((Send "testkit strength player Tester $phase") -replace '^.*testkit: ', '')"
   $cost = (Send 'divine strength') -replace '^.*divine: strength: ', ''
   [IO.File]::WriteAllText((Join-Path $runDir "data\$phase.txt"), $cost + "`n", $utf8)
   Write-Output "   [$phase] read in $([int]((Get-Date) - $t).TotalSeconds) s; $cost"
   $phases.Add("$phase|$(@($open) -join ',')")
 }
-function Set-Sight([string]$label) { if (-not $ItemsOnly) { Write-Output "   [$label] $(Read-Game "sight Tester minecraft:husk 55 $label")" } }
+function Set-Sight([string]$label) { if (-not $ItemsOnly -and -not $PowersOnly) { Write-Output "   [$label] $(Read-Game "sight Tester minecraft:husk 55 $label")" } }
 function Again {
   # with one stage only, where the player has two hearts more than the game gives
   if ($order.Count -lt 2) { return 'not tried: a design of one stage' }
@@ -184,7 +186,7 @@ function Read-Items([string]$label) {
   [IO.File]::WriteAllText((Join-Path $runDir "data\$label-told.txt"), $told + "`n", $utf8)
   Write-Output "   [$label] $told"
 }
-function Kept([string]$label) { if (-not $ItemsOnly) { Write-Output "   [$label] $((Send "testkit strength kept $label") -replace '^.*testkit: ', '')" } }
+function Kept([string]$label) { if (-not $ItemsOnly -and -not $PowersOnly) { Write-Output "   [$label] $((Send "testkit strength kept $label") -replace '^.*testkit: ', '')" } }
 
 try {
   Send 'gamerule doMobSpawning false' | Out-Null
@@ -194,9 +196,12 @@ try {
   Send 'time set 2496000' | Out-Null   # day 104, a full moon: vanilla's mobs already dress better by themselves
   Write-Output "   $(Send 'testkit player spawn Tester')"
   Send 'effect give Tester minecraft:resistance infinite 4 true' | Out-Null
+  $last = (Send 'testkit strength last') -replace '^.*testkit: ', ''
+  [IO.File]::WriteAllText((Join-Path $runDir 'data\last.txt'), $last + "`n", $utf8)
   Phase 'norules' @() -Everywhere
   Write-Output "   [norules] $((Send 'testkit strength items norules') -replace '^.*testkit: ', '')"
   Set-Sight 'norules'
+  if (-not $Instance) { $b0 = (Send 'testkit strength bench 40') -replace '^.*testkit: ', ''; Write-Output "   [norules] $b0" }
   Phase 'norules2' @()
   # the lines read in game, the way the owner tries a change without restarting
   Copy-Item -LiteralPath $scalingCfg -Destination (Join-Path $srvDir 'config\divine_scaling.json') -Force
@@ -204,17 +209,19 @@ try {
   Phase 'base' @() -Everywhere
   Read-Items 'base'
   Write-Output "   [base] $(Read-Game 'wield Tester base')"
+  Write-Output "   [base] $(Read-Game 'uses base')"
   if (-not $ItemsOnly) {
   Write-Output "   [base] $((Send 'testkit strength keep') -replace '^.*testkit: ', '')"
   Kept 'base'
   if (-not $Instance) { $bench = (Send 'testkit strength bench 40') -replace '^.*testkit: ', ''
-  [IO.File]::WriteAllText((Join-Path $runDir 'data\bench.txt'), $bench + "`n", $utf8)
+  [IO.File]::WriteAllText((Join-Path $runDir 'data\bench.txt'), "without a design: $b0`nwith one: $bench`n", $utf8)
   Write-Output "   [base] $bench"
   Write-Output "   [base] $(Read-Game "fight base $FightSeconds")" }
+  if (-not $PowersOnly) {
   Write-Output "   [base] an arrow whose shooter is gone: $(Read-Game 'orphan base-orphan minecraft:skeleton')"
   Write-Output "   [base] $(Read-Game 'wither base')"
   Write-Output "   [base] $((Send 'testkit strength raid base') -replace '^.*testkit: ', '')"
-  }
+  } }
   Set-Sight 'base'
   $open = @()
   foreach ($s in $order) {
@@ -238,11 +245,11 @@ try {
   Start-Sleep -Seconds 2
   $phases.Add("portal|$($open -join ',')")
   # their land there may still be being made (a large pack): asked until they are there, 40 s at most
-  if (-not $ItemsOnly) { for ($k = 0; $k -lt 20 -and (Send 'testkit strength kept portal') -notmatch 'kept: [1-9]'; $k++) { Start-Sleep -Seconds 2 } }
+  if (-not $ItemsOnly -and -not $PowersOnly) { for ($k = 0; $k -lt 20 -and (Send 'testkit strength kept portal') -notmatch 'kept: [1-9]'; $k++) { Start-Sleep -Seconds 2 } }
   Kept 'portal'
   for ($i = $order.Count - 1; $i -ge 0; $i--) { Send "divine stage lock $($order[$i])" | Out-Null }
   if (-not $Instance) { Phase 'locked' @() }
-  if (-not $NoRestart -and -not $Instance) {
+  if (-not $NoRestart -and -not $Instance -and -not $PowersOnly) {
     Write-Output '   the server stops and starts again, the same world'
     & $server -Name $srvName -Stop | Out-Null
     Copy-Item -LiteralPath (Join-Path $srvDir 'logs\latest.log') -Destination (Join-Path $runDir 'server-1.log') -Force

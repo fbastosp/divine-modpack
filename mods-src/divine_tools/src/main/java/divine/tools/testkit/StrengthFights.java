@@ -36,6 +36,7 @@ import java.util.TreeMap;
  * <li>fight LABEL SECONDS [DIMENSION]: 24 at a time, each on a stone floor of its own high above the spawn, provoked and set
  * on its villager; so many seconds each. By damage type, who the hit names (a creature, a thing, nobody), and whether it
  * came in the villager's own turn (poison, burning: an effect at work, not a hit).</li>
+ * <li>In the same fights, what is done beside hits (StrengthPowers): effects and burning, on whom and by whom; healing; explosions.</li>
  * <li>orphan LABEL MOB: one that shoots does so and is taken away while its shot flies.</li>
  * </ul>
  * Server thread.
@@ -52,6 +53,8 @@ final class StrengthFights {
         int hits, dummies;
         /** "type|who|by|turn" -> its hits: how many, and the first few as [before, after] */
         final Map<String, JsonObject> seen = new TreeMap<>();
+        /** the same for what is done beside hits (StrengthPowers): "kind|what|on|who|by|own" */
+        final Map<String, JsonObject> powers = new TreeMap<>();
 
         Fight(String id, BlockPos at) { this.id = id; this.at = at; }
     }
@@ -146,6 +149,7 @@ final class StrengthFights {
             f.dummy = dummy(f);
             // "hit" by the villager: what only fights back does
             if (f.dummy != null) mob.hurt(level.damageSources().mobAttack(f.dummy), 1);
+            if (mob.isAlive()) mob.setHealth(Math.max(1, mob.getMaxHealth() * 0.6F)); // wounded: what heals itself has something to heal
         } catch (RuntimeException | LinkageError ex) { f.error = "spawning: " + ex; }
     }
 
@@ -179,6 +183,9 @@ final class StrengthFights {
         JsonArray by = new JsonArray();
         f.seen.values().forEach(by::add);
         o.add("by", by);
+        JsonArray powers = new JsonArray();
+        f.powers.values().forEach(powers::add);
+        if (powers.size() > 0) o.add("powers", powers);
         out.add(o);
         for (Entity e : level.getEntities((Entity) null, new AABB(f.at).inflate(23), e -> !(e instanceof Player) && !e.getTags().contains(StrengthChecks.KEPT)))
             try { e.discard(); } catch (RuntimeException | LinkageError ex) { DivineTestkit.LOG.warn("divine_testkit: could not take {} away", e, ex); }
@@ -227,6 +234,37 @@ final class StrengthFights {
                 JsonArray p = new JsonArray();
                 p.add(before);
                 p.add(e.getAmount());
+                pairs.add(p);
+            }
+            return;
+        }
+    }
+
+    // ------------------------------------------------------------------ and what is done beside them
+    /** One effect, burning, healing or explosion, as asked and as it came out: whose arena it was in. */
+    static void power(StrengthPowers.Asked a) {
+        if (kinds == null) return;
+        for (Fight f : batch) {
+            if (!new AABB(f.at).inflate(23).contains(a.at)) continue;
+            String on = kind(a.on), who = a.by instanceof LivingEntity ? kind(a.by) : "-", by = a.by == null || a.by instanceof LivingEntity ? "-" : kind(a.by);
+            JsonObject o = f.powers.computeIfAbsent(String.join("|", a.kind, a.what, on, who, by, a.own ? "own" : ""), k -> {
+                JsonObject n = new JsonObject();
+                n.addProperty("kind", a.kind);
+                n.addProperty("what", a.what);
+                n.addProperty("on", on);
+                n.addProperty("who", who);
+                n.addProperty("by", by);
+                n.addProperty("own", a.own);
+                n.addProperty("times", 0);
+                n.add("pairs", new JsonArray());
+                return n;
+            });
+            o.addProperty("times", o.get("times").getAsInt() + 1);
+            JsonArray pairs = o.getAsJsonArray("pairs");
+            if (pairs.size() < PAIRS) {
+                JsonArray p = new JsonArray();
+                p.add(a.before);
+                p.add(a.after);
                 pairs.add(p);
             }
             return;

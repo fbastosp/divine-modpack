@@ -71,9 +71,10 @@ public final class Items {
     /**
      * What the design makes of an item. {@code anew}: those of its stats it may be given without having them, only by a line that
      * names the item itself: a line for a whole mod that adds armour means the mod's armour, not every block and sword of it
-     * held in the hand. {@code durability}: null when the design says nothing of it. {@code from}: every number, with its line.
+     * held in the hand. {@code durability}: null when the design says nothing of it. {@code deeds}: of what it does beside its plain
+     * hit (Deeds), by the design's word; null when nothing is said. {@code from}: every number, with its line.
      */
-    record Strength(Map<Attribute, Own> stats, List<Own> anew, Change durability, Map<String, Strengths.Number> from) { }
+    record Strength(Map<Attribute, Own> stats, List<Own> anew, Change durability, Map<String, Change> deeds, Map<String, Strengths.Number> from) { }
 
     private static Strengths.Section lines = Strengths.Section.of(null, List.of());
     /** the lines as the settings hold them, for a player's game elsewhere */
@@ -123,10 +124,12 @@ public final class Items {
             Map<Attribute, Own> stats = new IdentityHashMap<>();
             List<Own> anew = new ArrayList<>();
             Change durability = null;
+            Map<String, Change> deeds = new HashMap<>();
             for (Map.Entry<String, Strengths.Number> e : from.entrySet()) {
                 Change c = e.getValue().change();
                 if (c.nothing()) continue;
                 if (e.getKey().equals(Strengths.DURABILITY)) { durability = c; continue; }
+                if (Strengths.DEEDS.contains(e.getKey())) { deeds.put(e.getKey(), c); continue; }
                 Attribute stat = Mobs.statOf(e.getKey());
                 if (stat == null) continue; // said below
                 boolean shown = stat == Attributes.ATTACK_DAMAGE || stat == Attributes.ATTACK_SPEED;
@@ -134,12 +137,12 @@ public final class Items {
                 stats.put(stat, own);
                 if (c.adds() && e.getValue().rule().target().rule().exact() != null) anew.add(own);
             }
-            out.put(item, new Strength(Collections.unmodifiableMap(stats), List.copyOf(anew), durability, from));
+            out.put(item, new Strength(Collections.unmodifiableMap(stats), List.copyOf(anew), durability, deeds.isEmpty() ? null : Map.copyOf(deeds), from));
         }
         if (say) for (Strengths.Rule r : section.rules()) {
             if (!used.contains(r)) DivineScaling.LOG.warn("divine_scaling: items, {}: no item is called that{}", r.text(), Mobs.missing(r));
             for (String stat : r.gives().keySet())
-                if (!stat.equals(Strengths.DURABILITY) && Mobs.statOf(stat) == null) DivineScaling.LOG.warn("divine_scaling: items, {}: the game knows no such stat: {}", r.text(), stat);
+                if (!stat.equals(Strengths.DURABILITY) && !Strengths.DEEDS.contains(stat) && Mobs.statOf(stat) == null) DivineScaling.LOG.warn("divine_scaling: items, {}: the game knows no such stat: {}", r.text(), stat);
         }
         return Collections.unmodifiableMap(out);
     }
@@ -171,6 +174,19 @@ public final class Items {
     }
 
     static Strength of(Item item) { return table.get(item); }
+
+    /** What the design says of what an item does beside its plain hit, by kind of deed, or null. */
+    static Map<String, Change> deeds(Item item) {
+        Strength s = table.get(item);
+        return s == null ? null : s.deeds();
+    }
+
+    /** How long an item takes to be ready again after its use, in ticks. The server's own list; it tells the player's game. */
+    public static int cooldown(Item item, int given) {
+        Map<String, Change> its = deeds(item);
+        Change number = its == null ? null : its.get(Deeds.COOLDOWN);
+        return number == null || given <= 0 ? given : Deeds.lasting(given, number);
+    }
 
     // ------------------------------------------------------------------ a player's game elsewhere
     /** The format of what is told, its first byte: a game with another build of this mod refuses it (C-14). 1: the lines on items as the settings hold them, packed. */
@@ -226,7 +242,7 @@ public final class Items {
         Map<String, String> differ = new TreeMap<>();
         for (Item i : ForgeRegistries.ITEMS) {
             Strength a = table.get(i), b = theirs.get(i);
-            boolean same = a == null || b == null ? a == b : java.util.Objects.equals(a.durability(), b.durability()) && a.anew().equals(b.anew())
+            boolean same = a == null || b == null ? a == b : java.util.Objects.equals(a.durability(), b.durability()) && a.anew().equals(b.anew()) && java.util.Objects.equals(a.deeds(), b.deeds())
                     && new HashMap<>(a.stats()).equals(new HashMap<>(b.stats())); // by what they say, not which objects say it
             if (!same) differ.put(String.valueOf(ForgeRegistries.ITEMS.getKey(i)), a + " / " + b);
         }

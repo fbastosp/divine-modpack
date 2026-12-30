@@ -1,0 +1,25 @@
+# The owner's look at step 5 (how strong mobs, items and the player are, D-108 to D-110): numbers large enough to be seen in
+# a few minutes of play. Not a design for the pack. With L_Ender's Cataclysm (and Lionfish API, which it needs) from the old
+# instance, for one boss and one weapon with a power of its own; without them its two lines do nothing.
+
+# from the world's start
+mobs:
+  minecraft:cave_spider: { effects: 3 }                    # its poison lasts 21 seconds, not 7
+  minecraft:creeper: { explosion: 2, damage: 0.5 }         # a hole twice as wide, that hurts less
+  minecraft:skeleton: { damage: 0.2 }                      # its arrows tickle
+  cataclysm:ignis: { health: 0.25, damage: 0.5, healing: 0 }
+
+items:
+  minecraft:diamond_sword: { damage: 1.5, attack_speed: 1.2, durability: 2 }   # its tooltip: 10.5 and 1.92
+  minecraft:bow: { power: 4 }                              # its arrows
+  minecraft:ender_pearl: { cooldown: 5 }                   # five seconds between two, not one
+  minecraft:golden_apple: { effects: 3 }
+  cataclysm:the_incinerator: { power: 3, cooldown: 0.2 }
+
+stages:
+  - id: first_blood
+    name: "First blood"
+    unlock: { kill: minecraft:zombie }
+    player: { health: +10 }                                # five more hearts, at once
+    mobs:
+      minecraft:zombie: { health: 4, speed: 1.5 }          # those that spawn from now on

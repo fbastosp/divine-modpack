@@ -125,12 +125,32 @@ The same words and numbers as a mob's, for every player alike, at the top or und
 - **Saved with the player,** since the game reads a player's health before any mod acts, and would cut it to 20 if the extra hearts weren't there yet.
 - **Not here:** caps, enchantment levels, a death penalty (section 6).
 
-### 4.6 Asking it, and the code
+### 4.6 What mobs and items do beyond their stats (step 4, D-110, built 2026-12-30)
+**It doesn't look around while people play.** The game itself runs a step each time something is poisoned, set on fire, healed, blown up or put on cooldown, whichever mod asks for it. At that step the number of whoever does it is applied, once: a mob carries its own since it spawned, an item's is in the table made when the settings loaded. Where nothing happens, nothing runs.
+
+| In the design | What changes | "Plus" is in | Where |
+|---|---|---|---|
+| mob, item: `effects` | how long what it leaves lasts: poison, slowness, a potion's effect, burning. `0`: not given at all. Not how strong it is | seconds | `LivingEntity.addEffect` and `forceAddEffect`; `Entity.setSecondsOnFire` |
+| mob, item: `healing` | how much a mob heals itself, or whoever it heals; how much an item heals | health | Forge's event for a healing |
+| mob: `explosion` | how big its explosions are. A bigger one hits harder too, by the game's own sum (as a charged creeper's); `damage` is on top | blocks | `ServerLevel.explode` |
+| item: `power` | every hit that isn't its plain one: arrows, what it throws, a beam, an extra hit | health | as a hit lands (4.2) |
+| item: `cooldown` | how long it takes to be ready again | seconds | `ItemCooldowns.addCooldown`, on the server, which tells the player's game |
+
+- **Whose doing it is:** a mob's, as for its damage (4.2). An item's, while the game runs the item's own code (somebody uses it, hits with it, holds, wears or carries it), and by what that code brings into the world, which carries the item's numbers as an arrow carries its shooter's.
+- **The item's number comes first, then that of whoever uses it:** with a bow at `power: 2` and the player at `damage: 0.9`, an arrow of 6 hits for 10.8.
+- **A weapon's plain hit is its `damage`,** never its power.
+- **What a mob gives itself stays as it is** (a witch's own potion lasts what it lasts); what an item does to its own user counts (a golden apple).
+- **The Wither's filling up before its fight isn't healing:** with `healing: 0` it would start at a third of its health.
+- **What works in an instant** (a healing potion) has no length; what never ends still doesn't.
+
+**What it doesn't reach:** section 5.1, "Not", row by row; an arrow or a potion from a dispenser (nobody's item code runs).
+
+### 4.7 Asking it, and the code
 `/divine strength` (what is in force, what it cost, what the limits cut), `/divine strength mob KIND [DIMENSION]` (what one that spawns now gets, and from which line), `/divine strength of TARGETS` (what these mobs carry), `/divine strength item ITEM` (what the design makes of it), `/divine strength told` (whether a game told by this server would answer the same). Operators only.
 
-**Code** (`mods-src/divine_scaling/src/main/java/divine/scaling/`): `DivineScaling` (set-up, the moment a creature joins, commands), `ScalingConfig` (reads `config/divine_scaling.json`), `Strengths` (the lines, and which number is in force: pure logic), `Target` (what a line names), `Change` (one number), `Mobs` (who is named, what each gets), `Spawned` (gives it), `Deeds` and `Turn` (4.2), `WorldAge` (4.3), `Items` and `ItemNumbers` (4.4), `Players` (4.5), `mixin/` (three small openings into the game, a hunting behaviour's distance and a raid's count; one hook for 4.2, two for 4.3, two for 4.4: on the item stack, and on the item for its bar). Unit tests: `ChangeTest`, `StrengthsTest`, `SpawnedTest`, `WorldAgeTest`, `ItemNumbersTest`, `PlayersTest`, `DeedsTest`, `ScalingConfigTest`. The test in the game: `tools\strength-test.ps1` (`docs/guides/test-tools.md`).
+**Code** (`mods-src/divine_scaling/src/main/java/divine/scaling/`): `DivineScaling` (set-up, the moment a creature joins, commands), `ScalingConfig` (reads `config/divine_scaling.json`), `Strengths` (the lines, and which number is in force: pure logic), `Target` (what a line names), `Change` (one number), `Mobs` (who is named, what each gets), `Spawned` (gives it), `Deeds` and `Turn` (4.2), `WorldAge` (4.3), `Items` and `ItemNumbers` (4.4), `Players` (4.5), `mixin/`: small openings into the game (a hunting behaviour's distance, a raid's count, how long an effect lasts), and the hooks: whose turn it is (`ServerLevelMixin`, 4.2; explosions too), the world's age (`LevelMixin`, `WorldGenRegionMixin`, 4.3), an item's stats and its bar (`ItemStackMixin`, `ItemMixin`, 4.4), and for the powers (4.6) effects (`LivingEntityMixin`), burning (`EntityMixin`), cooldowns (`ItemCooldownsMixin`) and whose doing an item's code is (`ItemDoingMixin`, `InventoryMixin`, `ForgeHooksMixin`, and two in `LivingEntityMixin`). Unit tests: `ChangeTest`, `StrengthsTest`, `SpawnedTest`, `WorldAgeTest`, `ItemNumbersTest`, `PlayersTest`, `DeedsTest`, `ScalingConfigTest`. The test in the game: `tools\strength-test.ps1` (`docs/guides/test-tools.md`).
 
-### 4.7 What it costs while playing
+### 4.8 What it costs while playing
 **Nothing that can be measured** (2026-12-30): the same crowded fight in the game window with the old modpack's 172 mods, without this mod and with it at work on every creature and item: 111 frames a second against 114, the server's tick 26 against 24 thousandths of a second. The two runs differ by chance more than by the mod. What it does pay is paid once, as the world loads (about a sixth of a second for that pack) and as a stage opens (up to 21 thousandths). `tests\client\big-strength-cost.json`; the numbers: the worklog, `docs/archive/2026-12-29-mob-and-item-strength.md`.
 
 ## 5. What mobs and items do beyond their stats
