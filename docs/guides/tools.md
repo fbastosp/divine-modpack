@@ -1,6 +1,6 @@
 # Our tools
 
-> **Status:** current · **Updated:** 2026-12-30
+> **Status:** current · **Updated:** 2026-12-31
 > **Scope:** every tool of ours: what it is for, when to run it, how long it takes; then each one's options.
 > **Read when:** you need a tool's options, or wonder whether one exists. Which test covers which change: the `test` skill (`.claude/skills/test/SKILL.md`), the only place that table is kept.
 > **Related:** `test-tools.md` (what each test checks, the test player's commands, the client test's script), `balance-toolkit.md`, `.claude/rules/tools-and-tests.md` (writing a tool, the traps). What is planned: `docs/roadmap.md`, "What each phase brings to our tools and rules".
@@ -46,7 +46,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | `server.ps1` | a test server: boot, commands, report | any check on a server | 1 min small, 4 min with the old instance's mods |
 | `client-test.ps1` | the real game, driven by a script | what a person sees or feels | 1 to 2 min small, 4 to 8 min large |
 
-**Testing a feature, measuring:** `absence-test`, `advancements-test`, `datapack-mod-test`, `loot-test`, `strength-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
+**Testing a feature, measuring:** `absence-test`, `advancements-test`, `datapack-mod-test`, `loot-test`, `strength-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `nether-copies-test`, `nether-copies-stages`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
 
 **What runs by itself, and what looks after the setup**
 
@@ -242,6 +242,12 @@ Whether locking a mod locks all it brings, whatever name its things carry, and k
 `tools\worldgen-test.ps1 [-Instance <dir> | -Pack <dir>] [-Lock <mods>] [-Radius 16] [-Compare [-Biome <id>] [-Distance <n>] [-Fresh]] [-SpawnArea] [-Structures <ids>] [-Copies [-Allow <mods>] [-BiomeMod <mods>]] [-Terrain [-TerrainMods <mods>]] [-Dimension <id>]`
 
 Test `divine_worldgen` (D-022): locks the mods, surveys fresh land, unlocks, surveys again, then a no-rules baseline; counts structures, blocks and mobs by mod, the ids refused, and the time the checks cost. Summary in `analysis\worldgen\<name>.md`. `-Compare` tests spawns: the same land in four fresh worlds (no rules, check after the pick, filter before the pick, mods uninstalled), with the exact spawn list of every biome; finished worlds are saved and reused. Summary in `analysis\worldgen\<name>-spawn-compare.md`. `-SpawnArea` checks a brand-new world's spawn area (generated while the server starts): the locks in place from the first boot vs no rules. Summary in `analysis\worldgen\<name>-spawn-area.md`. `-Structures <ids>`: hidden from `/locate` while locked, refused at their spot, found and generated in new land after the unlock. Summary in `analysis\worldgen\<name>-structures.md`. `-Copies`: three overworld copies (allowing nothing, `-Allow`, and the TerraBlender biome mod `-BiomeMod`) surveyed against the overworld on the same land, plus structures and biomes located in them. Summary in `analysis\worldgen\<name>-copies.md`. `-Terrain`: a copy per worldgen mod in `-TerrainMods` (default Terralith, Tectonic, Environmental, Galosphere), a vanilla copy, and the main overworld blacklisting them; checks what each dimension's terrain mentions and which biomes it can have, finds each mod's biomes in its copy, and checks the vanilla structures YUNG's mods switch off, Tectonic's monument depth and its snow line (also as a structure being built sees it) (the instance's Structurify overrides are emptied for it). Summary in `analysis\worldgen\<name>-terrain.md`.
+
+#### nether-copies-test.ps1, nether-copies-stages.ps1
+
+`tools\nether-copies-test.ps1 [-Before <an older divine_worldgen jar>] [-Memory 4G]` · `tools\nether-copies-stages.ps1 [-Memory 4G]`
+
+Copies of the Nether (D-112), our mods only. The first asks the same of the real Nether, of a copy on the same seed and of a copy with every behaviour off: what spawns, the nearest fortress and bastion, lava, a piglin, a bed, a respawn anchor, a nether portal; with `-Before` it also compares an overworld copy and the normal Nether, block by block, with what the older build made. The second opens and closes a stage of `docs/progression/test-design-nether-copies.yaml` and asks both for a mob that waits, a spawn weight, a fortress, quartz in new land and a piglin's health. Reports `analysis\worldgen\nether-behaviour.md` and `nether-stages.md`; exit 0 = all as expected.
 
 #### worldgen-1to1.ps1
 

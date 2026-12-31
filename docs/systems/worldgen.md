@@ -1,9 +1,9 @@
 # `divine_worldgen`: progressive generation and overworld copies
 
-> **Status:** current, the one document for this system · **Updated:** 2026-12-29
+> **Status:** current, the one document for this system · **Updated:** 2026-12-31
 > **Scope:** what `divine_worldgen` is, how it works as built, what is measured, its limits, what is open; biome values: how common each biome is, set in each kind of map's own mechanism, and patch sizes (section 18).
 > **Read when:** working on what generates or spawns, per stage or per dimension; overworld copies; worldgen mods.
-> **Code:** `mods-src/divine_worldgen` (needs `divine_stage`: build that first) · **Decisions:** D-022 to D-030, D-035, D-040, D-043, D-044, D-045, D-047, D-049, D-050, D-052, D-053, D-058, D-059, D-061 to D-065 (D-060 superseded), D-079 to D-083, D-092 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
+> **Code:** `mods-src/divine_worldgen` (needs `divine_stage`: build that first) · **Decisions:** D-022 to D-030, D-035, D-040, D-043, D-044, D-045, D-047, D-049, D-050, D-052, D-053, D-058, D-059, D-061 to D-065 (D-060 superseded), D-079 to D-083, D-092, D-094, D-102, D-112 · **Principles:** `docs/vision.md` · **Our mods and who owns what:** `docs/systems/README.md`
 > **Not here:** the original proposal with its comparison of existing mods and dated prototype notes (`docs/archive/worldgen-proposal-2026-11-29.md`), the compatibility test plan (`docs/archive/worldgen-compat-test-plan.md`), the round that built rates by stage (`docs/archive/2026-12-06-rates-by-stage.md`), the mods read for it (`docs/mods/featurify.md`; Sparse Structures, not used: `docs/archive/mods/sparsestructures.md`; Structurify, not used: `docs/archive/mods/structurify.md`), open work (`docs/backlog.md`).
 > **Test reports:** `analysis/worldgen/` (regenerable with `tools\worldgen-test.ps1`, `tools\worldgen-1to1.ps1`, `tools\worldgen-compat.ps1`, `tools\rates-test.ps1`, `tools\search-test.ps1`, `tools\finders-test.ps1`).
 
@@ -26,6 +26,7 @@ The stages, and what belongs to each, are `divine_stage`'s (D-040): this mod ask
 | Every finder (D-083): Explorer's Compass and Nature's Compass list and search only what the player's dimension can hold right now; the design's reach for a structure or a biome (`reach:`), for every search that runs off the server thread, with a safety stop | built 2026-12-21, tested on vanilla and on the old instance (section 15) |
 | Overworld copies: own terrain data, own seed, allow list | built |
 | What a copy has of the overworld beyond its land (D-094): phantoms, patrols, cats, sieges, the trader, sleep, nether portals; a setting each | built 2026-12-29 (section 8) |
+| Copies of the Nether (D-112): as many as wanted, each with its seed, its mods, its portal and a setting for each of the Nether's behaviours | built 2026-12-31 (section 8.1) |
 | Chunk eras, shown on F3 (D-024) | built; the owner hasn't looked at the F3 line yet |
 | Portals to the copies (D-023, D-092): our own block since 2026-12-28, vanilla's swirl and timing, dry land both ways, any size | built and tested in the real game (section 10); tried by the owner on 2026-12-29: "its perfect" |
 | Worldgen mods per dimension (D-025) | built, by mechanism |
@@ -68,6 +69,8 @@ What stays out until a stage opens is `divine_stage`'s: the design's `opens:` ru
 
 - **`dimensions`:** a whitelist or blacklist per dimension, for what generates and spawns there (structures, features, mobs).
 - **`copies`:** each is the dimension `divine_worldgen:<id>`, with the mods allowed there. **Allowing a mod allows what it requires** (its libraries; an add-on's base mod) (D-029). Here, in `dimensions`, in the rates and in the reach, a mod's id stands for all it brings, also what carries another name (a datapack offered as a mod: `stage.md`, section 5, D-105).
+- **`of`** (in a copy's entry): what it is a copy of: `minecraft:overworld`, also when it says nothing, or `minecraft:the_nether` (section 8.1). Anything else is said in the log and the copy left out.
+- **`as_nether`** (in the entry of a copy of the Nether; everything on unless it says false): what it has of the Nether beyond its land: `one_for_eight`, `heat`, `beds_explode`, `respawn_anchors`, `piglins_safe`, `nether_portals` (section 8.1). Changes at a restart.
 - **`as_overworld`** (in a copy's entry; everything on unless it says false): what the copy has of the overworld beyond its land: `sleep`, `phantoms`, `patrols`, `cats`, `sieges`, `wandering_trader`, `nether_portals` (section 8). Changes with a reload, in a world being played too.
 - **`portal_reach`** (6000 unless set): how far, in blocks, a portal looks for dry land when its other side would be in the sea (section 10). Each copy's portal needs a frame block of its own; obsidian is the nether portal's.
 - **`biomes`** (written by the generator from the design file's `biomes:` part): per dimension, the biome values, naming biomes in the same words as the lists above (a mod, an id, a pattern, a `#tag`), and the patch sizes. Read when a world is made and kept by it (section 18):
@@ -143,6 +146,34 @@ What a copy must be protected from, and how:
 - **A mod's own events** (an invasion, a visiting trader) aren't part of this: they are looked at one by one when the mod is judged (D-093).
 - **Not covered:** two of the game's advancements name the overworld and don't count in a copy ("Feels Like Home", the strider ride; "Uneasy Alliance", the ghast); with `doDaylightCycle` off, sleeping in a copy doesn't end the rain, as it does in the overworld.
 
+### 8.1 Copies of the Nether (D-112)
+An entry of `copies` like any other, with `"of": "minecraft:the_nether"`:
+
+```json
+{"id": "crazy_nether", "of": "minecraft:the_nether", "allow": ["betternether", "born_in_chaos_v1"], "seed": 123,
+ "portal": {"frame": "minecraft:crying_obsidian", "igniter": "minecraft:flint_and_steel", "color": "#8B0000"},
+ "as_nether": {"piglins_safe": false}}
+```
+
+- **Made as the overworld copies are,** from the Nether as its own data stack defines it. One thing differs: the game seeds three of the Nether's noises by their exact name (`temperature`, `vegetation`, `offset`, where the terrain uses the old kind of randomness), so those keep it; under a copy's name they gave another biome map.
+- **The rules reach it as any copy:** its allow list, stages, rates (the catch-all `*:*` too), searches, how strong mobs are. A mod that asks "is this the Nether?" while something of its own generates is told yes (`ModScope`).
+- **What it has of the Nether beyond its land** (`AsNether`): the game keeps these in a dimension's type, which is written before the world loads, so nothing is asked during play.
+
+| Setting | Off, it means |
+|---|---|
+| `one_for_eight` | 1 block there is 1 outside |
+| `heat` | water can be poured, ice melts into it, lava flows as in the overworld (one switch in the game for all of it) |
+| `beds_explode` | a bed does nothing: nobody can sleep there either |
+| `respawn_anchors` | they explode, as in the overworld |
+| `piglins_safe` | piglins and hoglins turn, as in the overworld |
+| `nether_portals` | none can be lit. On, one leads to the normal Nether, as from anywhere else |
+
+- **Nothing of what only the overworld has** (`as_overworld`): no phantoms, patrols, trader, sleep.
+- **Its portal** is a copy's portal (section 10): lit in any dimension; whoever arrives comes out on a floor inside, over the lava and never on the roof; the way back is the way they came, also up to an overworld copy.
+- **What a mod adds to other biomes in code** (BetterNether's ores and fireflies in vanilla's Nether biomes) is in no file, so a copy, whose biomes are read from files, would come without: for its allowed mods it is taken from the biomes as they are in the game (`BiomeRebuild`). Only in copies of the Nether: the overworld copies stay as they were.
+- **Mod by mod** (D-093): what a mod does by a timer or in a creature's own code with the Nether's name in it. In the old modpack: the vein goblin's visits (Goblin Traders), four of Alex's Mobs that behave differently in the Nether, what Cataclysm's bosses note in the Nether's record, three of Incendium's commands. How each kind of mod adds to the Nether: `docs/archive/2026-12-31-nether-copies.md`.
+- "We Need to Go Deeper", the advancement for entering the Nether, asks for the Nether by name: a copy doesn't give it.
+
 Is a copy the same world as the mod's own? Block for block on the same seed (`tools\worldgen-1to1.ps1`): Terralith's copy differs from Terralith's own overworld in 0.132% of blocks, while that world differs from itself by 0.084% between two runs; biomes match in all 75,264 columns. Reports: `analysis/worldgen/onetoone-*.md`.
 
 ## 9. Worldgen mods per dimension (D-025)
@@ -151,7 +182,8 @@ The owner's goal: a copy shaped by Tectonic, another by Terralith, the main over
 | How the mod changes worldgen | Examples | In a dimension that leaves it out |
 |---|---|---|
 | Rewrites vanilla's data files | Terralith, Tectonic | a copy's data comes from vanilla plus its allowed mods only; in the main overworld the files it rewrote go back to the other mods' and vanilla's versions |
-| Adds biomes through TerraBlender | BWG, Quark, Ancient Aether | its regions are left out (TerraBlender's folder, `compat/terrablender`) |
+| Adds biomes through TerraBlender | BWG, Quark, Ancient Aether; in the Nether, Biomes O' Plenty | its regions are left out (TerraBlender's folder, `compat/terrablender`); a copy that allows it joins TerraBlender's list for the overworld or for the Nether |
+| Replaces the whole biome map of the Nether through BCLib | BetterNether | its biomes are taken out of BCLib's draw before it draws, in the normal Nether too when `dimensions` leaves the mod out; a copy of the Nether that allows it gets BCLib's map, with the copy's seed (BCLib's folder, `compat/bclib`, D-112) |
 | Adds biomes through Blueprint's slices | Atmospheric, Environmental | its slices are left out; a copy lays slices out from its own seed and the overworld's name (D-030; Blueprint's folder, `compat/blueprint`) |
 | Adds biomes to vanilla's layout in code | Galosphere | the layout is written out without them |
 | Switches vanilla structures off in code | YUNG's Better Strongholds, Mineshafts, Ocean Monuments, Temples, Witch Huts, Fortresses | the vanilla structure is placed and searched for as vanilla does (each mod's folder, `compat/better...`, declares what it switches off; `VanillaStructures` places it where the mod is left out), with the stage locks and the rates like any structure (D-079) |
@@ -222,7 +254,7 @@ Also fixed on the way: Blueprint's slice order changed at every restart (now sor
 
 ## 13. Limits
 - **A stage lock does not remove a mod's biomes** (found 2026-12-05; `analysis/worldgen/wgnether.md`, `wgend.md`). It holds back what is placed in a biome (structures, features, mobs), not the biome or the ground it is made of. With BetterNether locked, 9 of the 12 biomes in fresh Nether land were its own, with 231,158 of its blocks and nothing growing in them (93,791 feature placements and 3 structure kinds refused); with BetterEnd locked, 4 of 5 biomes in the End, 115,232 blocks. The same was seen earlier with Biomes We've Gone alone (159,456 blocks while locked). Keeping a biome mod out of a *dimension* works; keeping it out by *stage* is not built. **The rule for now (D-035, provisional):** a mod that adds biomes is not locked by stage; it is present from the start or kept to a dimension. The owner is still brainstorming this.
-- **BetterNether and BetterEnd (Fabric, through Sinytra Connector)** lay biomes out through their library, BCLib, which replaces the whole biome source of the Nether and of the End with its own (a map drawn from a set of biomes, `BCLBiomeSource`). None of the mechanisms that keep a mod's biomes out of a dimension by the rules (vanilla's layout, TerraBlender, Blueprint) reaches it; a biome share does, as on any map (section 18: `only`, or a share of 0). Their structures, features and mobs do follow the rules like any mod's.
+- **BetterNether and BetterEnd (Fabric, through Sinytra Connector)** lay biomes out through their library, BCLib, which replaces the whole biome source of the Nether and of the End with its own (a map drawn from a set of biomes, `BCLBiomeSource`). Since 2026-12-31 a dimension's list of mods reaches it (section 9). A biome BCLib draws inside another one (a sub-biome, an edge) goes with the biome it belongs to. Their structures, features and mobs do follow the rules like any mod's.
 - Vanilla blocks placed by a left-out mod's own code (a pond, a stone dungeon) aren't caught.
 - A biome's colours and weather are shared by all dimensions, as are structure pieces a mod rewrote (village houses).
 - Pack-wide settings stay pack-wide: Structurify's settings, structure tags a mod rewrote, mods' `/locate` redirects.
@@ -248,7 +280,7 @@ When a chunk generates, the game (1) decides the biome of each spot from a map l
 | Through TerraBlender | Biomes We've Gone, Quark | built | not built |
 | Through Blueprint | Atmospheric, Environmental | built | not built |
 | In the mod's own code | Galosphere | built | not built |
-| By replacing the dimension's whole biome map | BetterNether, BetterEnd (through BCLib's `BCLBiomeSource`, a map drawn from a set of biomes) | no hook yet | no hook yet |
+| By replacing the dimension's whole biome map | BetterNether, BetterEnd (through BCLib's `BCLBiomeSource`, a map drawn from a set of biomes) | built (2026-12-31) | not built |
 
 The options put to the owner: (A, chosen for now) biome mods aren't locked by stage: present from the start, or kept to a dimension; (B) a locked mod's biomes are left out of the layout and appear in new land after the stage, with the border above, and a hook per framework made to follow stages; (C) leave it as surveyed, rejected because bare modded biomes are noticed (D-031).
 

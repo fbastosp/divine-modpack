@@ -429,34 +429,40 @@ public final class TerraBlenderCompat {
         }
     }
 
-    /** The copies' data: a copy that allows one of TerraBlender's biome mods joins its "overworld_regions" tag. */
+    /** The copies' data: a copy that allows one of TerraBlender's biome mods joins its "overworld_regions" tag, or for a copy of the Nether "nether_regions". */
     static void writeCopiesData(Path root, List<Copies.Copy> copies, Map<String, Set<String>> copyMods, Set<String> mainOut) throws IOException {
-        Set<String> biomeMods = biomeMods();
+        writeRegions(root, copies, "OVERWORLD", "overworld_regions", true);
+        writeRegions(root, copies, "NETHER", "nether_regions", false);
+    }
+
+    private static void writeRegions(Path root, List<Copies.Copy> copies, String region, String tagName, boolean ofOverworld) throws IOException {
+        if (copies.stream().noneMatch(c -> c.ofOverworld() == ofOverworld)) return;
+        Set<String> biomeMods = biomeMods(region);
         List<String> withIt = new ArrayList<>();
         for (Copies.Copy c : copies)
-            if (c.ofOverworld() && c.allow().stream().map(Copies::namespaceOf).anyMatch(biomeMods::contains)) withIt.add(DivineWorldgen.MOD_ID + ":" + c.id());
+            if (c.ofOverworld() == ofOverworld && c.allow().stream().map(Copies::namespaceOf).anyMatch(biomeMods::contains)) withIt.add(DivineWorldgen.MOD_ID + ":" + c.id());
         if (withIt.isEmpty()) return;
-        // TerraBlender adds its mods' biomes to the dimension types in this tag (minecraft:overworld by default)
+        // TerraBlender adds its mods' biomes to the dimension types in this tag (by default the overworld's, or the Nether's)
         JsonObject tag = new JsonObject();
         tag.addProperty("replace", false);
         JsonArray values = new JsonArray();
         withIt.forEach(values::add);
         tag.add("values", values);
-        Copies.writeJson(root.resolve("data/terrablender/tags/dimension_type/overworld_regions.json"), tag);
-        DivineWorldgen.LOG.info("divine_worldgen: TerraBlender biome mods {}; their biomes go to the copies {}", biomeMods, withIt);
+        Copies.writeJson(root.resolve("data/terrablender/tags/dimension_type/" + tagName + ".json"), tag);
+        DivineWorldgen.LOG.info("divine_worldgen: TerraBlender biome mods ({}) {}; their biomes go to the copies {}", tagName, biomeMods, withIt);
     }
 
-    /** The mods that add overworld biomes through TerraBlender (BWG, for one), asked of TerraBlender itself (by reflection: it stays optional). */
+    /** The mods that add biomes through TerraBlender to one of its regions, the overworld's (BWG, for one) or the Nether's, asked of TerraBlender itself (by reflection: it stays optional). */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Set<String> biomeMods() {
+    private static Set<String> biomeMods(String region) {
         try {
             Class<?> regions = Class.forName("terrablender.api.Regions");
             Class<? extends Enum> regionType = (Class<? extends Enum>) Class.forName("terrablender.api.RegionType");
-            Object overworld = Enum.valueOf(regionType, "OVERWORLD");
+            Object wanted = Enum.valueOf(regionType, region);
             Set<String> out = new TreeSet<>();
             Method regionName = regionMethod("getName");
-            for (Object region : (Iterable<?>) regions.getMethod("get", regionType).invoke(null, overworld)) {
-                ResourceLocation name = (ResourceLocation) regionName.invoke(region);
+            for (Object one : (Iterable<?>) regions.getMethod("get", regionType).invoke(null, wanted)) {
+                ResourceLocation name = (ResourceLocation) regionName.invoke(one);
                 if (!"minecraft".equals(name.getNamespace())) out.add(name.getNamespace()); // not TerraBlender's vanilla region
             }
             return Set.copyOf(out);

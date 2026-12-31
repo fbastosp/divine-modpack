@@ -60,7 +60,7 @@ public final class DataStacks {
     }
 
     /** The packs of one mod: its own data and the data packs built into its jar. */
-    static List<PackResources> packsOf(String modId) {
+    public static List<PackResources> packsOf(String modId) {
         List<PackResources> out = new ArrayList<>();
         ResourcePackLoader.getPackFor(modId).ifPresent(out::add);
         ModList.get().getModContainerById(modId).ifPresent(c -> out.addAll(builtInPacks(c.getModInfo())));

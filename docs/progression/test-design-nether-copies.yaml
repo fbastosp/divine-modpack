@@ -1,0 +1,27 @@
+# Test design for copies of the Nether (D-112): not a design for the pack. Run by tools\nether-copies-stages.ps1:
+# the real Nether and a copy of it on the same seed must answer alike before and after the stage, for each kind of rule:
+# a mob that waits for the stage, how often one spawns, a structure at none and then at all its spots, an ore, how
+# strong a mob is.
+
+# from the world's start
+spawns:
+  minecraft:ghast: 0
+structures:
+  minecraft:fortress: 0
+features:
+  minecraft:ore_quartz_nether: 0
+mobs:
+  minecraft:piglin: { health: 2 }          # 32
+
+stages:
+  - id: nether_one
+    name: "Nether one"
+    opens: [minecraft:magma_cube]
+    spawns:
+      minecraft:ghast: 3                   # 150
+    structures:
+      minecraft:fortress: 1
+    features:
+      minecraft:ore_quartz_nether: 3
+    mobs:
+      minecraft:piglin: { health: 4 }      # 64

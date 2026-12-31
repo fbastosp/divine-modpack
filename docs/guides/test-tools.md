@@ -1,6 +1,6 @@
 # Test tools: a player and a game client that test by themselves
 
-> **Status:** current · **Updated:** 2026-12-30
+> **Status:** current · **Updated:** 2026-12-31
 > **Scope:** how to use the test player (`/testkit`) and the automated client test (`tools\client-test.ps1`), the script format, their limits.
 > **Read when:** you need what a test checks, a command of the test player or a step of a client script. Which test to run, how, and when to believe it: the `test` skill (`.claude/skills/test/SKILL.md`). Longer than one read: open the part you need (`grep -n '^##'`).
 
@@ -422,6 +422,8 @@ tools\client-test.ps1 -Name portals-trip -ExtraConfig tests\client\copy-portals\
 | `copy-portals-no-land.json` (with `tests\client\copy-portals-no-land\divine_worldgen.json`) | no dry land within reach: vanilla's place in the air, with its ledge |
 | `copy-portals-look.json` | for a person: the colour and the specks, beside a nether portal; run it also with a renderer that replaces the game's own |
 | `copy-portals-big.json` (with `tests\client\copy-portals-big\divine_worldgen.json`, `-Memory 6G -Timeout 1800` and `-ModsFrom` the old instance's mods; where that is too much, only those that touch portals, the screen or rendering, `-Memory 4G`: `long-runs.md`, Memory) | the same among other people's mods: a copy that allows no mod, its frame a block of a mod it leaves out; one shaped by Terralith and Tectonic; the nether portal beside them |
+
+**The copies of the Nether** (D-112): `nether-copies.json` (pictures: the real Nether, a copy on the same seed, one on its own), `nether-copies-portal.json` (every way in and out, creative) and, with the old instance's mods, `nether-copies-big.json`; each with the settings in the folder of its name.
 
 **Many trips at once, on a server:** `testkit trips` (above), 30 of them in about three minutes on vanilla's terrain, 12 in three and a half with Terralith and Tectonic in the copy; best beside `testkit ticks`, which says whom the server waited for.
 

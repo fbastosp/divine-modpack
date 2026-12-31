@@ -5,7 +5,8 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "divine_worldgen.refmap.json",
   "mixins": [
-    "BclibPickersMixin"
+    "BclibPickersMixin",
+    "BclibSurfaceMixin"
   ],
   "injectors": {
     "defaultRequire": 1

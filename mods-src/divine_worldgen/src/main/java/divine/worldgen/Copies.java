@@ -96,6 +96,17 @@ public final class Copies {
 
     public static void addDataHelper(DataHelper helper) { HELPERS.add(helper); }
 
+    /** What a folder for a biome library does when a copy's mods lay their biomes out on a map of the library's own: gives the copy that map. */
+    @FunctionalInterface
+    public interface MapHelper {
+        /** The copy's generator with the library's map in it, or null to leave it as it is; `mods`: the mods its data comes from. */
+        JsonObject map(Copy copy, Set<String> mods, JsonObject generator);
+    }
+
+    private static final List<MapHelper> MAPS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void addMapHelper(MapHelper helper) { MAPS.add(helper); }
+
     /** The configured copies (as read at startup). */
     public static List<Copy> all() { return List.copyOf(byKey.values()); }
 
@@ -292,7 +303,7 @@ public final class Copies {
         Function<Holder<Biome>, BiomeGenerationSettings> getter = h -> {
             BiomeGenerationSettings s = byBiome.get(h);
             if (s == null) {
-                s = BiomeRebuild.of(h, skip, copy, copy ? Shadows.of(dim) : null).generationSettings();
+                s = BiomeRebuild.of(h, skip, copy, copy ? Shadows.of(dim) : null, codeAdditionsOf(dim)).generationSettings();
                 byBiome.putIfAbsent(h, s);
             }
             return s;
@@ -302,6 +313,13 @@ public final class Copies {
         acc.divine$setFeaturesPerStep(Suppliers.memoize(() ->
                 FeatureSorter.buildFeaturesPerStep(List.copyOf(gen.getBiomeSource().possibleBiomes()), h -> getter.apply(h).features(), true)));
     }
+
+    /**
+     * The mods whose additions to other biomes made in code, not in a file or a biome modifier, a copy takes from the biomes
+     * as they are in the game (BiomeRebuild): what a copy of the Nether allows. Empty elsewhere: the overworld's copies are
+     * left as they always were (D-112).
+     */
+    static Set<String> codeAdditionsOf(ResourceKey<Level> dim) { return originalOf(dim) == Level.NETHER ? allowedNamespaces(dim) : Set.of(); }
 
     static void forgetGenerator(ServerLevel level) { GENERATORS.remove(level.dimension()); PATCHED.remove(level.dimension()); }
 
@@ -541,6 +559,10 @@ public final class Copies {
         t.legacy = settings.isJsonObject() && settings.getAsJsonObject().has("legacy_random_source") && settings.getAsJsonObject().get("legacy_random_source").getAsBoolean();
         write(data.resolve("worldgen/noise_settings/" + c.id() + "/settings.json"), t.rename(settings, null));
         gen.addProperty("settings", NS + ":" + c.id() + "/settings");
+        for (MapHelper h : MAPS) {
+            JsonObject mapped = h.map(c, DataStacks.withDependencies(modsOf(c)), gen);
+            if (mapped != null) gen = mapped;
+        }
         JsonObject biomes = gen.has("biome_source") && gen.get("biome_source").isJsonObject() ? gen.getAsJsonObject("biome_source") : null;
         // only vanilla's biomes and the copy's mods': some mods add theirs to vanilla's layout in code (Galosphere's caves)
         Set<String> mods = DataStacks.withDependencies(modsOf(c));

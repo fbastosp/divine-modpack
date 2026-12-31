@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.LongAdder;
  * Results never go stale (the modifiers don't change while the server runs), so they're kept per set of mods.
  */
 final class BiomeRebuild {
-    private record Key(boolean pristine, Set<String> skip, Shadows.Shadow own) { }
+    private record Key(boolean pristine, Set<String> skip, Shadows.Shadow own, Set<String> inCode) { }
 
     private static final Map<Key, Map<Holder<Biome>, ModifiableBiomeInfo.BiomeInfo>> CACHE = new ConcurrentHashMap<>();
     private static final Object LOCK = new Object();
@@ -72,9 +72,9 @@ final class BiomeRebuild {
     /** The mods (namespaces) that own biome modifiers. */
     static Set<String> owners() { return owners; }
 
-    /** The biome rebuilt without these mods' modifiers, from its loaded original or from pristine vanilla. */
-    static ModifiableBiomeInfo.BiomeInfo of(Holder<Biome> biome, Set<String> skip, boolean pristine, Shadows.Shadow own) {
-        Map<Holder<Biome>, ModifiableBiomeInfo.BiomeInfo> byBiome = CACHE.computeIfAbsent(new Key(pristine, skip, own), k -> new ConcurrentHashMap<>());
+    /** The biome rebuilt without these mods' modifiers, from its loaded original or from pristine vanilla; with what the mods of `inCode` add to it in code. */
+    static ModifiableBiomeInfo.BiomeInfo of(Holder<Biome> biome, Set<String> skip, boolean pristine, Shadows.Shadow own, Set<String> inCode) {
+        Map<Holder<Biome>, ModifiableBiomeInfo.BiomeInfo> byBiome = CACHE.computeIfAbsent(new Key(pristine, skip, own, inCode), k -> new ConcurrentHashMap<>());
         ModifiableBiomeInfo.BiomeInfo info = byBiome.get(biome);
         if (info != null) return info;
         synchronized (LOCK) { // other mods' modifier code, run one at a time as Forge does at start
@@ -98,6 +98,7 @@ final class BiomeRebuild {
                     for (BiomeModifier.Phase phase : BiomeModifier.Phase.values())
                         for (Holder.Reference<BiomeModifier> m : modifiers)
                             if (!skip.contains(m.key().location().getNamespace())) m.value().modify(biome, phase, b);
+                    if (!inCode.isEmpty()) addWhatCodeAdded(biome.value(), b, inCode);
                     if (start.from() != null) translate(b, start.from());
                     info = b.build();
                     break;
@@ -110,6 +111,30 @@ final class BiomeRebuild {
             REBUILDS.increment();
             byBiome.put(biome, info);
             return info;
+        }
+    }
+
+    /**
+     * Some mods change other biomes in code once the game has loaded them (BetterNether's ores and fireflies in vanilla's
+     * Nether biomes): no file and no modifier says it, so a biome rebuilt from its files comes without. What these mods have
+     * in the biome as it is in the game, and the rebuilt one lacks, is added at the end of its step or list.
+     */
+    private static void addWhatCodeAdded(Biome live, ModifiableBiomeInfo.BiomeInfo.Builder b, Set<String> mods) {
+        var steps = live.getGenerationSettings().features();
+        for (var step : net.minecraft.world.level.levelgen.GenerationStep.Decoration.values()) {
+            if (step.ordinal() >= steps.size()) break;
+            var list = b.getGenerationSettings().getFeatures(step);
+            Set<ResourceKey<?>> has = new java.util.HashSet<>();
+            for (var h : list) h.unwrapKey().ifPresent(has::add);
+            for (var h : steps.get(step.ordinal()))
+                if (h.unwrapKey().filter(k -> mods.contains(k.location().getNamespace()) && has.add(k)).isPresent()) list.add(h);
+        }
+        for (var category : net.minecraft.world.entity.MobCategory.values()) {
+            var list = b.getMobSpawnSettings().getSpawner(category);
+            for (var d : live.getMobSettings().getMobs(category).unwrap()) {
+                var id = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(d.type);
+                if (id != null && mods.contains(id.getNamespace()) && list.stream().noneMatch(o -> o.type == d.type)) list.add(d);
+            }
         }
     }
 

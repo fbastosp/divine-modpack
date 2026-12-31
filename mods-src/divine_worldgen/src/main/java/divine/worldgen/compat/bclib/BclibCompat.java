@@ -1,13 +1,20 @@
 package divine.worldgen.compat.bclib;
 
 import divine.worldgen.BiomeMap;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import divine.worldgen.BiomeValues;
+import divine.worldgen.Copies;
+import divine.worldgen.DataStacks;
 import divine.worldgen.DivineWorldgen;
 import divine.worldgen.HookCounts;
+import divine.worldgen.Rules;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
@@ -47,6 +54,9 @@ import java.util.WeakHashMap;
  * <li>its cell sizes (the Nether's "biome size", the End's four) are the pack's times the design's patch size,
  * set when the dimension is loaded, before any of its land is made.</li>
  * </ul>
+ * And for the dimensions' own lists (D-112): a copy of the Nether whose mods bring biomes for BCLib gets BCLib's map
+ * ({@link #mapOf}), and in any dimension the biomes of mods it leaves out are taken out of the draw before it draws.
+ * <p>
  * All by reflection, so the mod stays optional; if BCLib changes, its map is left as BCLib makes it and the log says so,
  * and the hook's counts show whether it applied (E-08). Declared
  * when BCLib is installed. Checked against BCLib 3.0.14.
@@ -58,6 +68,8 @@ public final class BclibCompat {
 
     /** Its pickers: rebuilt for a dimension we know, biomes whose chance isn't the pack's, biomes taken out. */
     static final HookCounts.Hook PICKERS = HookCounts.hook(MOD + "|pickers", "rebuilt", "changed", "takenOut");
+    /** Its ground rules: a copy of the Nether treated as the Nether. */
+    static final HookCounts.Hook GROUND = HookCounts.hook(MOD + "|ground", "copies");
     /** Its cell sizes: set for a dimension, and changed from the pack's. */
     static final HookCounts.Hook SIZES = HookCounts.hook(MOD + "|cellSizes", "set", "changed");
 
@@ -71,8 +83,62 @@ public final class BclibCompat {
     @SubscribeEvent
     public static void declare(FMLConstructModEvent e) {
         if (!ModList.get().isLoaded(MOD)) return;
+        Copies.addMapHelper(BclibCompat::mapOf);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGH, BclibCompat::onLevelLoad);
     }
+
+    /**
+     * A copy of the Nether whose mods bring Nether biomes for BCLib gets BCLib's own map, as its world preset gives the
+     * Nether; the terrain stays the copy's. The map takes its seed from the level, which answers the copy's. While the
+     * copies' datapack is written (the game's start and a world's).
+     */
+    static JsonObject mapOf(Copies.Copy copy, Set<String> mods, JsonObject generator) {
+        if (copy.of() != Level.NETHER) return null;
+        Set<String> with = new java.util.TreeSet<>();
+        for (String mod : mods) if (!MOD.equals(mod) && hasNetherBiomes(mod)) with.add(mod);
+        if (with.isEmpty()) return null;
+        JsonElement preset = null;
+        for (PackResources pack : DataStacks.packsOf(MOD)) if (preset == null) preset = DataStacks.json(pack, new ResourceLocation(MOD, "worldgen/world_preset/normal.json"));
+        try {
+            JsonObject theirs = preset.getAsJsonObject().getAsJsonObject("dimensions").getAsJsonObject("minecraft:the_nether").getAsJsonObject("generator");
+            JsonObject out = generator.deepCopy();
+            out.add("type", theirs.get("type"));
+            out.add("biome_source", theirs.get("biome_source").deepCopy());
+            DivineWorldgen.LOG.info("divine_worldgen: copy '{}': BCLib's own biome map, for {}", copy.id(), with);
+            return out;
+        } catch (RuntimeException ex) {
+            DivineWorldgen.LOG.warn("divine_worldgen: copy '{}': could not read how BCLib lays the Nether out; it gets vanilla's biome map, without the biomes of {}", copy.id(), with, ex);
+            return null;
+        }
+    }
+
+    /** Whether a mod's files give BCLib a biome meant for the Nether. */
+    private static boolean hasNetherBiomes(String mod) {
+        boolean[] any = new boolean[1];
+        for (PackResources pack : DataStacks.packsOf(mod))
+            for (String ns : pack.getNamespaces(PackType.SERVER_DATA))
+                pack.listResources(PackType.SERVER_DATA, ns, "worldgen/betterx/biome", (id, in) -> {
+                    JsonElement biome = any[0] ? null : DataStacks.json(pack, id);
+                    if (biome != null && biome.isJsonObject() && biome.getAsJsonObject().has("intended_for")) any[0] = biome.getAsJsonObject().get("intended_for").getAsString().contains("NETHER");
+                });
+        return any[0];
+    }
+
+    /** For BCLib's ground rules (mixin/BclibSurfaceMixin): a copy of the Nether is the Nether; any other level stem is itself. */
+    public static ResourceKey<?> asOriginal(ResourceKey<?> stem) {
+        ResourceKey<Level> of = stem == null ? null : Copies.originalOf(ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, stem.location()));
+        if (of != Level.NETHER) return stem;
+        GROUND.count(ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, stem.location()), 0);
+        return net.minecraft.world.level.dimension.LevelStem.NETHER;
+    }
+
+    /** Whether this dimension leaves out the mod of any biome its BCLib map could draw. */
+    private static boolean leavesSomeOut(BiomeSource source, ResourceKey<Level> dim) {
+        for (Holder<Biome> h : source.possibleBiomes()) if (h.unwrapKey().filter(k -> leftOut(dim, k.location().getNamespace())).isPresent()) return true;
+        return false;
+    }
+
+    private static boolean leftOut(ResourceKey<Level> dim, String mod) { return dim != null && !"minecraft".equals(mod) && Rules.dimensionExcludes(dim, mod); }
 
     private static boolean isBclib(BiomeSource source) {
         try {
@@ -94,7 +160,12 @@ public final class BclibCompat {
         ResourceKey<Level> dim = level.dimension();
         try {
             BiomeValues.Draw draw = BiomeValues.draw(level.getServer(), dim, MOD);
-            if (draw == null) return;
+            if (draw == null) { // no biome values: only the biomes of mods this dimension leaves out go, before its map is ever asked
+                if (!leavesSomeOut(source, dim)) return;
+                DIMENSION.put(source, dim);
+                source.getClass().getMethod("reloadBiomes").invoke(source);
+                return;
+            }
             DIMENSION.put(source, dim);
             // the cell sizes: a settings object with whole-number widths, replaced by one with this world's
             Object config = source.getClass().getMethod("getTogetherConfig").invoke(source);
@@ -145,8 +216,9 @@ public final class BclibCompat {
     /** BCLib has just rebuilt a map's pickers: each biome's chance is this world's (called from mixin/BclibPickersMixin). */
     public static void rebuilt(Object source, Map<?, ?> pickers) {
         if (broken || pickers == null) return;
-        if (!BiomeValues.isOn(ServerLifecycleHooks.getCurrentServer())) return; // biome values off (D-066): BCLib's map exactly as it makes it, nothing read
         ResourceKey<Level> dim = DIMENSION.get(source); // null before its dimension is loaded: its chances as BCLib makes them; done again at load
+        // biome values off (D-066) and no mod left out here: BCLib's map exactly as it makes it, nothing read
+        if (dim == null && !BiomeValues.isOn(ServerLifecycleHooks.getCurrentServer())) return;
         try {
             BiomeValues.Draw draw = dim == null ? null : BiomeValues.draw(ServerLifecycleHooks.getCurrentServer(), dim, MOD);
             if (draw != null) PICKERS.count(dim, 0);
@@ -274,7 +346,7 @@ public final class BclibCompat {
             ResourceLocation id = (ResourceLocation) bcl.getClass().getMethod("getID").invoke(bcl);
             Object settings = field(bcl, "settings").get(bcl);
             float pack = (Float) settings.getClass().getMethod("getGenChance").invoke(settings);
-            float chance = draw == null ? pack : (float) draw.chance(id.toString(), id.getNamespace(), pack, own.getOrDefault(id.toString(), 1.0));
+            float chance = leftOut(dim, id.getNamespace()) ? 0 : draw == null ? pack : (float) draw.chance(id.toString(), id.getNamespace(), pack, own.getOrDefault(id.toString(), 1.0));
             if (chance != pack) changed++;
             if (!(chance > 0)) { out++; zero.add(id.toString()); continue; }
             drawn.add(id.toString());

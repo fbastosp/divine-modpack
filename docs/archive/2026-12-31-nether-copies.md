@@ -63,3 +63,19 @@ All 173 jars: their data files, and every class searched for the Nether's names 
 - Under a roof, dry land is a floor inside: the one nearest to the height the portal comes from, over the lava, under the roof, with room for a portal (`DryLand.floor`); the look at the real land no longer takes the top of the roof for a floor either (`Room`).
 - In the game window (`tests\client\nether-copies-portal.json`, 135 s, every expectation held, no error in the log): from the overworld and back, 1 block for 8; from an overworld copy and back up to it; one lit anew inside, out in the overworld; a nether portal lit inside, to the normal Nether; from the normal Nether, 1 for 1. Longest frame 114 ms, at an arrival.
 - The overworld copies' own trip test again (`copy-portals-trip.json`, 130 s): held.
+
+## Step 3: the mods
+A copy against the mod's own Nether, same seed, block by block, four places of 49 chunks (`tools\worldgen-1to1.ps1 -Of minecraft:the_nether`):
+
+| Mod | How it adds | Copy: other biomes | Copy: blocks that differ | Its own Nether twice |
+|---|---|---:|---:|---:|
+| Incendium | rewrites the Nether's files | 0 | 0.123% | 0.126% |
+| Biomes O' Plenty (not of the old modpack) | TerraBlender's Nether half | 0 | 0.231% | 0.169% |
+| BetterNether, first run | BCLib's own map | 2,745 of 50,176 columns, all at one place | 2.757% | 1.844% |
+
+BetterNether's first run failed, for two reasons: the ground rules went in before the bedrock's (BCLib does otherwise only for the dimension named the Nether: a copy is now treated as it, `BclibSurfaceMixin`), and the biomes of one place.
+- **The bedrock, after the fix:** the copy differs in 2.045% of blocks, BetterNether's own Nether from itself in 1.942%; no bedrock among the common differences any more.
+- **The biomes of that one place** are still other ones than in the comparison's first world. Three copies on one seed, visited in three ways, have the same biomes there, and so has the real Nether when it is gone to straight away.
+
+## Step 4: stages and amounts
+`tools\nether-copies-stages.ps1`, 32 of 32 (`analysis/worldgen/nether-stages.md`): before the stage, with it open and closed again, the Nether and the copy answer alike: a mob that waits, a ghast's share of its list, a fortress found or not, quartz in new land (389.8 and 389.5 blocks a chunk at three times the pack's), a piglin's health. No code was needed. Its first run called six checks wrong, in the Nether and in the copy alike: the test read a weight without its scale and asked for a piglin before its land was active.

@@ -129,7 +129,7 @@ public final class SpawnFilter {
         if (biome != null) {
             Set<String> skip = lockedOwners(dim);
             boolean pristine = Copies.isCopy(dim); // a copy starts from vanilla's own definition, not the loaded files
-            if (!skip.isEmpty() || pristine) source = BiomeRebuild.of(biome, skip, pristine, pristine ? Shadows.of(dim) : null).mobSpawnSettings().getMobs(category).unwrap();
+            if (!skip.isEmpty() || pristine) source = BiomeRebuild.of(biome, skip, pristine, pristine ? Shadows.of(dim) : null, Copies.codeAdditionsOf(dim)).mobSpawnSettings().getMobs(category).unwrap();
         }
         List<SpawnerData> keep = new ArrayList<>();
         for (SpawnerData d : source) if (!blocked(d.type, dim, false)) keep.add(d);
