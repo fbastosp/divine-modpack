@@ -1,12 +1,21 @@
 hash-format = "sha256"
 
 [[files]]
+file = "config/attributefix.json"
+hash = "b37f0ac3a4dc11518e944974bbced9566c7f8ec9f236b4da4777bd28a87f8c5d"
+
+[[files]]
 file = "defaultconfigs/asynclocator-server.toml"
 hash = "6997319e5ce99cf3631c2613eb7879a4ca08ccfbe086f513abde8f4cec3e7566"
 
 [[files]]
 file = "mods/async-locator.pw.toml"
 hash = "50e84c4b402d1772d2fea803812074b2946dac2a6b85944bfb5af37fd0db082c"
+metafile = true
+
+[[files]]
+file = "mods/attributefix.pw.toml"
+hash = "1af0f2515f459bc59ac0f489ef94bf2d6e0453e57831d5711c64da695929bde9"
 metafile = true
 
 [[files]]
