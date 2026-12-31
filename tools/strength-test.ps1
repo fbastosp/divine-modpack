@@ -10,8 +10,8 @@
     norules, norules2  no lines on mobs: what each has without us; what differs between the two is random
     base               the design's lines read in game (/divine reload, as when tuning), no stage open
     <stage>            each stage of the design opened by command, in the design's order
+    restarted          the server stopped and started with every stage open, the same world: all as before it
     locked             every stage locked again: as base
-    restarted          the server stopped and started, the same world
     reordered          every stage open again, in the reverse order: the one opened last wins (D-044)
     reloaded           then a datapack reload (/reload): as reordered
   In the overworld in every phase; in the Nether and the End too without rules, at the start and with every stage open.
@@ -254,8 +254,6 @@ try {
   # their land there may still be being made (a large pack): asked until they are there, 40 s at most
   if (-not $ItemsOnly -and -not $PowersOnly) { for ($k = 0; $k -lt 20 -and (Send 'testkit strength kept portal') -notmatch 'kept: [1-9]'; $k++) { Start-Sleep -Seconds 2 } }
   Kept 'portal'
-  for ($i = $order.Count - 1; $i -ge 0; $i--) { Send "divine stage lock $($order[$i])" | Out-Null }
-  if (-not $Instance) { Phase 'locked' @() }
   if (-not $NoRestart -and -not $Instance -and -not $PowersOnly) {
     Write-Output '   the server stops and starts again, the same world'
     & $server -Name $srvName -Stop | Out-Null
@@ -266,13 +264,15 @@ try {
     $ready = (Send 'testkit strength ready') -replace '^.*testkit: ', ''
     [IO.File]::WriteAllText((Join-Path $runDir 'data\ready.txt'), $ready + "`n", $utf8)
     Write-Output "   [restarted] $ready"
-    $phases.Add('restarted|')
+    $phases.Add("restarted|$($open -join ',')")
     # their land is read in the background once the server runs: asked until they are there, 30 s at most
     for ($k = 0; $k -lt 15; $k++) { Start-Sleep -Seconds 2; if ((Send 'testkit strength kept restarted') -match 'kept: [1-9]') { break } }
     Kept 'restarted'
     Send 'testkit player spawn Tester' | Out-Null   # with what was saved of them
     Write-Output "   [restarted] $((Send 'testkit strength player Tester restarted') -replace '^.*testkit: ', '')"
   }
+  for ($i = $order.Count - 1; $i -ge 0; $i--) { Send "divine stage lock $($order[$i])" | Out-Null }
+  if (-not $Instance) { Phase 'locked' @() }
   $reverse = @($order[($order.Count - 1)..0])
   foreach ($s in $reverse) { Send "divine stage unlock $s" | Out-Null }
   Write-Output "   $(Send 'divine stage list')"

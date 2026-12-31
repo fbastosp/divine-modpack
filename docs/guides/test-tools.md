@@ -157,6 +157,8 @@ tools\client-test.ps1 -Name strength -Script tests\client\strength.json `
   -ExtraConfig .cache\progression\strength\config\divine_stage.json, .cache\progression\strength\config\divine_scaling.json
 ```
 
+**What lasts when a world is left and opened again:** `tests\client\strength-rejoin.json` (a minute, the settings of `test-design-strength-playtest.yaml`), then the same folder with `-Keep` and `tests\client\strength-reopen.json`: the game closed and started again in between.
+
 With the old instance's mods: the same with `tests\client\big-strength.json`, which also asks some of the mods' items and that no stage opening freezes the picture. Its `config\` and `defaultconfigs\` are copied into `.cache\client\big-strength\` first, and Structurify is left out:
 
 ```
@@ -362,11 +364,12 @@ tools\client-test.ps1 -Name jei -ModsFrom .cache\client-mods\jei `
 Exit code 0 means the script finished and every expectation held. The summary lists each command's answer, what JEI showed, the frame times after each mark, the failures and the screenshots (PNG files Claude can look at). Our mods (`divine_stage`, `divine_unlocks`, `divine_worldgen`, `divine_patches`, `divine_tools`) are built and added automatically. For screenshots of land: put the player in spectator mode first (`gamemode spectator @s`: a creative player who isn't flying falls during a wait, and the camera ends up against a block), set the camera by the ground's height (`execute positioned X 0 Z positioned over motion_blocking run tp @s ~ ~90 ~33 180 70`), wait about 25 s for a new place to load (more with Tectonic), and pass `-NoClouds` (the clouds at y 192 hide land seen from above; learned 2026-12-13, the list trial). While it runs, and for as long as the PowerShell that started it goes on, the PC is kept awake (so is it by `tools\server.ps1`; T-35). On the owner's PC (16 GB) give it 3 GB (`-Memory 3G`): at 4 GB, Claude Code once stopped a whole chain for lack of memory.
 
 ### The script
-A JSON file: `{"steps": [ ... ]}`, optionally `"world": {"seed": "divine", "mode": "creative"}` (or `false` for no world) and `"timeoutTicks"`. Each step is an object with one of:
+A JSON file: `{"steps": [ ... ]}`, optionally `"world": {"seed": "divine", "mode": "creative"}` (or `false` for no world), or `{"open": "New World"}` for a world the kept game folder already holds (`-Keep`) and `"timeoutTicks"`. Each step is an object with one of:
 
 | Step | Does |
 |---|---|
 | `"wait": N` | waits N game ticks (20 a second) |
+| `"leave": true` | saves and quits to the title screen, and opens the same world again: what must last, asked after it |
 | `"waitFor": "jei"`, `"timeout": N` | waits until JEI is running |
 | `"command": "..."`, with optional `"expect": "text"`, `"expectNot": "text"` | runs a server command with full rights at the player's place; its answer goes to the report and can be checked |
 | `"mark": "label"` | starts a new stretch of the frame timeline |

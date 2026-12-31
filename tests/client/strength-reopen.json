@@ -1,0 +1,15 @@
+{
+  "_about": "After strength-rejoin.json, with -Keep: the game was closed and started again, and opens the same world.",
+  "world": {"open": "testkit"},
+  "timeoutTicks": 6000,
+  "steps": [
+    {"wait": 60},
+    {"command": "divine stage list"},
+    {"me": true, "expect": "health 30.0 of 30.0"},
+    {"command": "data get entity @e[tag=kept,limit=1] Health", "expect": "80.0f"},
+    {"command": "data get entity @e[tag=new,limit=1] Health", "expect": "80.0f"},
+    {"command": "summon minecraft:zombie ~ ~ ~4 {NoAI:1b,Tags:[\"third\"]}"},
+    {"command": "data get entity @e[tag=third,limit=1] Health", "expect": "80.0f"},
+    {"tooltip": "minecraft:diamond_sword", "expectAll": ["attack_damage 10.5", "attack_speed 1.92"]}
+  ]
+}

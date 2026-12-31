@@ -1,0 +1,26 @@
+{
+  "_about": "What the owner asked after his look at step 5 (2026-12-31): do the design's numbers and the stages last when a world is left and opened again? With the game folder of tests/client/strength-playtest.json's design. A world is made, its stage opened by a zombie's death, a zombie of the new strength kept; then the world is left and opened again in the same game. Everything must be as before: the stage, five hearts more, the zombie, an item's numbers and a new zombie's strength. Run again with -Keep and strength-reopen.json: the same after the whole game was closed.",
+  "world": {"seed": "divine", "mode": "survival"},
+  "timeoutTicks": 6000,
+  "steps": [
+    {"wait": 60},
+    {"command": "gamerule doMobSpawning false"},
+    {"command": "gamerule doDaylightCycle false"},
+    {"command": "time set midnight"},
+    {"me": true, "expect": "of 20.0"},
+    {"command": "divine stage unlock first_blood"},
+    {"wait": 20},
+    {"me": true, "expect": "of 30.0"},
+    {"command": "summon minecraft:zombie ~4 ~ ~ {NoAI:1b,Tags:[\"kept\"],PersistenceRequired:1b,CustomName:'\"kept\"'}"},
+    {"command": "data get entity @e[tag=kept,limit=1] Health", "expect": "80.0f"},
+    {"leave": true},
+    {"wait": 60},
+    {"command": "divine stage list"},
+    {"me": true, "expect": "health 30.0 of 30.0"},
+    {"command": "attribute @e[tag=kept,limit=1] minecraft:generic.max_health get", "expect": "80.0"},
+    {"command": "data get entity @e[tag=kept,limit=1] Health", "expect": "80.0f"},
+    {"tooltip": "minecraft:diamond_sword", "expectAll": ["attack_damage 10.5", "attack_speed 1.92"]},
+    {"command": "summon minecraft:zombie ~-4 ~ ~ {NoAI:1b,Tags:[\"new\"],PersistenceRequired:1b}"},
+    {"command": "data get entity @e[tag=new,limit=1] Health", "expect": "80.0f"}
+  ]
+}

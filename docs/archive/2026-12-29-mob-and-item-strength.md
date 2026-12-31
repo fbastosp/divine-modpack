@@ -214,3 +214,10 @@ A server with 151 of its jars, 33 minutes: 2,204 items with code of their own, e
 | The longest frame in the fight, ms | 37 | 33 |
 
 **No difference that can be measured,** as before the powers: over the two evenings' runs the fight had 111 and 113 frames a second without the mod, 114 and 113 with it, and the tick 26.3 and 25.2 against 24.4 and 27.4. By itself (the small set, a design that names everything): 10 billionths of a second at each creature's turn, 27 to 34 for each thing carried, 0.17 millionths for an effect given instead of 0.05.
+
+## The owner's look, 2026-12-31
+"perfect, playtested and went well, congrats! attributefix can be added to the offical mod list then." (D-111)
+
+**"are you sure that with server restart or after rejoining hte world in singleplayer this configs and behaviours persist?"** Asked of our tests first: the server's restart had only been tried with every stage closed. Now tried with a stage open: in the game window, a world left and opened again, then the whole game closed and started (`strength-rejoin.json`, `strength-reopen.json`): the stage, the five hearts, a zombie of 80 health, a new one, the sword's numbers, all as before. The same in a copy of his own world. On a server, `strength-test.ps1` now restarts with every stage open: 52,402 of 52,402 checks held (2026-12-31).
+
+**"the incinerator wasnt working. it had the charging animation but wasnt doing nothinh when release".** In a copy of his world, from where he had left it, in survival: held 22 and 50 ticks (1.1 and 2.5 seconds) nothing comes; held 70 (3.5 seconds), the flames and the wait. The mod asks for 60 ticks; the drawing of the weapon, a bow's, is complete after 20 and then stands still, so it looks ready two seconds early. Ours changes neither. The likely cause, then, not a proven one: his log doesn't say how long he held it.

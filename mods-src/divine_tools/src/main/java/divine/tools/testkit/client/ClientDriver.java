@@ -40,12 +40,13 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Drives a game client from a script, with nobody at the keyboard (docs/guides/test-tools.md). Active only when the game
  * folder holds divine_testkit/script.json, which tools\client-test.ps1 puts there; in any other game it does nothing.
- * It waits for the title screen, makes a new world (fixed seed, cheats on), runs the script's steps one after the
+ * It waits for the title screen, makes a new world (fixed seed, cheats on), or opens one the game folder holds ("world": {"open": its folder's name}), runs the script's steps one after the
  * other, writes divine_testkit/result.json and closes the game.
  * <p>
  * The steps (each a JSON object with one of these keys):
  * <ul>
  * <li>"wait": ticks</li>
+ * <li>"leave": true; back to the title screen, which stops the world's server, and into the same world again, as a player who saves and quits does</li>
  * <li>"waitFor": "jei" (until JEI is running) or "jeiRestart" (until JEI has started again since the last command step began: after a "reload"),
  * "dimension:ID" (until the player is in that dimension with no screen in the way) or "swirl:0.9" (until a portal's swirl is that strong), with "timeout": ticks</li>
  * <li>"command": a server command, run with full rights at the player's place; its answer goes to the report. With
@@ -85,6 +86,8 @@ public final class ClientDriver {
     private static CompletableFuture<List<String>> pending;
     private static final List<String> REPORT = new ArrayList<>(), FAILURES = new ArrayList<>(), SCREENSHOTS = new ArrayList<>();
     private static boolean worldAsked;
+    /** the saved world to open instead of making one: the script's, or the one just left ("leave") */
+    private static String saved;
     private static int startsBefore;
     private static String tripName = "trip";
 
@@ -141,6 +144,13 @@ public final class ClientDriver {
         if (worldAsked) return;
         worldAsked = true;
         JsonObject w = script.has("world") && script.get("world").isJsonObject() ? script.getAsJsonObject("world") : new JsonObject();
+        if (saved == null && w.has("open")) saved = w.get("open").getAsString();
+        if (saved != null) {
+            REPORT.add("opening the saved world \"" + saved + "\"");
+            mc.createWorldOpenFlows().loadLevel(mc.screen, saved);
+            next(Phase.LOADING);
+            return;
+        }
         String seedText = w.has("seed") ? w.get("seed").getAsString() : "divine"; // the test server's seed: the same land
         long seed = WorldOptions.parseSeed(seedText).orElse((long) seedText.hashCode());
         GameType mode = w.has("mode") && w.get("mode").getAsString().equalsIgnoreCase("survival") ? GameType.SURVIVAL : GameType.CREATIVE;
@@ -172,9 +182,22 @@ public final class ClientDriver {
         if (run(mc, step)) { index++; stepTicks = 0; pending = null; }
     }
 
+    /** Out of the world and, from the title screen, into it again: what the pause menu's own button does. */
+    private static void leave(Minecraft mc) {
+        if (mc.level == null || mc.getSingleplayerServer() == null) { fail("no world to leave"); return; }
+        saved = mc.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).normalize().getFileName().toString();
+        mc.level.disconnect();
+        mc.clearLevel(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(Component.translatable("menu.savingLevel")));
+        mc.setScreen(new TitleScreen());
+        REPORT.add("left the world");
+        worldAsked = false;
+        next(Phase.BOOT);
+    }
+
     /** Does one step, or a part of it. Returns true when the step is over. */
     private static boolean run(Minecraft mc, JsonObject step) {
         if (step.has("wait")) return stepTicks > step.get("wait").getAsInt();
+        if (step.has("leave")) { leave(mc); return true; }
         if (step.has("waitFor")) {
             String what = step.get("waitFor").getAsString();
             int timeout = step.has("timeout") ? step.get("timeout").getAsInt() : 20 * 120;
