@@ -296,7 +296,7 @@ public final class ModScope {
         VIEW_NANOS.add(System.nanoTime() - t0);
         if (!actsFor(scoped, mod)) return real;
         VIEW_ANSWERED.increment();
-        return Level.OVERWORLD;
+        return Copies.originalOf(real);
     }
 
     private static final Map<String, Set<String>> REQUIRES = new ConcurrentHashMap<>();

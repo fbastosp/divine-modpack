@@ -39,7 +39,7 @@ The systems the vision needs that nobody has tried and that would change the pla
 - [ ] `P1` **A guide-book page that waits for a stage:** a Patchouli book of our own with one entry tied to a stage's advancement and marked `secret` (by its documentation such an entry doesn't show at all until then).
 - [ ] `P1` **A changed recipe behind a stage:** with KubeJS, then CraftTweaker: absent before, there after, JEI following without a restart.
 - [ ] `P1` **A world built by hand:** a small finished map as a dimension of a new world, its files put in that dimension's own folder before it loads; mobs and chests in it working.
-- [ ] `P1` **A copy of the Nether, the "crazy nether"** (D-102): made the way the overworld copies are, with its own mods allowed in it and a way in. Our copies' code starts from the overworld by name (`Copies`): what of it holds for the Nether, what doesn't. Before the design file's step, so that the file can hold such a copy too. Where it is built is decided by the answer.
+- [ ] `P1` **A copy of the Nether, the "crazy nether"** (D-102): **the trial says yes (2026-12-31); the owner's choices on its portal come next, then the build** (`docs/archive/2026-12-31-nether-copies.md`). made the way the overworld copies are, with its own mods allowed in it and a way in. Our copies' code starts from the overworld by name (`Copies`): what of it holds for the Nether, what doesn't. Before the design file's step, so that the file can hold such a copy too. Where it is built is decided by the answer.
 
 ## `divine_stage` (the stages, D-015, D-040)
 How it works and where it stands: `docs/systems/stage.md`.

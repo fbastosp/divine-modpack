@@ -1,0 +1,55 @@
+# Copies of the Nether: the worklog
+
+> **Status:** worklog, open · **Updated:** 2026-12-31
+> **Scope:** how copies of the Nether (D-102) were tried and built: the checklist, what was run, what came out.
+> **Read when:** you want to know why a copy of the Nether works as it does. How it works now: `docs/systems/worldgen.md`.
+
+## The checklist, before the code
+1. **Whose:** `divine_worldgen`, which owns the copies.
+2. **Asked for by the owner** (D-102, and his order of 2026-12-31: a trial, a study of the mods, his choices, then the build).
+3. **Less than code?** A datapack can add a second Nether, but not its own seed, its own mods, or stages in it: the copies' code does those.
+4. **Any mod:** by how a mod adds things, never by its name. What needs work mod by mod is listed for him.
+5. **Early:** a copy's land files are written before the world loads, as for the overworld copies; nothing new is asked during play.
+6. **Vanilla:** the Nether and the overworld copies must not change; compared before and after.
+7. **Cost:** at the world's start, and per chunk in the copy; both measured.
+8. **Another mod's code:** none in the trial.
+9. **Tests:** the copy against the real Nether, same seed, block for block; the Nether against itself as the yardstick; a wrong copy as the check that the test can fail.
+10. **Written down:** here, `docs/systems/worldgen.md`, a decision once he has chosen.
+11. **Principles:** the review card on the diff.
+
+## Read in the game's code before the trial
+- The Nether's biome map uses three noises the game seeds by their exact name (`temperature`, `vegetation`, `offset`: `RandomState`, only with the old kind of randomness, which the Nether uses). Our copies rename every noise; renamed, these three would give another biome map. A copy keeps their names; the game doesn't read what their files say in that case.
+- The rest of what makes the Nether (its ceiling, heat, no beds, 1 block for 8, its fog) is in its dimension type, which a copy takes along.
+- By the name of the Nether alone the game decides: where a nether portal leads and where it can be lit, and the advancement for entering it.
+
+## How the old modpack's mods add to the Nether (read, not run)
+All 173 jars: their data files, and every class searched for the Nether's names (33 jars name it; most only for a map, a clock or a screen).
+
+| How | Mods | In a copy |
+|---|---|---|
+| Spawns, features and structures by biome, through the game's own files | Alex's Mobs, Enderman Overhaul, Species, Legendary Monsters, Majrusz's Difficulty, Born in Chaos | expected to work as in the overworld copies: the biomes keep their names |
+| The same, and the feature asks "is this the Nether?" in code while it runs | Stalwart Dungeons | expected: a copy of the Nether answers "the Nether" to an allowed mod's code (`ModScope`) |
+| Rewrites the Nether's own files (terrain, biomes, layout) | Incendium | expected: the copy's files are read from vanilla plus its allowed mods. Its commands that ask for the Nether by name (three found) don't reach a copy |
+| Replaces the whole biome map through BCLib | BetterNether | needs work in BCLib's folder, once for every mod that uses BCLib (below) |
+| Biomes through TerraBlender's Nether half | none of the old modpack's (Biomes We've Gone and Galosphere use the overworld half) | needs a small general piece: the copy put in TerraBlender's Nether list |
+| A generator run through a library that asks for the dimension | Quark, through Zeta (obsidian spikes, stone clusters) | handled for overworld copies; to be tried |
+| A timer or a creature's own code that names the Nether, outside world generation | Goblin Traders (the vein goblin's visits), Alex's Mobs (four creatures that ask whether they are in the Nether), Cataclysm (what its bosses note in the Nether's record) | mod by mod, each judged when the mod is (D-093); the creatures themselves can still spawn |
+
+**BetterNether, closely.** Its biomes, plants, structures and mobs are ordinary entries of the game's lists. What isn't ordinary is where its biomes lie: BCLib gives the Nether a map of its own.
+- Any dimension's file may ask for that map by name, so a copy can.
+- The map takes its seed from the level, which for a copy is the copy's own.
+- It draws from every Nether biome installed: a copy has to leave out those of mods it doesn't allow.
+- The ground of each biome (its surface rules) is laid into every dimension that uses BCLib's generator, but only for the dimension named the Nether does it go in under the bedrock rule. For a copy it would go in above it: its floor and roof of bedrock would be at risk. This has to be put right.
+- A few of its changes to vanilla's own Nether biomes are made in code, for the Nether by name. The biomes are shared by all dimensions, so a copy's own definitions have to be checked for them.
+
+## The trial: yes, a plain copy of the Nether works
+- **What was added:** a copy's entry may say `"of": "minecraft:the_nether"`; without it, it is a copy of the overworld as before. A copy of the Nether gets none of what only the overworld has (sleep, phantoms and the rest).
+- **Block for block** (`tools\worldgen-1to1.ps1 -Of minecraft:the_nether -Name nether`, 294 chunks at six places, 19.3 million blocks; `analysis/worldgen/nether-vanilla.md`): the same biome in every column; 0.323% of blocks differ from the real Nether, which differs from itself by 0.313% between two runs. The copy on another seed was told apart (989,672 of 3,211,264 blocks at the first place), so the check can fail.
+- **In the game window** (`tests\client\nether-copies.json`, 136 s, no error in the log): the real Nether and the copy on its seed look the same, the fog included; the copy on its own seed is another land. Pictures: `analysis/worldgen/nether-trial-*.png`. The first of the two places was a view into a wall and shows little.
+- **After these runs** only the reading of `"of"` was rewritten (so that a unit test can reach it); the land's code is the one that ran.
+- **Not tested yet:** mobs and structures counted in a copy, any mod in one, stages and amounts, a way in, its cost; the overworld copies compared with before. The jar from before the change is kept for that: `.cache/nether-copies/before/`.
+
+## What the portal's code must learn (read)
+- It goes back from a copy to the overworld, always, and can be lit anywhere: both depend on the owner's choice.
+- It looks for dry land by the height of the ground under the open sky. Under the Nether's roof that is the top of the bedrock: a search for a floor inside is needed.
+- 1 block for 8 comes from the dimension type, which the trips already ask.

@@ -1,0 +1,7 @@
+{
+  "_about": "The settings of tests\\client\\nether-copies.json: two plain copies of the Nether, one on the world's own seed (\"divine\" as a number: it must look like the real Nether) and one on its own.",
+  "copies": [
+    { "id": "twin", "of": "minecraft:the_nether", "allow": [], "seed": -1331462737 },
+    { "id": "crazy", "of": "minecraft:the_nether", "allow": [] }
+  ]
+}

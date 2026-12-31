@@ -65,9 +65,12 @@ import java.util.stream.Stream;
  * so does what they have of the overworld beyond its land (AsOverworld).
  */
 public final class Copies {
-    /** {@code portal}: null when the copy has none (then it's reached only by command); {@code asOverworld}: what it has of the overworld beyond its land. */
-    public record Copy(String id, List<String> allow, Long seed, Portal portal, Set<AsOverworld.Part> asOverworld) {
+    /** {@code of}: the dimension it is a copy of, the overworld or the Nether; {@code portal}: null when the copy has none (then it's reached only by command); {@code asOverworld}: what it has of the overworld beyond its land. */
+    public record Copy(String id, ResourceKey<Level> of, List<String> allow, Long seed, Portal portal, Set<AsOverworld.Part> asOverworld) {
         public ResourceKey<Level> key() { return Copies.key(id); }
+
+        /** Whether it is a copy of the overworld (what only the overworld has is then its too). */
+        public boolean ofOverworld() { return of == Level.OVERWORLD; }
     }
 
     /**
@@ -113,6 +116,12 @@ public final class Copies {
     public static List<String> ids() { return byKey.values().stream().map(Copy::id).sorted().toList(); }
 
     public static boolean isCopy(ResourceKey<Level> dim) { return dim != null && byKey.containsKey(dim); }
+
+    /** The dimension this copy is a copy of; null for a dimension that is no copy. Any thread. */
+    public static ResourceKey<Level> originalOf(ResourceKey<Level> dim) {
+        Copy c = dim == null ? null : byKey.get(dim);
+        return c == null ? null : c.of();
+    }
 
     /** Whether this dimension id ("divine_worldgen:plain") is one of the copies, for code that has the id as text. Any thread. */
     public static boolean isCopyName(String dim) {
@@ -190,12 +199,27 @@ public final class Copies {
             String id = o.has("id") ? o.get("id").getAsString() : "";
             if (!ID.matcher(id).matches() || id.equals("overworld")) { DivineWorldgen.LOG.error("divine_worldgen: copy id '{}' must be 1-40 of a-z, 0-9 and _ (not \"overworld\"); skipped", id); continue; }
             if (out.stream().anyMatch(c -> c.id().equals(id))) { DivineWorldgen.LOG.error("divine_worldgen: copy '{}' listed twice; the second is skipped", id); continue; }
+            String original = original(id, o);
+            if (original == null) continue;
+            ResourceKey<Level> of = original.equals(Level.NETHER.location().toString()) ? Level.NETHER : Level.OVERWORLD;
             List<String> allow = new ArrayList<>();
             if (o.has("allow")) for (JsonElement a : o.getAsJsonArray("allow")) allow.add(a.getAsString());
             Long seed = o.has("seed") ? o.get("seed").getAsLong() : null;
-            out.add(new Copy(id, List.copyOf(allow), seed, portal(id, o, out), AsOverworld.parse(id, o)));
+            out.add(new Copy(id, of, List.copyOf(allow), seed, portal(id, o, out), of == Level.OVERWORLD ? AsOverworld.parse(id, o) : Set.of()));
         }
         return List.copyOf(out);
+    }
+
+    /** What a copy can be a copy of, by id; the first unless its "of" says otherwise. */
+    private static final List<String> ORIGINALS = List.of("minecraft:overworld", "minecraft:the_nether");
+
+    /** The copy's "of" entry, or null (said in the log) for anything it can't be a copy of. Pure (unit tested: a dimension's key can't be made there). */
+    static String original(String id, JsonObject o) {
+        if (!o.has("of")) return ORIGINALS.get(0);
+        String of = o.get("of").isJsonPrimitive() ? o.get("of").getAsString() : o.get("of").toString();
+        if (ORIGINALS.contains(of)) return of;
+        DivineWorldgen.LOG.error("divine_worldgen: copy '{}': \"of\" is one of {}, not {}; skipped", id, ORIGINALS, of);
+        return null;
     }
 
     /** The copy's "portal" entry: frame and igniter required, color optional; each copy needs its own frame block. */
@@ -326,7 +350,7 @@ public final class Copies {
                 Set<String> mods = modsOf(c);
                 ResourceManager stack = DataStacks.forMods(mods);
                 Terrain t = new Terrain(stack, c.id() + "/");
-                writeOverworld(data, c, stack, t);
+                writeDimension(data, c, stack, t);
                 for (Map.Entry<ResourceLocation, JsonElement> e : t.densityFunctions.entrySet())
                     write(data.resolve("worldgen/density_function/" + t.path(e.getKey()) + ".json"), e.getValue());
                 for (Map.Entry<ResourceLocation, JsonElement> e : t.noises.entrySet())
@@ -476,20 +500,21 @@ public final class Copies {
     }
 
     /**
-     * Writes the copy's dimension, built from the overworld as its stack defines it: a mod's own overworld if one
+     * Writes the copy's dimension, built from the one it copies as its stack defines it: a mod's own version if one
      * redefines it (Terralith does, with its biome layout), else vanilla's from the normal world preset. The terrain
      * settings, dimension type and biome layout are copied under the copy's own name.
      */
-    private static void writeOverworld(Path data, Copy c, ResourceManager stack, Terrain t) throws IOException {
-        JsonElement own = DataStacks.json(stack, new ResourceLocation("minecraft", "dimension/overworld.json"));
+    private static void writeDimension(Path data, Copy c, ResourceManager stack, Terrain t) throws IOException {
+        ResourceLocation original = c.of().location(), originalFile = new ResourceLocation(original.getNamespace(), "dimension/" + original.getPath() + ".json");
+        JsonElement own = DataStacks.json(stack, originalFile);
         JsonObject def;
         if (own != null) {
             def = own.getAsJsonObject();
-            t.note(stack, new ResourceLocation("minecraft", "dimension/overworld.json"));
+            t.note(stack, originalFile);
         } else {
             JsonElement preset = DataStacks.json(stack, new ResourceLocation("minecraft", "worldgen/world_preset/normal.json"));
-            if (preset == null) throw new IOException("no overworld definition in the stack");
-            def = preset.getAsJsonObject().getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld");
+            if (preset == null) throw new IOException("no definition of " + original + " in the stack");
+            def = preset.getAsJsonObject().getAsJsonObject("dimensions").getAsJsonObject(original.toString());
         }
         ResourceLocation typeId = new ResourceLocation(def.get("type").getAsString());
         ResourceLocation typeFile = new ResourceLocation(typeId.getNamespace(), "dimension_type/" + typeId.getPath() + ".json");
@@ -507,6 +532,7 @@ public final class Copies {
             t.note(stack, file);
             settings = s;
         }
+        t.legacy = settings.isJsonObject() && settings.getAsJsonObject().has("legacy_random_source") && settings.getAsJsonObject().get("legacy_random_source").getAsBoolean();
         write(data.resolve("worldgen/noise_settings/" + c.id() + "/settings.json"), t.rename(settings, null));
         gen.addProperty("settings", NS + ":" + c.id() + "/settings");
         JsonObject biomes = gen.has("biome_source") && gen.get("biome_source").isJsonObject() ? gen.getAsJsonObject("biome_source") : null;
@@ -566,6 +592,14 @@ public final class Copies {
 
         static final Set<String> NOT_TERRAIN_NAMES = Set.of("type", "Name", "biome", "biome_is", "random_name");
 
+        /**
+         * The noises the game seeds by their exact name where the terrain uses the old kind of randomness (the Nether:
+         * RandomState), without reading their files: under another name they would give another biome map.
+         */
+        static final Set<String> SEEDED_BY_NAME = Set.of("minecraft:temperature", "minecraft:vegetation", "minecraft:offset");
+        /** whether this terrain uses the old kind of randomness */
+        boolean legacy;
+
         Terrain(ResourceManager src, String prefix) { this.src = src; this.prefix = prefix; }
 
         String path(ResourceLocation rl) { return prefix + rl.getNamespace() + "/" + rl.getPath(); }
@@ -591,7 +625,7 @@ public final class Copies {
                 ResourceLocation rl = ResourceLocation.tryParse(e.getAsString());
                 if (rl != null) {
                     boolean df = copy("worldgen/density_function/", rl, densityFunctions);
-                    boolean nz = copy("worldgen/noise/", rl, noises);
+                    boolean nz = !(legacy && SEEDED_BY_NAME.contains(rl.toString())) && copy("worldgen/noise/", rl, noises);
                     if (df || nz) return new JsonPrimitive(NS + ":" + path(rl));
                 }
             }

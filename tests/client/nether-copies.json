@@ -1,0 +1,40 @@
+{
+  "_about": "A plain copy of the Nether as a person sees it (D-102): the same two places in the real Nether, in a copy on the same seed (the pictures must match) and in a copy on its own seed. Block for block: tools\\worldgen-1to1.ps1 -Of minecraft:the_nether.",
+  "world": {"seed": "divine", "mode": "creative"},
+  "timeoutTicks": 9000,
+  "steps": [
+    {"wait": 40},
+    {"command": "gamemode spectator @s"},
+    {"command": "effect give @s minecraft:night_vision infinite 0 true"},
+    
+    {"mark": "1-the-real-nether"},
+    {"command": "execute in minecraft:the_nether run tp @s 0 70 0 0 15"},
+    {"waitFor": "dimension:minecraft:the_nether", "timeout": 1500},
+    {"wait": 260},
+    {"screenshot": "1-the-real-nether-a"},
+    {"command": "execute in minecraft:the_nether run tp @s 3000 70 3000 90 15"},
+    {"waitFor": "dimension:minecraft:the_nether", "timeout": 1500},
+    {"wait": 260},
+    {"screenshot": "1-the-real-nether-b"},
+    
+    {"mark": "2-copy-same-seed"},
+    {"command": "execute in divine_worldgen:twin run tp @s 0 70 0 0 15"},
+    {"waitFor": "dimension:divine_worldgen:twin", "timeout": 1500},
+    {"wait": 260},
+    {"screenshot": "2-copy-same-seed-a"},
+    {"command": "execute in divine_worldgen:twin run tp @s 3000 70 3000 90 15"},
+    {"waitFor": "dimension:divine_worldgen:twin", "timeout": 1500},
+    {"wait": 260},
+    {"screenshot": "2-copy-same-seed-b"},
+    
+    {"mark": "3-copy-own-seed"},
+    {"command": "execute in divine_worldgen:crazy run tp @s 0 70 0 0 15"},
+    {"waitFor": "dimension:divine_worldgen:crazy", "timeout": 1500},
+    {"wait": 260},
+    {"screenshot": "3-copy-own-seed-a"},
+    {"command": "execute in divine_worldgen:crazy run tp @s 3000 70 3000 90 15"},
+    {"waitFor": "dimension:divine_worldgen:crazy", "timeout": 1500},
+    {"wait": 260},
+    {"screenshot": "3-copy-own-seed-b"}
+  ]
+}

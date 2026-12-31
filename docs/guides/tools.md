@@ -245,9 +245,9 @@ Test `divine_worldgen` (D-022): locks the mods, surveys fresh land, unlocks, sur
 
 #### worldgen-1to1.ps1
 
-`tools\worldgen-1to1.ps1 -Instance <dir> -Mods <id> -Jars <patterns> [-ExtraConfig <file>...] [-Name <id>]`
+`tools\worldgen-1to1.ps1 [-Of minecraft:the_nether] [-Instance <dir> -Mods <id> -Jars <patterns>] [-ExtraConfig <file>...] [-Name <id>]`
 
-Is a copy allowing one worldgen mod the same world, block for block, as that mod's own overworld on the same seed? Three fresh worlds with only that mod and our mods (`divine_patches` included): its own overworld (snapshots), the same again (how much the game differs from itself), and the copy. `-ExtraConfig`: settings files for all three (a fix switched off). Summary in `analysis\worldgen\<Name>-<mod>.md` (`onetoone-<mod>.md` by default)
+Is a copy allowing one worldgen mod the same world, block for block, as that mod's own overworld on the same seed? Of the overworld, or with `-Of` of the Nether; without `-Mods`, a plain copy. Two fresh worlds with only that mod and our mods (`divine_patches` included): its own world (snapshots); then the same again (how much the game differs from itself), the copy, and a copy on another seed, which must be told apart. `-ExtraConfig`: settings files for both (a fix switched off). Summary in `analysis\worldgen\<Name>-<mod>.md` (`onetoone-<mod>.md` by default)
 
 #### worldgen-compat.ps1
 

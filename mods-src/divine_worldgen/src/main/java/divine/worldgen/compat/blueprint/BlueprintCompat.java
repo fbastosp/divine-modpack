@@ -290,7 +290,7 @@ public final class BlueprintCompat {
             try (Reader r = e.getValue().openAsReader()) { slice = JsonParser.parseReader(r).getAsJsonObject(); }
             catch (Exception ex) { DivineWorldgen.LOG.warn("divine_worldgen: could not read Blueprint slice {}", e.getKey(), ex); continue; }
             JsonArray levels = slice.has("levels") && slice.get("levels").isJsonArray() ? slice.getAsJsonArray("levels") : null;
-            if (levels == null || !levels.contains(new JsonPrimitive(OVERWORLD))) continue; // copies are overworld copies
+            if (levels == null || !levels.contains(new JsonPrimitive(OVERWORLD))) continue; // a slice of another dimension: no overworld copy's
             JsonObject provider = slice.has("provider") && slice.get("provider").isJsonObject() ? slice.getAsJsonObject("provider") : null;
             if (provider != null && provider.has("type") && "blueprint:original".equals(provider.get("type").getAsString())) {
                 originals.put(e.getKey(), slice);
@@ -301,7 +301,7 @@ public final class BlueprintCompat {
             for (JsonElement l : levels) if (!(OVERWORLD.equals(l.getAsString()) && mainOut.contains(owner))) out.add(l);
             if (mainOut.contains(owner)) leftOut.add(owner);
             for (Copies.Copy c : copies) {
-                if (!copyMods.getOrDefault(c.id(), Set.of()).contains(owner)) continue;
+                if (!c.ofOverworld() || !copyMods.getOrDefault(c.id(), Set.of()).contains(owner)) continue;
                 out.add(DivineWorldgen.MOD_ID + ":" + c.id());
                 byCopy.computeIfAbsent(c.id(), k -> new TreeSet<>()).add(owner);
             }

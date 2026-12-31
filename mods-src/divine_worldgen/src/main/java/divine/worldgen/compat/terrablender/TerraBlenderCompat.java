@@ -434,7 +434,7 @@ public final class TerraBlenderCompat {
         Set<String> biomeMods = biomeMods();
         List<String> withIt = new ArrayList<>();
         for (Copies.Copy c : copies)
-            if (c.allow().stream().map(Copies::namespaceOf).anyMatch(biomeMods::contains)) withIt.add(DivineWorldgen.MOD_ID + ":" + c.id());
+            if (c.ofOverworld() && c.allow().stream().map(Copies::namespaceOf).anyMatch(biomeMods::contains)) withIt.add(DivineWorldgen.MOD_ID + ":" + c.id());
         if (withIt.isEmpty()) return;
         // TerraBlender adds its mods' biomes to the dimension types in this tag (minecraft:overworld by default)
         JsonObject tag = new JsonObject();
