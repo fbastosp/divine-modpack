@@ -58,3 +58,8 @@ All 173 jars: their data files, and every class searched for the Nether's names 
 - `as_nether` in a copy's entry: `one_for_eight`, `heat` (water dries, lava runs: one switch in the game), `beds_explode`, `respawn_anchors`, `piglins_safe`, `nether_portals`; all on unless it says false. The game's own switches in the dimension's type, written before the world loads; they change at a restart.
 - `tools\nether-copies-test.ps1` (two server starts, about two minutes; `analysis/worldgen/nether-behaviour.md`), 25 of 25: a copy answers as the Nether does (what spawns, the nearest fortress and bastion, lava, a piglin, a bed, an anchor, a nether portal), and with everything off each behaviour is gone.
 - **The rest unchanged,** against the build from before all this: an overworld copy and the normal Nether, at two places each: no column of another biome, at most 0.032% of blocks. Our mods only; the old modpack still to come.
+
+## Step 2: the portal (D-112)
+- Under a roof, dry land is a floor inside: the one nearest to the height the portal comes from, over the lava, under the roof, with room for a portal (`DryLand.floor`); the look at the real land no longer takes the top of the roof for a floor either (`Room`).
+- In the game window (`tests\client\nether-copies-portal.json`, 135 s, every expectation held, no error in the log): from the overworld and back, 1 block for 8; from an overworld copy and back up to it; one lit anew inside, out in the overworld; a nether portal lit inside, to the normal Nether; from the normal Nether, 1 for 1. Longest frame 114 ms, at an arrival.
+- The overworld copies' own trip test again (`copy-portals-trip.json`, 130 s): held.

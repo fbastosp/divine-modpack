@@ -10,6 +10,7 @@ import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 
@@ -36,7 +37,7 @@ final class DryLand {
         /** Open water by its biome: an ocean or a river. */
         boolean water(int x, int z);
 
-        /** The first free height over the ground, under any water. */
+        /** The first free height over the ground, under any water; under a roof, the floor nearest to where the portal comes from, 0 or less when there is none. */
         int ground(int x, int z);
 
         /** Inside the world's border. */
@@ -101,13 +102,41 @@ final class DryLand {
 
     void stop() { stopped = true; }
 
+    /** What a column of land holds at a height, as the generator describes it. */
+    interface Column {
+        /** Solid ground: no air, no liquid. */
+        boolean ground(int y);
+
+        /** Neither ground nor liquid. */
+        boolean free(int y);
+    }
+
+    /** Free blocks a floor needs above it: a portal's opening and the top of its frame. */
+    private static final int HEADROOM = 4;
+
+    /**
+     * Under a roof (the Nether and its copies) the highest ground is the roof itself. The floor taken is the one nearest
+     * to a height, with ground under it and room for a portal, over the sea (there, of lava) and under the roof: the
+     * first free height, or Integer.MIN_VALUE when the column has none. Pure.
+     */
+    static int floor(Column column, int near, int sea, int roof) {
+        int best = Integer.MIN_VALUE, free = 0;
+        for (int y = roof - 1; y > sea; y--) { // downwards, counting the free blocks passed
+            if (column.free(y)) free++; else free = 0;
+            if (free >= HEADROOM && column.ground(y - 1) && (best == Integer.MIN_VALUE || Math.abs(y - near) < Math.abs(best - near))) best = y;
+        }
+        return best;
+    }
+
     /** A dimension's terrain as its generator describes it. Server thread; what it gives may be asked on any thread. */
-    static Terrain of(ServerLevel level) {
+    static Terrain of(ServerLevel level, int near) {
         ChunkGenerator generator = level.getChunkSource().getGenerator();
         RandomState random = level.getChunkSource().randomState();
         BiomeSource biomes = generator.getBiomeSource();
         Climate.Sampler sampler = random.sampler();
         int seaQuart = QuartPos.fromBlock(generator.getSeaLevel());
+        boolean roofed = level.dimensionType().hasCeiling();
+        int sea = generator.getSeaLevel(), bottom = level.getMinBuildHeight(), roof = bottom + level.getLogicalHeight();
         WorldBorder border = level.getWorldBorder();
         double west = border.getMinX() + 16, east = border.getMaxX() - 16, north = border.getMinZ() + 16, south = border.getMaxZ() - 16;
         return new Terrain() {
@@ -116,7 +145,14 @@ final class DryLand {
                 return b.is(BiomeTags.IS_OCEAN) || b.is(BiomeTags.IS_DEEP_OCEAN) || b.is(BiomeTags.IS_RIVER);
             }
 
-            @Override public int ground(int x, int z) { return generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, random); }
+            @Override public int ground(int x, int z) {
+                if (!roofed) return generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, random);
+                NoiseColumn blocks = generator.getBaseColumn(x, z, level, random);
+                return floor(new Column() {
+                    @Override public boolean ground(int y) { return blocks.getBlock(y).isSolid(); }
+                    @Override public boolean free(int y) { return blocks.getBlock(y).isAir(); }
+                }, near, sea, roof);
+            }
 
             @Override public boolean within(int x, int z) { return x > west && x < east && z > north && z < south; }
         };

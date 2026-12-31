@@ -137,12 +137,16 @@ final class OtherSide {
             partner = null;
             why = Why.LAND;
         }
-        Room.Land land = Room.of(to, from.getY());
+        Room.Land land = Room.of(to, at.getY());
         room = Room.find(land, at.getX(), at.getZ(), axis, to.getChunkSource().getGenerator().getSeaLevel());
         if (room != null) return;
         switch (why) {
             case AIR -> room = Room.inTheAir(to, at, axis);
-            case LAST -> room = new Room.Spot(at.atY(land.surface(at.getX(), at.getZ())), axis, true);
+            case LAST -> {
+                BlockPos ground = at.atY(land.surface(at.getX(), at.getZ()));
+                // under a roof the column may have no floor at all: then as with no dry land
+                room = to.dimensionType().hasCeiling() && ground.getY() <= to.getChunkSource().getGenerator().getSeaLevel() ? Room.inTheAir(to, at, axis) : new Room.Spot(ground, axis, true);
+            }
             default -> at = null; // no room here after all: the search goes on from where it was
         }
         if (room != null) DivineWorldgen.LOG.info("divine_worldgen: a portal comes out {} at {} in {}: no {} within {} blocks of {}", why == Why.AIR ? "in the air" : "on cleared ground",
@@ -155,7 +159,7 @@ final class OtherSide {
         if (partner != null) return look(partner, Why.PARTNER);
         if (!mayBuild) return false;
         if (looking == null) {
-            if (search == null) search = new DryLand(DryLand.of(to), to.getChunkSource().getGenerator().getSeaLevel(), from, axis == Direction.Axis.X, Portals.reach());
+            if (search == null) search = new DryLand(DryLand.of(to, from.getY()), to.getChunkSource().getGenerator().getSeaLevel(), from, axis == Direction.Axis.X, Portals.reach());
             looking = CompletableFuture.supplyAsync(search::next, Util.backgroundExecutor());
         }
         if (!looking.isDone()) return false;

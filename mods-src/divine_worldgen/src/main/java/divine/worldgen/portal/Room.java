@@ -104,12 +104,12 @@ final class Room {
     }
 
     /**
-     * The land of a level, whose chunks must be there. Under a roof (the Nether, for a portal that was lit there and broken
-     * since) the surface is no place to arrive: it is the floor nearest to this height instead. Server thread.
+     * The land of a level, whose chunks must be there. Under a roof (the Nether and its copies) the surface is no place to arrive: it is the floor nearest to this height instead. Server thread.
      */
     static Land of(ServerLevel level, int nearTo) {
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         boolean roof = level.dimensionType().hasCeiling();
+        int bottom = level.getMinBuildHeight(), under = bottom + level.getLogicalHeight(); // never on top of the roof itself
         return new Land() {
             @Override public Holds at(int x, int y, int z) {
                 BlockState s = level.getBlockState(at.set(x, y, z));
@@ -125,7 +125,7 @@ final class Room {
                 if (!roof) return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 for (int i = 0; i < 2 * UNDER_A_ROOF; i++) {
                     int y = nearTo + ((i & 1) == 0 ? i / 2 : -(i + 1) / 2);
-                    if (at(x, y, z) == Holds.FREE && at(x, y - 1, z) != Holds.FREE) return y;
+                    if (y > bottom && y < under && at(x, y, z) == Holds.FREE && at(x, y - 1, z) != Holds.FREE) return y;
                 }
                 return level.getMinBuildHeight();
             }

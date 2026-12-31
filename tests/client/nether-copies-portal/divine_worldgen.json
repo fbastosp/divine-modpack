@@ -1,0 +1,7 @@
+{
+  "_about": "The settings of tests\\client\\nether-copies-portal.json: an overworld copy and a copy of the Nether, a portal each.",
+  "copies": [
+    { "id": "copy", "allow": [], "portal": { "frame": "minecraft:mossy_cobblestone", "igniter": "minecraft:flint_and_steel", "color": "#C4A484" } },
+    { "id": "crazy", "of": "minecraft:the_nether", "allow": [], "portal": { "frame": "minecraft:crying_obsidian", "igniter": "minecraft:flint_and_steel", "color": "#8B0000" } }
+  ]
+}

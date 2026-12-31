@@ -65,6 +65,29 @@ class DryLandTest {
         assertNull(s.next());
     }
 
+    /** A column written from the bottom up: # ground, . free, ~ liquid. */
+    private static int floor(String column, int near, int sea) {
+        return DryLand.floor(new DryLand.Column() {
+            @Override public boolean ground(int y) { return column.charAt(y) == '#'; }
+            @Override public boolean free(int y) { return column.charAt(y) == '.'; }
+        }, near, sea, column.length());
+    }
+
+    @Test void underARoofTheNearestFloorInside() {
+        //                0123456789012345678901234
+        String nether = "##~~##....##.....###..###"; // lava at 2 and 3; floors at 6 and 12; a hole 2 high at 20; the roof
+        assertEquals(6, floor(nether, 5, 3));
+        assertEquals(12, floor(nether, 30, 3), "not the roof, nor the hole a portal doesn't fit in");
+        assertEquals(12, floor(nether, 10, 3));
+        assertEquals(12, floor(nether, 5, 8), "a floor under the sea's height is none");
+    }
+
+    @Test void aColumnWithNoFloorSaysSo() {
+        assertEquals(Integer.MIN_VALUE, floor("##########", 5, 1));
+        assertEquals(Integer.MIN_VALUE, floor("#~~~......##", 5, 3), "over open lava");
+        assertEquals(Integer.MIN_VALUE, floor("####...###", 5, 1), "too low for a portal");
+    }
+
     @Test void nobodyIsSentPastTheBorder() {
         DryLand.Terrain t = new DryLand.Terrain() {
             @Override public boolean water(int x, int z) { return false; }
