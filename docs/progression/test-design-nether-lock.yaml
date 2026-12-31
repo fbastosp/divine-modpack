@@ -1,0 +1,6 @@
+# Test design for a mod with Nether biomes behind a stage (D-112): not a design for the pack. Run by tools\nether-copies-lock.ps1.
+# BetterNether adds its ores to vanilla's Nether biomes in code: they must wait for the stage as everything else of it does.
+stages:
+  - id: nether_two
+    name: "Nether two"
+    opens: [betternether]

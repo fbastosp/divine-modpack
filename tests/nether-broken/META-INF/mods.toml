@@ -1,0 +1,7 @@
+modLoader="lowcodefml"
+loaderVersion="[47,)"
+license="test material of the Divine pack, never shipped"
+[[mods]]
+modId="nether_broken"
+version="1.0.0"
+displayName="A mod whose Nether can't be read (tools\\nether-copies-broken.ps1)"

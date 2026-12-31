@@ -46,7 +46,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | `server.ps1` | a test server: boot, commands, report | any check on a server | 1 min small, 4 min with the old instance's mods |
 | `client-test.ps1` | the real game, driven by a script | what a person sees or feels | 1 to 2 min small, 4 to 8 min large |
 
-**Testing a feature, measuring:** `absence-test`, `advancements-test`, `datapack-mod-test`, `loot-test`, `strength-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `nether-copies-test`, `nether-copies-stages`, `nether-copies-keepout`, `nether-copies-playtest`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
+**Testing a feature, measuring:** `absence-test`, `advancements-test`, `datapack-mod-test`, `loot-test`, `strength-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `nether-copies-test`, `nether-copies-stages`, `nether-copies-keepout`, `nether-copies-playtest`, `nether-copies-lock`, `nether-copies-broken`, `Floating.java`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
 
 **What runs by itself, and what looks after the setup**
 

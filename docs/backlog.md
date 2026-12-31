@@ -56,6 +56,7 @@ How it works and where it stands: `docs/systems/unlocks.md`.
 
 ## `divine_worldgen` (progressive generation and overworld copies, D-022)
 How it works and where it stands: `docs/systems/worldgen.md`.
+- [ ] `P5` **The End, as the Nether was mended on 2026-12-31:** a mod that adds features to vanilla's End biomes in code (BetterEnd, through the same library) may have them there before its stage, or in an End that leaves it out. Not looked at; no copies of the End are asked for.
 - [ ] `P5` **What a mod ties to the Nether by name** (D-093), when the mod is judged: the vein goblin of Goblin Traders, four of Alex's Mobs, Cataclysm's bosses, three of Incendium's commands. A copy of the Nether doesn't have it.
 - [ ] `P5` "Minecraft's own biome definitions could not be built" in the log with BetterNether and a copy (2026-12-31): the copy uses its own mods' definitions, so nothing was seen missing; the fallback is gone while it lasts.
 - [ ] `P5` **Ores: how big a vein is and how deep it sits** (the owner, 2026-12-31: "low priority", "nice to remember"). Today a design changes only how many veins there are, by stage, dimension and biome (`features`, `docs/systems/worldgen.md`, section 15). First look at whether a datapack is enough (vanilla keeps both numbers in its data files; the same for the whole game, not by stage); by stage or by dimension it would need code of ours. Neither was tried. New land only, as the amounts.

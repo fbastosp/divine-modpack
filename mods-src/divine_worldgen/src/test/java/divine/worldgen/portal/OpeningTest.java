@@ -2,10 +2,13 @@ package divine.worldgen.portal;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** Which openings a portal fills: vanilla's rules for the nether portal, on drawn frames (# frame, . empty, p portal, x something else; blank: nothing of the frame). */
+/** Which openings a portal fills: every one the nether portal does, and any other closed shape, on drawn frames (# frame, . empty, p portal, x something else; blank: nothing of the frame). */
 class OpeningTest {
     /** The shape found from a place counted from the drawing's lower left corner. */
     private static Opening.Shape find(int x, int up, String... rowsFromTheTop) {
@@ -28,14 +31,14 @@ class OpeningTest {
             String[] rows = frame(w, h, '.');
             for (int x = 1; x <= w; x += Math.max(1, w - 1)) for (int up = 1; up <= h; up += Math.max(1, h - 1)) {
                 Opening.Shape s = find(x, up, rows);
-                assertEquals(new Opening.Shape(1 - x, 1 - up, w, h, 0), s, w + "x" + h + " from " + x + ", " + up);
+                assertEquals(Opening.Shape.rectangle(1 - x, 1 - up, w, h, 0), s, w + "x" + h + " from " + x + ", " + up);
             }
         }
     }
 
     @Test void tooSmallOrTooLargeIsNone() {
-        assertNull(find(1, 1, frame(1, 3, '.')));
-        assertNull(find(1, 1, frame(2, 2, '.')));
+        assertNull(find(1, 1, frame(1, 1, '.')), "no room for a person");
+        assertNull(find(1, 1, frame(5, 1, '.')), "nor here, however wide");
         assertNull(find(1, 1, frame(22, 3, '.')));
         assertNull(find(22, 1, frame(22, 3, '.')));
         assertNull(find(1, 1, frame(2, 22, '.')));
@@ -43,7 +46,7 @@ class OpeningTest {
     }
 
     @Test void theCornersAreNotNeeded() {
-        assertEquals(new Opening.Shape(0, 0, 2, 3, 0), find(1, 1, " ## ", "#..#", "#..#", "#..#", " ## "));
+        assertEquals(Opening.Shape.rectangle(0, 0, 2, 3, 0), find(1, 1, " ## ", "#..#", "#..#", "#..#", " ## "));
     }
 
     @Test void aHoleInTheFrameIsNone() {
@@ -61,7 +64,25 @@ class OpeningTest {
             for (int i = 0; i < cut.length; i++) cut[i] = whole[i].substring(0, there);
             assertNull(find(1, 1, cut), there + " columns there");
         }
-        assertEquals(21, find(1, 1, whole).width());
+        assertEquals((1 << 21) - 1, find(1, 1, whole).rows().get(0));
+    }
+
+    @Test void anyClosedShape() {
+        assertEquals(Opening.Shape.rectangle(0, 0, 1, 2, 0), find(1, 1, frame(1, 2, '.')), "a door for one");
+        String[] ring = { "  ###  ", " #...# ", "#.....#", "#.....#", "#.....#", " #...# ", "  ###  " };
+        for (int[] from : new int[][] { { 3, 1 }, { 1, 3 }, { 5, 5 - 1 }, { 3, 5 } })
+            assertEquals(List.of(0b01110, 0b11111, 0b11111, 0b11111, 0b01110), find(from[0], from[1], ring).rows(), "the same from everywhere");
+        assertEquals(List.of(0b11111, 0b00001, 0b00001), find(5, 1, "###", "#.#", "#.#####", "#.....#", "#######").rows(), "an L");
+        assertNull(find(3, 1, "  ###  ", " #...# ", "#.....#", "#......", "#.....#", " #...# ", "  ###  "), "open at one place");
+        assertNull(find(3, 3, "  ###  ", " #...# ", "#.....#", "#..x..#", "#.....#", " #...# ", "  ###  "), "something in it");
+        assertNotNull(find(1, 1, "#####", "#...#", "#.#.#", "#...#", "#####"), "a block of the frame inside is an edge like the others");
+    }
+
+    @Test void whoComesOutStandsOnTheFrame() {
+        assertEquals(new Opening.Part(0, 0, 21, 21), Opening.standing(Opening.Shape.rectangle(0, 0, 21, 21, 0).rows()), "all of a rectangle, as in vanilla");
+        assertEquals(new Opening.Part(1, 0, 3, 5), Opening.standing(List.of(0b01110, 0b11111, 0b11111, 0b11111, 0b01110)), "a ring: its middle");
+        assertEquals(new Opening.Part(0, 0, 1, 3), Opening.standing(List.of(0b11111, 0b00001, 0b00001)), "an L: where it is high enough");
+        assertEquals(new Opening.Part(2, 0, 1, 3), Opening.standing(List.of(0b00100, 0b11111, 0b11111)), "a hole in the floor is stood in");
     }
 
     @Test void somethingInsideIsNone() {

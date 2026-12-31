@@ -417,6 +417,7 @@ tools\client-test.ps1 -Name portals-trip -ExtraConfig tests\client\copy-portals\
 | `copy-portals-trip.json` | the swirl beside a nether portal's, tick by tick; stepping out after 3 seconds, and past the 4 while the land can't be made yet; staying in until it can; no freeze; the nether portal's own arrival |
 | `copy-portals-sea.json` | a portal over a place that is open sea on the other side: dry land there, and back at the portal used |
 | `copy-portals-sizes.json` | openings from 2x3 to 21x21 lit by a click, the sizes vanilla refuses refused, the 5 wide and the widest walked through both ways from their far edge |
+| `copy-portals-shapes.json` | any closed shape (D-113): a ring, an L, a door for one, a block in the middle; one not closed; a broken frame |
 | `copy-portals-changes.json` | a portal built anew in another size, the other side destroyed, a thrown item, a pig, a boat, one lit in the Nether, water, a broken frame |
 | `copy-portals-far.json` | far from the start, where no land stays loaded: the widest portal, across three chunks, its land put away while the player is on the other side, and back at it; who the server waits for on each trip; the nether portal's trip from there beside it |
 | `copy-portals-no-land.json` (with `tests\client\copy-portals-no-land\divine_worldgen.json`) | no dry land within reach: vanilla's place in the air, with its ledge |

@@ -1,6 +1,5 @@
 package divine.worldgen;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import divine.worldgen.mixin.LevelSpawnersAccessor;
 import net.minecraft.resources.ResourceKey;
@@ -18,7 +17,6 @@ import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraftforge.event.level.SleepFinishedTimeEvent;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -79,20 +77,7 @@ public final class AsOverworld {
 
     /** A copy's "as_overworld" entry: every part is on unless the entry says false. What can't be read is said and left on. Pure. */
     static Set<Part> parse(String id, JsonObject copy) {
-        if (!copy.has(KEY)) return ALL;
-        if (!copy.get(KEY).isJsonObject()) {
-            DivineWorldgen.LOG.error("divine_worldgen: copy '{}': \"{}\" must be a list of names with true or false, like {\"phantoms\": false}; everything stays on", id, KEY);
-            return ALL;
-        }
-        EnumSet<Part> out = EnumSet.allOf(Part.class);
-        for (Map.Entry<String, JsonElement> e : copy.getAsJsonObject(KEY).entrySet()) {
-            Part part = Arrays.stream(Part.values()).filter(p -> p.key.equals(e.getKey())).findFirst().orElse(null);
-            JsonElement v = e.getValue();
-            if (part == null) DivineWorldgen.LOG.error("divine_worldgen: copy '{}': \"{}\" has no \"{}\"; it knows {}", id, KEY, e.getKey(), names(ALL));
-            else if (!v.isJsonPrimitive() || !v.getAsJsonPrimitive().isBoolean()) DivineWorldgen.LOG.error("divine_worldgen: copy '{}': \"{}\" is true or false, not {}; it stays on", id, part.key, v);
-            else if (!v.getAsBoolean()) out.remove(part);
-        }
-        return Collections.unmodifiableSet(out);
+        return Switches.read(id, copy, KEY, Part.class, p -> p.key);
     }
 
     /** The settings, with the rules (at the server's start and at a reload): the copies loaded now follow at once. A line for the log. */

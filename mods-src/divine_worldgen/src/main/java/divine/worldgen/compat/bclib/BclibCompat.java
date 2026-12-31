@@ -83,7 +83,11 @@ public final class BclibCompat {
     @SubscribeEvent
     public static void declare(FMLConstructModEvent e) {
         if (!ModList.get().isLoaded(MOD)) return;
-        Copies.addMapHelper(BclibCompat::mapOf);
+        Copies.addMapHelper(new Copies.MapHelper() {
+            @Override public void begin() { LAID_OUT.clear(); }
+
+            @Override public JsonObject map(Copies.Copy copy, Set<String> mods, JsonObject generator) { return mapOf(copy, mods, generator); }
+        });
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGH, BclibCompat::onLevelLoad);
     }
 
@@ -113,7 +117,7 @@ public final class BclibCompat {
         }
     }
 
-    /** Biomes other mods of a copy had laid out before BCLib's map took the place of theirs (Incendium's), by id. */
+    /** Biomes other mods of a copy had laid out before BCLib's map took the place of theirs (Incendium's), by id; those of the copies as last written. */
     private static final Set<ResourceLocation> LAID_OUT = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static void remember(JsonObject generator, Set<String> mods) {
@@ -155,15 +159,21 @@ public final class BclibCompat {
         return wanted;
     }
 
+    /** What {@link #hasNetherBiomes} found, by mod: the mods and their files stay the same while the game runs. */
+    private static final Map<String, Boolean> BRINGS = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Whether a mod's files give BCLib a biome meant for the Nether. */
     private static boolean hasNetherBiomes(String mod) {
+        Boolean known = BRINGS.get(mod);
+        if (known != null) return known;
         boolean[] any = new boolean[1];
         for (PackResources pack : DataStacks.packsOf(mod))
             for (String ns : pack.getNamespaces(PackType.SERVER_DATA))
                 pack.listResources(PackType.SERVER_DATA, ns, "worldgen/betterx/biome", (id, in) -> {
                     JsonElement biome = any[0] ? null : DataStacks.json(pack, id);
-                    if (biome != null && biome.isJsonObject() && biome.getAsJsonObject().has("intended_for")) any[0] = biome.getAsJsonObject().get("intended_for").getAsString().contains("NETHER");
+                    if (biome != null && biome.isJsonObject() && biome.getAsJsonObject().get("intended_for") instanceof com.google.gson.JsonPrimitive p) any[0] = p.getAsString().contains("NETHER");
                 });
+        BRINGS.put(mod, any[0]);
         return any[0];
     }
 
@@ -252,7 +262,7 @@ public final class BclibCompat {
             draw.done();
         } catch (ReflectiveOperationException | RuntimeException ex) {
             broken = true;
-            DivineWorldgen.LOG.warn("divine_worldgen: could not set BCLib's biome chances and cell sizes in {} from the world's biome values; its map is left as BCLib makes it", dim.location(), ex);
+            DivineWorldgen.LOG.warn("divine_worldgen: could not set BCLib's biome chances and cell sizes in {} as this world has them; its map is left as BCLib makes it, with the biomes of mods this dimension leaves out", dim.location(), ex);
         }
     }
 

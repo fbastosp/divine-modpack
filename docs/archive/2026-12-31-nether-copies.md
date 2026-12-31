@@ -113,3 +113,13 @@ The owner, 2026-12-31, after the build: "great job!", and for his playtest: "i w
 - **A rule not kept in time:** Biomes O' Plenty and GlitchCore ran on test servers this day before a malware check was found written down for them (S-03). Done afterwards for the nine files new to his game: all "Passed" at Modgrade.
 - BetterNether's ores are out of the normal Nether too: no block of any mod at the three places the test above looks at. `tools\nether-copies-keepout.ps1` was run again before it was made to ask for that as well: it held for the biomes and the copies.
 - The overworld copies and the normal Nether against the build from before all this, our mods only: 25 of 25 again, at most 0.040% of blocks.
+
+## After his playtest: three questions
+The owner, 2026-12-31: "i playtested the three nethers and it went well, congrats!", then: is the floating land of the vanilla Nether vanilla; the portals' shapes (D-113); and "how did you handle exceptions, does the code and implementation goes with our principles? did you review the code?".
+- **Floating blocks are vanilla's own** (`tools\Floating.java`, which reads saved land): a game with no mod at all on his world's seed, the 1,257 chunks both worlds have: 1,109 floating pieces of up to 12 blocks (0.88 a chunk), his normal Nether 1,152 (0.92); the same number in 1,143 chunks. The rest is BCLib moving decorations.
+- **The review** (the whole diff, against the code principles) found, and it was mended:
+  - With BetterNether behind a stage, its ores were in the normal Nether before the stage (3.0 cincinnasite a chunk; seen failing, then none; `tools\nether-copies-lock.ps1`).
+  - One copy that couldn't be made took every copy down, or the start with it (a broken test mod: the server didn't start; then it did, without that copy; `tools\nether-copies-broken.ps1`). This was so for the overworld copies too.
+  - A mod's file with an unexpected value could have thrown out of a hook while a world loads; a list of biomes kept from one world to the next; two copies of the same settings reader.
+- **Portal shapes in the game** (`tests\client\copy-portals-shapes.json`, 116 s): a ring, an L, a door for one, a block in the middle: lit, there and back into the same opening; one not closed stays unlit; a broken frame puts it out. `copy-portals-sizes.json` again: held (its 1x3 frame lights now, on purpose).
+- `tools\nether-copies-test.ps1` called a piglin wrong: its question looked in every dimension. Asked in its own place now; watched by hand, four of four turned.

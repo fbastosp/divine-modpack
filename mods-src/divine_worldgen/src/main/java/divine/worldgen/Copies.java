@@ -50,7 +50,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Overworld copies (D-022, step 2): plain vanilla overworlds listed in config/divine_worldgen.json under "copies",
+ * Copies of the overworld (D-022, step 2) and of the Nether ("of", D-112): plain vanilla ones, listed in config/divine_worldgen.json under "copies",
  * each with its own seed and the mods allowed to generate there ("allow", a dimension whitelist for the rules).
  * <p>
  * A copy must not inherit what terrain mods did to the overworld: Terralith, for one, overwrites vanilla's own
@@ -97,8 +97,10 @@ public final class Copies {
     public static void addDataHelper(DataHelper helper) { HELPERS.add(helper); }
 
     /** What a folder for a biome library does when a copy's mods lay their biomes out on a map of the library's own: gives the copy that map. */
-    @FunctionalInterface
     public interface MapHelper {
+        /** The copies' data is about to be written anew: what was kept of the last time goes. */
+        default void begin() { }
+
         /** The copy's generator with the library's map in it, or null to leave it as it is; `mods`: the mods its data comes from. */
         JsonObject map(Copy copy, Set<String> mods, JsonObject generator);
     }
@@ -297,7 +299,7 @@ public final class Copies {
         GENERATORS.put(dim, gen);
         boolean copy = isCopy(dim);
         Set<String> skip = keptOutOwners(dim);
-        Set<String> inCode = dim == Level.NETHER ? netherOut : Set.of(); // what these add to vanilla's biomes in code goes too (D-112)
+        Set<String> inCode = dim == Level.NETHER ? keptOutInCode(gen) : Set.of();
         if (!copy && skip.isEmpty() && inCode.isEmpty() && !PATCHED.contains(dim)) return; // nothing to change, and nothing changed before
         PATCHED.add(dim);
         Map<Holder<Biome>, BiomeGenerationSettings> byBiome = new java.util.concurrent.ConcurrentHashMap<>();
@@ -313,6 +315,23 @@ public final class Copies {
         acc.divine$setGenerationSettingsGetter(getter);
         acc.divine$setFeaturesPerStep(Suppliers.memoize(() ->
                 FeatureSorter.buildFeaturesPerStep(List.copyOf(gen.getBiomeSource().possibleBiomes()), h -> getter.apply(h).features(), true)));
+    }
+
+    /**
+     * The mods with a feature in one of the normal Nether's biomes that are kept out of it now as a whole: by its list, or by
+     * a stage. BetterNether puts its ores in vanilla's biomes in code, where they have no name of their own once they run, so
+     * they can't be refused one by one: they leave the biomes' lists here, before anything is picked (D-033, D-112).
+     */
+    private static Set<String> keptOutInCode(ChunkGenerator gen) {
+        Set<String> out = new java.util.TreeSet<>(), seen = new java.util.HashSet<>(Set.of("minecraft"));
+        if (!Rules.active()) return Set.of();
+        for (Holder<Biome> b : gen.getBiomeSource().possibleBiomes())
+            for (var step : b.value().getGenerationSettings().features())
+                for (var h : step) {
+                    String ns = h.unwrapKey().map(k -> k.location().getNamespace()).orElse("minecraft");
+                    if (seen.add(ns) && Rules.blocked(Rules.Kind.FEATURE, Level.NETHER, new ResourceLocation(ns, "divine_whole_mod_probe"), List::of, false)) out.add(ns);
+                }
+        return Set.copyOf(out);
     }
 
     /**
@@ -369,7 +388,8 @@ public final class Copies {
             if (!netherOut.isEmpty()) undoIn(root, netherOut, "the_nether", Layouts::onlyNetherUses);
             Path data = root.resolve("data").resolve(NS);
             Map<String, Set<String>> copyMods = new LinkedHashMap<>();
-            for (Copy c : list) {
+            for (MapHelper h : MAPS) h.begin();
+            for (Copy c : list) try {
                 copyMods.put(c.id(), DataStacks.withDependencies(modsOf(c)));
                 // the copy's data: vanilla plus its allowed mods. Its overworld (terrain, dimension type, biome layout)
                 // is read from there and copied under the copy's own name, so copies never share terrain objects and
@@ -384,8 +404,13 @@ public final class Copies {
                     write(data.resolve("worldgen/noise/" + t.path(e.getKey()) + ".json"), e.getValue());
                 DivineWorldgen.LOG.info("divine_worldgen: copy '{}' from {}: {} density functions, {} noises; terrain files from {}",
                         c.id(), DataStacks.describe(mods), t.densityFunctions.size(), t.noises.size(), t.sources.isEmpty() ? "vanilla only" : t.sources);
+            } catch (IOException | RuntimeException ex) { // one that can't be made never takes the others down (C-31): it isn't in this world, and what was written of it goes
+                DivineWorldgen.LOG.error("divine_worldgen: copy '{}' could not be made from the data of {}; it is left out of this run, the others stay", c.id(), c.allow(), ex);
+                Files.deleteIfExists(data.resolve("dimension/" + c.id() + ".json"));
+                deleteTree(data.resolve("worldgen/noise_settings/" + c.id()));
+                deleteTree(data.resolve("worldgen/multi_noise_biome_source_parameter_list/" + c.id()));
             }
-            DivineWorldgen.LOG.info("divine_worldgen: {} overworld cop{} ({})", list.size(), list.size() == 1 ? "y" : "ies", list.stream().map(Copy::id).toList());
+            DivineWorldgen.LOG.info("divine_worldgen: {} cop{} ({})", list.size(), list.size() == 1 ? "y" : "ies", list.stream().map(Copy::id).toList());
             // the biome libraries' own data (which dimensions their regions or slices go to): written by their folders
             for (DataHelper h : HELPERS) h.write(root, list, copyMods, mainOut);
             JsonObject meta = new JsonObject(), pack = new JsonObject();

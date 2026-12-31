@@ -22,6 +22,9 @@ Times are for a small set of mods, then with the old instance's 175. "?" means n
 | what a copy has of the overworld beyond its land: phantoms, patrols, cats, sieges, the trader, sleep, nether portals | `tools\copy-life-test.ps1`; on the screen: `tools\client-test.ps1` with `tests\client\copy-life.json` | 3 min; 2 min | 8 min |
 | copies of the Nether: each of the Nether's behaviours, the overworld copies and the normal Nether unchanged (`-Before <an older jar>`) | `tools\nether-copies-test.ps1` | 2 min | |
 | a mod stays out of the Nethers that leave it out, and gets into the copy that allows it | `tools\nether-copies-keepout.ps1` | 1.5 min | |
+| what a mod adds to vanilla's Nether biomes in code waits for its stage | `tools\nether-copies-lock.ps1` | 1.5 min | |
+| a copy that can't be made leaves the rest standing | `tools\nether-copies-broken.ps1` | 1 min | |
+| is saved land as vanilla makes it: floating blocks, in any world | `java tools\Floating.java count <region folder> <another>` | seconds | seconds |
 | the normal Nether and overworld are vanilla while left-out mods are installed; each copy holds its own mods | `tools\nether-copies-playtest.ps1` | 3 min | |
 | stages, amounts and mob strength in a copy of the Nether | `tools\nether-copies-stages.ps1` | 1 min | |
 | the way into a copy of the Nether, both ways | `tools\client-test.ps1` with `tests\client\nether-copies-portal.json`; with the old instance's mods `nether-copies-big.json` | 2.5 min | 10 min |

@@ -66,11 +66,13 @@ try {
     $s['a nether portal lights'] = (Send "execute in $d if block 22 93 12 minecraft:nether_portal") -match 'passed'
     $saw[$d] = $s
   }
-  Start-Sleep -Seconds 18   # a piglin turns after 15 seconds
+  Start-Sleep -Seconds 18   # a piglin turns after 300 ticks, 15 seconds on time. (Its place is named: a selector without one looks in every dimension.)
+  $gone = (Get-Date).AddSeconds(30)   # a server behind its time needs longer: the one that must turn is waited for, then all three are asked
+  while ((Get-Date) -lt $gone -and (Send "execute in $($dims[2]) if entity @e[type=minecraft:piglin,tag=probe,x=17,y=90,z=0,dx=14,dy=6,dz=15]") -match 'passed') { Start-Sleep -Seconds 2 }
   foreach ($d in $dims) {
     $s = $saw[$d]
     $s['lava reaches 6 blocks'] = (Send "execute in $d if block 8 90 8 minecraft:lava") -match 'passed'
-    $s['a piglin stays one'] = (Send "execute in $d if entity @e[type=minecraft:piglin,tag=probe]") -match 'passed'
+    $s['a piglin stays one'] = (Send "execute in $d if entity @e[type=minecraft:piglin,tag=probe,x=17,y=90,z=0,dx=14,dy=6,dz=15]") -match 'passed'
     $null = Send "testkit tp Tester 26 90 8 $d"
     $null = Send "execute in $d run setblock 28 90 8 minecraft:red_bed[facing=east,part=foot]"; $null = Send "execute in $d run setblock 29 90 8 minecraft:red_bed[facing=east,part=head]"
     $s['a bed was there'] = (Send "execute in $d if block 29 90 8 minecraft:red_bed") -match 'passed'

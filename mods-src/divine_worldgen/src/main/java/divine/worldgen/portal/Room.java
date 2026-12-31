@@ -147,7 +147,7 @@ final class Room {
         }
         for (int a = -1; a <= 2; a++) for (int up = -1; up <= 3; up++)
             if (a == -1 || a == 2 || up == -1 || up == 3) level.setBlock(corner.relative(along, a).above(up), post, Block.UPDATE_ALL);
-        Opening opening = new Opening(corner, spot.axis, Opening.MIN_WIDTH, Opening.MIN_HEIGHT, Opening.MIN_WIDTH * Opening.MIN_HEIGHT);
+        Opening opening = Opening.smallest(corner, spot.axis);
         opening.light(level);
         return opening;
     }
