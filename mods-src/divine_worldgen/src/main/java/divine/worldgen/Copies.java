@@ -570,7 +570,7 @@ public final class Copies {
         JsonObject filtered = Layouts.filter(biomes, stack, ns -> "minecraft".equals(ns) || mods.contains(ns), dropped);
         if (filtered != null) {
             gen.add("biome_source", filtered);
-            DivineWorldgen.LOG.info("divine_worldgen: copy '{}': the biomes {} add to vanilla's layout in code are left out", c.id(), dropped);
+            if (!dropped.isEmpty()) DivineWorldgen.LOG.info("divine_worldgen: copy '{}': the biomes {} add to vanilla's layout in code are left out", c.id(), dropped);
         } else if (biomes != null && biomes.has("preset") && biomes.get("preset").isJsonPrimitive()) {
             ResourceLocation id = new ResourceLocation(biomes.get("preset").getAsString());
             ResourceLocation file = new ResourceLocation(id.getNamespace(), "worldgen/multi_noise_biome_source_parameter_list/" + id.getPath() + ".json");

@@ -235,14 +235,18 @@ public final class BclibCompat {
                     if (!drawn.contains(f.getKey()) && !zero.contains(f.getKey()) && NOTED.add(dim.location() + " " + f.getKey()))
                         DivineWorldgen.LOG.warn("divine_worldgen: biome values in {}: {} is drawn inside another biome (a sub-biome or an edge), not by BCLib's own draw: its number ({}) can't be set; left as it is",
                                 dim.location(), f.getKey(), f.getValue());
+            if (dim != null) for (Object picker : seen) leaveOutInside(picker, dim);
             // a biome every draw now gives no chance (never, only, or one that came after the world was made) is out of the map's
             // possible biomes too, so a search for it answers at once (the End's took 11.6 s to say "not found" with it still listed)
             zero.removeAll(drawn);
-            if (dim != null && !zero.isEmpty()) {
+            if (dim != null) {
                 Field possible = field(source, "dynamicPossibleBiomes");
                 @SuppressWarnings("unchecked") Set<Holder<Biome>> had = (Set<Holder<Biome>>) possible.get(source);
                 Set<Holder<Biome>> kept = new LinkedHashSet<>();
-                for (Holder<Biome> h : had) if (!zero.contains(h.unwrapKey().map(k -> k.location().toString()).orElse(""))) kept.add(h);
+                for (Holder<Biome> h : had) {
+                    ResourceLocation id = h.unwrapKey().map(ResourceKey::location).orElse(null);
+                    if (id == null || !zero.contains(id.toString()) && !leftOut(dim, id.getNamespace())) kept.add(h);
+                }
                 if (kept.size() < had.size()) possible.set(source, Collections.unmodifiableSet(kept)); // in BCLib's own order (Set.copyOf draws one afresh in every process)
             }
             if (draw != null) draw.done();
@@ -370,6 +374,37 @@ public final class BclibCompat {
             }
         }
         field(picker, "tree").set(picker, treeClass.getConstructor(listClass).newInstance(list));
+    }
+
+    /**
+     * BCLib draws some biomes inside others (a sub-biome, an edge), and a mod may hang its own on vanilla's (BetterNether's
+     * glowing woods in the crimson forest): those of mods this dimension leaves out are taken off the biomes that stay.
+     */
+    private static void leaveOutInside(Object picker, ResourceKey<Level> dim) throws ReflectiveOperationException {
+        for (Object actual : ((Map<?, ?>) field(picker, "all").get(picker)).values()) {
+            Object edge = field(actual, "edge").get(actual);
+            if (edge != null && leftOut(dim, namespaceOf(edge))) field(actual, "edge").set(actual, null);
+            Object list = field(actual, "subbiomes").get(actual);
+            List<?> values = (List<?>) field(list, "values").get(list), sums = (List<?>) field(list, "weights").get(list);
+            List<Object> kept = new ArrayList<>();
+            List<Float> weights = new ArrayList<>();
+            float before = 0; // the list keeps running sums
+            for (int i = 0; i < values.size(); i++) {
+                float sum = (Float) sums.get(i);
+                if (!leftOut(dim, namespaceOf(values.get(i)))) { kept.add(values.get(i)); weights.add(sum - before); }
+                before = sum;
+            }
+            if (kept.size() == values.size() || kept.isEmpty()) continue;
+            Object fresh = list.getClass().getConstructor().newInstance();
+            Method add = list.getClass().getMethod("add", Object.class, float.class);
+            for (int i = 0; i < kept.size(); i++) add.invoke(fresh, kept.get(i), weights.get(i));
+            field(actual, "subbiomes").set(actual, fresh);
+        }
+    }
+
+    private static String namespaceOf(Object actual) throws ReflectiveOperationException {
+        Object bcl = field(actual, "bclBiome").get(actual);
+        return ((ResourceLocation) bcl.getClass().getMethod("getID").invoke(bcl)).getNamespace();
     }
 
     private static Field field(Object o, String name) throws NoSuchFieldException {

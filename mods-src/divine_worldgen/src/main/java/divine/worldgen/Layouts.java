@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
 import net.minecraft.world.level.biome.OverworldBiomeBuilder;
 
 import java.util.ArrayDeque;
@@ -25,8 +26,8 @@ import java.util.function.Predicate;
 /**
  * Biome layouts per dimension, and which of vanilla's worldgen files the overworld uses.
  *
- * Some mods add their biomes to vanilla's overworld layout in code (Galosphere's caves), so no data stack can leave
- * them out: where a dimension mustn't have them (a copy that doesn't allow the mod, or the main overworld when its
+ * Some mods add their biomes to vanilla's overworld or Nether layout in code (Galosphere's caves, BetterNether's biomes),
+ * so no data stack can leave them out: where a dimension mustn't have them (a copy that doesn't allow the mod, or the main overworld when its
  * blacklist names it), its layout is written out in full from vanilla's layout as the game builds it, keeping only
  * the biomes the dimension may have. Those mods only add points, so what remains is vanilla's layout exactly.
  */
@@ -40,9 +41,14 @@ final class Layouts {
         return out;
     }
 
+    /** Vanilla's Nether layout as the game builds it now, with what mods add in code (through Fabric's biome library, for one), point by point. */
+    static List<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> liveNether() {
+        return MultiNoiseBiomeSourceParameterList.knownPresets().get(MultiNoiseBiomeSourceParameterList.Preset.NETHER).values();
+    }
+
     /**
      * The biome source with only the biomes whose namespace `keep` accepts, or null if none had to go (the source
-     * then stays as it was). A multi-noise source built on vanilla's overworld layout (through a parameter list in
+     * then stays as it was; vanilla's Nether layout is written out all the same). A multi-noise source built on vanilla's overworld or Nether layout (through a parameter list in
      * the stack) is written out in full; one with its own list of biomes (Terralith's) is filtered. Other kinds of
      * biome source are left alone. The namespaces left out are added to `dropped`.
      */
@@ -62,11 +68,16 @@ final class Layouts {
         if (!source.has("preset") || !source.get("preset").isJsonPrimitive()) return null;
         ResourceLocation id = new ResourceLocation(source.get("preset").getAsString());
         JsonElement list = DataStacks.json(stack, new ResourceLocation(id.getNamespace(), "worldgen/multi_noise_biome_source_parameter_list/" + id.getPath() + ".json"));
-        if (list == null || !list.isJsonObject() || !list.getAsJsonObject().has("preset")
-                || !"minecraft:overworld".equals(list.getAsJsonObject().get("preset").getAsString())) return null;
+        String preset = list == null || !list.isJsonObject() || !list.getAsJsonObject().has("preset") ? "" : list.getAsJsonObject().get("preset").getAsString();
+        List<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> live = switch (preset) {
+            case "minecraft:overworld" -> liveOverworld();
+            case "minecraft:nether" -> liveNether();
+            default -> null;
+        };
+        if (live == null) return null;
         JsonArray kept = new JsonArray();
         boolean any = false;
-        for (Pair<Climate.ParameterPoint, ResourceKey<Biome>> p : liveOverworld()) {
+        for (Pair<Climate.ParameterPoint, ResourceKey<Biome>> p : live) {
             String ns = p.getSecond().location().getNamespace();
             if (!keep.test(ns)) { dropped.add(ns); any = true; continue; }
             JsonObject e = new JsonObject();
@@ -74,7 +85,8 @@ final class Layouts {
             e.add("parameters", Climate.ParameterPoint.CODEC.encodeStart(JsonOps.INSTANCE, p.getFirst()).getOrThrow(false, s -> { }));
             kept.add(e);
         }
-        if (!any) return null;
+        // a mod may add its biomes to the Nether's layout only as a world loads, after this (BCLib): written out always, they can't
+        if (!any && !"minecraft:nether".equals(preset)) return null;
         JsonObject out = new JsonObject();
         out.addProperty("type", "minecraft:multi_noise");
         out.add("biomes", kept);

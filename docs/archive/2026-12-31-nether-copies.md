@@ -79,3 +79,24 @@ BetterNether's first run failed, for two reasons: the ground rules went in befor
 
 ## Step 4: stages and amounts
 `tools\nether-copies-stages.ps1`, 32 of 32 (`analysis/worldgen/nether-stages.md`): before the stage, with it open and closed again, the Nether and the copy answer alike: a mob that waits, a ghast's share of its list, a fortress found or not, quartz in new land (389.8 and 389.5 blocks a chunk at three times the pack's), a piglin's health. No code was needed. Its first run called six checks wrong, in the Nether and in the copy alike: the test read a weight without its scale and asked for a piglin before its land was active.
+- **A flaw of BCLib's own,** seen in the real Nether without a copy in play: BetterNether's biomes at a place depend on what was visited before it. The real Nether, gone to straight away, has the biomes of the copies there; after two other places, other ones in the very 2,745 columns. By its code: a tall biome is written into every layer of the map except the one asked first (`HexBiomeMap.getChunk` puts the layer it is making over the corrected one). A fix would be `divine_patches`' and is the owner's to decide.
+
+## Step 5: with the whole old modpack, on a server (5 GB)
+| | Older build, one overworld copy | Today, two copies of the Nether beside it |
+|---|---:|---:|
+| The start, with the land around the spawn | 185.2 s | 185.7 s |
+| New land in the normal Nether, a chunk | 203.6 ms | 194.0 ms |
+| New land in the crazy nether (three mods), a chunk | | 72.5 ms |
+| New land in the copy with no mod, a chunk | | 43.9 ms |
+| The whole server's tick, right after | 9.2 ms | 9.4 ms |
+
+One run each: small differences mean nothing. Just before each reading a square of the measured dimensions had been made.
+- **The overworld copy** against the older build: the same biomes, 0.043% of blocks (the older build twice: 0.026%).
+- **The normal Nether:** the same biomes, 4.4% of blocks, where the older build twice gave 2.0%: ores in other spots. Not ours: with BetterNether alone, the older build with two overworld copies added moves 1.94% of the blocks, today's with a copy of the Nether 2.13%, the same kinds (the older build twice: 0.99%). What BetterNether's Nether places follows an order that isn't the same in every setup. Without BetterNether the normal Nether equals the older build's (0.003%).
+- The first try at 6 GB was stopped when the PC ran low on memory; at 5 GB both parts ran.
+
+## What the check of "left out" found
+`tools\nether-copies-keepout.ps1` (BetterNether; the normal Nether leaving it out, a copy allowing nothing, a copy allowing it) was the first run with a mod installed and *not* allowed, and it failed:
+- **The copy that allows nothing had BetterNether's biomes.** Fabric's biome library adds them to vanilla's Nether layout in code, and BCLib only as a world loads, after the copy's files were written. A copy of the Nether has its layout written out in full now, always. After: none of its blocks in 75 chunks, none of its biomes; in the copy that allows it 84,388 blocks and 22 biomes. The old modpack's server run above was made before this fix, so its "copy with no mod" did hold BetterNether's biomes then, without their plants: its 43.9 ms may be off.
+- **The normal Nether that leaves it out** kept a few of its biomes (drawn by BCLib inside vanilla's): gone now. Its three ores still get in: BetterNether adds them to vanilla's biomes in code, as features without a name. A known gap (`docs/backlog.md`).
+- Repeated with the final code: the plain copy (0.340% of blocks, the Nether twice 0.388%, no other biome) and Biomes O' Plenty (0.174% and 0.233%, no other biome).
