@@ -46,7 +46,7 @@ Run them from PowerShell in the repo's root. Each script's own header holds its 
 | `server.ps1` | a test server: boot, commands, report | any check on a server | 1 min small, 4 min with the old instance's mods |
 | `client-test.ps1` | the real game, driven by a script | what a person sees or feels | 1 to 2 min small, 4 to 8 min large |
 
-**Testing a feature, measuring:** `absence-test`, `advancements-test`, `datapack-mod-test`, `loot-test`, `strength-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `nether-copies-test`, `nether-copies-stages`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
+**Testing a feature, measuring:** `absence-test`, `advancements-test`, `datapack-mod-test`, `loot-test`, `strength-test`, `rates-test`, `worldgen-test`, `copy-life-test`, `nether-copies-test`, `nether-copies-stages`, `nether-copies-keepout`, `worldgen-1to1`, `worldgen-compat`, `pairs-test`, `search-test`, `background-search-test`, `finders-test`, `finders-measure`, `balance`, and for biome values (parked, D-066) `biome-test`, `biome-client`, `BiomeCompare.java`. When and how long: the `test` skill's table.
 
 **What runs by itself, and what looks after the setup**
 
@@ -247,7 +247,7 @@ Test `divine_worldgen` (D-022): locks the mods, surveys fresh land, unlocks, sur
 
 `tools\nether-copies-test.ps1 [-Before <an older divine_worldgen jar>] [-Memory 4G]` · `tools\nether-copies-stages.ps1 [-Memory 4G]`
 
-Copies of the Nether (D-112), our mods only. The first asks the same of the real Nether, of a copy on the same seed and of a copy with every behaviour off: what spawns, the nearest fortress and bastion, lava, a piglin, a bed, a respawn anchor, a nether portal; with `-Before` it also compares an overworld copy and the normal Nether, block by block, with what the older build made. The second opens and closes a stage of `docs/progression/test-design-nether-copies.yaml` and asks both for a mob that waits, a spawn weight, a fortress, quartz in new land and a piglin's health. Reports `analysis\worldgen\nether-behaviour.md` and `nether-stages.md`; exit 0 = all as expected.
+Copies of the Nether (D-112), our mods only. The first asks the same of the real Nether, of a copy on the same seed and of a copy with every behaviour off: what spawns, the nearest fortress and bastion, lava, a piglin, a bed, a respawn anchor, a nether portal; with `-Before` it also compares an overworld copy and the normal Nether, block by block, with what the older build made. The second opens and closes a stage of `docs/progression/test-design-nether-copies.yaml` and asks both for a mob that waits, a spawn weight, a fortress, quartz in new land and a piglin's health. Reports `analysis\worldgen\nether-behaviour.md` and `nether-stages.md`; exit 0 = all as expected. `tools\nether-copies-keepout.ps1 -Mod <id> -ModsFrom <a folder with it and what it needs>`: a mod with biomes of its own in the normal Nether that leaves it out, in a copy that allows nothing and in one that allows it.
 
 #### worldgen-1to1.ps1
 

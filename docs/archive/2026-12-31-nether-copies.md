@@ -1,6 +1,6 @@
 # Copies of the Nether: the worklog
 
-> **Status:** worklog, open · **Updated:** 2026-12-31
+> **Status:** worklog, finished · **Updated:** 2026-12-31
 > **Scope:** how copies of the Nether (D-102) were tried and built: the checklist, what was run, what came out.
 > **Read when:** you want to know why a copy of the Nether works as it does. How it works now: `docs/systems/worldgen.md`.
 
@@ -100,3 +100,7 @@ One run each: small differences mean nothing. Just before each reading a square 
 - **The copy that allows nothing had BetterNether's biomes.** Fabric's biome library adds them to vanilla's Nether layout in code, and BCLib only as a world loads, after the copy's files were written. A copy of the Nether has its layout written out in full now, always. After: none of its blocks in 75 chunks, none of its biomes; in the copy that allows it 84,388 blocks and 22 biomes. The old modpack's server run above was made before this fix, so its "copy with no mod" did hold BetterNether's biomes then, without their plants: its 43.9 ms may be off.
 - **The normal Nether that leaves it out** kept a few of its biomes (drawn by BCLib inside vanilla's): gone now. Its three ores still get in: BetterNether adds them to vanilla's biomes in code, as features without a name. A known gap (`docs/backlog.md`).
 - Repeated with the final code: the plain copy (0.340% of blocks, the Nether twice 0.388%, no other biome) and Biomes O' Plenty (0.174% and 0.233%, no other biome).
+
+## Step 5, in the game window: the whole old modpack
+`tests\client\nether-copies-big.json`, 172 mods, 5 GB, 10 minutes, every expectation held: from the overworld to the crazy nether (BetterNether, Born in Chaos, Alex's Mobs) and back, from an overworld copy and back up to it, a nether portal inside to the normal Nether, the copy with no mod and back. Each way in took 3 to 6 seconds, the land being made. In the crazy nether about 116 frames a second, the longest frame 40 to 89 ms; the longest of the whole run, 712 ms, came once around the trip to the copy with no mod. The game's log had 287 errors; the same set gave 286 on 2026-12-30, before copies of the Nether existed. Picture: `analysis/worldgen/nether-crazy-old-modpack.png`.
+The first try failed by the script's own fault: the player held a mod's guide book, so no portal was lit; the script empties the inventory first now, and asks of every portal whether it is lit.

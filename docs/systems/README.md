@@ -128,7 +128,7 @@ The owner, 2026-12-29: "we need to see if a system is doable before executing th
 | 15 | Finders of our own, like an eye of ender | yes | Searches already run without stopping the game and follow the design's reach; the item that asks is small | small | P5 |
 | 16 | A boss called with another mod's item | yes, with limits | Where a recipe makes the thing that calls it, yes. Where an altar has the item written in its code, a patch for that mod | per mod | P5 |
 | 17 | A world built by hand | **not tried** | Each extra world has a folder of its own, so a finished map could be put there when a world is made | unknown | trial P1, built P5 |
-| 18 | A copy of the Nether: the "crazy nether" | **not tried** | Wanted by the owner: like our overworld copies, but for the Nether (D-102). Our copies are made from the overworld only | unknown | trial P1 |
+| 18 | Copies of the Nether: the "crazy nether" | **built** (2026-12-31, D-112) | As many as wanted, each with its seed, its mods, its portal and a setting for each of the Nether's behaviours; stages, amounts and strength work in them (`worldgen.md`, section 8.1) | known | done |
 | 19 | A mod's own events in one extra world, such as invasions | case by case | Each mod does it its own way: looked at when it is judged (D-093) | per mod | P5 |
 | 20 | Mods that get harder by days played or distance | case by case | A setting where there is one, else a fix of ours (D-039) | per mod | at each intake |
 | 21 | Structures more common from a stage on | yes, with limits | Today a stage can bring them back to normal, not above it. An idea for more is written down, not built | medium | only if a design needs it |

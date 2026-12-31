@@ -1,0 +1,8 @@
+{
+  "_about": "The owner's playtest of the copies of the Nether (D-112), with BetterNether: a second overworld (\"copy\"), and a crazy nether (\"crazy\") that alone has BetterNether; the normal Nether leaves it out (its three ores still get in). Checked with tests\\client\\nether-copies-portal.json.",
+  "dimensions": { "minecraft:the_nether": { "mode": "blacklist", "match": ["betternether"] } },
+  "copies": [
+    { "id": "copy", "allow": [], "portal": { "frame": "minecraft:mossy_cobblestone", "igniter": "minecraft:flint_and_steel", "color": "#C4A484" } },
+    { "id": "crazy", "of": "minecraft:the_nether", "allow": ["betternether"], "portal": { "frame": "minecraft:crying_obsidian", "igniter": "minecraft:flint_and_steel", "color": "#8B0000" } }
+  ]
+}
