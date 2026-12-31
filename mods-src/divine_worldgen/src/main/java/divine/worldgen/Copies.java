@@ -65,8 +65,8 @@ import java.util.stream.Stream;
  * so does what they have of the overworld beyond its land (AsOverworld).
  */
 public final class Copies {
-    /** {@code of}: the dimension it is a copy of, the overworld or the Nether; {@code portal}: null when the copy has none (then it's reached only by command); {@code asOverworld}: what it has of the overworld beyond its land. */
-    public record Copy(String id, ResourceKey<Level> of, List<String> allow, Long seed, Portal portal, Set<AsOverworld.Part> asOverworld) {
+    /** {@code of}: the dimension it is a copy of, the overworld or the Nether; {@code portal}: null when the copy has none (then it's reached only by command); {@code asOverworld}: what it has of the overworld beyond its land, {@code asNether}: of the Nether; each empty for a copy of the other. */
+    public record Copy(String id, ResourceKey<Level> of, List<String> allow, Long seed, Portal portal, Set<AsOverworld.Part> asOverworld, Set<AsNether.Part> asNether) {
         public ResourceKey<Level> key() { return Copies.key(id); }
 
         /** Whether it is a copy of the overworld (what only the overworld has is then its too). */
@@ -121,6 +121,12 @@ public final class Copies {
     public static ResourceKey<Level> originalOf(ResourceKey<Level> dim) {
         Copy c = dim == null ? null : byKey.get(dim);
         return c == null ? null : c.of();
+    }
+
+    /** Whether this dimension is a copy of the Nether with this part of it on. Any thread. */
+    public static boolean hasOfNether(ResourceKey<Level> dim, AsNether.Part part) {
+        Copy c = dim == null ? null : byKey.get(dim);
+        return c != null && c.asNether().contains(part);
     }
 
     /** Whether this dimension id ("divine_worldgen:plain") is one of the copies, for code that has the id as text. Any thread. */
@@ -205,7 +211,7 @@ public final class Copies {
             List<String> allow = new ArrayList<>();
             if (o.has("allow")) for (JsonElement a : o.getAsJsonArray("allow")) allow.add(a.getAsString());
             Long seed = o.has("seed") ? o.get("seed").getAsLong() : null;
-            out.add(new Copy(id, of, List.copyOf(allow), seed, portal(id, o, out), of == Level.OVERWORLD ? AsOverworld.parse(id, o) : Set.of()));
+            out.add(new Copy(id, of, List.copyOf(allow), seed, portal(id, o, out), of == Level.OVERWORLD ? AsOverworld.parse(id, o) : Set.of(), of == Level.NETHER ? AsNether.parse(id, o) : Set.of()));
         }
         return List.copyOf(out);
     }
@@ -521,7 +527,7 @@ public final class Copies {
         JsonElement type = DataStacks.json(stack, typeFile);
         if (type == null) throw new IOException("no dimension type " + typeId);
         t.note(stack, typeFile);
-        write(data.resolve("dimension_type/" + c.id() + ".json"), type);
+        write(data.resolve("dimension_type/" + c.id() + ".json"), c.of() == Level.NETHER ? AsNether.type(type.getAsJsonObject(), c.asNether()) : type);
         JsonObject gen = def.getAsJsonObject("generator").deepCopy();
         JsonElement settings = gen.get("settings");
         if (settings.isJsonPrimitive()) {

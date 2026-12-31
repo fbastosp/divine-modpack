@@ -53,3 +53,8 @@ All 173 jars: their data files, and every class searched for the Nether's names 
 - It goes back from a copy to the overworld, always, and can be lit anywhere: both depend on the owner's choice.
 - It looks for dry land by the height of the ground under the open sky. Under the Nether's roof that is the top of the bedrock: a search for a floor inside is needed.
 - 1 block for 8 comes from the dimension type, which the trips already ask.
+
+## Step 1: the land and the behaviours (D-112)
+- `as_nether` in a copy's entry: `one_for_eight`, `heat` (water dries, lava runs: one switch in the game), `beds_explode`, `respawn_anchors`, `piglins_safe`, `nether_portals`; all on unless it says false. The game's own switches in the dimension's type, written before the world loads; they change at a restart.
+- `tools\nether-copies-test.ps1` (two server starts, about two minutes; `analysis/worldgen/nether-behaviour.md`), 25 of 25: a copy answers as the Nether does (what spawns, the nearest fortress and bastion, lava, a piglin, a bed, an anchor, a nether portal), and with everything off each behaviour is gone.
+- **The rest unchanged,** against the build from before all this: an overworld copy and the normal Nether, at two places each: no column of another biome, at most 0.032% of blocks. Our mods only; the old modpack still to come.
