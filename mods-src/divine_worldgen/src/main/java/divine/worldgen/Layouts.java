@@ -203,6 +203,65 @@ final class Layouts {
                 seen.size(), all.size(), biomes.size(), otherPools);
     }
 
+    private static Set<ResourceLocation> netherFiles;
+
+    /**
+     * Whether a vanilla worldgen file matters to the Nether and not to the overworld, so the normal Nether's undo may put
+     * it back. False for what the overworld uses too (it follows the overworld's own list) and for what only the End uses.
+     */
+    static synchronized boolean onlyNetherUses(ResourceLocation file) {
+        String p = file.getPath();
+        if (p.startsWith("dimension/")) return p.equals("dimension/the_nether.json");
+        if (p.startsWith("dimension_type/")) return p.equals("dimension_type/the_nether.json");
+        if (overworldUses(file)) return false;
+        ResourceManager vanilla = DataStacks.forMods(Set.of());
+        if (netherFiles == null) netherFiles = walkNether(vanilla);
+        if (p.startsWith("tags/worldgen/biome/")) {
+            Set<ResourceLocation> biomes = tagBiomes(vanilla, new ResourceLocation(file.getNamespace(), p.substring("tags/worldgen/biome/".length(), p.length() - 5)), new HashSet<>());
+            return biomes.stream().anyMatch(b -> netherFiles.contains(new ResourceLocation(b.getNamespace(), "worldgen/biome/" + b.getPath() + ".json")));
+        }
+        if (p.startsWith(POOLS)) return otherPoolFolders.contains(topFolder(p.substring(POOLS.length())));
+        return netherFiles.contains(file);
+    }
+
+    /** What vanilla's Nether uses, followed as {@link #walk} does for the overworld: its definition, its biomes, the structures that stand in them and the sets that place those. */
+    private static Set<ResourceLocation> walkNether(ResourceManager vanilla) {
+        Set<ResourceLocation> seen = new HashSet<>();
+        ArrayDeque<ResourceLocation> todo = new ArrayDeque<>();
+        Consumer<String> ref = s -> {
+            boolean tag = s.startsWith("#");
+            ResourceLocation id = ResourceLocation.tryParse(tag ? s.substring(1) : s);
+            if (id == null || s.indexOf(':') <= 0) return;
+            for (String kind : tag ? TAG_KINDS : KINDS) {
+                ResourceLocation f = new ResourceLocation(id.getNamespace(), kind + "/" + id.getPath() + ".json");
+                if (vanillaFiles.contains(f) && seen.add(f)) todo.add(f);
+            }
+        };
+        JsonElement preset = DataStacks.json(vanilla, new ResourceLocation("minecraft", "worldgen/world_preset/normal.json"));
+        if (preset != null) strings(preset.getAsJsonObject().getAsJsonObject("dimensions").get("minecraft:the_nether"), ref);
+        Set<ResourceLocation> biomes = new HashSet<>();
+        for (Pair<Climate.ParameterPoint, ResourceKey<Biome>> p : liveNether())
+            if ("minecraft".equals(p.getSecond().location().getNamespace())) biomes.add(p.getSecond().location());
+        biomes.forEach(b -> ref.accept(b.toString()));
+        drain(vanilla, todo, ref);
+        for (ResourceLocation f : vanillaFiles) {
+            if (!f.getPath().startsWith("worldgen/structure/")) continue;
+            JsonElement s = DataStacks.json(vanilla, f);
+            if (s != null && s.isJsonObject() && biomesOf(vanilla, s.getAsJsonObject().get("biomes")).stream().anyMatch(biomes::contains) && seen.add(f)) todo.add(f);
+        }
+        drain(vanilla, todo, ref);
+        for (ResourceLocation f : vanillaFiles) {
+            if (!f.getPath().startsWith("worldgen/structure_set/")) continue;
+            JsonElement s = DataStacks.json(vanilla, f);
+            if (s == null || !s.isJsonObject() || !s.getAsJsonObject().has("structures")) continue;
+            for (JsonElement e : s.getAsJsonObject().getAsJsonArray("structures")) {
+                ResourceLocation st = new ResourceLocation(e.getAsJsonObject().get("structure").getAsString());
+                if (seen.contains(new ResourceLocation(st.getNamespace(), "worldgen/structure/" + st.getPath() + ".json"))) { seen.add(f); break; }
+            }
+        }
+        return seen;
+    }
+
     private static void drain(ResourceManager vanilla, ArrayDeque<ResourceLocation> todo, Consumer<String> ref) {
         while (!todo.isEmpty()) {
             JsonElement j = DataStacks.json(vanilla, todo.poll());

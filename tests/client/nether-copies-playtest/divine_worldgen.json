@@ -1,8 +1,12 @@
 {
-  "_about": "The owner's playtest of the copies of the Nether (D-112), with BetterNether: a second overworld (\"copy\"), and a crazy nether (\"crazy\") that alone has BetterNether; the normal Nether leaves it out (its three ores still get in). Checked with tests\\client\\nether-copies-portal.json.",
-  "dimensions": { "minecraft:the_nether": { "mode": "blacklist", "match": ["betternether"] } },
+  "_about": "The owner's playtest of the copies of the Nether (D-112), as he asked on 2026-12-31: the normal Nether vanilla only, a copy with BetterNether and Incendium, a copy with Biomes O' Plenty only; the main overworld without the three mods too; and a second overworld (\"copy\"). Checked by tools\\nether-copies-playtest.ps1 and tests\\client\\nether-copies-portal.json.",
+  "dimensions": {
+    "minecraft:the_nether": { "mode": "blacklist", "match": ["betternether", "incendium", "biomesoplenty", "cataclysm"] },
+    "minecraft:overworld": { "mode": "blacklist", "match": ["betternether", "incendium", "biomesoplenty"] }
+  },
   "copies": [
     { "id": "copy", "allow": [], "portal": { "frame": "minecraft:mossy_cobblestone", "igniter": "minecraft:flint_and_steel", "color": "#C4A484" } },
-    { "id": "crazy", "of": "minecraft:the_nether", "allow": ["betternether"], "portal": { "frame": "minecraft:crying_obsidian", "igniter": "minecraft:flint_and_steel", "color": "#8B0000" } }
+    { "id": "crazy", "of": "minecraft:the_nether", "allow": ["betternether", "incendium"], "portal": { "frame": "minecraft:crying_obsidian", "igniter": "minecraft:flint_and_steel", "color": "#8B0000" } },
+    { "id": "plenty", "of": "minecraft:the_nether", "allow": ["biomesoplenty"], "portal": { "frame": "minecraft:gilded_blackstone", "igniter": "minecraft:fire_charge", "color": "#33CC66" } }
   ]
 }

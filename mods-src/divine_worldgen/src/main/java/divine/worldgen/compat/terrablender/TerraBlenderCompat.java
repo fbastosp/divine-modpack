@@ -265,7 +265,7 @@ public final class TerraBlenderCompat {
         return sb.toString();
     }
 
-    /** TerraBlender starts setting up this level stem's biomes: a copy keeps its allowed mods, the main overworld drops its blacklist. */
+    /** TerraBlender starts setting up this level stem's biomes: a copy keeps its allowed mods, the main overworld and the normal Nether drop their blacklists. */
     public static void enter(ResourceKey<LevelStem> stem) {
         BIOMES.start();
         ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, stem.location());
@@ -274,6 +274,9 @@ public final class TerraBlenderCompat {
         if (allowed != null) keep = allowed::contains;
         else if (dim == Level.OVERWORLD) {
             Set<String> out = Copies.mainOverworldBlacklist();
+            if (!out.isEmpty()) keep = ns -> !out.contains(ns);
+        } else if (dim == Level.NETHER) {
+            Set<String> out = Copies.netherLeavesOut();
             if (!out.isEmpty()) keep = ns -> !out.contains(ns);
         }
         DIM.set(dim);

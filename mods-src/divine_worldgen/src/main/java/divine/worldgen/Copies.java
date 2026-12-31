@@ -297,13 +297,14 @@ public final class Copies {
         GENERATORS.put(dim, gen);
         boolean copy = isCopy(dim);
         Set<String> skip = keptOutOwners(dim);
-        if (!copy && skip.isEmpty() && !PATCHED.contains(dim)) return; // nothing to change, and nothing changed before
+        Set<String> inCode = dim == Level.NETHER ? netherOut : Set.of(); // what these add to vanilla's biomes in code goes too (D-112)
+        if (!copy && skip.isEmpty() && inCode.isEmpty() && !PATCHED.contains(dim)) return; // nothing to change, and nothing changed before
         PATCHED.add(dim);
         Map<Holder<Biome>, BiomeGenerationSettings> byBiome = new java.util.concurrent.ConcurrentHashMap<>();
         Function<Holder<Biome>, BiomeGenerationSettings> getter = h -> {
             BiomeGenerationSettings s = byBiome.get(h);
             if (s == null) {
-                s = BiomeRebuild.of(h, skip, copy, copy ? Shadows.of(dim) : null, codeAdditionsOf(dim)).generationSettings();
+                s = BiomeRebuild.of(h, skip, copy, copy ? Shadows.of(dim) : null, codeAdditionsOf(dim), inCode).generationSettings();
                 byBiome.putIfAbsent(h, s);
             }
             return s;
@@ -349,6 +350,7 @@ public final class Copies {
         return add -> {
             List<Copy> list = readConfig();
             set(list);
+            netherOut = Set.copyOf(leftOutOf("minecraft:the_nether"));
             Path dir = writePack(list);
             if (dir == null) return;
             Pack pack = Pack.readMetaAndCreate("divine_worldgen_copies", Component.literal("Divine Worldgen: overworld copies"), true,
@@ -362,8 +364,9 @@ public final class Copies {
         try {
             deleteTree(root);
             Set<String> mainOut = mainOverworldBlacklist();
-            if (list.isEmpty() && mainOut.isEmpty()) return null;
-            if (!mainOut.isEmpty()) undoInMainOverworld(root, mainOut);
+            if (list.isEmpty() && mainOut.isEmpty() && netherOut.isEmpty()) return null;
+            if (!mainOut.isEmpty()) undoIn(root, mainOut, "overworld", Layouts::overworldUses);
+            if (!netherOut.isEmpty()) undoIn(root, netherOut, "the_nether", Layouts::onlyNetherUses);
             Path data = root.resolve("data").resolve(NS);
             Map<String, Set<String>> copyMods = new LinkedHashMap<>();
             for (Copy c : list) {
@@ -397,11 +400,20 @@ public final class Copies {
         }
     }
 
+    /** The mods the normal Nether leaves out as a whole, as read when the data was last put together (a restart changes them, as copies). */
+    private static volatile Set<String> netherOut = Set.of();
+
+    /** The mods the normal Nether leaves out as a whole. Any thread. */
+    public static Set<String> netherLeavesOut() { return netherOut; }
+
     /**
      * The loaded mods the main overworld's blacklist names as a whole ("dimensions": {"minecraft:overworld": {"mode":
-     * "blacklist", "match": [...]}}): their worldgen data is undone there (undoInMainOverworld).
+     * "blacklist", "match": [...]}}): their worldgen data is undone there (undoIn).
      */
-    public static Set<String> mainOverworldBlacklist() {
+    public static Set<String> mainOverworldBlacklist() { return leftOutOf("minecraft:overworld"); }
+
+    /** The same for one of the game's own dimensions, by its id: the overworld or the Nether. */
+    private static Set<String> leftOutOf(String dimension) {
         Set<String> out = new java.util.TreeSet<>();
         Path file = DivineWorldgen.configFile();
         if (!Files.exists(file)) return out;
@@ -409,8 +421,8 @@ public final class Copies {
             JsonObject root = JsonParser.parseReader(r).getAsJsonObject();
             if (!root.has("dimensions")) return out;
             JsonObject dims = root.getAsJsonObject("dimensions");
-            if (!dims.has("minecraft:overworld")) return out;
-            JsonObject ow = dims.getAsJsonObject("minecraft:overworld");
+            if (!dims.has(dimension)) return out;
+            JsonObject ow = dims.getAsJsonObject(dimension);
             boolean white = ow.has("mode") && ow.get("mode").getAsString().equalsIgnoreCase("whitelist");
             if (white || !ow.has("match")) return out; // a whitelisted main overworld isn't supported for worldgen data yet
             for (JsonElement m : ow.getAsJsonArray("match")) {
@@ -421,18 +433,19 @@ public final class Copies {
                 if (whole && net.minecraftforge.fml.ModList.get().isLoaded(ns)) out.add(ns);
             }
         } catch (Exception ex) {
-            DivineWorldgen.LOG.error("divine_worldgen: could not read the main overworld's blacklist from {}", file, ex);
+            DivineWorldgen.LOG.error("divine_worldgen: could not read the blacklist of {} from {}", dimension, file, ex);
         }
         return out;
     }
 
     /**
-     * The main overworld without some worldgen mods: every vanilla worldgen file they rewrote (terrain, dimension type,
+     * The main overworld, or the normal Nether, without some worldgen mods (`uses`: which vanilla files are that dimension's): every vanilla worldgen file they rewrote (terrain, dimension type,
      * the overworld itself, vanilla biomes and features, vanilla tags) goes back to what the other mods and vanilla
      * make of it, written into our pack, which sits above all others. Copies keep their own renamed terrain, so they
      * aren't touched; the mods' own content stays installed and is kept out of the main overworld by the rules.
      */
-    private static void undoInMainOverworld(Path root, Set<String> out) throws IOException {
+    private static void undoIn(Path root, Set<String> out, String name, java.util.function.Predicate<ResourceLocation> uses) throws IOException {
+        String file = "dimension/" + name + ".json", dimension = "minecraft:" + name;
         ResourceManager rest = DataStacks.forAllExcept(out);
         Set<ResourceLocation> files = new java.util.TreeSet<>();
         for (String mod : out)
@@ -443,7 +456,7 @@ public final class Copies {
         JsonElement overworldDef = null;
         for (ResourceLocation id : files) {
             // what only the Nether and the End use stays as it is: this blacklist is the main overworld's
-            if (!Layouts.overworldUses(id)) { otherDims++; continue; }
+            if (!uses.test(id)) { otherDims++; continue; }
             JsonElement replacement;
             if (id.getPath().startsWith("tags/")) {
                 // tags merge: rebuild the tag from the other packs (with Forge's "remove" lists) and replace whatever
@@ -469,26 +482,26 @@ public final class Copies {
                 tag.add("values", values);
                 if (!removes.isEmpty()) tag.add("remove", removes);
                 replacement = tag;
-            } else if (id.getPath().equals("dimension/overworld.json") && DataStacks.json(rest, id) == null) {
+            } else if (id.getPath().equals(file) && DataStacks.json(rest, id) == null) {
                 // vanilla defines the overworld in its world preset, not as a file
                 JsonElement preset = DataStacks.json(rest, new ResourceLocation("minecraft", "worldgen/world_preset/normal.json"));
-                replacement = preset == null ? null : preset.getAsJsonObject().getAsJsonObject("dimensions").get("minecraft:overworld");
+                replacement = preset == null ? null : preset.getAsJsonObject().getAsJsonObject("dimensions").get(dimension);
             } else {
                 replacement = DataStacks.json(rest, id); // null: only those mods have it, and nothing vanilla uses it
             }
             if (replacement == null) continue;
-            if (id.getPath().equals("dimension/overworld.json")) overworldDef = replacement;
+            if (id.getPath().equals(file)) overworldDef = replacement;
             write(root.resolve("data/minecraft").resolve(id.getPath()), replacement);
             written++;
         }
-        DivineWorldgen.LOG.info("divine_worldgen: main overworld without {}: {} of their {} vanilla worldgen files put back ({} only the Nether or the End use, left alone)",
-                out, written, files.size(), otherDims);
+        DivineWorldgen.LOG.info("divine_worldgen: {} without {}: {} of their {} vanilla worldgen files put back ({} are other dimensions' too, left alone)",
+                dimension, out, written, files.size(), otherDims);
         // biomes these mods add to vanilla's layout in code (Galosphere's caves): the overworld's layout is written out
         // without them. That overworld follows the normal world preset (as a mod that redefines the overworld does).
-        JsonElement def = overworldDef != null ? overworldDef : DataStacks.json(rest, new ResourceLocation("minecraft", "dimension/overworld.json"));
+        JsonElement def = overworldDef != null ? overworldDef : DataStacks.json(rest, new ResourceLocation("minecraft", file));
         if (def == null) {
             JsonElement preset = DataStacks.json(rest, new ResourceLocation("minecraft", "worldgen/world_preset/normal.json"));
-            def = preset == null ? null : preset.getAsJsonObject().getAsJsonObject("dimensions").get("minecraft:overworld");
+            def = preset == null ? null : preset.getAsJsonObject().getAsJsonObject("dimensions").get(dimension);
         }
         JsonObject gen = def != null && def.isJsonObject() && def.getAsJsonObject().has("generator") ? def.getAsJsonObject().getAsJsonObject("generator") : null;
         JsonElement source = gen == null ? null : gen.get("biome_source");
@@ -497,8 +510,8 @@ public final class Copies {
         if (filtered != null) {
             JsonObject copy = def.getAsJsonObject().deepCopy();
             copy.getAsJsonObject("generator").add("biome_source", filtered);
-            write(root.resolve("data/minecraft/dimension/overworld.json"), copy);
-            DivineWorldgen.LOG.info("divine_worldgen: main overworld: the biomes {} add to vanilla's layout in code are left out", dropped);
+            write(root.resolve("data/minecraft").resolve(file), copy);
+            DivineWorldgen.LOG.info("divine_worldgen: {}: the biomes {} add to vanilla's layout in code are left out", dimension, dropped);
         }
     }
 

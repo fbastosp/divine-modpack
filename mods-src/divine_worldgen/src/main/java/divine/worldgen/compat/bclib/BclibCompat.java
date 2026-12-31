@@ -102,6 +102,7 @@ public final class BclibCompat {
         try {
             JsonObject theirs = preset.getAsJsonObject().getAsJsonObject("dimensions").getAsJsonObject("minecraft:the_nether").getAsJsonObject("generator");
             JsonObject out = generator.deepCopy();
+            remember(generator, mods);
             out.add("type", theirs.get("type"));
             out.add("biome_source", theirs.get("biome_source").deepCopy());
             DivineWorldgen.LOG.info("divine_worldgen: copy '{}': BCLib's own biome map, for {}", copy.id(), with);
@@ -110,6 +111,48 @@ public final class BclibCompat {
             DivineWorldgen.LOG.warn("divine_worldgen: copy '{}': could not read how BCLib lays the Nether out; it gets vanilla's biome map, without the biomes of {}", copy.id(), with, ex);
             return null;
         }
+    }
+
+    /** Biomes other mods of a copy had laid out before BCLib's map took the place of theirs (Incendium's), by id. */
+    private static final Set<ResourceLocation> LAID_OUT = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static void remember(JsonObject generator, Set<String> mods) {
+        if (!(generator.get("biome_source") instanceof JsonObject source) || !(source.get("biomes") instanceof com.google.gson.JsonArray biomes)) return;
+        for (JsonElement e : biomes) {
+            ResourceLocation id = ResourceLocation.tryParse(e.getAsJsonObject().get("biome").getAsString());
+            if (id != null && mods.contains(id.getNamespace())) LAID_OUT.add(id);
+        }
+    }
+
+    /**
+     * Before BCLib lists the biomes a map may draw (mixin/BclibPickersMixin): those a copy's other mods had laid out are made
+     * known to it as the Nether's. It does so itself where it replaces another map, but a copy has its map from the start.
+     * A dimension that leaves their mod out doesn't draw them (leftOut).
+     */
+    public static void beforeListing() {
+        if (LAID_OUT.isEmpty() || broken) return;
+        try {
+            Class<?> registry = Class.forName("org.betterx.bclib.api.v2.levelgen.biomes.BCLBiomeRegistry"), type = Class.forName("org.betterx.bclib.api.v2.levelgen.biomes.BiomeAPI$BiomeType");
+            if (Class.forName("org.betterx.worlds.together.world.event.WorldBootstrap").getMethod("getLastRegistryAccess").invoke(null) == null) return; // too early: asked again
+            Method add = registry.getMethod("registerIfUnknown", ResourceKey.class, type);
+            Object nether = type.getField("NETHER").get(null);
+            for (ResourceLocation id : LAID_OUT) add.invoke(null, ResourceKey.create(net.minecraft.core.registries.Registries.BIOME, id), nether);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            LAID_OUT.clear();
+            DivineWorldgen.LOG.warn("divine_worldgen: could not tell BCLib about the Nether biomes of other mods; copies with its map go without them", ex);
+        }
+    }
+
+    /**
+     * Whether BCLib may put its own map in the normal Nether (mixin/BclibEnforceMixin): not once that Nether leaves out
+     * every mod whose Nether biomes the map is for. It then stays on vanilla's.
+     */
+    public static boolean mayTakeOver(ResourceKey<?> stem) {
+        if (stem != net.minecraft.world.level.dimension.LevelStem.NETHER || Copies.netherLeavesOut().isEmpty()) return true;
+        boolean wanted = false;
+        for (var mod : ModList.get().getMods()) wanted |= !MOD.equals(mod.getModId()) && !Copies.netherLeavesOut().contains(mod.getModId()) && hasNetherBiomes(mod.getModId());
+        if (!wanted) DivineWorldgen.LOG.info("divine_worldgen: the normal Nether keeps vanilla's biome map: it leaves out every mod with Nether biomes for BCLib");
+        return wanted;
     }
 
     /** Whether a mod's files give BCLib a biome meant for the Nether. */

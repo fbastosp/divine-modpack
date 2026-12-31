@@ -19,6 +19,10 @@ import java.util.Map;
 @Pseudo
 @Mixin(targets = "org.betterx.bclib.api.v2.generator.BCLBiomeSource", remap = false)
 public abstract class BclibPickersMixin {
+    /** Just before the list is made: the biomes only a copy's other mods know of (D-112). */
+    @Inject(method = "rebuildBiomes", at = @At("HEAD"), remap = false, require = 0, expect = 1)
+    private void divine$otherModsBiomes(boolean force, CallbackInfo ci) { BclibCompat.beforeListing(); }
+
     @Inject(method = "onFinishBiomeRebuild", at = @At("TAIL"), remap = false, require = 0, expect = 1)
     private void divine$worldChances(Map<?, ?> pickers, CallbackInfo ci) {
         BclibCompat.rebuilt(this, pickers);
