@@ -148,3 +148,7 @@ For the progression brainstorms; the design is the owner's (D-013).
   What the tools do today: a stage can already wait for several things at once (other stages, and several conditions together: `progression/README.md`); questlines aren't in the design file's format yet (it has stages, grouped in acts).
 - **Worlds by theme, and a world built by hand:** prompt 15.
 - **Finders like the eye of ender** for what has no map or compass: prompt 14.
+- **Steps that don't all feel the same** (the owner, 2027-01-01, on prompt 12; he has no ideas of his own yet):
+  > content is locked either by stages or recipes right? but there is some interesting mechanisms, for instance end remastered makes a collection of items a requirement to actiavte a portal, it is cooler than making all into a recipe for an item. [...] we either create custom systems and integrate them or take advantage of systems from the mods themsleves
+
+  Put to him the same day, nothing chosen: a stage is our hidden bookkeeping, so variety lies in what the player does to open it: collect a set, bring an offering, carry a key from one theme to another, call a boss, do a deed, earn someone's trust, find and repair a place, survive an event. Many are read by today's triggers or come with mods. One general piece of our own could serve the first four: a place in the world that asks for things (which things, and what happens then, in the design file). Not tried (`systems/README.md`, section 5.1, row 33).
