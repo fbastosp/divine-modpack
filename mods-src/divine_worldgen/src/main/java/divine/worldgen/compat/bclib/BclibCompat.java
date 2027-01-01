@@ -8,7 +8,9 @@ import divine.worldgen.Copies;
 import divine.worldgen.DataStacks;
 import divine.worldgen.DivineWorldgen;
 import divine.worldgen.HookCounts;
+import divine.worldgen.LeftOut;
 import divine.worldgen.Rules;
+import divine.worldgen.WorkingFor;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -20,6 +22,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
@@ -56,6 +59,7 @@ import java.util.WeakHashMap;
  * </ul>
  * And for the dimensions' own lists (D-112): a copy of the Nether whose mods bring biomes for BCLib gets BCLib's map
  * ({@link #mapOf}), and in any dimension the biomes of mods it leaves out are taken out of the draw before it draws.
+ * Where all its mods are left out, decorations land where they do without BCLib ({@link #decorationSeed}).
  * <p>
  * All by reflection, so the mod stays optional; if BCLib changes, its map is left as BCLib makes it and the log says so,
  * and the hook's counts show whether it applied (E-08). Declared
@@ -70,6 +74,8 @@ public final class BclibCompat {
     static final HookCounts.Hook PICKERS = HookCounts.hook(MOD + "|pickers", "rebuilt", "changed", "takenOut");
     /** Its ground rules: a copy of the Nether treated as the Nether. */
     static final HookCounts.Hook GROUND = HookCounts.hook(MOD + "|ground", "copies");
+    /** Its turned decoration seeds: given back as the game's own. */
+    static final HookCounts.Hook SEEDS = HookCounts.hook(MOD + "|seeds", "givenBack");
     /** Its cell sizes: set for a dimension, and changed from the pack's. */
     static final HookCounts.Hook SIZES = HookCounts.hook(MOD + "|cellSizes", "set", "changed");
 
@@ -89,6 +95,7 @@ public final class BclibCompat {
             @Override public JsonObject map(Copies.Copy copy, Set<String> mods, JsonObject generator) { return mapOf(copy, mods, generator); }
         });
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGH, BclibCompat::onLevelLoad);
+        MinecraftForge.EVENT_BUS.addListener(BclibCompat::findItsMods);
     }
 
     /**
@@ -159,22 +166,52 @@ public final class BclibCompat {
         return wanted;
     }
 
-    /** What {@link #hasNetherBiomes} found, by mod: the mods and their files stay the same while the game runs. */
-    private static final Map<String, Boolean> BRINGS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** What {@link #brings} found, by mod: the mods and their files stay the same while the game runs. */
+    private static final Map<String, String> BRINGS = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** Whether a mod's files give BCLib a biome meant for the Nether. */
-    private static boolean hasNetherBiomes(String mod) {
-        Boolean known = BRINGS.get(mod);
+    /** The dimensions a mod's biomes for BCLib are meant for, as its files name them, in one text; empty: it has none. */
+    private static String brings(String mod) {
+        String known = BRINGS.get(mod);
         if (known != null) return known;
-        boolean[] any = new boolean[1];
+        Set<String> kinds = new java.util.TreeSet<>();
         for (PackResources pack : DataStacks.packsOf(mod))
             for (String ns : pack.getNamespaces(PackType.SERVER_DATA))
                 pack.listResources(PackType.SERVER_DATA, ns, "worldgen/betterx/biome", (id, in) -> {
-                    JsonElement biome = any[0] ? null : DataStacks.json(pack, id);
-                    if (biome != null && biome.isJsonObject() && biome.getAsJsonObject().get("intended_for") instanceof com.google.gson.JsonPrimitive p) any[0] = p.getAsString().contains("NETHER");
+                    JsonElement biome = DataStacks.json(pack, id);
+                    kinds.add(biome != null && biome.isJsonObject() && biome.getAsJsonObject().get("intended_for") instanceof com.google.gson.JsonPrimitive p ? p.getAsString() : "?");
                 });
-        BRINGS.put(mod, any[0]);
-        return any[0];
+        String all = String.join(" ", kinds);
+        BRINGS.put(mod, all);
+        return all;
+    }
+
+    /** Whether a mod's files give BCLib a biome meant for the Nether. */
+    private static boolean hasNetherBiomes(String mod) { return brings(mod).contains("NETHER"); }
+
+    /** The installed mods built on BCLib: those that bring biomes for it. Found as the server starts, before any land is made; the same for every world. */
+    private static volatile List<String> itsMods = List.of();
+    private static final Set<WorkingFor.Doing> DECORATING = java.util.EnumSet.of(WorkingFor.Doing.DECORATION);
+
+    private static void findItsMods(ServerAboutToStartEvent e) {
+        List<String> found = new ArrayList<>();
+        for (var mod : ModList.get().getMods()) if (!MOD.equals(mod.getModId()) && !brings(mod.getModId()).isEmpty()) found.add(mod.getModId());
+        found.forEach(LeftOut::watch);
+        itsMods = List.copyOf(found);
+    }
+
+    /**
+     * The seed a decoration is placed by (mixin/BclibSeedMixin): BCLib turns it in every dimension; where every mod built on
+     * it is left out, it is the game's own, so the land is as without BCLib. Whether a mod is left out is worked out once per
+     * chunk (WorkingFor). World generation threads.
+     */
+    public static long decorationSeed(long turned, long own) {
+        List<String> mods = itsMods;
+        if (mods.isEmpty()) return turned;
+        WorkingFor.Entry at = WorkingFor.current(DECORATING);
+        if (at == null) return turned;
+        for (String mod : mods) if (!at.leavesOut(mod)) return turned;
+        SEEDS.count(at.dimension(), 0);
+        return own;
     }
 
     /** For BCLib's ground rules (mixin/BclibSurfaceMixin): a copy of the Nether is the Nether; any other level stem is itself. */

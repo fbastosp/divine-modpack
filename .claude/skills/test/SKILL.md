@@ -25,7 +25,7 @@ Times are for a small set of mods, then with the old instance's 175. "?" means n
 | what a mod adds to vanilla's Nether biomes in code waits for its stage | `tools\nether-copies-lock.ps1` | 1.5 min | |
 | a copy that can't be made leaves the rest standing | `tools\nether-copies-broken.ps1` | 1 min | |
 | is saved land as vanilla makes it: floating blocks, in any world | `java tools\Floating.java count <region folder> <another>` | seconds | seconds |
-| the normal Nether and overworld are vanilla while left-out mods are installed; each copy holds its own mods | `tools\nether-copies-playtest.ps1` | 3 min | |
+| the normal Nether, the overworld and the copies named are block for block as without the mods they leave out; each copy holds its own mods | `tools\nether-copies-playtest.ps1` (`-Seed` for other land) | 3 min | |
 | stages, amounts and mob strength in a copy of the Nether | `tools\nether-copies-stages.ps1` | 1 min | |
 | the way into a copy of the Nether, both ways | `tools\client-test.ps1` with `tests\client\nether-copies-portal.json`; with the old instance's mods `nether-copies-big.json` | 2.5 min | 10 min |
 | a mod's lock reaches all it brings, whatever the name, and its commands (a datapack offered as a mod) | `tools\datapack-mod-test.ps1` | 1 min | |
